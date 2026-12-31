@@ -122,6 +122,10 @@ More diagrams, how Cloudflare serves it, and how to add your own data: [how it w
 
 Every field is in the [file format](tile-format.md).
 
+## Monthly updates
+
+On the 6th of each month GitHub builds New York again from fresh public data (`pipeline/refresh.py`). It compares the result with what is live: buildings, sales, prices, trees. If something moved more than a month can explain, it stops and changes nothing. Otherwise it opens an issue with a before and after table and a link to review. Nothing goes live until someone merges it.
+
 ## Layers: adding your own data
 
 A layer is one file, `layers/<town>/<name>.json`. It says what it is, where it came from and who last updated it.

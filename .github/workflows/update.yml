@@ -1,0 +1,33 @@
+name: monthly data update
+# Fetches new public data, checks it against the old, pushes it to a branch and opens an issue with a link to review it.
+# It never changes main: a person opens the pull request, which also runs every test.
+on:
+  schedule:
+    - cron: "17 9 6 * *"      # the 6th of each month, after New York posts last month's sales
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: pip install uv && uv run python -m pipeline.refresh raw/update.md
+      - name: Push the new files and ask for a review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain public-data)" ]; then echo "Nothing new"; exit 0; fi
+          branch="update/$(date +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add public-data
+          git commit -qm "New data for $(date +'%B %Y')"
+          git push -q --force origin "$branch"
+          { echo "New public data is ready to look at."; echo; cat raw/update.md; echo;
+            echo "**[Review and open the pull request](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)**. It goes live when you merge it. Close this issue to skip this month."; } > body.md
+          gh issue create --title "Data update for $(date +'%B %Y')" --body-file body.md

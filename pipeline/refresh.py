@@ -1,0 +1,68 @@
+"""The monthly update: python -m pipeline.refresh   (run by .github/workflows/update.yml)
+
+Builds New York again from today's sources, fetches the newest typical prices for every city, and puts the result in
+public-data/. Stops with an error, changing nothing, when the new data looks wrong next to the old."""
+import glob
+import gzip
+import json
+import os
+import shutil
+import statistics
+import sys
+
+from . import build, dates, layers, prices, publish
+
+NEW = "web/data/nyc"
+OLD = "public-data/nyc"
+# (measure, how far it may move in a month, as a share of the old number)
+LIMITS = {"buildings": .15, "sales": .4, "middle sale price": .3, "trees": .3, "streets": .15, "middle home value": .15, "middle rent": .2}
+
+
+def read(path):
+    with gzip.open(path) as f:
+        return json.load(f)
+
+
+def measure(folder):
+    """The numbers a person would look at first."""
+    tiles = [read(p) for p in glob.glob(f"{folder}/*_*.json.gz")]
+    sold = [s[2] for t in tiles for _, _, found in t.get("s", []) for s in found]
+    typical = read(f"{folder}/prices.json.gz")["zips"].values()
+    middle = lambda key: statistics.median([z[key] for z in typical if key in z] or [0])
+    return {"buildings": sum(len(t["b"]) for t in tiles), "sales": len(sold), "middle sale price": statistics.median(sold or [0]),
+            "trees": sum(len(t["t"]) for t in tiles) // 2, "streets": len(read(f"{folder}/index.json.gz")["streets"]),
+            "middle home value": middle("value"), "middle rent": middle("rent")}
+
+
+def problems(old, new):
+    """What moved more than it should in a month, in words."""
+    return [f"{k}: {old[k]:,.0f} before, {new[k]:,.0f} now" for k, limit in LIMITS.items() if abs(new[k] - old[k]) > limit * max(old[k], 1)]
+
+
+def summary(old, new, rows):
+    lines = ["| | Before | Now |", "|---|---|---|"] + [f"| {k.capitalize()} | {old[k]:,.0f} | {new[k]:,.0f} |" for k in LIMITS]
+    return "\n".join(["New York", "", *lines, "", "| Data | Last updated |", "|---|---|", *(f"| {r['what']} | {r['date']} |" for r in rows)])
+
+
+def main(report):
+    with open("pipeline/towns/nyc.json") as f:
+        town = json.load(f)
+    build.build(town, "raw/nyc", NEW, {"buildings": {}, "props": []})
+    prices.main("pipeline/towns/nyc.json", "raw/nyc", NEW)
+    layers.main()
+    dates.main()
+    old, new = measure(OLD), measure(NEW)
+    wrong = problems(old, new)
+    rows = read(f"{NEW}/dates.json.gz")["rows"]
+    with open(report, "w") as f:
+        f.write(summary(old, new, rows) + "\n")
+    print(summary(old, new, rows))
+    if wrong:
+        sys.exit("This does not look right, so nothing was changed:\n" + "\n".join(wrong))
+    shutil.rmtree(OLD)
+    publish.copy_town(NEW, OLD)
+
+
+if __name__ == "__main__":
+    os.makedirs("raw/nyc", exist_ok=True)
+    main(sys.argv[1] if len(sys.argv) > 1 else "raw/update.md")
