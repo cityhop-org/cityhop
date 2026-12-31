@@ -47,7 +47,7 @@ def areas(features, values, rents, projection):
     return out
 
 
-def main(town="pipeline/towns/dunwoody.json", raw="raw", out="web/data"):
+def main(town="local/town.json", raw="raw", out="web/data"):
     with open(town) as f:
         projection = Projection(*json.load(f)["origin"])
     elements = sources.fetch_json(f"{raw}/osm.json", "elements", "")

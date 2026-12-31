@@ -17,9 +17,9 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
 
 ## Build the maps
 
-    make build    # Dunwoody
+    make build    # a town of your own, see below
     make nyc      # part of Manhattan
-    make serve    # http://127.0.0.1:8932, New York first; add ?town=dunwoody
+    make serve    # http://127.0.0.1:8932, New York first; add ?town=local for your own
 
 The first build downloads the original data into `raw/`. Later ones reuse it.
 
@@ -36,7 +36,7 @@ Once merged to `main`, it goes live by itself after the tests pass.
 
 ## Add a city
 
-1. Copy a file in `pipeline/towns/` and set the name, centre and area.
+1. Copy `pipeline/towns/nyc.json` to `local/town.json` and set the name, centre and area.
 2. Build it:
 
        uv run python -m pipeline.build pipeline/towns/<name>.json --raw raw/<name> --out web/data/<name>

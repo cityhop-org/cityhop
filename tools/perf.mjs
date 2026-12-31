@@ -43,7 +43,7 @@ async function ride(name, query) {
   measured[`${name}: whole visit, KB`] = sent.bytes / 1e3;
   await context.close();
 }
-await ride('New York', 'nyc'); await ride('Dunwoody', 'dunwoody');
+await ride('New York', 'nyc');
 await browser.close(); server.close();
 
 const limits = existsSync(LIMITS) ? JSON.parse(readFileSync(LIMITS)) : {}, n = v => v == null ? '' : Math.round(v).toLocaleString('en-US');

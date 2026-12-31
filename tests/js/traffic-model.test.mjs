@@ -19,7 +19,7 @@ test('the day has two rush hours and a quiet night',()=>{
 test('dark at night, light at noon',()=>{assert.equal(darkness(12),0);assert.equal(darkness(3),1);assert.ok(darkness(18)>.3&&darkness(18)<1)});
 
 test('road class comes from the name and the length',()=>{
- assert.equal(guessClass('Mount Vernon Road',100),MAIN);assert.equal(guessClass('Ashford Dunwoody Road Northeast',100),MAIN);
+ assert.equal(guessClass('Mount Vernon Road',100),MAIN);assert.equal(guessClass('Ashford Mill Road Northeast',100),MAIN);
  assert.equal(guessClass('Leiden Court',300),SIDE);assert.equal(guessClass('Roberts Drive',2000),MAIN);assert.equal(guessClass('Atlanta Bypass / The Perimeter',10),FAST)});
 
 test('roads join across a tile border, split at junctions, and unload cleanly',()=>{const n=new Network();

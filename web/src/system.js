@@ -1,7 +1,7 @@
 // The system diagram in the "How it works" window. Boxes can be selected; the browser boxes show live numbers from this ride.
 const B=[ // id, x, y, w, h, title, second line, planned?, code or source, what it does
 ['osm',20,50,200,58,'OpenStreetMap','streets, outlines, shops',0,'query.overpass','Every street, building outline and shop name in town. Free to reuse with credit.'],
-['county',20,122,200,58,'DeKalb County','measured building heights',0,'pipeline/measured.py','Wall heights for most buildings. Matches that look wrong for a home are ignored and the estimate stays.'],
+['county',20,122,200,58,'US Census','water, zips, house numbers',0,'pipeline/water.py','Sea, lakes and rivers, zip code borders, house number ranges and typical prices, for every county.'],
 ['usgs',20,194,200,58,'USGS aerials','roofs, lawns, trees',0,'pipeline/sources.py','Photos taken from planes. Roof colour is sampled from them, and trees are found from green pixels.'],
 ['hills',20,266,200,58,'Terrain and zip areas','AWS tiles, US Census',0,'pipeline/sources.py','A height every 16 m for the hills, and zip code boundaries.'],
 ['photos',20,356,200,58,'Street photos','planned',1,'not built yet','AI would read each photo once and save a short description: brick, three floors, white garage. The photo itself would not be sent to riders.'],

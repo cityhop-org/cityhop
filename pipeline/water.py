@@ -1,4 +1,4 @@
-"""Sea, lakes, rivers and beaches: python -m pipeline.water [county code ...]   (no codes: every finished county, then the two towns)
+"""Sea, lakes, rivers and beaches: python -m pipeline.water [county code ...]   (no codes: every finished county, then New York)
 
 Water comes from the Census AREAWATER files, one per county, public domain. They hold whole coasts and large lakes, which
 OpenStreetMap stores as relations that the map build does not read. Beaches come from OpenStreetMap. Writes us/<code>.water.json.gz:
@@ -24,7 +24,7 @@ YEAR = 2024
 BEACHES = f"{RAW}/water/beaches.jsonl"
 WATER, SAND, SEA = 0, 1, 2
 NOT_WATER = {"H2025", "H2081"}      # swamps and glaciers
-TOWNS = (("raw", "web/data", ["13089", "13121"]), ("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "34017"]))
+TOWNS = (("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "34017"]),)
 
 
 def areas(code):

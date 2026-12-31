@@ -2,12 +2,12 @@
 // pulled apart to show what came from where. An illustration, not the real map.
 export const LAYERS=[
  {name:'Hills',from:'Public elevation data (AWS)',url:'https://registry.opendata.aws/terrain-tiles/',text:'We start with bare land. Surveys by USGS and others say how high it is. Amazon hosts them for free as "Terrain Tiles".'},
- {name:'Photo from a plane',from:'USGS',url:'https://www.usgs.gov/programs/national-geospatial-program/national-map',text:'The US government photographs the country from planes and gives the pictures away. They colour the ground and roofs. So far New York and Dunwoody use them. Other places get colours painted from the map.'},
+ {name:'Photo from a plane',from:'USGS',url:'https://www.usgs.gov/programs/national-geospatial-program/national-map',text:'The US government photographs the country from planes and gives the pictures away. They colour the ground and roofs. Big cities use them first. Other places get colours painted from the map.'},
  {name:'Streets and outlines',from:'OpenStreetMap',url:'https://www.openstreetmap.org/copyright',text:'Volunteers mapped the streets, shops and the outline of most buildings.'},
  {name:'Heights',from:'OpenStreetMap, counties',url:'https://www.openstreetmap.org/copyright',text:'Each outline rises to its height. Some are measured by the county or mapped by volunteers. The rest are estimated.'},
  {name:'Trees',from:'City records, photos, map',url:'https://opendata.cityofnewyork.us/',text:'New York lists its street trees. Elsewhere we look for green in the photos, or fill in woods and yards.'},
  {name:'Windows and doors',from:'Drawn by your device',url:'',text:'Your graphics chip draws these as you ride up. They cost no download, and they are guesses.'},
- {name:'Prices',from:'City sales, Zillow Research, Census',url:'https://www.zillow.com/research/data/',text:'Past sales in New York, county values in Dunwoody, and typical prices for the area almost everywhere.'}];
+ {name:'Prices',from:'City sales, Zillow Research, Census',url:'https://www.zillow.com/research/data/',text:'Past sales in New York, and typical prices for the area almost everywhere.'}];
 export const LAST=LAYERS.length,DROP=1100,HOLD=2500,END=7000,SPREAD=7;       // the step after the last layer pulls the pile apart
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 // Where each layer is, t ms into step k: [{z: metres above its place, a: how solid}]. In the last step they spread and settle back.

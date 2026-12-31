@@ -14,8 +14,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     (web / "data").mkdir()
     for name in ("style.css", "ui.json", "logo.svg", "preview.jpg", "us-places.json.gz", "robots.txt"):
         (web / name).write_text("x")
-    for name, changes in site.WORDING.items():
-        (web / name).write_text("".join(old for old, _ in changes))
+    (web / "index.html").write_text("x")
     (web / "src/project.js").write_text("export const VERSION={day:'',commit:''};")
     tile = {"r": [[80, 0, 0, [0, 0, 1000, 0]]], "names": ["Main Street"], "b": [], "w": "21",
             "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "vp": [[10, 10, 510, 0, 0, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}

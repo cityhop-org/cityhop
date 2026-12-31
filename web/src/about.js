@@ -3,8 +3,8 @@ import {dataTab} from './datatab.js';
 import {conversion,delivery,schema} from './howdata.js';
 import {buildStreet} from './stack.js';
 // The "How it works" window: a street that builds itself from its sources, how the parts connect, and what is real and what is guessed.
-const facts=[['Real',['Streets and building outlines (OpenStreetMap)','Building heights, where the county measured them (DeKalb County)','Brick, siding or stucco, home values, bedrooms and year built, for most homes (county tax records)','Hills (AWS terrain tiles)','Roof and ground colours (USGS aerials)','Shop names (OpenStreetMap)']],
- ['Estimated',['Windows, doors and the exact shade of each wall','Building types, from shape and roof','Tree positions, from green spots in the aerials','Pedestrians on mapped paths. Simulated counts with busy hours based on the 2017 National Household Travel Survey for walking and cycling.']],
+const facts=[['Real',['Streets and building outlines (OpenStreetMap)','Building heights, where the map or a county has them','Past sales in part of New York (NYC Open Data)','Typical values and rents by zip code (Zillow Research, US Census)','Sea, lakes and rivers (US Census), beaches (OpenStreetMap)','Hills (AWS terrain tiles)','Roof and ground colours (USGS aerials)','Shop names (OpenStreetMap)']],
+ ['Estimated',['Windows, doors and walls. They follow what is usual in each part of the country','Building types, from shape and roof','Tree positions, from green spots in the aerials','Pedestrians on mapped paths. Simulated counts with busy hours based on the 2017 National Household Travel Survey for walking and cycling.']],
  ['Not real yet',['Homes for rent and sale: none are loaded. Click a home tag to search for its listing','Fronts of homes: these need street photos']]];
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 export function about(button,stats,squares,scene){const d=el('dialog',{id:'about'}),h=el('h2',{id:'at',textContent:'How it works',tabIndex:-1});d.setAttribute('aria-labelledby','at');
