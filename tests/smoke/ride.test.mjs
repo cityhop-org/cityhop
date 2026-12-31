@@ -118,6 +118,14 @@ async function ride(t, data) {
     await page.keyboard.press('n');
     await page.waitForSelector('#home:not([hidden])', {timeout: 10000});
     assert.equal(await page.evaluate(() => document.activeElement.id), 'homet', 'N opens the nearest home and moves the focus there');
+    await page.keyboard.down(' ');
+    await page.waitForFunction(() => ride.me.z > 1, null, {timeout: 5000});     // Space still flies while the card's title has the focus
+    await page.keyboard.up(' ');
+    const up = await page.evaluate(() => { document.querySelector('#home .x').focus(); Object.assign(ride.me, {z: 0, vz: 0}); return ride.me.z; });
+    await page.keyboard.press(' ');
+    assert.ok(!await page.isVisible('#home') && up === 0, 'and presses a button that has the focus');
+    await page.keyboard.press('n');
+    await page.waitForSelector('#home:not([hidden])');
     await page.keyboard.press('Escape');
   });
   await t.test('no console errors', () => assert.deepEqual(errors, []));
