@@ -40,7 +40,29 @@ sequenceDiagram
 | Who can change them | a reviewed pull request | the build uploads after a reviewed pull request |
 | Cost | free | storage and file requests; no fee for downloads |
 
-R2 is planned, not built. The move is worth it when the repo gets slow to clone or the site nears Cloudflare's limit on the number of files.
+### The whole US, and new data
+
+R2 and the sync step are planned. Building the counties works today: `make us`.
+
+```mermaid
+flowchart TD
+  subgraph Sources
+    O["US map file<br/>refreshed now and then"]
+    N["New data<br/>sales, schools, prices"]
+  end
+  O --> CUT["Cut by county"] --> B["Build each county"]
+  N --> CH["Check licence, source, date"] --> LAY["Layer files, per county"]
+  B --> P["County pack, 1 to 100 MB<br/>all its squares in one file"]
+  P --> H{"Changed since<br/>last upload?"}
+  LAY --> H
+  H -- "no" --> SKIP["Skip"]
+  H -- "yes" --> R["R2 storage"]
+  R -- "only the bytes for<br/>squares near you" --> BR["Your browser"]
+```
+
+- **One pack per county.** The index beside it says at which byte each square starts, so a browser asks for a few KB from the middle of the file and never downloads the rest.
+- **Sync compares fingerprints.** The same input gives the same file, so an unchanged county has the same hash and is skipped.
+- **Data that changes often stays out of the packs.** New prices are a small layer file. The county's shapes are not touched.
 
 ## Schema: what is in the map files
 

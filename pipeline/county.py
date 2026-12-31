@@ -3,6 +3,7 @@
 raw/us/counties/<code>.osm.pbf in, us/<code>.pack and us/<code>.json.gz out. The pack is every square's two files glued
 together; the index says where each one starts, so a browser can ask for just the bytes it needs. There are no aerial photos
 here: roof colours are made up, and the ground is painted from the map (woods, water, grass, paving)."""
+import gc
 import io
 import json
 import math
@@ -220,6 +221,7 @@ def build(code, county):
 
 
 if __name__ == "__main__":
+    gc.disable()        # millions of small objects and no loops between them: looking for loops took half the time
     os.makedirs(f"{RAW}/terrain", exist_ok=True)
     with open(f"{RAW}/counties.json") as f:
         borders = json.load(f)

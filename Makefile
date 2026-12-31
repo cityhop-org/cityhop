@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -21,6 +21,9 @@ nyc:            ## part of Manhattan, the city that opens first
 
 layers:         ## pack layers/<town>/*.json for the viewer
 	uv run python -m pipeline.layers
+
+us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes hours; safe to stop and start again
+	uv run python -m pipeline.cut && uv run python -m pipeline.us
 
 public-data: layers ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
