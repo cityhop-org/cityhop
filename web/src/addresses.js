@@ -5,6 +5,9 @@ const DIRECTION={n:'north',s:'south',e:'east',w:'west',ne:'northeast',nw:'northw
 export const streetKey=s=>normalize(s).split(' ').map(w=>DIRECTION[w]||w).join(' ');
 // '3003 Carlsbad Blvd, Carlsbad, CA 92008' to {number, street key, zip}. null when it does not start with a number and a letter.
 export function parse(q){const m=/^(\d{1,6})\s+(\S.*)$/.exec(q.trim());if(!m||!/[a-z]/i.test(m[2]))return null;const zip=/\b(\d{5})(?:-\d{4})?\s*$/.exec(m[2]);const text=(zip?m[2].slice(0,zip.index):m[2]);return{number:+m[1],street:streetKey(text.split(',')[0]),zip:zip?.[1]||''}}
+// The other way round: the likely number and street of a house at x, y, from the nearest piece of street on its side. '' when none is near.
+export function numberAt(streets,x,y,far=60){let best='',near=far;for(const[name,,p]of streets)for(let i=0;i<p.length;i+=7){const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l=dx*dx+dy*dy;if(!l||((x-ax)*dy-(y-ay)*dx>0?1:0)!==p[i+2])continue;
+  const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<near){const step=p[i+1],by=step%2?1:2;near=d;best=`${p[i]+Math.round(step*t/by)*by} ${name}`}}return best}
 // find(query, me) gives up to `most` {title, zip, point: [x, y, facing]}, nearest first, exact street names before longer ones.
 export function addressIndex(streets){const rows=streets.map(([name,zip,p])=>({name,zip,p,key:streetKey(name)}));
  return(query,me,most=5)=>{const q=parse(query);if(!q)return[];const best=new Map();

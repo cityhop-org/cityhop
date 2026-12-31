@@ -36,6 +36,7 @@ export function build(t,o,tex){const g=t.g=new T.Group(),H=t.H=new Float32Array(
  t.walks=o.r.filter(([w,,kind])=>kind===1&&(w===18||w===15)).map(r=>un(r[3]));
  // path: 1 is for feet, 2 is a parking aisle
  for(const[w,n,path,d]of o.r)if(path!==1){const P=un(d);if(path===2)parked.push(P);for(let i=0;i+1<P.length;i++){const[x,y]=P[i],dx=P[i+1][0]-x,dy=P[i+1][1]-y,l2=dx*dx+dy*dy;if(l2>.01){const s={x,y,dx,dy,l2,w:w/10};(w>=70&&(o.names[n]||w>=80)?streets:lanes).push(s);if(path===2)aisles.push(s)}}}
+ t.shapes={b:o.b,v:o.v||[],outlines}; // for homes.js, when someone clicks a building
  const boxes=outlines.map(P=>P&&P.reduce((b,q)=>[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[0]),Math.max(b[3],q[1])],[1e9,1e9,-1e9,-1e9]));
  const solid=(x,y,me)=>{for(let n=0;n<boxes.length;n++){const c=boxes[n];if(c&&n!==me&&x>c[0]&&x<c[2]&&y>c[1]&&y<c[3]&&inside(outlines[n],x,y))return true}return false};
  const ctx={photo:o.photo,entries:o.b,walls:o.w,outlines,streets,lanes,aisles,drives,lawns,ground:(x,y)=>hgt(t,x,y),solid,blocked:(a,b,me)=>{for(let i=0;i<=8;i++)if(solid(a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8,me))return true;return false}};
