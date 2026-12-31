@@ -15,7 +15,8 @@ let defaults=FALLBACK;export let ui=FALLBACK;
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults.
 const saved=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&!s.v&&s.air<=134)s.air=268;if(s&&!(s.v>=3))delete s.hud;return s}catch{return null}};
 const tell=()=>listeners.forEach(f=>f(ui));
-export async function loadConfig(){const file=await fetch('ui.json').then(r=>r.ok?r.json():null).catch(()=>null);defaults=merge(FALLBACK,file);ui=merge(defaults,saved());tell()}
+export async function loadConfig(){const file=await fetch('ui.json').then(r=>r.ok?r.json():null).catch(()=>null);defaults=merge(FALLBACK,file);if(innerWidth<800||innerHeight<780)defaults.bigMap=false; // no room beside the readout
+ ui=merge(defaults,saved());tell()}
 export function setConfig(change){ui=merge(ui,change);try{localStorage.setItem(KEY,JSON.stringify({...ui,v:3}))}catch{}tell()}
 export function resetConfig(){try{localStorage.removeItem(KEY)}catch{}ui=defaults;tell()}
 export const onConfig=f=>{listeners.push(f);f(ui)};
