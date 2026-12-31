@@ -1,0 +1,5 @@
+# The game is open to search engines and link previews. The map files are only useful inside it.
+User-agent: *
+Disallow: /us/
+Disallow: /data/
+Allow: /

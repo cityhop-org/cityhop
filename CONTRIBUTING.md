@@ -27,7 +27,7 @@ The first build downloads the original data into `raw/`. Later ones reuse it.
 
 1. Make a branch and keep the change to one idea.
 2. Add or update a test when behaviour changes.
-3. Run `make test` and `make smoke`.
+3. Run `make test` and `make smoke`. CI also checks test coverage and how heavy the game is (`make perf`).
 4. Open a pull request that says what changed and why. Add a screenshot if it looks different.
 
 Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-check` does that and suggests improvements.

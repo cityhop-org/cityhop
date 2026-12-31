@@ -1,5 +1,7 @@
 name: test and publish
-on: [push, pull_request]
+on: {push: {branches: [main]}, pull_request: {}}
+# A newer push to the same pull request replaces the run before it. Runs on main always finish.
+concurrency: {group: "tests-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}"}
 permissions:
   contents: read
 jobs:
@@ -12,7 +14,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: {node-version: 22}
       - run: npm run build
-      - run: pip install uv && uv run pytest -q tests/python
+      # Coverage may not fall below these. Raise them when it grows.
+      - run: node --test --experimental-test-coverage --test-coverage-include='web/src/**' --test-coverage-lines=88 --test-coverage-branches=88 tests/js/*.test.mjs
+      - run: pip install uv && uv run pytest -q --cov=pipeline --cov-report=term-missing:skip-covered --cov-fail-under=78 tests/python
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -38,6 +42,7 @@ jobs:
       - run: npm ci --no-audit --no-fund && brew install -q uv
       - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
       - run: node tools/look.mjs --mock
+      - run: node tools/perf.mjs      # downloads, triangles and draw calls, against tools/perf-limits.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}

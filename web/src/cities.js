@@ -12,3 +12,14 @@ export function zipPoint({zips={},streets={}},code){const rings=zips[code];if(!r
  const p=Object.values(streets).filter(s=>inside(s[0],s[1]));if(!p.length)return null;const m=[0,1].map(i=>p.reduce((t,s)=>t+s[i],0)/p.length),d=s=>Math.hypot(s[0]-m[0],s[1]-m[1]);return p.reduce((a,b)=>d(b)<d(a)?b:a)}
 // "at" in the address bar, x,y,heading in local metres, as written by link().
 export function landing(search){const v=(new URLSearchParams(search).get('at')||'').split(',').map(Number);return v.length===3&&v.every(Number.isFinite)?v:null}
+// Every US town, county and zip code, from us-places.json.gz. known: towns that have a better version of their own.
+export function nationwide({towns=[],zips={},counties={}},query,most=6,known=['Dunwoody, GA']){const raw=query.trim(),z=/^\d{5}$/.test(raw)&&zips[raw];
+ const go=(code,lat,lon)=>`?town=${code}`+(lat==null?'':`&near=${lat},${lon}`);
+ if(z)return[{name:raw,title:raw,sub:`Zip code in ${counties[z[0]]}`,kind:'area',href:go(...z)}];
+ const m=/^(.*?)[,\s]+([a-z]{2})$/i.exec(raw),states=new Set(Object.values(counties).map(c=>c.slice(-2))),state=m&&states.has(m[2].toUpperCase())?m[2].toUpperCase():'',q=normalize(raw),short=state?normalize(m[1]):'';if(q.length<3)return[];
+ const out=[],kinds=[(k,t)=>k===t||k==='urban '+t,(k,t)=>k!==t&&k.startsWith(t),(k,t)=>t.length>3&&k.includes(' '+t)&&k!=='urban '+t];for(const same of kinds){for(const[name,st,code,lat,lon]of towns){if(out.length>=most)break;const k=normalize(name),full=`${name}, ${st}`,hit=t=>same(k,t);if((hit(q)||short&&st===state&&hit(short))&&!known.includes(full))out.push({name:full,title:full.replace(/^Urban /,''),sub:'Town in '+counties[code].replace(/, ..$/,''),kind:'city',href:go(code,lat,lon)})}}
+ if(/county|parish|borough/i.test(raw))for(const[code,name]of Object.entries(counties)){if(out.length>=most)break;if(normalize(name).startsWith(q))out.unshift({name,title:name,sub:'County',kind:'area',href:go(code)})}
+ return out.slice(0,most)}
+// "near" in the address bar: latitude and longitude of a town or zip code. The rider lands on the closest named street.
+export function nearSpot(search){const v=(new URLSearchParams(search).get('near')||'').split(',').map(Number);return v.length===2&&v.every(Number.isFinite)&&Math.abs(v[0])<=90&&Math.abs(v[1])<=180?v:null}
+export function closest(streets,[x,y],built=()=>true){let best=null,far=Infinity;for(const s of Object.values(streets)){const d=Math.hypot(s[0]-x,s[1]-y);if(d<far&&built(s)){far=d;best=s}}return best}

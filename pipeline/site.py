@@ -8,12 +8,14 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import time
 
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
 SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz")
 PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
-CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "src", "vendor")
+CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "us-places.json.gz", "robots.txt", "src", "vendor")
 # Text that would be wrong once the home records are gone.
 WORDING = {
     "index.html": [("Heights and home records: DeKalb County", "Building heights and home values: DeKalb County"),
@@ -49,6 +51,15 @@ def check(data):
                 raise RuntimeError(f"{path} is not on the list of public files")
 
 
+def version():
+    """(day, commit) of the code being published, empty outside a git checkout."""
+    try:
+        commit, stamp = subprocess.run(["git", "log", "-1", "--format=%H %ct"], capture_output=True, text=True, check=True).stdout.split()
+        return time.strftime("%Y.%m.%d", time.gmtime(int(stamp))), commit
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return "", ""
+
+
 def assemble(web, data, out):
     check(data)
     if os.path.exists(out):
@@ -56,7 +67,9 @@ def assemble(web, data, out):
     os.makedirs(out)
     for name in CODE:
         (shutil.copytree if os.path.isdir(f"{web}/{name}") else shutil.copyfile)(f"{web}/{name}", f"{out}/{name}")
-    for name, changes in WORDING.items():
+    day, commit = version()
+    stamp = {"src/project.js": [("{day:'',commit:''}", f"{{day:'{day}',commit:'{commit}'}}")]}
+    for name, changes in {**WORDING, **stamp}.items():
         with open(f"{out}/{name}") as f:
             text = f.read()
         for old, new in changes:

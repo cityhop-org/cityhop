@@ -26,6 +26,10 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/settings.js    the "Customize" window
     web/src/markers.js     icons and names over places
     web/src/datatab.js     the live Data tab: disk, network, graphics memory
+    web/src/stack.js       "Build a street": the sources piling up, one by one
+    web/src/frames.js      frame times, pauses and what caused them
+    web/src/compass.js     the direction strip under the search box
+    tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     web/src/prices.js      typical home values and rents by area
     web/src/searchbox.js   the search box and its list (search.js does the matching)
     web/src/links.js       buttons to Zillow and Redfin for the zip you are in
@@ -48,3 +52,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/howdata.js     the Cloudflare and Data tabs of "How it works"
     web/src/cities.js      search across cities, and links that land at a spot in another one
     web/src/hop.js         melts one city into the next while it loads
+    pipeline/around.py     zip borders, prices and small maps for every county
+    pipeline/gazetteer.py  every US town and zip code, for the search box
+    pipeline/sync.py       uploads finished counties to R2
+    worker/index.js        answers for county files, from R2
+    tools/serve.mjs        the site as it runs online, on your computer

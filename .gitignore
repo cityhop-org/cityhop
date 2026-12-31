@@ -12,3 +12,4 @@ us/
 .envrc
 .env.*
 .dev.vars
+.coverage

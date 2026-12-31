@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: upload around sync sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -53,6 +53,11 @@ share:          ## let other devices on this Wi-Fi play; Ctrl+C stops it. Apple'
 
 look: node_modules      ## screenshots of every screen at several sizes, and a list of layout problems, in look/
 	node tools/look.mjs $(LOOK)
+
+perf: node_modules      ## how heavy the game is, against the limits in tools/perf-limits.json
+	node tools/perf.mjs
+perf-limits: node_modules ## accept what it weighs now as the new limits
+	node tools/perf.mjs --update
 
 hooks:          ## check every commit for keys and passwords before it is made; needs gitleaks
 	git config core.hooksPath .githooks

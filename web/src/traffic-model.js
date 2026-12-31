@@ -48,7 +48,7 @@ export class Network{constructor(){this.nodes=new Map();this.roads=new Map();thi
  #edge(name,P,lanes,tag){let r=this.roads.get(name);if(!r)this.roads.set(name,r={name,metres:0,cls:SIDE,lanes:[]});
   const A=makeLane(P,r,tag),B=makeLane([...P].reverse(),r,tag);A.rev=false;B.rev=true;A.back=B;B.back=A;r.metres+=A.len;r.lanes.push(A);
   A.from=B.to=this.#node(P[0]);A.to=B.from=this.#node(P[P.length-1]);for(const L of[A,B]){L.from.outs.push(L);L.to.ins.push(L);lanes.push(L)}}
- #refresh(){for(const r of this.roads.values()){r.cls=guessClass(r.name,r.metres);for(const L of r.lanes)L.back.closed=r.cls===FAST||divided(L,r)}
+ #refresh(){for(const r of this.roads.values()){const now=r.metres.toFixed(1)+'/'+r.lanes.length;if(r.seen===now)continue;r.seen=now;r.cls=guessClass(r.name,r.metres);for(const L of r.lanes)L.back.closed=r.cls===FAST||divided(L,r)}
   for(const n of this.nodes.values()){n.top=0;const count=new Map();let e=0;for(const L of n.outs){n.top=Math.max(n.top,L.road.cls);count.set(L.road.name,(count.get(L.road.name)||0)+1);e++}
    for(const L of n.ins)if(!n.outs.includes(L.back))e++;n.junction=e>2;n.count=count;
    const big=n.junction?[...new Set(n.outs.filter(L=>L.road.cls===MAIN).map(L=>L.road.name))].sort():[];n.phases=big.length>1?big:null;n.small=n.outs.some(L=>L.road.cls===SIDE)}

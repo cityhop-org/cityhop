@@ -1,10 +1,10 @@
 // What is shown over the 3D view. Defaults come from ui.json, which anyone running their own copy can edit;
 // each person's own choices are kept in their browser and win over the defaults.
 const KEY='city-ride-ui',listeners=[];
-export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,minimap:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1,layers:[]};
-export const PRESETS={Everything:{hud:'full',markers:'names',distance:400,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:true},listings:true,links:true,traffic:true,pedestrians:true,minimap:true,position:true,speed:true,data:true},
- 'House hunting':{hud:'full',prices:true,minimap:true,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:false,bank:false,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:false,data:false},
- 'Just ride':{hud:'off',minimap:false,markers:'off',listings:false,links:false,traffic:true,pedestrians:true,position:false,speed:true,data:false}};
+export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,minimap:true,compass:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1,layers:[]};
+export const PRESETS={Everything:{hud:'full',markers:'names',distance:400,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:true},listings:true,links:true,traffic:true,pedestrians:true,minimap:true,compass:true,position:true,speed:true,data:true},
+ 'House hunting':{hud:'full',prices:true,minimap:true,compass:true,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:false,bank:false,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:false,data:false},
+ 'Just ride':{hud:'off',minimap:false,compass:false,markers:'off',listings:false,links:false,traffic:true,pedestrians:true,position:false,speed:true,data:false}};
 // Keep only known keys with values of the right type, so an old or hand-edited setup can't break the page.
 export function merge(base,extra){const out={...base,types:{...base.types}};if(!extra||typeof extra!=='object')return out;
  for(const k in base){const v=extra[k];if(k==='types'){for(const t in base.types)if(typeof v?.[t]==='boolean')out.types[t]=v[t]}else if(typeof v===typeof base[k])out[k]=v}
