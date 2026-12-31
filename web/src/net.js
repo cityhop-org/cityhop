@@ -29,9 +29,11 @@ const whole=new Map();let queue=[];
 let first=null;const piece=async(u,at,n)=>{if(first)await first;let done;first??=new Promise(ok=>done=ok);try{return await fetchPiece(u,at,n)}finally{done?.()}}; // the first answer shows whether this server sends pieces
 const fetchPiece=async(u,at,n)=>{if(whole.has(u))return(await whole.get(u)).slice(at,at+n);const t0=performance.now(),r=await fetch(u,{headers:{Range:`bytes=${at}-${at+n-1}`}});if(!r.ok)throw Error(u+' '+r.status);seen(r);if(r.status===206){const b=await r.arrayBuffer();note(`${county} ${u.includes('photo')?'photos':'squares'}`,b.byteLength,t0);return b}whole.set(u,r.arrayBuffer());const b=await whole.get(u);note(`${county} whole pack`,b.byteLength,t0);return b.slice(at,at+n)};
 const part=(u,at,n)=>new Promise((ok,no)=>{queue.push({u,at,n,ok,no});if(queue.length===1)setTimeout(()=>{const q=queue;queue=[];for(const u of new Set(q.map(r=>r.u)))for(const g of joined(q.filter(r=>r.u===u)))piece(u,g.at,g.n).then(b=>g.parts.forEach(p=>p.ok(b.slice(p.at-g.at,p.at-g.at+p.n))),e=>g.parts.forEach(p=>p.no(e)))},8)});
-export async function square(k,where){const[[o,x],wet]=await Promise.all([dry(k,where),water()]);if(wet[k])o.water=wet[k];return[o,x]}
+export async function square(k,where){const[[o,x],wet,sold]=await Promise.all([dry(k,where),water(),homes()]);if(wet[k])o.water=wet[k];if(sold.squares?.[k])o.homes={sales:sold.squares[k],newest:sold.newest};return[o,x]}
 // {square: shapes} of water and beaches. Loaded beside the first squares.
 let sea=null;export const water=()=>sea??=(county?place().then(f=>f('water','water.json.gz')):Promise.resolve(DATA+'water.json.gz')).then(u=>u?gz(u):{}).then(w=>w.squares||{}).catch(()=>({}));
+// Homes sold in this county, where public records allow it: {source, newest, squares}. {} when there are none.
+let sold=null;export const homes=()=>sold??=(county?place().then(f=>f('sold','sold.json.gz')):Promise.resolve(null)).then(u=>u?gz(u):{}).catch(()=>({}));
 async function dry(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]);
  const[at,shapes,painted]=where,file=await place(),ph=(await photos())[k],webp=b=>texture(new Blob([b],{type:'image/webp'}));
  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
