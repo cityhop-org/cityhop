@@ -55,7 +55,7 @@ const extra={};
 // Cities to switch between, and which credits apply.
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');$('towns').append(a)}
 projectLinks($('links2'));
-if(town!=='dunwoody'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
+if(town!=='dunwoody'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
 if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.

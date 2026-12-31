@@ -26,12 +26,12 @@ def latest_by_zip(text, zips):
     return {r[at]: round(float(r[-1])) for r in rows if r[at] in zips and r[-1]}, head[-1]
 
 
-def by_area(text, prefix):
-    """{block group id: dollars} from a Census table. Negative numbers mean the Census has no figure."""
+def by_area(text, prefixes):
+    """{block group id: dollars} from a Census table, for the states whose codes are in prefixes. Negative numbers mean the Census has no figure."""
     out = {}
     for row in text.splitlines()[1:]:
         place, value, *_ = row.split("|")
-        if place.startswith("1500000US" + prefix) and float(value or -1) > 0:
+        if place.startswith("1500000US") and place[9:11] in prefixes and float(value or -1) > 0:
             out[place[9:]] = int(float(value))
     return out
 
@@ -61,8 +61,8 @@ def main(town="pipeline/towns/dunwoody.json", raw="raw", out="web/data"):
     points = [p for e in elements if e["type"] == "way" for p in e.get("geometry", [])]
     box = min(p["lon"] for p in points), min(p["lat"] for p in points), max(p["lon"] for p in points), max(p["lat"] for p in points)
     groups = sources.census(raw, "block_groups", "Tracts_Blocks/MapServer/1", box, "esriGeometryEnvelope", .0001, "GEOID")
-    county = groups[0]["attributes"]["GEOID"][:2]
-    value, rent = (by_area(sources.download(CENSUS.format(y=YEAR, t=t), timeout=120).decode(), county) for t in ("b25077", "b25064"))
+    states = {g["attributes"]["GEOID"][:2] for g in groups}     # New York's box touches New Jersey
+    value, rent = (by_area(sources.download(CENSUS.format(y=YEAR, t=t), timeout=120).decode(), states) for t in ("b25077", "b25064"))
     data = {"zips": result, "month": min(months)[:7], "years": f"{YEAR - 4} to {YEAR}", "areas": areas(groups, value, rent, projection)}
     size = tiles.write_json(f"{out}/prices.json.gz", data)
     print(f"{len(result)} zips to {data['month']}, {len(data['areas'])} neighbourhoods, {size / 1e3:.0f} KB")

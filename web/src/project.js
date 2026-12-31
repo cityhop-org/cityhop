@@ -1,6 +1,6 @@
 // Links about the project itself, at the bottom of the menu. An empty one is not shown.
 export const LINKS={
- source:'',      // 'https://github.com/cityhop-org/cityhop' once that page is public
+ source:'https://github.com/cityhop-org/cityhop',
  donate:''       // the Open Collective or GitHub Sponsors page
 };
 const NAME={source:'Code on GitHub',donate:'Donate'};
