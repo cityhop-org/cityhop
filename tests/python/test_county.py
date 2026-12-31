@@ -2,6 +2,7 @@
 import gzip
 import io
 import json
+import os
 import zipfile
 
 import numpy as np
@@ -292,3 +293,19 @@ def test_house_numbers_keep_their_street_side_and_place(usa):
             z.writestr(f"x.{k}", b.getvalue())
     assert addresses.county("01001")[:2] == ("01001", 1)
     assert unpack(usa / "us/01001.addr.json.gz") == [["Long St", "00501", [101, 98, 0, 0, 10, 200, 10, 100, 98, 1, 0, 10, 200, 10]]]
+
+
+def test_only_counties_that_lack_buildings_are_built_again(tmp_path, monkeypatch):
+    (tmp_path / "us").mkdir()
+    (tmp_path / "extra").mkdir()
+    monkeypatch.setattr(us, "OUT", str(tmp_path / "us"))
+    monkeypatch.setattr(us.relations, "OUT", str(tmp_path / "extra"))
+    for code, lines, age in (("01001", 12, 50), ("01003", 3, 50), ("01005", 12, 150)):      # enough and older, too few, newer
+        (tmp_path / f"extra/{code}.jsonl").write_text("{}\n" * lines)
+        os.utime(tmp_path / f"extra/{code}.jsonl", (100, 100))
+        (tmp_path / f"us/{code}.json.gz").write_text("x")
+        os.utime(tmp_path / f"us/{code}.json.gz", (age, age))
+    asked = []
+    monkeypatch.setattr(us, "main", lambda workers, codes: asked.extend(codes))
+    us.again(10)
+    assert asked == ["01001"]

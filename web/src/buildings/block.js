@@ -2,7 +2,7 @@
 // Any of them may carry signs: [x, y, name, category] in tile metres.
 import * as T from '../../vendor/three.module.min.js';
 import {K, paved} from '../materials.js';
-import {area, nearest} from './footprint.js';
+import {area, inside, nearest} from './footprint.js';
 import {here} from './region.js';
 import {rgb, rng, plane, at, wall, wallQuad, board, opening} from './kit.js';
 import {BOARD, boardWidth} from './signs.js';
@@ -22,8 +22,10 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
   const S = {x: 0, y: 0, z, H, low: lo - z - .5, shop, P, roofC: rgb(roofRgb).lerp(rgb('#4c4a48'), .1), edges: [], signs: [], reach: Math.max(...P.map(q => Math.hypot(q[0] - cx, q[1] - cy))), cx, cy, band: BAND[r() * 3 | 0]};
   S.tower = !shop && H > 24; [S.color, S.kind] = S.tower ? [GLASS[r() * GLASS.length | 0], K.OFFICE] : shop ? SHOPWALL[here?.stucco > .5 ? 1 + 2 * (r() * 3 | 0) : r() * SHOPWALL.length | 0] : [here?.stucco > .5 ? PALEWALL[k % 5] : paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
   const awn = AWNING[r() * 4 | 0], awnings = r() < .55, glassTop = H > 4.4 ? 3 : Math.max(2.2, H - 1.5); S.glassTop = glassTop;
+  // A courtyard is joined to the outer wall by a cut, walked in and back out. There is no wall on it.
+  const way = (a, b) => a.join() + ' ' + b.join(), walked = new Set(P.map((q, i) => way(q, P[(i + 1) % P.length])));
   P.forEach((q, i) => {
-    const e = P[(i + 1) % P.length], l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < .05) return;
+    const e = P[(i + 1) % P.length], l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < .05 || walked.has(way(e, q))) return;
     const W = plane(q[0], q[1], (e[0] - q[0]) / l, (e[1] - q[1]) / l), m = at(W, l / 2, 0), lot = shop && nearest(tile.aisles, m[0], m[1], 40), near = lot || nearest(tile.streets, m[0], m[1], 260) || nearest(tile.lanes, m[0], m[1], 80);
     const face = near ? (W.dy * (near.x - m[0]) - W.dx * (near.y - m[1])) / (near.d || 1) * (lot ? 1.3 : 1) : i ? 0 : 1; // 1 = looks straight at the road, more = at the car park
     S.edges.push({W, l, face, ops: [], front: false, seed: r() * 255 | 0});
@@ -36,6 +38,8 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
     const n = Math.max(1, Math.round(e.l / 3.8)), w = e.l / n, d0 = r() * 3 | 0;
     for (let i = 0; i < n; i++) { const door = (i + d0) % 3 === 0 || n === 1; e.ops.push({t: 'shop', s0: i * w + .3, s1: (i + 1) * w - .3, h0: door ? .02 : .45, h1: glassTop, color: FRAME, trim: FRAME, style: door ? 1 : 0, lit: r() * 255 | 0, awning: awnings && r() < .6 ? awn : null}); if (H > 7.2 && w > 2.6) e.ops.push({t: 'window', s0: (i + .5) * w - 1, s1: (i + .5) * w + 1, h0: 5.3, h1: 6.8, style: 2, lit: r() * 255 | 0, trim: S.band}); }
   }
+  // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
+  const a = S.reach * .22; S.plant = H > 16 && [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(([u, v]) => inside(P, cx + u * a, cy + v * a * .7)) ? a : 0;
   // Each sign goes on the closest front wall; along a wall they are pushed apart until none overlap.
   const fronts = S.edges.filter(e => e.front);
   for (const [x, y, name, cat] of signs) {
@@ -77,5 +81,5 @@ export function draw(k, S, near) {
   // Roof sits a little below the wall tops, which leaves a parapet.
   const rh = H - Math.min(.5, H * .1), pts = P.map(q => new T.Vector2(q[0], q[1])); k.ink(S.roofC, K.STUCCO);
   for (const t of T.ShapeUtils.triangulateShape(pts, [])) { const [a, b, c] = t.map(i => P[i]); k.tri([a[0], a[1], rh], [b[0], b[1], rh], [c[0], c[1], rh], [...a, ...b, ...c]); }
-  if (H > 16) { const a = S.reach * .22; k.ink(S.color, K.STUCCO); k.shade(.8); k.box(S.cx - a, S.cx + a, S.cy - a * .7, S.cy + a * .7, rh, H + 3.2); } // lift and plant room
+  if (S.plant) { const a = S.plant; k.ink(S.color, K.STUCCO); k.shade(.8); k.box(S.cx - a, S.cx + a, S.cy - a * .7, S.cy + a * .7, rh, H + 3.2); } // lift and plant room
 }

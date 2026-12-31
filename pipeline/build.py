@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from . import homes, measured, minimap, places, sales, sources, tiles as tile_files
+from . import homes, measured, minimap, places, relations, sales, sources, tiles as tile_files
 from .buildings import big_city
 from .destinations import destinations
 from .geo import TILE, Projection, tile_of
@@ -33,7 +33,7 @@ def build(town, raw, out, overrides):
     terrain, aerials = sources.Terrain(raw, projection), sources.Aerials(raw, projection)
     sharp_bytes = 0
     sharp = []      # tiles with a 0.5 m aerial, loaded only when the rider is near
-    elements = sources.osm_elements(raw, town.get("osm_area"), town.get("box"))
+    elements = relations.flat(sources.osm_elements(raw, town.get("osm_area"), town.get("box")))
     tiles, streets = tile_files.sort_into_tiles(elements, projection)
     heights = measured.Heights(sources.county_buildings(raw, elements, town["heights"]["layer"]), projection) if town.get("heights") else None
     known = 0

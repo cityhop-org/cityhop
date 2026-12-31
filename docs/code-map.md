@@ -48,6 +48,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/sold.js        New York flats sold in the last year, on their floor
     web/src/sold-homes.js  homes sold elsewhere: finds the house, its glow and its pin
     web/src/project.js     links to the code and to donate
+    pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
