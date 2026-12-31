@@ -4,7 +4,7 @@
 
 **Try a city before you move there.** Walk, ride, drive or fly through real streets in your browser, and see what is near, how far things are and what homes cost.
 
-Free, built from open data, no account and no install.
+**[Play it at cityhop.org](https://cityhop.org)**. Free, built from open data, no account and no install.
 
 | Fly beside a tower and see which floors sold, and for how much | Ride down an ordinary suburban street |
 |---|---|
