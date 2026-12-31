@@ -1,7 +1,8 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
-// Which town: ?town=dunwoody reads data/. With no name, or one we do not know, it is New York.
-export const TOWNS={nyc:{name:'New York (Manhattan, part)',data:'data/nyc/'},dunwoody:{name:'Dunwoody, GA',data:'data/'}};
+// Which town: New York with no name, or one we do not know. "local" is a town you built yourself into web/data/, see CONTRIBUTING.md;
+// it is never published.
+export const TOWNS={nyc:{name:'New York (Manhattan, part)',data:'data/nyc/'},local:{name:'Your own town',data:'data/',local:true}};
 export const FIRST='nyc';
 const asked=new URLSearchParams(globalThis.location?.search||'').get('town');
 // A five digit Census code opens that county, from one packed file with its index beside it. Online the files have a

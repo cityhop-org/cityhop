@@ -1,5 +1,5 @@
 // Looks at the interface the way a person would: opens the game in Chrome, visits every screen at several sizes, saves
-// pictures to look/ and lists problems a machine can find. Usage: node tools/look.mjs [--mock] [--town=dunwoody] [--theme=simple]
+// pictures to look/ and lists problems a machine can find. Usage: node tools/look.mjs [--mock] [--town=local] [--theme=simple]
 // --mock rides a small made-up town, so it needs no map files and always looks the same.
 import {createServer} from 'node:http';
 import {execFileSync} from 'node:child_process';
@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '..'), WEB = join(ROOT, 'web'), OUT = join(ROOT, 'look');
 const arg = n => process.argv.find(a => a === '--' + n || a.startsWith(`--${n}=`))?.split('=')[1] ?? (process.argv.includes('--' + n) ? 'yes' : '');
-const mock = !!arg('mock'), town = mock ? 'dunwoody' : arg('town') || 'nyc', theme = arg('theme') || 'terminal';
+const mock = !!arg('mock'), town = mock ? 'local' : arg('town') || 'nyc', theme = arg('theme') || 'terminal';
 const SIZES = {desktop: [1440, 900], laptop: [1100, 700], phone: [390, 844]};
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp'};
 const OPTIONAL = /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|dates\.json\.gz|water\.json\.gz$|\/data\/nyc\//;

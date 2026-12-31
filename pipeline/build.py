@@ -122,10 +122,10 @@ def report(sizes):
 
 def main():
     parser = argparse.ArgumentParser(description="Build ride tiles for one town.")
-    parser.add_argument("town", nargs="?", default=f"{HERE}/towns/dunwoody.json")
+    parser.add_argument("town", nargs="?", default="local/town.json")
     parser.add_argument("--raw", default="raw", help="folder for downloads")
     parser.add_argument("--out", default="web/data", help="folder for tile files")
-    parser.add_argument("--overrides", default=f"{HERE}/overrides.json", help="hand corrections for this town")
+    parser.add_argument("--overrides", default="local/overrides.json", help="hand corrections for this town")
     args = parser.parse_args()
     overrides = read_json(args.overrides, {"buildings": {}, "props": []})
     sizes = build(read_json(args.town, None), args.raw, args.out, overrides)

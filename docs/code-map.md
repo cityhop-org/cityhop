@@ -47,6 +47,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     tests/                 python/, js/ and smoke/ (browser)
     web/src/sold.js        New York flats sold in the last year, on their floor
     web/src/project.js     links to the code and to donate
+    pipeline/sold.py       homes sold in other places, one file per county
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website

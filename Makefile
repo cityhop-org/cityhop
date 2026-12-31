@@ -1,7 +1,7 @@
 PORT ?= 8932
-TOWN ?= pipeline/towns/dunwoody.json
+TOWN ?= local/town.json
 
-.PHONY: brand water addresses photos upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: brand sold water addresses photos upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -22,6 +22,9 @@ nyc:            ## part of Manhattan, the city that opens first
 sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/restrooms for one
 	uv run python -m pipeline.fetch $(ONLY)
 
+sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
+	uv run python -m pipeline.sold $(ONLY)
+
 layers:         ## pack layers/<town>/*.json for the viewer
 	uv run python -m pipeline.layers
 
@@ -34,7 +37,7 @@ dates:          ## how old each kind of data is, asked from the sources
 around:         ## zip borders, typical prices and the small map for every US county, from raw/us/census/
 	uv run python -m pipeline.around
 
-water:          ## sea, lakes, rivers and beaches for every finished county and the two towns
+water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
 addresses:      ## house numbers for every finished county, from the Census

@@ -49,7 +49,7 @@ async function ride(t, data) {
   const hudShows = (id, text) => page.waitForFunction(([i, s]) => document.getElementById(i).textContent.includes(s), [id, text], {timeout: 10000});
 
   await t.test('tiles load, under 1 MB in total', async () => {
-    await page.goto(server.url + '?town=dunwoody');
+    await page.goto(server.url + '?town=local');
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000});
     const bytes = server.sent.bytes, stats = await page.evaluate(() => ride.stats());
     t.diagnostic(`first load ${(bytes / 1e6).toFixed(2)} MB sent (map data ${(stats.firstBytes / 1e6).toFixed(2)} MB), ${stats.loaded} tiles, ${stats.firstMs} ms`);
