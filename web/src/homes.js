@@ -59,12 +59,13 @@ function sale(list){const[s]=list,n=alike(list)(s),rest=list.length>1?`${list.le
  return{value:`${money(s.price)}, ${when(s.month)}`,more:[s.unit&&(/^\w{1,6}$/.test(s.unit)?'Unit ':'')+s.unit,n===2&&'Another home here has the same price and month, so it may be one price for both',rest].filter(Boolean).join('. ')}}
 // The street in front has numbers of the other kind, odd or even: the sale is of a home on the other side.
 const across=(number,address)=>{const a=parse(number||''),b=parse(address||'');return!!a&&!!b&&a.street===b.street&&(a.number-b.number)%2!==0};
-// Everything the card says about a building. `about` brings what is not in the square: {sold, prices, zip, number}, each may be missing.
+// Everything the card says about a building. `about` brings what is not in the square: {sold, prices, zip, number, asked}, asked being the address someone searched for, each may be missing.
 // Unknown things go in `missing` and are never made up. Square feet and the like need only one more row here once we have them.
-export function facts(q,{sold,prices,zip='',number}={}){const what=whatIs(q),rows=[],missing=[],from=sold?.source||'Public sale records',url=sold?.url;
+export function facts(q,{sold,prices,zip='',number,asked}={}){const what=whatIs(q),rows=[],missing=[],from=sold?.source||'Public sale records',url=sold?.url;
  const s=q.sales?.[0],other=!!s&&!holds(q,s)&&across(number,s[5]),near=r=>holds(q,r)?'':'The record lies outside this building, so it may mean the one next door';let address='',title='',note='',guess=false,source='';
  if(q.tax?.[6]&&(holds(q,q.tax)||!s)){address=q.tax[6];source=COUNTY;note=near(q.tax)}
  else if(s?.[5]&&!other){address=s[5];source=from;note=near(s);const more=new Set(q.sales.map(s=>s[5])).size-1;if(more)note=[`${more} more ${more>1?'addresses':'address'} in this building`,note].filter(Boolean).join('. ')}
+ else if(asked){address=asked;guess=true;source='US Census';note='The address you searched. House numbers are right to within a few houses'}
  else if(number){address=number;guess=true;source='US Census';note='Estimated from the house numbers along the street, so it can be a few doors off'}
  if(address)title=(guess?'About ':'')+address;else{const street=where({x:q.at[0],y:q.at[1]});title=street?`On or near ${street}`:'Address not known';missing.push('address')}
  if(q.flats)rows.push({label:'Last sale',...sale(q.flats),source:CITY});

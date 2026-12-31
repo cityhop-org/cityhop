@@ -31,7 +31,7 @@ export function pins(root,cam,open){const v=new T.Vector3(),live=new Map(),ruler
  const make=o=>{const{d}=o,e=document.createElement(d.address?'a':'div'),stem=document.createElement('i'),tag=document.createElement('b'),more=document.createElement('small');
   e.className='pin '+(WORD[d.kind]?d.kind:'rent');tag.append(o.price,more);more.textContent=o.more;e.append(stem,tag);
   e.title=[WORD[d.kind],d.text,d.address].filter(Boolean).join(' · ');
-  if(d.address)Object.assign(e,{href:lookUp(d.address,zipAt(d.x,d.y)),target:'_blank',rel:'noopener noreferrer'});if(o.outline)e.onclick=()=>open?.(o.outline);root.append(e);return e};
+  if(d.address)Object.assign(e,{href:lookUp(d.address,zipAt(d.x,d.y)),target:'_blank',rel:'noopener noreferrer'});if(o.outline||d.kind==='here')e.onclick=()=>open?.(o.outline,[d.x,d.y]);root.append(e);return e};
  return{
   // Returns the screen boxes in use, so place markers can keep clear of them.
   pick(me,ui){const near=[];if(ui.listings)for(const o of all){const far=Math.hypot(o.d.x-me.x,o.d.y-me.y);if(o.ground==null||far>reach(o.d.kind,me.z))continue;const p=screen(o);if(!p||p[0]<-60||p[0]>innerWidth+60||p[1]<-20||p[1]>innerHeight+120)continue;

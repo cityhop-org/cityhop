@@ -52,7 +52,7 @@ test('New York flats: the newest sale and how many',()=>{const[q]=town([[0,squar
  assert.equal(f.what.home,true);assert.equal(f.rows[0].value,'$1.5M, Jul 2026');assert.match(f.rows[0].more,/Unit 15A. 2 sold here/);assert.match(f.rows[0].source,/NYC Open Data/)});
 test('with nothing known the card says so and makes nothing up',()=>{const f=facts(town([[1,square(100,100)]])[0]);assert.equal(f.address,'');assert.equal(f.title,'Address not known');assert.deepEqual(f.rows,[]);assert.equal(f.missing,'address, last sale and tax value');assert.equal(f.typical,null);assert.deepEqual(f.links,[])});
 test('an estimated address is marked and searched loosely',()=>{const[q]=town([[1,square(100,100)]]),f=facts(q,{number:'24 Oak Ln',zip:'06830'});assert.equal(f.title,'About 24 Oak Ln');assert.equal(f.guess,true);assert.match(f.note,/Estimated/);assert.equal(f.source,'US Census');assert.ok(!f.links[0][1].includes('%22'))});
-test('the number is read from the right side of the street',()=>{const s=[['Oak Ln','06830',[101,98,0,0,0,0,200,100,98,1,0,0,0,200]]];assert.equal(numberAt(s,20,100),'150 Oak Ln');assert.equal(numberAt(s,-20,0),'101 Oak Ln');assert.equal(numberAt(s,300,100),'')});
+test('the number is read from the right side of the street',()=>{const s=[['Oak Ln','06830',[101,98,0,0,0,0,200,100,98,1,0,0,0,200]]];assert.equal(numberAt(s,20,100),'150 Oak Ln');assert.equal(numberAt(s,-20,0),'101 Oak Ln');assert.equal(numberAt(s,300,100),'');assert.equal(numberAt([['Cmt Uno',...s[0].slice(1)]],20,100),'150 Caminito Uno')});
 test('the nearest home, ahead first, then the next one; a spot finds its home',()=>{
  const[behind,ahead,far]=town([[1,square(100,80)],[1,square(100,130)],[1,square(100,160)],[0,square(100,115)]]),me={x:105,y:100,a:0};
  assert.equal(nearest(me),ahead);assert.equal(nearest(me,new Set([ahead.id])),behind);assert.equal(nearest(me,new Set([ahead.id,behind.id])),far);assert.equal(nearest(me,new Set([ahead.id,behind.id,far.id])),null);
@@ -85,3 +85,7 @@ test('one price on many flats is not the price of one',()=>{
  flats(3);assert.deepEqual(pin(0),['Sold']);
 });
 test('from the street a far building is not meant, from the air it is',()=>{const[q]=town([[1,square(100,460)]]),ground=()=>5;assert.equal(hit(...look([105,60,8],[105,465,9]),ground),null);assert.equal(hit(...look([105,60,60],[105,465,9]),ground),q)});
+test('the address someone searched for wins over an estimate, and a record wins over both',()=>{
+ const[q]=town([[1,square(100,100)]]),f=facts(q,{number:'24 Side St',asked:'3 Oak Ln',zip:'06830'});assert.equal(f.title,'About 3 Oak Ln');assert.equal(f.guess,true);assert.match(f.note,/you searched/);
+ assert.equal(facts(town([[1,square(100,100)]],{sales:[[105,105,640,'2025-03',0,'1 Main St']]})[0],{asked:'3 Oak Ln'}).title,'1 Main St');
+});

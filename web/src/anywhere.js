@@ -1,6 +1,6 @@
 // A full address anywhere in the US: "12 Main St, Smallville, GA 30000". The zip code, or the town and state, says which county
 // to look in; that county's house numbers say where. Some zip codes cross a border, so the counties around come next.
-import {addressIndex,parse,streetKey} from './addresses.js';
+import {addressIndex,parse,spellOut,streetKey} from './addresses.js';
 import {link} from './cities.js';
 import {normalize} from './search.js';
 const TRIES=5;
@@ -19,6 +19,6 @@ export async function lookFor(q,us,numbers){const a=fullAddress(q,us);if(!a)retu
   const hit=addressIndex(mine)(plain,near)[0];if(hit)return{found:row(hit)};
   // The same address one zip over, or in the same town when the zip is on no map. Offered, never chosen: it may be another place.
   if((a.zip||a.like)&&other.length<3)other.push(...addressIndex(same.filter(r=>a.like||r[1].slice(0,3)===a.zip.slice(0,3)))(plain,near,3).map(row));if(!mine.length)continue;
-  if(!street){const[name,zip,p]=mine[0],i=7*Math.floor(p.length/14);street={name,title:name,sub:`Street in ${zip||where}, without the number`,kind:'street',href:link(county,[(p[i+3]+p[i+5])/2,(p[i+4]+p[i+6])/2,Math.atan2(p[i+5]-p[i+3],p[i+6]-p[i+4])])}}}
+  if(!street){const[name,zip,p]=mine[0],i=7*Math.floor(p.length/14);street={name,title:spellOut(name),sub:`Street in ${zip||where}, without the number`,kind:'street',href:link(county,[(p[i+3]+p[i+5])/2,(p[i+4]+p[i+6])/2,Math.atan2(p[i+5]-p[i+3],p[i+6]-p[i+4])])}}}
  const[county,lat,lon]=a.at,area={name:a.zip||'Town',title:a.zip||'The middle of town',sub:'In '+(us.counties?.[county]||'this county'),kind:'area',href:`?town=${county}&near=${lat},${lon}`};
  return{missing:[...other.slice(0,3),...(street?[street]:[]),area]}}

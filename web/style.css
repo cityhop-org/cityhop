@@ -105,3 +105,5 @@ a.mk{color:inherit;text-decoration:none}a.mk i,a.mk span{pointer-events:auto;cur
 #said{position:fixed;right:16px;bottom:70px;z-index:3;width:min(360px,calc(100vw - 24px));padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:10px}#said:not(.on){opacity:0;pointer-events:none}#said p{grid-column:1/-1;margin:0;font-size:13px}#said input{min-width:0}#said.on~#help{visibility:hidden}
 @media(max-width:1000px){#corner span{display:none}}
 @media(max-width:700px){#corner{flex-direction:column}#share{min-width:46px;min-height:46px;justify-content:center;padding:0}#share:not([hidden])+a{border-left:0;border-top:1px solid var(--line-strong)}#fly{bottom:119px}#said{right:12px;bottom:auto;top:92px}}
+#about .try{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}#about .try label{display:grid;gap:6px;flex:1 1 260px;max-width:420px;font-size:13px;color:var(--muted)}#about .try input{min-width:0;padding:9px 12px;border:1px solid var(--line-strong);border-radius:0;background:var(--bg);color:var(--text);font:16px var(--data)}#about .find{margin:0;padding-left:22px;color:var(--muted)}#about .find li{margin:8px 0}#about .find b{color:var(--text)}
+

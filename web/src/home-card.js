@@ -8,6 +8,7 @@ import {zipAt,toLatLon,toLocal} from './geo.js';
 import {recheck} from './sold-homes.js';
 import {ui} from './config.js';
 import {prices} from './prices.js';
+import {lookedUp} from './target.js';
 import {numberAt} from './addresses.js';
 import {buildings,facts,hit,homeAt,homeOf,nearest,ahead,whatIs} from './homes.js';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(Boolean));return e},LIT='#ffd166';
@@ -22,7 +23,8 @@ function glow({t,P,top}){const skin=[],rim=[],quad=(o,a,b,c,d)=>o.push(...a,...b
  G.position.set(t.i*S,0,-t.j*S);return G}
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN='36061';
-async function numberOf({at}){if(county)return numberAt(await numbers(),...at);if(town!=='nyc')return'';const[list,origin]=await Promise.all([numbersOf(MANHATTAN),originOf(MANHATTAN)]);return origin?numberAt(list,...toLocal(...toLatLon(...at),origin)):''}
+// It is read off the street the front door faces: at a corner the other street may be just as close.
+async function numberOf({t,n,at:middle}){const door=t.doors?.[n],at=door?[t.i*S+door[0],t.j*S+door[1]]:middle;if(county)return numberAt(await numbers(),...at);if(town!=='nyc')return'';const[list,origin]=await Promise.all([numbersOf(MANHATTAN),originOf(MANHATTAN)]);return origin?numberAt(list,...toLocal(...toLatLon(...at),origin)):''}
 export function homeCard(scene,me,before=()=>{}){let now=null,lit=null,seen=new Set(),turn=0;
  const title=el('h2',{id:'homet',tabIndex:-1}),body=el('div',{className:'in'}),box=el('aside',{id:'home',className:'p',hidden:true},el('button',{type:'button',className:'x',textContent:'\u00d7',title:'Close',ariaLabel:'Close this card',onclick:()=>close()}),title,body);
  box.setAttribute('aria-labelledby','homet');box.onkeydown=box.onkeyup=e=>{if((e.key===' '||e.key==='Enter')&&e.target.closest('button,a'))e.stopPropagation()};document.getElementById('set').before(box);   // Space on a button here must not fly the rocket
@@ -39,7 +41,7 @@ export function homeCard(scene,me,before=()=>{}){let now=null,lit=null,seen=new 
   f.links.length&&el('nav',{ariaLabel:'Listing sites'},...f.links.map(([textContent,href])=>el('a',{textContent,href,target:'_blank',rel:'noopener noreferrer'}))),
   el('p',{className:'src',textContent:'Map: \u00a9 OpenStreetMap contributors'})].filter(Boolean))}
  async function open(q,focus){if(!q||whatIs(q).home===false){close();return false}
-  const mine=++turn;now=q;dark();scene.add(lit=glow(q));before();const zip=zipAt(...q.at),about={zip,prices:ui.prices?prices:null};show(facts(q,about));box.hidden=false;box.scrollTop=0;if(focus)title.focus();
+  const mine=++turn;now=q;dark();scene.add(lit=glow(q));before();const zip=zipAt(...q.at),found=lookedUp(),about={zip,prices:ui.prices?prices:null,asked:found?.t===q.t&&found.n===q.n?found.title:''};show(facts(q,about));box.hidden=false;box.scrollTop=0;if(focus)title.focus();
   // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
   const sold=await homesSold();if(sold.source)await recheck(tiles,numbers);const number=await numberOf(q);if(mine!==turn)return true;
   now=buildings(q.t).find(b=>b.id===q.id)||q;show(facts(now,{...about,sold,number}));return true}
@@ -47,4 +49,4 @@ export function homeCard(scene,me,before=()=>{}){let now=null,lit=null,seen=new 
  return{open,close,shown:()=>now,under,tap:ray=>open(under(ray)),openOutline:P=>open(homeOf(P)),openAt:(x,y)=>open(homeAt(x,y)),
   // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
   // who stands still turns to face it.
-  nearest(){if(!now)seen=new Set();let q=nearest(me,seen);if(!q&&seen.size){seen=new Set();q=nearest(me,seen)}if(q){seen.add(q.id);if(!ahead(q,me)&&Math.abs(me.v)<1)me.a=Math.atan2(q.at[0]-me.x,q.at[1]-me.y)}return open(q,true)}}}
+  nearest(){if(!now)seen=new Set();const l=now?null:lookedUp(),sought=l&&buildings(l.t).find(b=>b.n===l.n);let q=sought&&ahead(sought,me)&&Math.hypot(sought.at[0]-me.x,sought.at[1]-me.y)<90?sought:nearest(me,seen);if(!q&&seen.size){seen=new Set();q=nearest(me,seen)}if(q){seen.add(q.id);if(!ahead(q,me)&&Math.abs(me.v)<1)me.a=Math.atan2(q.at[0]-me.x,q.at[1]-me.y)}return open(q,true)}}}

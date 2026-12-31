@@ -35,7 +35,7 @@ const sight=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/in
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
 R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,sight,tapped);scene.add(bike);
 const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
-const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam,P=>homes3d().then(c=>c.openOutline(P))),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
+const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam,(P,spot)=>homes3d().then(c=>P?c.openOutline(P):c.openAt(...spot))),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
 $('time').oninput=clock;clock();
 // Ride picker: four buttons that act as one radio group.
 const rides=RIDES.map((r,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';b.setAttribute('role','radio');b.append(r.name,m);b.onclick=()=>{ride(i);b.blur()};return{b,m,r}});
@@ -54,7 +54,7 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 settings($('cust'));await loadConfig();
 flight($('flight'));
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n')homes3d().then(c=>c.nearest());if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
 await open(scene).catch(e=>{notReady();throw e});const homes=await loadListings(scene);
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};

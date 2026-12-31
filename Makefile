@@ -42,6 +42,7 @@ water:          ## sea, lakes, rivers and beaches for every finished county and 
 
 addresses:      ## house numbers for every finished county, from the Census
 	uv run python -m pipeline.addresses
+	uv run python -m pipeline.streets
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
 	caffeinate -i uv run python -m pipeline.photos top 50
