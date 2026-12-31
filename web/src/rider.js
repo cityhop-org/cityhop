@@ -5,6 +5,7 @@ import {S} from './tile-mesh.js';
 import {ui,onConfig} from './config.js';
 import {fall,onHill} from './physics.js';
 import {ownCar} from './traffic.js';
+import {press as presses} from './tap.js';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
 export const RIDES=[{name:'Run',mph:12,top:5.4,run:2,kind:'feet',hill:1.5,cam:[3.9,2.15,1.35]},{name:'Bike',mph:15,top:6.7,run:1.6,kind:'wheels',hill:3,cam:[5.2,2.7,1.5]},{name:'E-bike',mph:28,top:12.5,run:1.6,kind:'wheels',hill:1.2,cam:[5.2,2.7,1.5]},{name:'Moto',mph:60,top:26.8,run:1.6,kind:'wheels',hill:0,cam:[5.2,2.7,1.5]},{name:'Car',mph:70,top:31.3,run:1.4,kind:'car',hill:0,cam:[7.4,3,1.2]},{name:'Rocket',mph:150,top:67,run:1.6,kind:'rocket',hill:0,cam:[5.2,2.7,1.5]}];
 export const DEFAULT=RIDES.findIndex(r=>r.kind==='rocket');let ride=RIDES[DEFAULT];
@@ -42,11 +43,14 @@ pick(DEFAULT);
 const map={ArrowUp:'f',w:'f',W:'f',ArrowDown:'b',s:'b',S:'b',ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',Shift:'x',' ':'u',c:'n',C:'n'};
 export const press=(k,on)=>{keys[k]=on};
 for(const n of['keydown','keyup'])addEventListener(n,e=>{if(e.target.matches?.('input,select')||document.querySelector('dialog[open]')||(e.metaKey||e.ctrlKey)&&n==='keydown')return;const k=map[e.key];if(k){keys[k]=n==='keydown';e.preventDefault()}});addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-export function controls(canvas){canvas.onpointerdown=e=>{document.activeElement?.blur();touch.x=e.clientX;touch.on=1;touch.d=0};addEventListener('pointermove',e=>{if(touch.on)touch.d=Math.max(-1,Math.min(1,(e.clientX-touch.x)/90))});for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{touch.on=0;touch.d=0});
+// Press and hold to go, drag to steer. A short press that stays put is a tap: aim(x, y) says what was under it as it began, since the
+// rider may be moving, and tapped() gets that.
+const finger=presses();
+export function controls(canvas,aim,tapped){let under;canvas.onpointerdown=e=>{document.activeElement?.blur();if(!finger.down(e,e.timeStamp))return;under=aim?.(e.clientX,e.clientY);touch.x=e.clientX;touch.d=0};addEventListener('pointermove',e=>{finger.move(e);if(finger.mine(e))touch.d=finger.drives(performance.now())?Math.max(-1,Math.min(1,(e.clientX-touch.x)/90)):0});for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(finger.mine(e))touch.d=0;if(finger.up(e,e.timeStamp))tapped?.(under)});
 }
 export function jump(n){const s=world.idx.streets[n];if(!s)return false;[me.x,me.y,me.a]=s;me.v=me.vz=me.z=0;me.h=null;return true}
 const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let slope=0;
-export function step(dt,cam){const air=me.z>.3,f=(keys.f||touch.on?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
+export function step(dt,cam){const air=me.z>.3,f=(keys.f||finger.drives(performance.now())?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
  me.v+=((f>0?max:f<0?-Math.min(6,ride.top*1.2):0)-me.v)*Math.min(1,dt*(feet?6:f<0?3:f?Math.max(.45,1.1-ride.top/90):air?.25:.8));
  const tr=((keys.r?1:0)-(keys.l?1:0)+(touch.d||0))*ui.turn;const steer=ride.kind==='car'?Math.max(-1,Math.min(1,me.v/6))*.6:1;me.a+=tr*steer*dt*(2.8-1.2*Math.min(1,Math.abs(me.v)/50)); // radians per second: quick when slow, steadier when fast
  const nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
