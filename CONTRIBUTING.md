@@ -13,6 +13,7 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
     make hooks    # once: checks each commit for keys and passwords
     make test     # Python and JavaScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
+    make look     # pictures of every screen at three sizes, and a list of layout problems
 
 ## Change something
 
@@ -20,6 +21,8 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
 2. Add or update a test when behaviour changes.
 3. Run `make test` and `make smoke`.
 4. Open a pull request that says what changed and why. Add a screenshot if it looks different.
+
+Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-check` does that and suggests improvements.
 
 Once merged to `main`, it goes live by itself after the tests pass.
 

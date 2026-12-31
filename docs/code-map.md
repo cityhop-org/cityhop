@@ -47,3 +47,4 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/layers.js      draws layers and their switches
     web/src/howdata.js     the Cloudflare and Data tabs of "How it works"
     web/src/cities.js      search across cities, and links that land at a spot in another one
+    web/src/hop.js         the screen shown while a city loads

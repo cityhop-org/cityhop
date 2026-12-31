@@ -7,9 +7,10 @@ import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js
 import {toLatLon,toLocal,zipAt} from './geo.js';
 import {S} from './tile-mesh.js';
 import {loadLayers,layerSwitches} from './layers.js';
-import {projectLinks} from './project.js';
+import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
 import {landing} from './cities.js';
+import {arriveIn,hopTo} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
 import {showLinks} from './links.js';
@@ -53,8 +54,9 @@ expand('hudx','the readout',u=>u.hud==='full',()=>setConfig({hud:ui.hud==='full'
 onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>m.textContent=u.units==='mph'?r.mph+' mph':Math.round(r.mph*1.609)+' km/h');$('ll').hidden=!u.position;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
 const extra={};
 // Cities to switch between, and which credits apply.
-document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');$('towns').append(a)}
-projectLinks($('links2'));
+document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}
+arriveIn();
+projectLinks($('links2'));cornerLinks($('corner'));
 if(town!=='dunwoody'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
 if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});

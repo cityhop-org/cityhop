@@ -3,6 +3,7 @@
 import {gz,DATA,TOWNS,town} from './net.js';
 import {cityMatches,zipPoint,link} from './cities.js';
 import {searchIndex} from './search.js';
+import {hopTo} from './hop.js';
 const KEY='city-ride-recent',MAX=8;
 const ICON={address:'M4 11l8-7 8 7v10H4zM10 21v-6h4v6',street:'M9 3L5 21M15 3l4 18M12 4v3M12 11v3M12 18v3',school:'M2 9l10-5 10 5-10 5zM6 12v5l6 3 6-3v-5',place:'M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',area:'M4 4h16v16H4zM4 12h16M12 4v16',city:'M4 21V9h6v12M10 21V3h6v18M16 21v-9h4v9M3 21h18',recent:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'};
 // Split "12 Main Street Dunwoody, GA 30338" into the part people look for and the rest.
@@ -21,7 +22,7 @@ export function searchBox(form,{streets,extra,me,special,go,metric}){const input
  const matches=()=>{const q=input.value.trim();if(!q)return recents().filter(n=>all[n]).map(n=>row(n,all[n],'recent'));const far=elsewhere(q),zip=far.some(r=>r.kind==='area'),first=[...cityMatches(q),...(zip?[]:special(q))],near=(find?.(q)||[]).map(r=>row(r.name,r.point));return[...first,...near.slice(0,Math.max(1,MAX-first.length-Math.min(3,far.length))),...far].slice(0,MAX)};
  const close=()=>{list.hidden=true;at=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')};
  const mark=i=>{at=i;[...list.querySelectorAll('[role=option]')].forEach((e,j)=>{e.setAttribute('aria-selected',j===i);if(j===i){input.setAttribute('aria-activedescendant',e.id);e.scrollIntoView({block:'nearest'})}});if(i<0)input.removeAttribute('aria-activedescendant')};
- const choose=r=>{if(r.href){location.href=r.href;return}const bad=r.go?r.go():go(r.point);if(bad){note(bad);return}if(r.point)remember(r.name);input.value='';close();input.blur()};
+ const choose=r=>{if(r.href){close();input.blur();hopTo(r.href);return}const bad=r.go?r.go():go(r.point);if(bad){note(bad);return}if(r.point)remember(r.name);input.value='';close();input.blur()};
  const note=t=>{const p=document.createElement('p');p.textContent=t;list.replaceChildren(p);list.hidden=false;input.setAttribute('aria-expanded','true')};
  const el=(t,c,text)=>{const e=document.createElement(t);if(c)e.className=c;if(text!=null)e.textContent=text;return e},NS='http://www.w3.org/2000/svg';
  function draw(keep){const was=keep===true?rows[at]?.name:null;rows=matches();if(!rows.length){const q=input.value.trim();if(!q)return close();note(find?'Nothing here by that name. Try a street, shop or house number.':'Loading places');return}

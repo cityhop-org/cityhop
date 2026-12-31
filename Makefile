@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -32,6 +32,9 @@ share:          ## let other devices on this Wi-Fi play; Ctrl+C stops it. Apple'
 	@IP=$$(ipconfig getifaddr en0 || ipconfig getifaddr en1) || { echo "Not on a network"; exit 1; }; \
 	echo "On another device on this Wi-Fi, open:  http://$$IP:$(PORT)"; echo "Ctrl+C to stop"; \
 	exec caffeinate -i /usr/bin/python3 -m http.server $(PORT) --bind $$IP -d web
+
+look: node_modules      ## screenshots of every screen at several sizes, and a list of layout problems, in look/
+	node tools/look.mjs $(LOOK)
 
 hooks:          ## check every commit for keys and passwords before it is made; needs gitleaks
 	git config core.hooksPath .githooks
