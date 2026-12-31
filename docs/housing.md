@@ -1,0 +1,54 @@
+# Housing data
+
+How homes and their prices get into Cityhop, and what is allowed in.
+
+```mermaid
+flowchart LR
+  A["Settings file<br/>sources/sold/ct.json"] --> B["Fetch<br/>only the named columns"] --> C["Clean<br/>newest sale of each home"] --> D["Place<br/>county and 512 m square"] --> E["Check<br/>against last month"] --> F["Storage<br/>one small file per county"] --> G["Browser<br/>loads the county you are in"]
+```
+
+## What goes in
+
+| | |
+|---|---|
+| Yes | Tables that a government publishes under a licence that lets anyone reuse them |
+| Ask first | Public tables without a stated licence. "Anyone can view it" is not enough: write to the office and link its answer |
+| Never | Listing sites, anything behind a login or a robot check, names of owners, buyers or sellers |
+
+The code holds to this. `pipeline/sold.py` refuses a source without a licence and columns about people. On every run it also asks the source what its licence is, and stops if that changed.
+
+Homes for sale or rent right now are not public records. They belong to listing services and need an agreement, so they stay out of this pipeline.
+
+## Where we are
+
+| Place | State | Why |
+|---|---|---|
+| Connecticut | Working | Public domain, with a map position for most sales. Published once a year, so the newest sale can be over a year old (September 2025, seen in December 2026) |
+| New York City | Condos and co-ops, in `pipeline/sales.py` | Reads the floor from the unit number, which nobody else needs yet |
+| Cook County, IL (Chicago) | Ask first | Fresh and complete, but states no licence. The table also holds buyers' and sellers' names |
+| Philadelphia | Ask first | The city's listing says it reserves all rights |
+| Texas, Utah and about ten other states | Not possible | Sale prices are not public there. Typical prices by zip code still show |
+
+## Adding a place
+
+Copy `sources/sold/ct.json`, fill it in and run `make sold ONLY=<name>`. Only Socrata tables with a map position in each row work so far, which covers many US states and cities. `counties` are Census codes, `months` counts back from the newest sale, and `types` turns the source's words into `house`, `condo` or `multi`. A type that is not listed is left out.
+
+## Being a polite guest
+
+One request at a time, a second apart, up to 50,000 rows each: Connecticut takes three. When a server says it is busy, we wait as long as it asks. Runs are monthly.
+
+## The file
+
+`sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so the viewer should look for the nearest building.
+
+It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
+
+## Uploading by itself
+
+`.github/workflows/sold.yml` runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
+
+1. In Cloudflare, make an R2 key that can read and write objects in the map bucket only.
+2. In the repository settings, make an environment named `map-storage`, limited to the `main` branch, with secrets `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`.
+3. Add a repository variable `UPLOAD_SOLD` with the value `yes`.
+
+GitHub switches scheduled jobs off after 60 days without activity in a public repository. The Actions page has a button to switch them on again.

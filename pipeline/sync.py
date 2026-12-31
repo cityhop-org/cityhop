@@ -81,17 +81,17 @@ def finished(folder):
     return out
 
 
-def sync(store, folder=US, known=None, now=None):
+def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
     """Upload what changed. Returns (files sent, bytes sent)."""
     known = {} if known is None else known
     now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
     sent, held = [0, 0], store.size()
-    for state, codes in finished(folder).items():
+    for state, codes in ready(folder).items():
         raw = store.get(f"versions/{state}.json")
         live = json.loads(raw) if raw else {}
         new, jobs = dict(live), []
         for code in codes:
-            for part, ends in PARTS.items():
+            for part, ends in parts.items():
                 paths = [f"{folder}/{code}.{e}" for e in ends]
                 if not all(map(os.path.exists, paths)):
                     continue

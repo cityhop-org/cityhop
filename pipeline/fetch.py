@@ -17,7 +17,7 @@ from . import layers
 from .sources import download
 
 MOST = 20000        # places in one layer
-PEOPLE = re.compile(r"own(er|ername)|taxpayer|resident|tenant|e-?mail|phone|birth|ssn|race|ethnic|religio", re.I)
+PEOPLE = re.compile(r"own(er|ername)|taxpayer|resident(?!ial)|tenant|e-?mail|phone|birth|ssn|race|ethnic|religio", re.I)
 NEED = ("name", "about", "source", "url", "license", "share", "kind", "address", "columns", "added_by")
 
 
@@ -116,6 +116,8 @@ def make(path, town):
 def main(only):
     for path in sorted(glob.glob("sources/*/*.json")):
         town, name = path[:-5].split("/")[1:]
+        if town == "sold":      # homes sold have their own rules, see sold.py
+            continue
         if only and f"{town}/{name}" not in only:
             continue
         with open(f"pipeline/towns/{town}.json") as f:

@@ -9,6 +9,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 | AWS Terrain Tiles | Hills | Several open sources, credit required |
 | US Census (TIGER, ACS) | City, county and zip outlines; sea, lakes and rivers; house number ranges; home values by area | US government |
 | [NYC Open Data](https://opendata.cityofnewyork.us) | Sales, tax lots, trees, school results in New York | NYC Open Data terms of use |
+| [State of Connecticut](https://data.ct.gov/d/5mzw-sjtu) | Homes sold in Connecticut | Public domain |
 | Zillow Research | Typical home values and rents by zip | Free with credit |
 | Three.js | Drawing | MIT |
 
