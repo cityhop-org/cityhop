@@ -9,7 +9,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 | AWS Terrain Tiles | Hills | Several open sources, credit required |
 | US Census (TIGERweb, ACS) | City, county and zip outlines; home values by area | US government |
 | [DeKalb County, GA](https://www.dekalbcountyga.gov) | Building heights, home values and addresses in Dunwoody | CC BY 4.0 |
-| [NYC Open Data](https://opendata.cityofnewyork.us) | Sales, tax lots, trees in New York | NYC Open Data terms of use |
+| [NYC Open Data](https://opendata.cityofnewyork.us) | Sales, tax lots, trees, school results in New York | NYC Open Data terms of use |
 | Zillow Research | Typical home values and rents by zip | Free with credit |
 | Three.js | Drawing | MIT |
 

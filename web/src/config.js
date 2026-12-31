@@ -1,7 +1,7 @@
 // What is shown over the 3D view. Defaults come from ui.json, which anyone running their own copy can edit;
 // each person's own choices are kept in their browser and win over the defaults.
 const KEY='city-ride-ui',listeners=[];
-export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,minimap:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1};
+export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,minimap:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1,layers:[]};
 export const PRESETS={Everything:{hud:'full',markers:'names',distance:400,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:true},listings:true,links:true,traffic:true,pedestrians:true,minimap:true,position:true,speed:true,data:true},
  'House hunting':{hud:'full',prices:true,minimap:true,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:false,bank:false,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:false,data:false},
  'Just ride':{hud:'off',minimap:false,markers:'off',listings:false,links:false,traffic:true,pedestrians:true,position:false,speed:true,data:false}};
@@ -10,7 +10,7 @@ export function merge(base,extra){const out={...base,types:{...base.types}};if(!
  for(const k in base){const v=extra[k];if(k==='types'){for(const t in base.types)if(typeof v?.[t]==='boolean')out.types[t]=v[t]}else if(typeof v===typeof base[k])out[k]=v}
  if(!['near','icons','names','off'].includes(out.markers))out.markers=base.markers;if(!['compact','full','off'].includes(out.hud))out.hud=base.hud;if(!['terminal','simple'].includes(out.theme))out.theme=base.theme;if(!['mph','km/h'].includes(out.units))out.units=base.units;
  if(![.85,1,1.25].includes(out.build))out.build=1;
- out.distance=Math.min(600,Math.max(50,out.distance||base.distance));out.climb=Math.min(80,Math.max(5,out.climb||25));out.air=Math.min(600,Math.max(40,out.air||268));out.gravity=Math.min(5,Math.max(.1,out.gravity||2.5));out.turn=Math.min(2,Math.max(.4,out.turn||1));out.scale=Math.min(1.6,Math.max(.8,out.scale||1));return out}
+ out.distance=Math.min(600,Math.max(50,out.distance||base.distance));out.climb=Math.min(80,Math.max(5,out.climb||25));out.air=Math.min(600,Math.max(40,out.air||268));out.gravity=Math.min(5,Math.max(.1,out.gravity||2.5));out.turn=Math.min(2,Math.max(.4,out.turn||1));out.layers=Array.isArray(out.layers)?out.layers.filter(c=>/^[+-][\w-]{1,40}$/.test(c)).slice(0,60):[];out.scale=Math.min(1.6,Math.max(.8,out.scale||1));return out}
 let defaults=FALLBACK;export let ui=FALLBACK;
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults.
 const saved=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&!s.v&&s.air<=134)s.air=268;if(s&&!(s.v>=3))delete s.hud;return s}catch{return null}};

@@ -11,7 +11,7 @@ import shutil
 
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
-SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz")
+SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz")
 PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
 CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "src", "vendor")
 # Text that would be wrong once the home records are gone.
@@ -41,6 +41,10 @@ def check(data):
                 # Homes may show value, units and address. A year or bedrooms mean the unlicensed table got in.
                 if "w" in tile or "vp" in tile or any(home[3] or home[4] for home in tile.get("v", [])):
                     raise RuntimeError(f"{path} holds private fields")
+            elif name == "layers.json.gz":
+                with gzip.open(path) as f:
+                    if any(layer.get("share") is not True for layer in json.load(f)):
+                        raise RuntimeError(f"{path} holds a layer that may not be shared")
             elif not (PHOTO.match(name) or name in SHARED):
                 raise RuntimeError(f"{path} is not on the list of public files")
 

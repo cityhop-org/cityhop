@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -19,7 +19,10 @@ nyc:            ## part of Manhattan, the city that opens first
 	mkdir -p raw/nyc web/data/nyc
 	uv run python -m pipeline.build pipeline/towns/nyc.json --raw raw/nyc --out web/data/nyc
 
-public-data:    ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
+layers:         ## pack layers/<town>/*.json for the viewer
+	uv run python -m pipeline.layers
+
+public-data: layers ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 
 public:         ## assemble the public website in dist/, as Cloudflare does on every push

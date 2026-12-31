@@ -35,6 +35,10 @@ Once merged to `main`, it goes live by itself after the tests pass.
 
 Aerials and hills cover the US only for now.
 
+## Add data to a city
+
+Schools, transit stops, noise: one file per topic, no code. See [Layers](docs/how-it-works.md#layers-adding-your-own-data).
+
 ## Rules for data
 
 - Only use sources that allow reuse, and add them to [DATA.md](DATA.md).

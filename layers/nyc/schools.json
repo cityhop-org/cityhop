@@ -1,0 +1,312 @@
+{
+ "name": "School results",
+ "about": "The city's 2025 report. Reading and math are the average state test level, from 1 to 4.5. High schools show the share who graduate in four years. Locations are from the 2019-20 list. One number never tells the whole story of a school.",
+ "source": "NYC Open Data, School Quality Reports",
+ "url": "https://data.cityofnewyork.us/d/dnpx-dfnc",
+ "license": "NYC Open Data terms of use",
+ "share": true,
+ "updated": "2026-04-09",
+ "updated_by": "zackasaurus",
+ "records": [
+  {
+   "lat": 40.738374,
+   "lon": -73.981329,
+   "name": "47 The American Sign Language and English Secondary School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "Academy for Software Engineering",
+   "value": "Graduation 92%"
+  },
+  {
+   "lat": 40.738521,
+   "lon": -73.989481,
+   "name": "Ballet Tech, NYC Public School for Dance",
+   "value": "Reading 3.7, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.741888,
+   "lon": -73.985723,
+   "name": "Baruch College Campus High School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.760858,
+   "lon": -73.996262,
+   "name": "Beacon High School",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.760858,
+   "lon": -73.996262,
+   "name": "Beacon High School",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "Gramercy Arts High School",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.736416,
+   "lon": -73.995731,
+   "name": "Harvest Collegiate High School",
+   "value": "Graduation 86%"
+  },
+  {
+   "lat": 40.732665,
+   "lon": -73.98259,
+   "name": "High School for Health Professions and Human Services",
+   "value": "Graduation 94%"
+  },
+  {
+   "lat": 40.743407,
+   "lon": -74.00254,
+   "name": "Hudson High School of Learning Technologies",
+   "value": "Graduation 84%"
+  },
+  {
+   "lat": 40.743407,
+   "lon": -74.00254,
+   "name": "Humanities Preparatory Academy",
+   "value": "Graduation 90%"
+  },
+  {
+   "lat": 40.732665,
+   "lon": -73.98259,
+   "name": "Institute for Collaborative Education",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "International High School at Union Square",
+   "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.735879,
+   "lon": -73.981034,
+   "name": "J.H.S. 104 Simon Baruch",
+   "value": "Reading 3.7, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.757626,
+   "lon": -73.98346,
+   "name": "Jacqueline Kennedy Onassis High School",
+   "value": "Graduation 86%"
+  },
+  {
+   "lat": 40.743407,
+   "lon": -74.00254,
+   "name": "Landmark High School",
+   "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.735328,
+   "lon": -73.981536,
+   "name": "M.S. 255 Salk School of Science",
+   "value": "Reading 3.7, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.735328,
+   "lon": -73.981536,
+   "name": "M.S. 255 Salk School of Science",
+   "value": "Reading 3.7, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.731006,
+   "lon": -74.007192,
+   "name": "M.S. 297",
+   "value": "Reading 2.8, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.74651,
+   "lon": -73.98107,
+   "name": "Manhattan Academy For Arts & Language",
+   "value": "Graduation 73%"
+  },
+  {
+   "lat": 40.743407,
+   "lon": -74.00254,
+   "name": "Manhattan Business Academy",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.741963,
+   "lon": -73.991966,
+   "name": "Manhattan Village Academy",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.74651,
+   "lon": -73.98107,
+   "name": "Murray Hill Academy",
+   "value": "Graduation 85%"
+  },
+  {
+   "lat": 40.742512,
+   "lon": -74.002222,
+   "name": "N.Y.C. Lab School for Collaborative Studies",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.742512,
+   "lon": -74.002222,
+   "name": "N.Y.C. Museum School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.742512,
+   "lon": -74.002222,
+   "name": "New York City Lab Middle School for Collaborative Studies",
+   "value": "Reading 3.7, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.732603,
+   "lon": -74.005949,
+   "name": "P.S. 003 Charrette School",
+   "value": "Reading 3.4, math 3.3 of 4.5"
+  },
+  {
+   "lat": 40.744186,
+   "lon": -74.000743,
+   "name": "P.S. 011: The Sarah J. Garnet Elementary School",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.749014,
+   "lon": -74.000238,
+   "name": "P.S. 033 Chelsea Prep",
+   "value": "Reading 3.3, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.735328,
+   "lon": -73.981536,
+   "name": "P.S. 040 Augustus Saint-Gaudens",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.735328,
+   "lon": -73.981536,
+   "name": "P.S. 040 Augustus Saint-Gaudens",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.73545,
+   "lon": -73.999094,
+   "name": "P.S. 041 Greenwich Village",
+   "value": "Reading 3.8, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.761487,
+   "lon": -73.995825,
+   "name": "P.S. 051 Elias Howe",
+   "value": "Reading 2.9, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.744511,
+   "lon": -73.977906,
+   "name": "P.S. 116 Mary Lindley Murray",
+   "value": "Reading 3.1, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.761327,
+   "lon": -73.988665,
+   "name": "P.S. 212 Midtown West",
+   "value": "Reading 3.0, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.761327,
+   "lon": -73.988665,
+   "name": "Professional Performing Arts High School",
+   "value": "Reading 3.4, math 3.3 of 4.5, Graduation 100%"
+  },
+  {
+   "lat": 40.743407,
+   "lon": -74.00254,
+   "name": "Quest to Learn",
+   "value": "Reading 2.7, math 2.5 of 4.5, Graduation 87%"
+  },
+  {
+   "lat": 40.756089,
+   "lon": -73.984381,
+   "name": "Repertory Company High School for Theatre Arts",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.739121,
+   "lon": -73.985323,
+   "name": "School of the Future High School",
+   "value": "Reading 3.2, math 3.0 of 4.5, Graduation 99%"
+  },
+  {
+   "lat": 40.739145,
+   "lon": -73.995534,
+   "name": "Sixth Avenue Elementary School",
+   "value": "Reading 3.7, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.739145,
+   "lon": -73.995534,
+   "name": "Sixth Avenue Elementary School",
+   "value": "Reading 3.7, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.758759,
+   "lon": -73.996499,
+   "name": "Success Academy Charter School - Hudson Yards",
+   "value": "Reading 3.8, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "Success Academy Charter School - Union Square",
+   "value": "Reading 3.9, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.738374,
+   "lon": -73.981329,
+   "name": "The 47 American Sign Language & English Lower School",
+   "value": "Reading 2.8, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.736526,
+   "lon": -73.992727,
+   "name": "The Clinton School",
+   "value": "Reading 3.7, math 3.6 of 4.5, Graduation 99%"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "The High School For Language And Diplomacy",
+   "value": "Graduation 83%"
+  },
+  {
+   "lat": 40.745677,
+   "lon": -73.996354,
+   "name": "The High School of Fashion Industries",
+   "value": "Graduation 94%"
+  },
+  {
+   "lat": 40.744288,
+   "lon": -73.972592,
+   "name": "The River School",
+   "value": "Reading 3.8, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.735361,
+   "lon": -73.987064,
+   "name": "Union Square Academy for Health Sciences",
+   "value": "Graduation 94%"
+  },
+  {
+   "lat": 40.74651,
+   "lon": -73.98107,
+   "name": "Unity Center for Urban Technologies",
+   "value": "Graduation 95%"
+  }
+ ]
+}

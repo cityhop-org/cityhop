@@ -7,7 +7,7 @@ const B=[ // id, x, y, w, h, title, second line, planned?, code or source, what 
 ['photos',20,356,200,58,'Street photos','planned',1,'not built yet','AI would read each photo once and save a short description: brick, three floors, white garage. The photo itself would not be sent to riders.'],
 ['feed',20,428,200,58,'Listings feed','planned',1,'not built yet','Homes for rent and sale from a licensed source. None are loaded yet; home tags link to a search instead.'],
 ['build',310,122,190,130,'Build step','runs once per town',0,'make build','Python on one computer. Cuts the town into 512 m squares and writes each as a tiny file. Nothing here runs while you ride.'],
-['files',590,122,170,130,'Tile files','plain files',0,'web/data/','One compressed shape file and one small aerial per square. There is no database. Today they sit on this Mac; later a file host with a CDN could serve them.'],
+['files',590,122,170,130,'Map files','on Cloudflare',0,'public-data/','One compressed shape file and one small aerial per square. There is no database. Cloudflare serves them from a data centre near you.'],
 ['pins',590,428,170,58,'Listings file','empty for now',0,'web/data/listings.json','Kept apart from the town because prices change daily and buildings do not.'],
 ['net',860,60,220,64,'Fetch','',0,'web/src/net.js','Downloads files and counts every byte you see in the corner.'],
 ['world',860,160,220,64,'World','',0,'web/src/world.js','Decides which squares to load, looks ahead in the direction you are riding, and drops what is far behind.'],

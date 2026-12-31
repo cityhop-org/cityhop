@@ -1,0 +1,34 @@
+// Two tabs of the "How it works" window: how data travels from Cloudflare to the browser, and what the data looks like.
+import {layers,credit} from './layers.js';
+import {world} from './world.js';
+const NS='http://www.w3.org/2000/svg',S=(t,a={},...k)=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);e.append(...k);return e},el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+let count=0;
+// boxes: [x, y, w, title, second line, planned?]; lines: [path, label, label x, label y, planned?]
+function figure(label,height,boxes,lines){const id='f'+count++,box=el('div',{className:'sys'});box.append(S('svg',{viewBox:`0 0 1000 ${height}`,role:'img','aria-label':label},
+ S('defs',{},S('marker',{id,viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:7,markerHeight:7,orient:'auto'},S('path',{d:'M0 0L8 4L0 8z'}))),
+ ...lines.map(([d,,,,plan])=>S('path',{d,class:plan?'plan':'','marker-end':`url(#${id})`})),...lines.map(([,t,x,y])=>S('text',{class:'s',x,y,'text-anchor':'middle'},t)),
+ ...boxes.map(([x,y,w,t,s,plan])=>S('g',{class:plan?'plan':''},S('rect',{x,y,width:w,height:62}),S('text',{x:x+14,y:y+26},t),S('text',{class:'s',x:x+14,y:y+46},s)))));return box}
+const part=(title,text,...k)=>el('section',{},el('h3',{textContent:title}),el('p',{textContent:text}),...k);
+export function delivery(){return el('div',{},
+ part('When you ride','Your browser asks the Cloudflare data centre nearest to you for small files. There is no database and no server program: Cloudflare hands over the file as it is, and your device does the drawing.',
+  figure('The browser asks a nearby Cloudflare data centre for the page, the list of squares and then each nearby square, and draws them.',250,[[20,30,210,'Your browser','decides what is near'],[395,30,210,'Cloudflare','data centre near you'],[770,30,210,'Site files','page, code, map files'],[20,166,210,'Graphics chip','draws the city']],
+   [['M230 48H391','1. page, squares',311,40],['M605 48H766','2. finds the file',686,40],['M766 76H609','3. the file',686,95],['M391 76H234','4. up to 40 KB each',311,95],['M125 92V162','5. unpack and draw',206,132]])),
+ el('ol',{},...['The page and the code arrive first, then index.json.gz: the list of squares and streets.','For each square nearby: one shapes file and one small aerial photo. Sharper photos come only when you are close.','As you move, the next squares are fetched ahead of you and far ones are dropped.','Search, prices and extra layers load after the first picture, so they never slow the start.'].map(t=>el('li',{textContent:t}))),
+ part('When something changes','Code and map files both go through GitHub. A failed test stops the update and the old version stays online.',
+  figure('A change goes to GitHub, is tested and built by Cloudflare, and becomes the live site.',122,[[20,30,200,'Someone\u2019s computer','code, or a rebuilt city'],[280,30,200,'GitHub','reviewed, kept forever'],[540,30,200,'Cloudflare build','tests, privacy check'],[800,30,180,'Live site','updates by itself']],
+   [['M220 61H276','push',248,50],['M480 61H536','starts',508,50],['M740 61H796','passes',768,50]])),
+ part('Later: R2 storage','Two cities fit in the site itself. With many more, the map files move to R2, Cloudflare\u2019s file storage, and the site keeps only the code. The browser asks in the same way, and downloads from R2 carry no traffic fee. This step is planned, not built.',
+  figure('Planned: the browser gets the code from the site and the map files from R2 storage, which the build fills after review.',236,[[20,86,200,'Your browser','same requests'],[400,20,220,'Live site','page and code'],[400,152,220,'R2 storage','map files for every city',1],[770,152,210,'Build step','uploads reviewed cities',1]],
+   [['M220 104H310V51H396','code',352,42],['M220 130H310V183H396','map files',352,204,1],['M770 183H624','new cities',697,172,1]])))}
+const TABLES=[['City','index.json.gz',[['tiles','list of squares'],['streets','name, start point'],['zips','code, outline'],['origin','latitude, longitude']]],
+ ['Square','i_j.json.gz',[['h','ground heights, every 16 m'],['b','buildings'],['r','roads'],['p','places'],['t','trees']]],
+ ['Building','inside a square',[['height','10 cm steps'],['kind','house, shop, tower'],['colour','of the roof'],['shape','outline']]],
+ ['Home','inside a square',[['x, y','position'],['value','in $1000'],['units','homes in the building'],['address','street and zip']]],
+ ['Sale','inside a square, New York',[['unit','such as 15A'],['floor','read from the unit'],['price','in $1000'],['month','2026-07']]],
+ ['Layer','layers.json.gz',[['name, about','what it is'],['source, license','where from, may we share'],['updated','date of the data'],['updated_by','who added it'],['records','place, name, value']]]];
+export function schema(){const list=el('div',{className:'lay'}),built=el('p',{className:'per'});return{root:el('div',{},
+ part('What the data looks like','A city is cut into 512 m squares. Each square is one small file that holds everything standing on it. Extra data sits in layers beside it.',el('div',{className:'tables'},...TABLES.map(([n,f,rows])=>el('table',{},el('caption',{},n,el('small',{textContent:f})),el('tbody',{},...rows.map(([a,b])=>el('tr',{},el('th',{scope:'row',textContent:a}),el('td',{textContent:b})))))))),built,
+ part('Layers in this city','Switch them on and off in the menu. Each one says where it is from and who last updated it.',list),
+ part('Adding one','Write one file that describes itself and lists its places, then open a pull request. No code is needed. The build refuses a layer without a source, a date, a name, or permission to share.',
+  figure('A layer file is checked, packed with the others and drawn with its own switch.',122,[[20,30,210,'layers/nyc/name.json','one file you write'],[290,30,200,'Check','source, date, permission'],[550,30,190,'layers.json.gz','all layers of a city'],[800,30,180,'In the ride','icons and a switch']],[['M230 61H286','',0,0],['M490 61H546','',0,0],['M740 61H796','',0,0]]))),
+ update(){built.textContent=world.idx?`This city: ${world.idx.tiles.length} squares, ${Object.keys(world.idx.streets).length} named streets.`:'';list.replaceChildren(...(layers.length?layers.map(l=>el('p',{},el('b',{textContent:`${l.name}, ${l.records.length} places. `}),...credit(l))):[el('p',{textContent:'None yet.'})]))}}}

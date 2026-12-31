@@ -98,9 +98,10 @@ erDiagram
 | `index.json.gz` | city | the list of squares, streets and zip areas |
 | `i_j.json.gz` | square | ground, buildings, roads, places, trees |
 | `i_j.webp` | square | aerial photo; `i_j_s.webp` is the sharper one where it exists |
+| `layers.json.gz` | city | extra data, such as school results, with source and last update |
 | `destinations.json.gz`, `minimap.json.gz`, `prices.json.gz` | city | search, the small map, typical prices |
 
-Every field is in the [file format](docs/tile-format.md), and the [code map](docs/code-map.md) says what each source file does.
+More diagrams, how Cloudflare serves it, and how to add your own data: [how it works](docs/how-it-works.md). Every field is in the [file format](docs/tile-format.md), and the [code map](docs/code-map.md) says what each source file does.
 
 ## What is real and what is a guess
 

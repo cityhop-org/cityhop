@@ -6,6 +6,7 @@ import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from 
 import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
 import {toLatLon,toLocal,zipAt} from './geo.js';
 import {S} from './tile-mesh.js';
+import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks} from './project.js';
 import {searchBox} from './searchbox.js';
 import {refine} from './buildings/detail.js';
@@ -75,4 +76,5 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt,cam)
 // For measuring: ride.stats()
 window.ride={me,keys,tiles,jump,stats,cars:cars.sim};
 requestAnimationFrame(frame);
+loadLayers().then(()=>onConfig(layerSwitches($('layers'))));
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start

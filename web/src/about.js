@@ -1,5 +1,6 @@
 import {system} from './system.js';
 import {dataTab} from './datatab.js';
+import {delivery,schema} from './howdata.js';
 // The "How it works" window: a small street that builds itself one data source at a time, then what is real and what is guessed.
 const steps=[['1. The open map','OpenStreetMap gives streets and the outline of every building. Seen from above, nothing has height yet.'],
  ['2. Real heights','The county measured most buildings, so each outline rises to its measured height.'],
@@ -32,9 +33,9 @@ export function about(button,stats,squares,scene){const d=el('dialog',{id:'about
  const calm=matchMedia('(prefers-reduced-motion: reduce)');let k=0,raf=0,auto=true,timer=0,poll=0;const stop=()=>{cancelAnimationFrame(raf);clearTimeout(timer)};
  const show=n=>{k=n;stop();[name.textContent,text.textContent]=steps[k];c.setAttribute('aria-label',steps[k].join('. '));back.disabled=!k;next.disabled=k===steps.length-1;const t0=performance.now(),tick=now=>{const t=calm.matches?1:Math.min(1,(now-t0)/900);draw(c,k,t*t*(3-2*t));if(t<1)raf=requestAnimationFrame(tick);else if(auto&&!calm.matches&&k<steps.length-1)timer=setTimeout(()=>show(k+1),2600)};raf=requestAnimationFrame(tick)};
  const b=(textContent,f)=>el('button',{type:'button',textContent,onclick:f}),back=b('Back',()=>{auto=false;show(k-1)}),next=b('Next',()=>{auto=false;show(k+1)}),again=b('Play again',()=>{auto=true;show(0)});
- const sys=system(stats,squares),data=dataTab(scene),tabs=[['System',sys.root],['Data',data.root],['Build a street',el('div',{},c,name,text,el('nav',{},back,next,again))],['Real or guessed',el('div',{},...facts.map(([t,l])=>el('section',{},el('h3',{textContent:t}),el('ul',{},...l.map(x=>el('li',{textContent:x}))))))]];
- let at=0;const tickle=()=>{if(at===0)sys.update();if(at===1)data.update()};
- const open=i=>{stop();tabs.forEach(([,p],j)=>{p.hidden=j!==i;btns[j].setAttribute('aria-selected',j===i)});at=i;tickle();if(i===2){auto=true;show(0)}},btns=tabs.map(([t,p],i)=>{p.classList.add('tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);const x=b(t,()=>open(i));x.setAttribute('role','tab');return x}),list=el('div',{},...btns);list.setAttribute('role','tablist');list.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+ const sys=system(stats,squares),data=dataTab(scene),plan=schema(),tabs=[['System',sys.root],['Cloudflare',delivery()],['Data and layers',plan.root],['Loading, live',data.root],['Build a street',el('div',{},c,name,text,el('nav',{},back,next,again))],['Real or guessed',el('div',{},...facts.map(([t,l])=>el('section',{},el('h3',{textContent:t}),el('ul',{},...l.map(x=>el('li',{textContent:x}))))))]];
+ let at=0;const tickle=()=>{if(at===0)sys.update();if(at===2)plan.update();if(at===3)data.update()};
+ const open=i=>{stop();tabs.forEach(([,p],j)=>{p.hidden=j!==i;btns[j].setAttribute('aria-selected',j===i)});at=i;tickle();if(i===4){auto=true;show(0)}},btns=tabs.map(([t,p],i)=>{p.classList.add('tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);const x=b(t,()=>open(i));x.setAttribute('role','tab');return x}),list=el('div',{},...btns);list.setAttribute('role','tablist');list.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
  d.append(el('header',{},h,list,b('Back to the ride',()=>d.close())),...tabs.map(t=>t[1]));
  document.body.append(d);d.onclose=()=>{stop();clearInterval(poll)};d.onclick=e=>{if(e.target===d)d.close()};
  button.onclick=()=>{button.blur();d.showModal();h.focus();d.scrollTop=0;open(0);poll=setInterval(tickle,500)}}

@@ -42,3 +42,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website
+    pipeline/layers.py     checks and packs layers/<town>/*.json
+    pipeline/schools.py    New York school results, as a layer
+    web/src/layers.js      draws layers and their switches
+    web/src/howdata.js     the Cloudflare and Data tabs of "How it works"
