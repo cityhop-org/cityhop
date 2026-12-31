@@ -63,6 +63,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/layers.js      draws layers and their switches
     web/src/howdata.js     the Cloudflare and Data tabs of "How it works"
     web/src/cities.js      search across cities, and links that land at a spot in another one
+    web/src/share.js       a link to exactly where you are, and landing on one
     web/src/hop.js         melts one city into the next while it loads
     pipeline/around.py     zip borders, prices and small maps for every county
     pipeline/gazetteer.py  every US town and zip code, for the search box

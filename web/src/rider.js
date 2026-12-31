@@ -12,7 +12,8 @@ export const pick=i=>{ride=RIDES[i]||RIDES[0];pedal.visible=ride.kind==='wheels'
 const top=()=>ride.kind==='rocket'&&me.z>8?ui.air:ride.top;
 export const topSpeed=()=>top()*(keys.x?ride.run:1);
 // z is height above the ground, vz the true vertical speed. See physics.js.
-export const me={x:0,y:0,a:0,v:0,h:null,dist:0,z:0,vz:0},keys={},touch={};
+// held keeps someone who opened a link to a spot in the air up there, until they first move.
+export const me={x:0,y:0,a:0,v:0,h:null,dist:0,z:0,vz:0,held:false},keys={},touch={};
 export const bike=new T.Group();{const blk=new T.MeshLambertMaterial({color:'#1c1f22'}),red=new T.MeshLambertMaterial({color:'#c22f2b'}),blu=new T.MeshLambertMaterial({color:'#2b5f93'}),skin=new T.MeshLambertMaterial({color:'#c99474'});
  const add=(g,m,x,y,z,rx=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.rotation.x=rx;bike.add(o);return o};for(const z of[-.55,.55])add(new T.TorusGeometry(.34,.035,6,24),blk,0,.36,z).rotation.y=Math.PI/2;
  add(new T.BoxGeometry(.05,.05,.8),red,0,.78,0);add(new T.BoxGeometry(.05,.6,.05),red,0,.6,.22,.3);add(new T.BoxGeometry(.05,.7,.05),red,0,.65,-.46,-.25);add(new T.BoxGeometry(.5,.04,.04),blk,0,1.02,-.38);
@@ -46,13 +47,13 @@ export function controls(canvas){canvas.onpointerdown=e=>{document.activeElement
 }
 export function jump(n){const s=world.idx.streets[n];if(!s)return false;[me.x,me.y,me.a]=s;me.v=me.vz=me.z=0;me.h=null;return true}
 const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let slope=0;
-export function step(dt,cam){const air=me.z>.3,f=(keys.f||touch.on?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
+export function step(dt,cam){if(me.held&&(touch.on||keys.f||keys.b||keys.u||keys.n))me.held=false;const air=me.z>.3,f=(keys.f||touch.on?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
  me.v+=((f>0?max:f<0?-Math.min(6,ride.top*1.2):0)-me.v)*Math.min(1,dt*(feet?6:f<0?3:f?Math.max(.45,1.1-ride.top/90):air?.25:.8));
  const tr=((keys.r?1:0)-(keys.l?1:0)+(touch.d||0))*ui.turn;const steer=ride.kind==='car'?Math.max(-1,Math.min(1,me.v/6))*.6:1;me.a+=tr*steer*dt*(2.8-1.2*Math.min(1,Math.abs(me.v)/50)); // radians per second: quick when slow, steadier when fast
  const nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
  if(at(nx,ny)!==null){me.dist+=Math.hypot(nx-me.x,ny-me.y);me.x=nx;me.y=ny}else if(world.idx.set.has(Math.floor(nx/S)+'_'+Math.floor(ny/S))===false)me.v=0;
  const h=at(me.x,me.y),old=me.h;if(h!==null)me.h=old===null?h:old+(h-old)*Math.min(1,dt*10);const H=me.h??300,rise=old===null||h===null||!dt?0:Math.min(30,Math.max(-30,(H-old)/dt));
- slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);fall(me,dt,{rise,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:ui.hover,pull:ui.gravity});
+ slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);fall(me,dt,{rise,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:ui.hover||me.held,pull:ui.gravity});
  if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);
  const tilt=feet?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
  bike.position.set(me.x,H+.16+me.z,-me.y);bike.rotation.set(bike.rotation.x+(tilt-bike.rotation.x)*Math.min(1,dt*8),-me.a,feet||ride.kind==='car'?0:-tr*.18*Math.min(1,me.v/6),'YXZ');
