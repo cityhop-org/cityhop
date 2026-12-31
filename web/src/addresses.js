@@ -14,3 +14,6 @@ export function addressIndex(streets){const rows=streets.map(([name,zip,p])=>({n
     const t=step?(q.number-a)/step:.5,right=p[i+2],dx=p[i+5]-p[i+3],dy=p[i+6]-p[i+4],x=p[i+3]+dx*t,y=p[i+4]+dy*t,d=Math.hypot(x-me.x,y-me.y)+(whole?0:1e7),id=r.name+r.zip;
     if(!best.has(id)||best.get(id).d>d)best.set(id,{d,title:`${q.number} ${r.name}`,zip:r.zip,point:[x,y,Math.atan2(dx,dy)+(right?1:-1)*Math.PI/2]})}} // turned towards the house
   return[...best.values()].sort((a,b)=>a.d-b.d).slice(0,most)}}
+// The other way round: the number a spot most likely has. {title, zip} from the closest piece of street, on the right side of it.
+export function nearestAddress(streets,x,y,most=70){let best=null,far=most;for(const[name,zip,p]of streets)for(let i=0;i<p.length;i+=7){const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l2=dx*dx+dy*dy;if(!l2)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l2)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d>=far)continue;
+  const right=(x-ax)*dy-(y-ay)*dx>0;if(right!==!!p[i+2])continue;far=d;const step=p[i+1],n=p[i]+(step%2===0?2*Math.round(step*t/2):Math.round(step*t));best={title:`${n} ${name}`,zip}}return best}

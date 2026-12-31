@@ -47,6 +47,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.js    a full US address, looked up in whichever county it is in
     web/src/target.js      the glow and pin on the house someone looked up
+    web/src/homecard.js    click a home: which building was meant, and the card about it
     web/src/sold.js        New York flats sold in the last year, on their floor
     web/src/sold-homes.js  homes sold elsewhere: finds the house, its glow and its pin
     web/src/project.js     links to the code and to donate

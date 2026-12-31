@@ -30,6 +30,7 @@ export function pins(root,cam){const v=new T.Vector3(),live=new Map(),ruler=docu
  const make=o=>{const{d}=o,e=document.createElement(d.address?'a':'div'),stem=document.createElement('i'),tag=document.createElement('b'),more=document.createElement('small');
   e.className='pin '+(WORD[d.kind]?d.kind:'rent');tag.append(o.price,more);more.textContent=o.more;e.append(stem,tag);
   e.title=[WORD[d.kind],d.text,d.address].filter(Boolean).join(' · ');
+  if(d.kind==='unit'||d.kind==='here')e.onclick=()=>dispatchEvent(new CustomEvent('homepin',{detail:[d.x,d.y]}));
   if(d.address)Object.assign(e,{href:lookUp(d.address,zipAt(d.x,d.y)),target:'_blank',rel:'noopener noreferrer'});root.append(e);return e};
  return{
   // Returns the screen boxes in use, so place markers can keep clear of them.
