@@ -22,6 +22,6 @@ test('facts come with where they are from, and what is missing is empty',async()
  t.homes=[{P:t.outlines[3],sales:[[1,1,300,'2025-03',1,'5 Elm St Unit 2'],[1,1,200,'2025-01',1,'5 Elm St Unit 1']]}];const flats=await factsOf({t,n:3});assert.equal(flats.kind,'Apartments');assert.equal(flats.sales.length,2);tiles.clear();
 });
 test('a spot gets the number of its side of the street',()=>{
- const streets=[['Main St','00501',[101,98,0,0,0,0,200,100,98,1,0,0,0,200]]];assert.equal(nearestAddress(streets,-15,100).title,'151 Main St');assert.equal(+nearestAddress(streets,15,100).title.split(' ')[0]%2,0);assert.equal(nearestAddress(streets,300,100),null);
+ const streets=[['Main St','00501',[101,98,0,0,0,0,200,100,98,1,0,0,0,200]]];assert.equal(nearestAddress(streets,-15,100).title,'151 Main St');assert.equal(+nearestAddress(streets,15,100).title.split(' ')[0]%2,0);assert.equal(nearestAddress(streets,300,100),null);assert.match(nearestAddress([['Cmt Uno',...streets[0].slice(1)]],15,100).title,/ Caminito Uno$/);
 });
 test('metres can be counted from another map',()=>{town();const p=toLatLon(1000,2000);assert.ok(Math.hypot(...toLocal(...p).map((v,i)=>v-[1000,2000][i]))<1e-6);const q=toLocal(...p,[40.01,-74]);assert.ok(Math.abs(q[0]-1000)<1&&q[1]<900)});

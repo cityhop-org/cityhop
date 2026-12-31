@@ -9,6 +9,7 @@ Files are never overwritten: a changed county gets a new name, made from its con
 names are live. That list goes up last, so a stopped upload is never visible. The list it replaces is kept in history/.
 The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket."""
 import datetime
+import gzip
 import hashlib
 import json
 import os
@@ -16,7 +17,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-US, MEMORY = "us", "raw/us/sync.json"
+US, PLACES, MEMORY = "us", "web/us-places.json.gz", "raw/us/sync.json"
 PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",),
          "photo": ("photo.pack", "photo.json.gz"), "water": ("water.json.gz",),
          "addr": ("addr.json.gz",)}      # what goes up together
@@ -123,6 +124,27 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
     return tuple(sent)
 
 
+def streets(store, folder=US, places=PLACES):
+    """Upload the list of US streets the page asks for. Its folder is named after its content, so only missing files are sent."""
+    with gzip.open(places) as f:
+        mark = json.load(f).get("streets")
+    if not mark or not os.path.isdir(f"{folder}/streets/{mark}"):
+        return 0
+    there = set(store.names(f"streets/{mark}/"))
+    jobs = [n for n in sorted(os.listdir(f"{folder}/streets/{mark}")) if f"streets/{mark}/{n}" not in there]
+    size = sum(os.path.getsize(f"{folder}/streets/{mark}/{n}") for n in jobs)
+    if jobs and store.size() + size > MOST_GB * 1e9:
+        raise RuntimeError(f"The list of streets would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent")
+
+    def send(name):
+        with open(f"{folder}/streets/{mark}/{name}", "rb") as f:
+            store.put(f"streets/{mark}/{name}", f.read(), FOREVER)
+
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(send, jobs))
+    return len(jobs)
+
+
 def back(store, state, when, now=None):
     """Make the newest version from before or at `when` live. The one it replaces goes into history too."""
     now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
@@ -143,6 +165,7 @@ def main(args):
     if args[:1] == ["back"]:
         print("live again:", back(store, args[1], args[2]))
         return
+    print(streets(store), "files of the street list sent", flush=True)
     known = {}
     if os.path.exists(MEMORY):
         with open(MEMORY) as f:

@@ -10,6 +10,7 @@ around/06073/77d0....around.json.gz  zip borders, typical prices, the small map
 photo/06073/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
 water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
 addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
+streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 ```
