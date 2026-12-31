@@ -11,6 +11,7 @@ import {trees} from './buildings/trees.js';
 import {farMesh} from './buildings/detail.js';
 import {inside} from './buildings/footprint.js';
 import {soldFloors} from './sold.js';
+import {soldHomes} from './sold-homes.js';
 import {mask,hasSea,seaLevel} from './water.js';
 export const S=512;
 export function hgt(t,x,y){ // same triangle split as the ground mesh, so roads sit on it
@@ -43,6 +44,7 @@ export function build(t,o,tex){const g=t.g=new T.Group(),H=t.H=new Float32Array(
  const names=list.flatMap(q=>q.spec.signs||[]),sign=signs(names);if(sign)g.add(sign);
  const pool=place.pools(list.map(q=>q.spec),ctx.ground);if(pool)g.add(pool);
  if(o.s){const lit=soldFloors(t,o,outlines,ctx.ground);if(lit)g.add(lit)}
+ if(o.homes){const lit=soldHomes(t,o.homes,o.b,outlines,ctx.ground);if(lit)g.add(lit)}
  t.roads=[];const asph=new T.Color('#55585b'),conc=new T.Color('#b9b4a8'),yel=new T.Color('#d9ac2e'),wht=new T.Color('#e8e8e4');
  const strip=(P,w,c,up)=>{for(let i=0;i+1<P.length;i++){const q=P[i],r=P[i+1],l=Math.hypot(r[0]-q[0],r[1]-q[1]);if(l<.05)continue;const nx=-(r[1]-q[1])/l*w/2,ny=(r[0]-q[0])/l*w/2,m=Math.ceil(l/4),cr=Math.ceil(w/3.5),X=w>4?w*.25/l:0;
   for(let s=0;s<m;s++){const e=(z,sd)=>{const x=q[0]+(r[0]-q[0])*z+nx*sd,y=q[1]+(r[1]-q[1])*z+ny*sd;road.v(x,hgt(t,x,y)+up,y,c);layers.push(up)};const a=s?s/m:-X,b=s==m-1?1+X:(s+1)/m;for(let c0=0;c0<cr;c0++){const L=-1+2*c0/cr,U=L+2/cr;e(a,L);e(b,L);e(b,U);e(a,L);e(b,U);e(a,U)}}}};
