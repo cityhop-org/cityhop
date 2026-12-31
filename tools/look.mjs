@@ -17,7 +17,7 @@ const OPTIONAL = /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|\/
 
 // Mock data stands in for data/ itself. The private start point is never served.
 let data = existsSync(join(WEB, 'data/index.json.gz')) ? join(WEB, 'data') : join(ROOT, 'public-data'), made = '';
-if (mock) { made = mkdtempSync(join(tmpdir(), 'look-')); execFileSync('uv', ['run', 'python', 'tests/python/made_up_town.py', made], {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit']}); data = existsSync(join(made, 'index.json.gz')) ? made : join(made, 'out'); }
+if (mock) { made = mkdtempSync(join(tmpdir(), 'look-')); execFileSync('uv', ['run', 'python', 'tests/python/made_up_town.py', made], {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit']}); data = join(made, 'data'); }
 const server = createServer((req, res) => {
   const path = normalize(new URL(req.url, 'http://x').pathname), file = path === '/' ? join(WEB, 'index.html') : path.startsWith('/data/') ? join(data, path.slice(6)) : join(WEB, path);
   if (/(spawn|listings)\.json$/.test(path) || !existsSync(file)) return res.writeHead(404).end();

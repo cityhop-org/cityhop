@@ -1,123 +1,78 @@
-![Cityhop: try a city before you move there](web/preview.jpg)
+<p align="center"><a href="https://cityhop.org"><img src="web/preview.jpg" width="720" alt="Cityhop: try a city before you move"></a></p>
 
-# Cityhop
+<h1 align="center">Cityhop</h1>
 
-**Try a city before you move there.** Walk, ride, drive or fly through real streets in your browser, and see what is near, how far things are and what homes cost.
+<p align="center"><b>Walk, ride or fly through a real city in your browser, and see what it is like to live there before you move.</b></p>
 
-**[Play it at cityhop.org](https://cityhop.org)**. Free, built from open data, no account and no install.
+<p align="center">
+  <a href="https://cityhop.org"><b>Play now</b></a> ·
+  <a href="CONTRIBUTING.md">Help build it</a> ·
+  <a href="docs/how-it-works.md">How it works</a> ·
+  <a href="https://github.com/cityhop-org/cityhop/issues/new/choose">Ask for your city</a>
+</p>
 
-| Fly beside a tower and see which floors sold, and for how much | Ride down an ordinary suburban street |
-|---|---|
-| ![A Manhattan apartment tower with lit floors and sold prices](docs/images/sold-floors.jpg) | ![A tree-lined road in Dunwoody, Georgia](docs/images/dunwoody.jpg) |
+<p align="center">
+  <a href="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml"><img src="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-24123a" alt="License: AGPL 3.0"></a>
+</p>
+
+![Riding down Fifth Avenue in New York, then flying over the rooftops](docs/images/ride.webp)
+
+A map tells you a place is ten minutes away. It doesn't show you the hill, the six-lane road or the park on the way. Cityhop builds the real streets from open data and lets you go and look. It is free, with nothing to install and no account.
 
 ## What you can do
 
-- Walk, cycle, drive, or take a rocket bike over the rooftops
-- Search for a street or place and land there
-- See shops, restaurants, schools and typical home prices around you
-- In New York, see condo and co-op sales from the last year on the floor where they happened
-- Change the time of day, with traffic that follows the clock
+| | |
+|---|---|
+| ![A Manhattan tower with lit floors and sold prices](docs/images/sold-floors.jpg) | **See what homes cost.** In New York, floors light up where a flat sold in the last year. In Dunwoody, each house shows its county value. |
+| ![A tree-lined road in Dunwoody, Georgia](docs/images/dunwoody.jpg) | **Get a feel for the streets.** Run, cycle, drive, or take a rocket bike over the rooftops. Shops, schools, parks and trees are where they really are. |
 
-**Cities so far:** part of Manhattan (about 14th to 59th Street), and Dunwoody, Georgia.
+- Search any street, shop, address or zip code, in any city we have
+- Set the time of day and watch the traffic change
+- Switch extra data on and off, such as school results
 
-## Run it on your computer
+**Cities so far:** New York (Manhattan, about 14th to 59th Street) and Dunwoody, Georgia. More are coming.
 
-| | You need | What to do |
-|---|---|---|
-| **Play with the included maps** | Node 20+, Python 3 | `make public`, then `python3 -m http.server 8000 -d dist` and open http://127.0.0.1:8000 |
-| **Build the maps yourself** | also [uv](https://docs.astral.sh/uv/) | `make build` for Dunwoody or `make nyc` for Manhattan, then `make serve` and open http://127.0.0.1:8932 (New York opens first; add `?town=dunwoody` for Dunwoody) |
-| **Add your own city** | also some patience | Follow [Add a city](CONTRIBUTING.md#add-a-city) |
+## Run it yourself
 
-Start with a copy of the repo. Both cities are in it, about 25 MB:
+You need Node 20 or newer and Python 3. The maps for both cities are included.
 
-    git clone https://github.com/cityhop-org/cityhop.git
-    cd cityhop
+```sh
+git clone https://github.com/cityhop-org/cityhop.git
+cd cityhop
+make public
+python3 -m http.server 8000 -d dist
+```
 
-`git pull` brings newer maps when a city has been rebuilt. As more cities arrive, the map files will move out of the repo into one download per city.
+Open http://127.0.0.1:8000. To build maps from the original data, or add a city, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A["Open data<br/>maps, aerials, heights,<br/>trees, sales"] --> B["Map builder<br/>pipeline/, Python"]
-  B --> C["Map files<br/>512 m squares"]
-  C --> D["Static website<br/>no server code"]
-  D --> E["Your browser<br/>loads nearby squares,<br/>draws the buildings"]
+  A["Open data<br/>maps, photos, heights,<br/>trees, sales"] --> B["Map builder<br/>Python"] --> C["Small files<br/>one per 512 m square"] --> D["Your browser<br/>loads what is near<br/>and draws it"]
 ```
 
-The first view loads under 1 MB. There is no database: a city is a folder of small files.
+There is no database and no server code. The first view needs less than 1 MB of map files, because your device draws the buildings itself. [More, with diagrams and the schema](docs/how-it-works.md).
 
-### What is in the map files
-
-```mermaid
-erDiagram
-  CITY ||--|{ SQUARE : "is cut into"
-  SQUARE ||--o{ BUILDING : has
-  SQUARE ||--o{ ROAD : has
-  SQUARE ||--o{ PLACE : has
-  SQUARE ||--o{ TREE : has
-  BUILDING ||--o{ SALE : "New York only"
-  CITY {
-    list squares
-    map streets
-    map zips
-  }
-  SQUARE {
-    grid ground_heights
-    image aerial_photo
-  }
-  BUILDING {
-    number height
-    number kind
-    color roof
-    line outline
-  }
-  ROAD {
-    number width
-    text name
-    line path
-  }
-  PLACE {
-    point position
-    text name
-    text category
-  }
-  TREE {
-    point position
-  }
-  SALE {
-    text unit
-    number floor
-    number price
-    text month
-  }
-```
-
-| File | One per | Holds |
-|---|---|---|
-| `index.json.gz` | city | the list of squares, streets and zip areas |
-| `i_j.json.gz` | square | ground, buildings, roads, places, trees |
-| `i_j.webp` | square | aerial photo; `i_j_s.webp` is the sharper one where it exists |
-| `layers.json.gz` | city | extra data, such as school results, with source and last update |
-| `destinations.json.gz`, `minimap.json.gz`, `prices.json.gz` | city | search, the small map, typical prices |
-
-More diagrams, how Cloudflare serves it, and how to add your own data: [how it works](docs/how-it-works.md). Every field is in the [file format](docs/tile-format.md), and the [code map](docs/code-map.md) says what each source file does.
-
-## What is real and what is a guess
+## Real or guessed?
 
 | Real | Guessed |
 |---|---|
 | Streets, building outlines, hills, shop names | Windows, doors, wall materials |
-| Building heights, where a county or the map has them | Some building types and heights |
-| New York trees and sale prices | Trees elsewhere, read from aerial photos |
-| | Traffic and pedestrians, which are simulated |
+| Heights, where a county or the map has them | Other heights and some building types |
+| New York sales, trees and school results | Which side of a floor a flat is on |
+| Dunwoody home values, from the county | Trees there, read from aerial photos |
+| | Traffic and people, which are simulated |
 
-Floors in New York are read from unit numbers, so some are a floor off. Don't use the simulated traffic to judge a commute.
+Please don't judge a commute by the traffic yet.
 
-## Data and credits
+## Help out
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Every source and its terms are listed in [DATA.md](DATA.md).
+You don't need to write code. Fixing a shop on [OpenStreetMap](https://www.openstreetmap.org) fixes it here at the next build. You can also [add data to a city](docs/how-it-works.md#layers-adding-your-own-data) with a single file, report a place that looks wrong, or build your own town. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License
+## Data and license
 
-The code is under the [GNU AGPL 3.0](LICENSE): use it, change it, share it. If you run a changed version for others, share your changes too. Map files built from OpenStreetMap are under the ODbL, and other sources keep their own terms, listed in [DATA.md](DATA.md).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Every source and its terms are in [DATA.md](DATA.md).
+
+The code is under the [GNU AGPL 3.0](LICENSE): use it, change it, share it. If you run a changed version for others, share your changes too.

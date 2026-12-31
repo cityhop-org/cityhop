@@ -42,9 +42,63 @@ sequenceDiagram
 
 R2 is planned, not built. The move is worth it when the repo gets slow to clone or the site nears Cloudflare's limit on the number of files.
 
-## Schema
+## Schema: what is in the map files
 
-[tile-format.md](tile-format.md) describes every field of the map files. The README has a diagram.
+```mermaid
+erDiagram
+  CITY ||--|{ SQUARE : "is cut into"
+  SQUARE ||--o{ BUILDING : has
+  SQUARE ||--o{ ROAD : has
+  SQUARE ||--o{ PLACE : has
+  SQUARE ||--o{ TREE : has
+  BUILDING ||--o{ SALE : "New York only"
+  CITY {
+    list squares
+    map streets
+    map zips
+  }
+  SQUARE {
+    grid ground_heights
+    image aerial_photo
+  }
+  BUILDING {
+    number height
+    number kind
+    color roof
+    line outline
+  }
+  ROAD {
+    number width
+    text name
+    line path
+  }
+  PLACE {
+    point position
+    text name
+    text category
+  }
+  TREE {
+    point position
+  }
+  SALE {
+    text unit
+    number floor
+    number price
+    text month
+  }
+```
+
+| File | One per | Holds |
+|---|---|---|
+| `index.json.gz` | city | the list of squares, streets and zip areas |
+| `i_j.json.gz` | square | ground, buildings, roads, places, trees |
+| `i_j.webp` | square | aerial photo; `i_j_s.webp` is the sharper one where it exists |
+| `layers.json.gz` | city | extra data, such as school results, with source and last update |
+| `destinations.json.gz`, `minimap.json.gz`, `prices.json.gz` | city | search, the small map, typical prices |
+
+More diagrams, how Cloudflare serves it, and how to add your own data: [how it works](docs/how-it-works.md).
+
+Every field is in the [file format](tile-format.md).
 
 ## Layers: adding your own data
 

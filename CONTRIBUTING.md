@@ -15,6 +15,14 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
 
+## Build the maps
+
+    make build    # Dunwoody
+    make nyc      # part of Manhattan
+    make serve    # http://127.0.0.1:8932, New York first; add ?town=dunwoody
+
+The first build downloads the original data into `raw/`. Later ones reuse it.
+
 ## Change something
 
 1. Make a branch and keep the change to one idea.
