@@ -1,5 +1,6 @@
 // Every texture and material. All drawn in code, so they cost no download.
 import * as T from '../vendor/three.module.min.js';
+import {none,time} from './water.js';
 
 // What a building surface is. The shader draws bricks, boards, shingles and glass from this number.
 export const K = {PLAIN: 0, BRICK: 1, SIDING: 2, SHINGLE: 3, WINDOW: 4, DOOR: 5, GARAGE: 6, LEAF: 7, STONE: 8, OFFICE: 9, STUCCO: 10, LOUVER: 11, SOLDIER: 12, MULCH: 13, BATTEN: 14, SHOP: 15, GLOW: 16}; // GLOW: a plain surface that is lit at night, as strongly as its first extra number says, times one plus the second
@@ -74,20 +75,23 @@ mRoad.onBeforeCompile = s => { // grain on asphalt and concrete, blades on plant
 // 1 in a dense city: paved between the buildings, where a suburb has lawns.
 export const paved = {value: 0};
 // Ground: the aerial gives broad colour; the GPU adds grass detail and corrects the photo's blue-green cast.
-export function ground(map) {
+export function ground(map, wet = none) {
   const m = new T.MeshLambertMaterial({map});
   m.userData.trust = {value: 1};     // how much grass to paint over the photo: less once the sharp photo is in
   m.onBeforeCompile = s => {
-    s.uniforms.uT = m.userData.trust; s.uniforms.uC = paved;
+    s.uniforms.uT = m.userData.trust; s.uniforms.uC = paved; s.uniforms.uW = {value: wet}; s.uniforms.uTime = time;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform float uT,uC;${NOISE}`).replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform float uT,uC,uTime;uniform sampler2D uW;${NOISE}`).replace('#include <map_fragment>', `#include <map_fragment>
 {vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.6,.1)),g=smoothstep(-.01,.035,c.g-c.r),dist=length(vViewPosition),near=1.-smoothstep(25.,140.,dist),close=1.-smoothstep(8.,38.,dist);
 vec3 grass=mix(vec3(.05,.085,.02),vec3(.17,.25,.075),smoothstep(.0,.35,l));
 float green=mix(1.,smoothstep(.012,.04,c.g-max(c.r,c.b)),uC);vec2 q=abs(fract(vG/1.5)-.5);float joint=smoothstep(.485,.495,max(q.x,q.y))*close;
 vec3 slab=vec3(.40,.39,.37)*(.75+.5*smoothstep(0.,.4,l))*(1.-.25*joint)*(1.+(ns(vG*.6)-.5)*.16+(ns(vG*vec2(38.,31.))-.5)*.14*close);
 c=mix(c,grass,(.45+.5*g)*uT);
 c*=1.+near*((ns(vG*9.)-.5)*.35+(ns(vG*1.7)-.5)*.3)*mix(.45,1.,uT);
-c*=1.+close*((ns(vG*vec2(38.,31.))-.5)*.7+(ns(vG.yx*vec2(83.,71.))-.5)*.5)*mix(.5,1.,uT);c*=mix(vec3(.82,.8,.66),vec3(1.),step(.9,uT));diffuseColor.rgb=mix(slab,c,green);}`);
+c*=1.+close*((ns(vG*vec2(38.,31.))-.5)*.7+(ns(vG.yx*vec2(83.,71.))-.5)*.5)*mix(.5,1.,uT);c*=mix(vec3(.82,.8,.66),vec3(1.),step(.9,uT));diffuseColor.rgb=mix(slab,c,green);
+vec4 w=texture2D(uW,vMapUv);if(w.r+w.g>.02){float wave=ns(vG*.11+uTime*.35)*.5+ns(vG.yx*.33-uTime*.6)*.3+ns(vG*1.1+uTime*.9)*.2*near,low=clamp(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
+vec3 sand=vec3(.62,.52,.36)*(.88+.2*ns(vG*.7)+.14*close*ns(vG*31.)),blue=mix(vec3(.018,.085,.12),vec3(.16,.33,.44),low*low)*(.8+.45*wave);
+diffuseColor.rgb=mix(diffuseColor.rgb,sand,smoothstep(.35,.65,w.g));diffuseColor.rgb=mix(diffuseColor.rgb,blue,smoothstep(.4,.6,w.r));}}`);
   };
   return m;
 }

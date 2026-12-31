@@ -12,9 +12,12 @@ function figure(label,height,boxes,lines){const id='f'+count++,box=el('div',{cla
 const part=(title,text,...k)=>el('section',{},el('h3',{textContent:title}),el('p',{textContent:text}),...k);
 // From the sources' own files to the squares a browser loads. The example building is made up, its format is not.
 const STEPS=[['Streets and buildings','One OpenStreetMap file of the whole US, about 12 GB','Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimetres inside its square'],
- ['Hills','Height pictures from AWS, where the colour of a pixel is a height','Read at 33 by 33 points a square, one every 16 m'],
+ ['Hills','Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The colour of a pixel is a height','Read at 33 by 33 points a square, one every 16 m'],
  ['Plane photos','USGS map pictures, about 2 m per pixel','Glued together, cut to the square, shrunk to 256 pixels. The colour in the middle of each building becomes its roof'],
  ['Heights','A number from the map or the county, where there is one','Kept if it makes sense, else estimated from the floors, the kind and the size'],
+ ['Water and beaches','Shapes from the Census and OpenStreetMap','Cut to the square and drawn as moving water or sand'],
+ ['House numbers','The first and last number of each piece of street, from the Census','A house is placed the same share of the way along'],
+ ['Look of homes','Nothing for most homes','Guessed from the part of the country: plaster and tile in California, brick in Texas, boards in Seattle'],
  ['Prices','Tables from Zillow Research, the Census and city sales','Matched by zip code, area or address, then stored beside the map']];
 export function conversion(){const RAW=`{"type": "way", "id": 1234567,
  "tags": {"building": "house"},

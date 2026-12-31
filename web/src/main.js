@@ -22,6 +22,7 @@ import {settings} from './settings.js';
 import {flight} from './flight.js';
 import {minimap} from './minimap.js';
 import {compass} from './compass.js';
+import {sea} from './water.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
 import {pedestrians} from './pedestrians.js';
@@ -76,7 +77,7 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
 let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
  turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()

@@ -22,3 +22,5 @@ export function insideTown(x,y,rings){
  }
  return inside;
 }
+// '3003 Carlsbad Bl' to 'Carlsbad Bl': most places have no house numbers yet, so take people to the street.
+export const withoutNumber=q=>/^\d+\s+\S/.test(q)?q.replace(/^\d+\s+/,''):'';

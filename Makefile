@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: photos upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: water addresses photos upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -33,6 +33,12 @@ dates:          ## how old each kind of data is, asked from the sources
 
 around:         ## zip borders, typical prices and the small map for every US county, from raw/us/census/
 	uv run python -m pipeline.around
+
+water:          ## sea, lakes, rivers and beaches for every finished county and the two towns
+	uv run python -m pipeline.water
+
+addresses:      ## house numbers for every finished county, from the Census
+	uv run python -m pipeline.addresses
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
 	caffeinate -i uv run python -m pipeline.photos top 50

@@ -13,7 +13,7 @@ import time
 
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
-SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz")
+SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz", "water.json.gz")
 PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
 CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "us-places.json.gz", "robots.txt", "src", "vendor")
 # Text that would be wrong once the home records are gone.
