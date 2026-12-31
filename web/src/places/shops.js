@@ -6,7 +6,7 @@ export function plan(P, e, n, tile) {
   const type = e[4], signs = e[6].length ? e[6] : e[5] ? [[0, 0, e[5], '']] : [];
   // A station's store looks at its pumps, everything else at the street.
   const pumps = type === 'store' && tile.canopy(P), look = pumps ? {aisles: [], streets: [{x: pumps.x, y: pumps.y, dx: 0, dy: 0, l2: 1, w: 0}]} : {};
-  const S = block.plan(P, [e[0], 3, e[2], 0, signs], n, {...tile, ...look}), q = shell(P, e, n, tile, pumps); if (!S) return null;
+  const S = block.plan(P, [e[0], 3, e[2], 0, signs], n, {...tile, ...look, letters: true}), q = shell(P, e, n, tile, pumps); if (!S) return null;
   const r = rng(q.seed); Object.assign(S, {type, name: e[5], accent: pumps ? pumps.accent : q.accent});
   if (type === 'bank') { S.color = BRICKS[r() * 4 | 0]; S.kind = K.BRICK; S.band = WHITE; }
   if (type === 'store') { S.color = PALE[r() * 4 | 0]; S.kind = K.STUCCO; S.band = WHITE; }

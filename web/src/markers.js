@@ -4,12 +4,9 @@ import * as T from '../vendor/three.module.min.js';
 import {lookUp} from './links.js';
 import {zipAt} from './geo.js';
 import {layerPlaces} from './layers.js';
-export const TYPES={food:['Food','#ff9f5a','M7 3v6a2.5 2.5 0 0 0 5 0V3M9.500 11.500V21M17 21V3c-3 2-3 7 0 9'],coffee:['Coffee','#d8a878','M4 9h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3'],shop:['Shops','#c79bff','M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2'],
- fuel:['Gas','#ff6b6b','M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M3 21h13M8 7h3M14 12h2a1.500 1.500 0 0 1 1.500 1.500V16a1.500 1.500 0 0 0 3 0V9l-3-3'],bank:['Banks','#7fd1ff','M3 9l9-6 9 6zM6 9v9M10 9v9M14 9v9M18 9v9M3 21h18'],
- health:['Health','#5fe0c0','M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z'],civic:['Schools and civic','#ffd166','M5 21V4h13l-3 4 3 4H5'],home:['Home tax values','#4ade80','M4 11l8-7 8 7v10H4zM10 21v-6h4v6'],building:['Named buildings','#aab3c0','M6 21V3h12v18M10 7h4M10 11h4M10 15h4']};
+import {TYPES,typeOf} from './place-types.js';
+export {TYPES,typeOf};
 const ALL={...TYPES,layer:['Layer','#ffd166',TYPES.civic[2]]};
-const OF={restaurant:'food',fast_food:'food',pub:'food',bar:'food',ice_cream:'food',cafe:'coffee',fuel:'fuel',bank:'bank',atm:'bank',dentist:'health',clinic:'health',hospital:'health',doctors:'health',pharmacy:'health',veterinary:'health',building:'building',shop:'shop',car_rental:'shop'};
-export const typeOf=c=>OF[c]||'civic';
 // Choose what to show, nearest first. Boxes are [x, y, name width] in pixels; a name that would overlap is dropped to its icon, an icon that would overlap is hidden.
 export function layout(items,mode,size=1,busy=[]){const taken=[...busy],out=[],clash=b=>taken.some(t=>b[0]<t[2]&&b[2]>t[0]&&b[1]<t[3]&&b[3]>t[1]),r=15*size;
  for(const m of items){const icon=[m.x-r,m.y-r,m.x+r,m.y+r];if(clash(icon))continue;const wants=mode==='names'||mode==='near'&&m.d<(m.p?.type==='home'?60:130),full=[icon[0],icon[1],m.x+r+m.w*size+12,icon[3]],named=wants&&!clash(full);taken.push((named?full:icon).map((v,i)=>v+(i<2?-4:4)));out.push({m,named});if(out.length>=24)break}return out}

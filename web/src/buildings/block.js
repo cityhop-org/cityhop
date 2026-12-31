@@ -5,6 +5,8 @@ import {K, paved} from '../materials.js';
 import {area, nearest} from './footprint.js';
 import {here} from './region.js';
 import {rgb, rng, plane, at, wall, wallQuad, board, opening} from './kit.js';
+import {BOARD, boardWidth} from './signs.js';
+import {typeOf} from '../place-types.js';
 
 const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb), CITY = ['#7d4a3a', '#8f6350', '#6b4a40', '#b7a58a', '#a39a8c', '#9c5a45', '#c2b8a6', '#85786c'].map(rgb), GLASS = ['#8fa3ad', '#7f9a9a', '#a9a08f', '#98a2ab', '#b3aa9b'].map(rgb), FRAME = rgb('#33383c'), COPING = rgb('#d6d2c8'), STONE = rgb('#a9a498');
 const PALEWALL = ['#d9d0bd', '#cbbca2', '#e2dccf', '#bfae95', '#c8c3b8'].map(rgb);        // where most walls are plaster
@@ -36,18 +38,18 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
   }
   // Each sign goes on the closest front wall; along a wall they are pushed apart until none overlap.
   const fronts = S.edges.filter(e => e.front);
-  for (const [x, y, name] of signs) {
+  for (const [x, y, name, cat] of signs) {
     if (!name || !fronts.length) continue;
     let pick = null, bd = 1e9, bs = 0;
     for (const e of fronts) { const s = Math.max(0, Math.min(e.l, (x - e.W.x) * e.W.dx + (y - e.W.y) * e.W.dy)), p = at(e.W, s, 0), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; pick = e; bs = s; } }
-    (pick.signs ||= []).push({s: bs, name: String(name)});
+    (pick.signs ||= []).push({s: bs, name: String(name), cat});
   }
   for (const e of fronts) if (e.signs) {
-    const A = e.signs.sort((a, b) => a.s - b.s), room = e.l / A.length, h = shop ? .72 : 1;
-    for (const g of A) { g.w = Math.min(g.name.length * h * .85 + .3, room - .3, 14); }
+    const A = e.signs.sort((a, b) => a.s - b.s), room = e.l / A.length, boards = !tile.letters, need = A.reduce((t, g) => t + boardWidth(g.name), 0), tight = Math.min(1, (e.l - .3 * (A.length + 1)) / need), h = boards ? BOARD : shop ? .72 : 1;
+    for (const g of A) g.w = boards ? boardWidth(g.name) * tight : Math.min(g.name.length * h * .85 + .3, room - .3, 14);
     let x = .15; for (const g of A) { g.s = Math.max(g.s, x + g.w / 2); x = g.s + g.w / 2 + .3; }
     x = e.l - .15; for (const g of [...A].reverse()) { g.s = Math.min(g.s, x - g.w / 2); x = g.s - g.w / 2 - .3; }
-    for (const g of A) if (g.w > .8) S.signs.push({W: e.W, s: g.s, w: g.w, h, z: z + (shop ? Math.min(H - .45, glassTop + .8) : Math.min(H - .8, 4.3)), name: g.name, color: INK[hash(g.name) % INK.length]});
+    for (const g of A) if (g.w > .8) S.signs.push({W: e.W, s: g.s, w: g.w, h, z: z + (shop ? Math.min(H - .45, glassTop + .8) : Math.min(H - .8, 4.3)), name: g.name, board: boards && typeOf(g.cat || 'shop'), color: INK[hash(g.name) % INK.length]});
   }
   return S;
 }
