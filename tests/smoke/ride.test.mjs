@@ -65,6 +65,7 @@ async function ride(t, data) {
     assert.ok((b.x - a.x) * Math.sin(a.a) + (b.y - a.y) * Math.cos(a.a) > 1);
   });
   // A street and a zip that this town really has.
+  await t.test('a town of your own has no link to share', async () => assert.equal(await page.isVisible('#share'), false));
   const known = await page.evaluate(async () => {
     const {world} = await import('/src/world.js'), {zipAt} = await import('/src/geo.js'), streets = Object.entries(world.idx.streets);
     return {street: streets.at(-1)[0], zip: streets.map(([, s]) => zipAt(s[0], s[1])).find(Boolean), origin: world.idx.origin.join(', ')};
@@ -139,6 +140,44 @@ test('made-up town', async t => {
 });
 const built = existsSync(join(WEB, 'data/index.json.gz')) ? join(WEB, 'data') : join(ROOT, 'public-data');   // a fresh checkout has only the public maps
 test('town in web/data', {skip: !existsSync(join(built, 'index.json.gz')) && 'web/data is not built, run make build'}, t => ride(t, built));
+
+test('a copied link opens at the same spot, looking the same way', {skip: !existsSync(join(built, 'nyc/index.json.gz')) && 'New York is not built, run make nyc'}, async t => {
+  const server = await serve(built), context = await browser.newContext({viewport: {width: 1000, height: 640}}), errors = [];
+  t.after(async () => { await context.close(); server.close(); });
+  // The real clipboard and share menu of this computer stay out of it.
+  await context.addInitScript(() => { Object.defineProperty(navigator, 'share', {value: undefined}); Object.defineProperty(navigator, 'clipboard', {value: {writeText: async s => { if (window.refuse) throw Error('no'); window.copied = s; }}}); });
+  const visit = async query => {
+    const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(server.url + query); await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000}); return page;
+  };
+  const me = page => page.evaluate(() => ({x: ride.me.x, y: ride.me.y, a: ride.me.a, z: ride.me.z}));
+  const copy = async page => { await page.evaluate(() => { window.copied = ''; }); await page.click('#share'); await page.waitForFunction(() => window.copied); return page.evaluate(() => window.copied); };
+  const first = await visit('');
+  await first.evaluate(() => Object.assign(ride.me, {x: ride.me.x + 7, y: ride.me.y - 5, a: -2, z: 0}));
+  const ground = await copy(first), from = await me(first);
+  assert.match(ground, /\/\?town=nyc&spot=40\.\d{6},-73\.\d{6},245$/);
+  await first.waitForFunction(() => document.getElementById('said').textContent.includes('Link copied'));
+  await first.close();       // one city at a time, they all draw at once
+  const there = await visit(ground.slice(server.url.length)), to = await me(there);
+  assert.ok(Math.hypot(to.x - from.x, to.y - from.y) < .3, 'not the same spot'); assert.ok(Math.cos(to.a - from.a) > .9998, 'not the same way'); assert.equal(to.z, 0);
+  assert.equal(new URL(there.url()).search, '');
+  await there.close();
+  // In the air you stay up there until you move.
+  const up = await visit(ground.slice(server.url.length) + ',120');
+  await up.waitForTimeout(700); assert.ok(Math.abs((await me(up)).z - 120) < 2, 'fell at once');
+  await up.keyboard.press('ArrowUp', {delay: 300}); await up.waitForFunction(() => ride.me.z < 110, null, {timeout: 10000});
+  // A refused clipboard leaves the link on screen.
+  await up.evaluate(() => { window.refuse = true; }); await up.click('#share'); await up.waitForSelector('#said input');
+  assert.match(await up.inputValue('#said input'), /spot=40/); await up.click('#said button'); assert.equal(await up.isVisible('#said input'), false);
+  await up.close();
+  // Links that lead nowhere say so and start as usual; the older kind still lands.
+  for (const bad of ['?spot=0,0,0', '?spot=40.74,x,1']) {
+    const p = await visit(bad); assert.equal(await p.textContent('#st'), '5th Avenue');
+    assert.match(await p.textContent('#said'), /does not lead to a spot/); await p.close();
+  }
+  const old = await me(await visit(`?at=${from.x.toFixed(2)},${from.y.toFixed(2)},1.5`)); assert.ok(Math.hypot(old.x - from.x, old.y - from.y) < .1); assert.equal(old.a, 1.5);
+  assert.deepEqual(errors, []);
+});
 
 test('New York opens first, beside Madison Square Park', {skip: !existsSync(join(built, 'nyc/index.json.gz')) && 'New York is not built, run make nyc'}, async t => {
   const server = await serve(built), page = await browser.newPage({viewport: {width: 1000, height: 640}}), errors = [];
