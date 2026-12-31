@@ -10,7 +10,7 @@ from .geo import Projection
 from .tiles import write_json
 
 TEXT = ("name", "about", "source", "url", "license", "updated", "updated_by")
-TOWNS = {"nyc": "web/data/nyc", "dunwoody": "web/data"}
+TOWNS = {"nyc": "web/data/nyc"}
 
 
 def check(layer, path="layer"):

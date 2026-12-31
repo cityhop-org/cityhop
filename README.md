@@ -24,18 +24,18 @@ A map tells you a place is ten minutes away. It doesn't show you the hill, the s
 
 | | |
 |---|---|
-| ![A Manhattan tower with lit floors and sold prices](docs/images/sold-floors.jpg) | **See what homes cost.** In New York, floors light up where a flat sold in the last year. In Dunwoody, each house shows its county value. |
-| ![A tree-lined road in Dunwoody, Georgia](docs/images/dunwoody.jpg) | **Get a feel for the streets.** Run, cycle, drive, or take a rocket bike over the rooftops. Shops, schools, parks and trees are where they really are. |
+| ![A Manhattan tower with lit floors and sold prices](docs/images/sold-floors.jpg) | **See what homes cost.** In New York, floors light up where a flat sold in the last year. Everywhere else you see typical prices and rents for the area. |
+| ![South Beach in Miami, with sand and sea](docs/images/beach.jpg) | **Get a feel for the streets.** Run, cycle, drive, or take a rocket bike over the rooftops. Shops, schools, parks and trees are where they really are. |
 
 - Search any street, shop, address or zip code, in any city we have
 - Set the time of day and watch the traffic change
 - Switch extra data on and off, such as school results
 
-**Cities so far:** New York (Manhattan, about 14th to 59th Street) and Dunwoody, Georgia. More are coming.
+**Where:** any US county that has been built, which is most of them. Midtown Manhattan has the most detail. Type a town or zip code in the search box.
 
 ## Run it yourself
 
-You need Node 20 or newer and Python 3. The maps for both cities are included.
+You need Node 20 or newer and Python 3. The map of Midtown Manhattan is included.
 
 ```sh
 git clone https://github.com/cityhop-org/cityhop.git
@@ -62,7 +62,7 @@ There is no database and no server code. The first view needs less than 1 MB of 
 | Streets, building outlines, hills, shop names | Windows, doors, wall materials |
 | Heights, where a county or the map has them | Other heights and some building types |
 | New York sales, trees and school results | Which side of a floor a flat is on |
-| Dunwoody home values, from the county | Trees there, read from aerial photos |
+| Water, beaches and typical prices | House numbers, to within a few houses |
 | | Traffic and people, which are simulated |
 
 Please don't judge a commute by the traffic yet.

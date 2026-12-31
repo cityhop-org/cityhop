@@ -13,3 +13,4 @@ us/
 .env.*
 .dev.vars
 .coverage
+local/

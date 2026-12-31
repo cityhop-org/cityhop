@@ -8,7 +8,7 @@ argument-hint: "[what to look at, or nothing for everything]"
 
 **Look at:** the argument, or every screen when there is none.
 
-1. **Take the pictures.** `make look` rides the real New York; `make look LOOK=--mock` rides a small made-up town that needs no map files. `LOOK="--town=dunwoody --theme=simple"` changes the city and theme. It takes under a minute.
+1. **Take the pictures.** `make look` rides the real New York; `make look LOOK=--mock` rides a small made-up town that needs no map files. `LOOK="--town=local --theme=simple"` changes the city and theme. It takes under a minute.
 2. **Read `look/report.md`.** It lists overlaps, cut-off text, small touch targets, missing names, failed requests and script errors. Not every line is a bug: decide.
 3. **Look at `look/sheet.jpg`, then open the single pictures that matter.** The report can't judge taste. Ask of each screen:
    - Can someone new tell what this is and what to do first?

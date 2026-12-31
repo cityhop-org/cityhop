@@ -1,4 +1,4 @@
-// Builds real map squares from the two cities the way the game does, without a browser or a graphics chip.
+// Builds real map squares the way the game does, without a browser or a graphics chip.
 import './fake-canvas.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +8,12 @@ const {build} = await import('../../web/src/tile-mesh.js');
 const {refine} = await import('../../web/src/buildings/detail.js');
 const T = await import('../../web/vendor/three.module.min.js');
 
-const root = new URL('../../public-data/', import.meta.url);
-const read = (city, k) => JSON.parse(gunzipSync(readFileSync(new URL(`${city}${k}.json.gz`, root))));
-// The fullest square of each kind of building, so that houses, rows, shops and towers are all in here.
-function fullest(city, kind) {
-  const keys = readdirSync(new URL(city || '.', root)).filter(f => /^-?\d+_-?\d+\.json\.gz$/.test(f)).map(f => f.slice(0, -8));
-  return keys.map(k => [k, read(city, k).b.filter(b => b[1] === kind).length]).sort((a, b) => b[1] - a[1])[0][0];
+// One square each of San Diego houses, Philadelphia rows and Chicago blocks, and the fullest one of the New York map.
+const read = path => JSON.parse(gunzipSync(readFileSync(new URL('../../' + path, import.meta.url))));
+const sample = name => { const o = read(`tests/fixtures/${name}.json.gz`); return [o.at, o]; };
+function newYork() {
+  const keys = readdirSync(new URL('../../public-data/nyc', import.meta.url)).filter(f => /^-?\d+_-?\d+\.json\.gz$/.test(f)).map(f => f.slice(0, -8));
+  return keys.map(k => [k, read(`public-data/nyc/${k}.json.gz`)]).sort((a, b) => b[1].b.length - a[1].b.length)[0];
 }
 function check(group) {
   let triangles = 0;
@@ -24,9 +24,9 @@ function check(group) {
   });
   return triangles;
 }
-for (const [what, city, kind] of [['houses', '', 1], ['town houses', '', 2], ['blocks', '', 0], ['a street in New York', 'nyc/', 0]])
+for (const [what, get] of [['houses', () => sample('houses')], ['town houses', () => sample('town-houses')], ['blocks', () => sample('blocks')], ['a street in New York', newYork]])
   test(`a real square full of ${what}`, () => {
-    const k = fullest(city, kind), [i, j] = k.split('_').map(Number), t = {i, j}, o = read(city, k);
+    const [k, o] = get(), [i, j] = k.split('_').map(Number), t = {i, j};
     const g = build(t, o, new T.Texture());
     const far = check(g);
     assert.ok(far > 2000, `${far} triangles is hardly a square`);

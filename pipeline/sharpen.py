@@ -11,7 +11,7 @@ from . import sources
 from .geo import Projection
 
 
-def main(town="pipeline/towns/dunwoody.json", raw="raw"):
+def main(town="local/town.json", raw="raw"):
     with open(town) as f:
         aerials = sources.Aerials(raw, Projection(*json.load(f)["origin"]))
     with open(f"{raw}/sizes.json") as f:

@@ -16,13 +16,6 @@ PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
 SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz", "water.json.gz")
 PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
 CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "us-places.json.gz", "robots.txt", "src", "vendor")
-# Text that would be wrong once the home records are gone.
-WORDING = {
-    "index.html": [("Heights and home records: DeKalb County", "Building heights and home values: DeKalb County"),
-                   ("tax value, bedrooms and year built. That", "tax value. That")],
-    "src/about.js": [("'Brick, siding or stucco, home values, bedrooms and year built, for most homes (county tax records)',", "'Home tax values (county records)',"),
-                     ("'Windows, doors and the exact shade of each wall'", "'Windows, doors and wall materials'")],
-}
 HEADERS = """/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -69,7 +62,7 @@ def assemble(web, data, out):
         (shutil.copytree if os.path.isdir(f"{web}/{name}") else shutil.copyfile)(f"{web}/{name}", f"{out}/{name}")
     day, commit = version()
     stamp = {"src/project.js": [("{day:'',commit:''}", f"{{day:'{day}',commit:'{commit}'}}")]}
-    for name, changes in {**WORDING, **stamp}.items():
+    for name, changes in stamp.items():
         with open(f"{out}/{name}") as f:
             text = f.read()
         for old, new in changes:

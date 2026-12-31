@@ -35,7 +35,7 @@ def copy_town(source, out):
     write_json(f"{out}/destinations.json.gz", destinations(tiles))      # places, streets and the addresses above
 
 
-def publish(data, out, towns=("", "nyc")):
+def publish(data, out, towns=("nyc",)):
     if os.path.exists(out):
         shutil.rmtree(out)
     for town in towns:      # the first town sits in the folder itself, the others in folders inside it

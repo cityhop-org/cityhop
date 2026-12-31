@@ -3,18 +3,18 @@
 Finished US counties go to R2, Cloudflare's file storage. There is no database: every question a rider's browser asks is "give me this file" or "give me this piece of it".
 
 ```
-map/13089/4be1a09c77.pack            all squares of the county, one after another
-map/13089/4be1a09c77.json.gz         name, start point, and where each square sits in the pack
-find/13089/91c2....find.json.gz      streets and places for the search box
-around/13089/77d0....around.json.gz  zip borders, typical prices, the small map
-photo/13089/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
-water/13089/a1b2....water.json.gz    sea, lakes, rivers, beaches
-addr/13089/c3d4....addr.json.gz      house number ranges, fetched when someone types one
-versions/13.json                     which of these are live, for every county in state 13
-history/13/2027-01-06T0900.json      what versions/13.json said before an update
+map/06073/4be1a09c77.pack            all squares of the county, one after another
+map/06073/4be1a09c77.json.gz         name, start point, and where each square sits in the pack
+find/06073/91c2....find.json.gz      streets and places for the search box
+around/06073/77d0....around.json.gz  zip borders, typical prices, the small map
+photo/06073/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
+water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
+addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
+versions/06.json                     which of these are live, for every county in state 06
+history/06/2027-01-06T0900.json      what versions/06.json said before an update
 ```
 
-13089 is the Census code of DeKalb County, Georgia: 13 is the state, 089 the county. The long names come from the file's content, so a changed file has a new name and nothing is ever overwritten.
+06073 is the Census code of San Diego County, California: 06 is the state, 073 the county. The long names come from the file's content, so a changed file has a new name and nothing is ever overwritten.
 
 ## Uploading
 

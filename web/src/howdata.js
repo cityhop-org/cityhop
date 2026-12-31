@@ -42,16 +42,16 @@ export function delivery(){return el('div',{},
  part('When something changes','Code and map files both go through GitHub. A failed test stops the update and the old version stays online.',
   figure('A change goes to GitHub, is tested there, and is published to Cloudflare as the live site.',122,[[20,30,200,'Someone\u2019s computer','code, or a rebuilt city'],[280,30,200,'GitHub','reviewed, kept forever'],[540,30,200,'GitHub checks','tests, privacy check'],[800,30,180,'Live site','updates by itself']],
    [['M220 61H276','push',248,50],['M480 61H536','starts',508,50],['M740 61H796','passes',768,50]])),
- part('The rest of the US: R2 storage','New York and Dunwoody are part of the site. Every other county is one big file in R2, Cloudflare\u2019s file storage. A list says where each square starts inside it, so your browser takes a few kilobytes out of the middle and never the whole file. Reading from R2 has no traffic fee.',
+ part('The rest of the US: R2 storage','Midtown Manhattan is part of the site. Every other county is one big file in R2, Cloudflare\u2019s file storage. A list says where each square starts inside it, so your browser takes a few kilobytes out of the middle and never the whole file. Reading from R2 has no traffic fee.',
   figure('For a county, the browser asks the Worker for a piece of a file. The Worker looks up the live version and reads that piece from R2. The build uploads changed counties.',236,[[20,30,210,'Your browser','which squares are near?'],[395,30,210,'Worker','read-only, map files only'],[770,30,210,'R2 storage','one pack per county'],[770,152,210,'Map build','sends only what changed']],
    [['M230 48H391','bytes 81,200 to 95,900',311,40],['M605 48H766','that piece',686,40],['M766 76H609','a few KB',686,95],['M391 76H234','the squares',311,95],['M875 152V96','new version',930,128]])))}
-// The files of one US county, 13089 being DeKalb County, Georgia.
-const US=[['Live list','versions/13.json',[['13089','the county'],['map, find, around','name of the live file of each'],['','an update changes this file last']]],
- ['Pack','map/13089/4be1\u2026.pack',[['square, ground','shapes and a painted ground picture, pair after pair'],['','no names inside, only the list knows']]],
- ['Pack list','map/13089/4be1\u2026.json.gz',[['name, state','DeKalb County, GA'],['origin','latitude, longitude'],['start','where you begin'],['squares','i_j: start, size, picture size'],['buildings, bytes','totals']]],
- ['Search','find/13089/91c2\u2026.gz',[['streets','name, start point'],['places','name, position']]],
- ['Surroundings','around/13089/77d0\u2026.gz',[['zips','code, outline'],['prices','typical value and rent, by zip and area'],['map','county, neighbours, towns']]],
- ['Going back','history/13/2027-01-06.json',[['','what the live list said before that day']]]];
+// The files of one US county, 06073 being San Diego County, California.
+const US=[['Live list','versions/06.json',[['06073','the county'],['map, find, around','name of the live file of each'],['','an update changes this file last']]],
+ ['Pack','map/06073/4be1\u2026.pack',[['square, ground','shapes and a painted ground picture, pair after pair'],['','no names inside, only the list knows']]],
+ ['Pack list','map/06073/4be1\u2026.json.gz',[['name, state','San Diego County, CA'],['origin','latitude, longitude'],['start','where you begin'],['squares','i_j: start, size, picture size'],['buildings, bytes','totals']]],
+ ['Search','find/06073/91c2\u2026.gz',[['streets','name, start point'],['places','name, position']]],
+ ['Surroundings','around/06073/77d0\u2026.gz',[['zips','code, outline'],['prices','typical value and rent, by zip and area'],['map','county, neighbours, towns']]],
+ ['Going back','history/06/2027-01-06.json',[['','what the live list said before that day']]]];
 const cards=t=>el('div',{className:'tables'},...t.map(([n,f,rows])=>el('table',{},el('caption',{},n,el('small',{textContent:f})),el('tbody',{},...rows.map(([a,b])=>el('tr',{},a?el('th',{scope:'row',textContent:a}):'',el('td',{textContent:b,colSpan:a?1:2})))))));
 const TABLES=[['City','index.json.gz',[['tiles','list of squares'],['streets','name, start point'],['zips','code, outline'],['origin','latitude, longitude']]],
  ['Square','i_j.json.gz',[['h','ground heights, every 16 m'],['b','buildings'],['r','roads'],['p','places'],['t','trees']]],

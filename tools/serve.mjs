@@ -1,5 +1,5 @@
 // The site as it runs online, on this computer: the same Worker, reading county files from us/ instead of R2.
-// node tools/serve.mjs [port]. The plain `make serve` is enough for New York and Dunwoody.
+// node tools/serve.mjs [port]. The plain `make serve` is enough for New York.
 import {createServer} from 'node:http';
 import {existsSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync} from 'node:fs';
 import {extname, join, normalize} from 'node:path';
