@@ -9,6 +9,16 @@ export const spellOut=name=>name.replace(/\b(Cmto?|Camto|Cam|Cmno|Cll|Pso|Vis)\b
 export const streetKey=s=>normalize(s).split(' ').map((w,i,all)=>i<all.length-1&&SPANISH[w]||DIRECTION[w]||w).join(' ');
 // '3003 Carlsbad Blvd, Carlsbad, CA 92008' to {number, street key, zip}. null when it does not start with a number and a letter.
 export function parse(q){const m=/^(\d{1,6})\s+(\S.*)$/.exec(q.trim());if(!m||!/[a-z]/i.test(m[2]))return null;const zip=/\b(\d{5})(?:-\d{4})?\s*$/.exec(m[2]);const text=(zip?m[2].slice(0,zip.index):m[2]);return{number:+m[1],street:streetKey(text.split(',')[0]),zip:zip?.[1]||''}}
+// The other way round: the likely number and street of a house at x, y, from the nearest piece of street on its side. '' when none is near.
+export function numberAt(streets,x,y,far=60){let best='',near=far;for(const[name,,p]of streets)for(let i=0;i<p.length;i+=7){const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l=dx*dx+dy*dy;if(!l||((x-ax)*dy-(y-ay)*dx>0?1:0)!==p[i+2])continue;
+  const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<near){const step=p[i+1],by=step%2?1:2;near=d;best=`${p[i]+Math.round(step*t/by)*by} ${spellOut(name)}`}}return best}
+// Which side of its street a house number is on. sides(streets) gives (address, x, y), with the spot a record puts it at, which is
+// often in the roadway; that gives a test for other spots nearby: true on the side with such numbers. null when the numbers don't tell.
+export function sides(streets,far=120){const by=new Map();for(const[name,,p]of streets){const k=streetKey(name);by.has(k)?by.get(k).push(p):by.set(k,[p])}
+ return(address,x,y)=>{const q=parse(address);if(!q)return null;const best=[null,null];
+  for(const p of by.get(q.street)||[])for(let i=0;i<p.length;i+=7){const a=p[i],step=p[i+1],b=a+step;if(step%2||(q.number-a)%2)continue;const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l=dx*dx+dy*dy;if(!l)continue;
+   const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d>far)continue;const off=q.number<Math.min(a,b)||q.number>Math.max(a,b)?far:0,s=p[i+2];if(!best[s]||d+off<best[s].d)best[s]={d:d+off,right:s,ax,ay,dx,dy}}
+  const[l,r]=best;if(l&&r&&Math.abs(l.d-r.d)<1)return null;const o=!l?r:!r?l:l.d<r.d?l:r;return o&&((u,v)=>((u-o.ax)*o.dy-(v-o.ay)*o.dx>0?1:0)===o.right)}}
 // find(query, me) gives up to `most` {title, zip, point: [x, y, facing]}, nearest first, exact street names before longer ones.
 export function addressIndex(streets){const rows=streets.map(([name,zip,p])=>({name,zip,p,key:streetKey(name)}));
  return(query,me,most=5)=>{const q=parse(query);if(!q)return[];const best=new Map();
@@ -17,6 +27,3 @@ export function addressIndex(streets){const rows=streets.map(([name,zip,p])=>({n
     const t=step?(q.number-a)/step:.5,right=p[i+2],dx=p[i+5]-p[i+3],dy=p[i+6]-p[i+4],x=p[i+3]+dx*t,y=p[i+4]+dy*t,d=Math.hypot(x-me.x,y-me.y)+(whole?0:1e7),id=r.name+r.zip;
     if(!best.has(id)||best.get(id).d>d)best.set(id,{d,title:`${q.number} ${spellOut(r.name)}`,zip:r.zip,point:[x,y,Math.atan2(dx,dy)+(right?1:-1)*Math.PI/2]})}} // turned towards the house
   return[...best.values()].sort((a,b)=>a.d-b.d).slice(0,most)}}
-// The other way round: the number a spot most likely has. {title, zip} from the closest piece of street, on the right side of it.
-export function nearestAddress(streets,x,y,most=70){let best=null,far=most;for(const[name,zip,p]of streets)for(let i=0;i<p.length;i+=7){const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l2=dx*dx+dy*dy;if(!l2)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l2)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d>=far)continue;
-  const right=(x-ax)*dy-(y-ay)*dx>0;if(right!==!!p[i+2])continue;far=d;const step=p[i+1],n=p[i]+(step%2===0?2*Math.round(step*t/2):Math.round(step*t));best={title:`${n} ${spellOut(name)}`,zip}}return best}

@@ -11,7 +11,7 @@ import {gzipSync} from 'node:zlib';
 import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp'};
 const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz|dates\.json\.gz|water\.json\.gz)$|\/data\/nyc\/(index|destinations)\.json\.gz$/;   // the viewer asks for these and copes without them
 let browser;
 before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}); });
@@ -24,7 +24,7 @@ async function serve(data) {
     const path = normalize(new URL(req.url, 'http://x').pathname);
     const file = path === '/' ? join(WEB, 'index.html') : path.startsWith('/data/') ? join(data, path.slice(6)) : join(WEB, path);
     if (path.endsWith('/spawn.json') || !existsSync(file)) return res.writeHead(404).end();
-    const type = TYPES[extname(file)] ?? 'application/octet-stream', text = /html|javascript/.test(type);
+    const type = TYPES[extname(file)] ?? 'application/octet-stream', text = /html|javascript|css/.test(type);
     const body = text ? gzipSync(readFileSync(file)) : readFileSync(file);
     sent.bytes += body.length;
     res.writeHead(200, {'content-type': type, ...(text && {'content-encoding': 'gzip'})}).end(body);
@@ -88,6 +88,46 @@ async function ride(t, data) {
     const a = await at();
     for (const text of ['no such street', '99999', '1, 1', '', '%$[(']) assert.notEqual(await search(text), '', `"${text}" was accepted`);
     assert.deepEqual(await at(), a);
+  });
+  await t.test('a click on a home opens its card, a drag steers instead', async () => {
+    // Stand in front of the nearest house, looking at it.
+    const known = await page.evaluate(async () => {
+      const {nearest} = await import('/src/homes.js'), me = ride.me, q = nearest(me);
+      if (!q) return false;
+      const [x, y] = q.at, out = Math.max(q.x1 - q.x0, q.y1 - q.y0) / 2 + 14;
+      Object.assign(me, {x, y: y - out, a: 0, v: 0, vz: 0, z: 0, h: null}); return true;
+    });
+    assert.ok(known, 'no home near the start');
+    await page.waitForTimeout(600);
+    const spot = await page.evaluate(async () => {     // a point on the screen where a home is
+      const card = await ride.homes();
+      for (let y = 300; y > 120; y -= 20) for (const x of [500, 460, 540, 620]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS' && card.under(ride.sight(x, y))) return [x, y];
+      return null;
+    });
+    assert.ok(spot, 'no home on screen');
+    const a = await at();
+    await page.mouse.click(...spot);
+    await page.waitForSelector('#home:not([hidden])', {timeout: 10000});
+    assert.match(await page.textContent('#home'), /Kind.*Source|Kind.*OpenStreetMap/);
+    assert.deepEqual(await at(), a, 'a click does not move the rider');
+    await page.keyboard.press('Escape');
+    assert.ok(!await page.isVisible('#home'), 'Escape closes it');
+    await page.mouse.move(...spot); await page.mouse.down(); await page.mouse.move(spot[0] + 80, spot[1], {steps: 4}); await page.waitForTimeout(500); await page.mouse.up();
+    assert.ok((await at()).a !== a.a, 'dragging steers');
+    assert.ok(!await page.isVisible('#home'), 'and opens nothing');
+    await page.evaluate(() => Object.assign(ride.me, {v: 0}));
+    await page.keyboard.press('n');
+    await page.waitForSelector('#home:not([hidden])', {timeout: 10000});
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'homet', 'N opens the nearest home and moves the focus there');
+    await page.keyboard.down(' ');
+    await page.waitForFunction(() => ride.me.z > 1, null, {timeout: 5000});     // Space still flies while the card's title has the focus
+    await page.keyboard.up(' ');
+    const up = await page.evaluate(() => { document.querySelector('#home .x').focus(); Object.assign(ride.me, {z: 0, vz: 0}); return ride.me.z; });
+    await page.keyboard.press(' ');
+    assert.ok(!await page.isVisible('#home') && up === 0, 'and presses a button that has the focus');
+    await page.keyboard.press('n');
+    await page.waitForSelector('#home:not([hidden])');
+    await page.keyboard.press('Escape');
   });
   await t.test('no console errors', () => assert.deepEqual(errors, []));
 }

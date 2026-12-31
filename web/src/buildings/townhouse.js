@@ -7,9 +7,15 @@ const PALETTES = [['#8a5546', '#7a4d41', '#c9c2b2'], ['#7d5a4c', '#8d6654', '#b9
 const DOORS = ['#2a2d30', '#54241f', '#2b3a48', '#4b3222'].map(rgb), TRIM = rgb('#ece9e1'), STONE = rgb('#a9a498'), SHRUB = ['#3f5a2a', '#4c6531', '#35502b'].map(rgb), MULCH = rgb('#4b3427'), GREY = rgb('#6d6b68');
 const HOME = 7.5, PITCH = .62;
 
-export function plan([ht, , roofRgb, [cx10, cy10, L10, D10, an, sg, units]], n, tile) {
-  const L = L10 / 10, F = D10 / 20, cx = cx10 / 10, cy = cy10 / 10, H = ht / 10, nx = -Math.sin(an) * sg, ny = Math.cos(an) * sg, u = [-ny, nx], N = units ?? Math.max(2, Math.round(L / HOME)), w = L / N, r = rng(n * 7919 + Math.round(cx * 3 + cy));
-  const world = (x, y) => [cx + x * u[0] - y * u[1], cy + x * u[1] + y * u[0]], pal = PALETTES[r() * PALETTES.length | 0], start = r() < .5 ? 0 : 1, homes = [], floors = Math.max(2, Math.min(5, Math.round(H / 2.95)));
+// Where a row stands and how it is split into homes: N of them, each w wide and 2 * F deep.
+export function row([cx10, cy10, L10, D10, an, sg, units]) {
+  const L = L10 / 10, F = D10 / 20, cx = cx10 / 10, cy = cy10 / 10, u = [-Math.cos(an) * sg, -Math.sin(an) * sg], N = units ?? Math.max(2, Math.round(L / HOME));
+  return {L, F, cx, cy, u, N, w: L / N, world: (x, y) => [cx + x * u[0] - y * u[1], cy + x * u[1] + y * u[0]]};
+}
+
+export function plan([ht, , roofRgb, shape], n, tile) {
+  const {L, F, cx, cy, u, N, w, world} = row(shape), H = ht / 10, r = rng(n * 7919 + Math.round(cx * 3 + cy));
+  const pal = PALETTES[r() * PALETTES.length | 0], start = r() < .5 ? 0 : 1, homes = [], floors = Math.max(2, Math.min(5, Math.round(H / 2.95)));
   for (let i = 0; i < N; i++) {
     const x0 = -L / 2 + i * w, x = x0 + w / 2, z = tile.ground(...world(x, -F - 1)), back = tile.ground(...world(x, F + 1.6)) - z;
     homes.push({x0, x1: x0 + w, x, z, back, low: Math.min(back, 0, tile.ground(...world(x0, F)) - z, tile.ground(...world(x0 + w, F)) - z) - .5, brick: pal[(i + start) % 2], door: DOORS[r() * 4 | 0], lit: Array.from({length: 20}, () => r() * 255 | 0), left: i % 2});
