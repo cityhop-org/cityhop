@@ -48,3 +48,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/howdata.js     the Cloudflare and Data tabs of "How it works"
     web/src/cities.js      search across cities, and links that land at a spot in another one
     web/src/hop.js         melts one city into the next while it loads
+    pipeline/around.py     zip borders, prices and small maps for every county
+    pipeline/gazetteer.py  every US town and zip code, for the search box
+    pipeline/sync.py       uploads finished counties to R2
+    worker/index.js        answers for county files, from R2
+    tools/serve.mjs        the site as it runs online, on your computer

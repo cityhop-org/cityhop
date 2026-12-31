@@ -11,7 +11,7 @@ function drop(k,t){tiles.delete(k);if(!t.g)return;t.g.removeFromParent();t.g.tra
 export const reach=z=>Math.min(800,Math.max(0,z)*6);
 export function stream(me){const far=reach(me.z),ahead=Math.max(-300,Math.min(650,me.v*4)),lx=me.x+Math.sin(me.a)*ahead,ly=me.y+Math.cos(me.a)*ahead,want=[];
  for(const k of world.idx.set){const[i,j]=k.split('_').map(Number),d=Math.hypot(Math.max(i*S-lx,0,lx-i*S-S),Math.max(j*S-ly,0,ly-j*S-S));if(d<VIEW-350+far&&!tiles.has(k))want.push([d,k,i,j])}
- want.sort((a,b)=>a[0]-b[0]);for(const[,k,i,j]of want){if(busy>=(me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);square(k,world.idx.squares?.[k]).then(([o,x])=>{if(tiles.get(k)===t)scene.add(build(t,o,x));else x.dispose()}).catch(e=>{console.error(e);world.idx.set.delete(k);tiles.delete(k)}).finally(()=>busy--)}
+ want.sort((a,b)=>a[0]-b[0]);for(const[,k,i,j]of want){if(busy>=(world.idx.squares?32:me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);square(k,world.idx.squares?.[k]).then(([o,x])=>{if(tiles.get(k)===t)scene.add(build(t,o,x));else x.dispose()}).catch(e=>{console.error(e);world.idx.set.delete(k);tiles.delete(k)}).finally(()=>busy--)}
  if(!world.firstMs){world.got=[...tiles.values()].filter(t=>t.g).length;world.need=tiles.size+want.filter(([,k])=>!tiles.has(k)).length}
  sharpen(me);
  if(!world.firstMs&&!want.length&&!busy){world.firstMs=Math.round(performance.now());world.firstBytes=net.bytes}

@@ -38,4 +38,4 @@ export function about(button,stats,squares,scene){const d=el('dialog',{id:'about
  const open=i=>{stop();tabs.forEach(([,p],j)=>{p.hidden=j!==i;btns[j].setAttribute('aria-selected',j===i)});at=i;tickle();if(i===4){auto=true;show(0)}},btns=tabs.map(([t,p],i)=>{p.classList.add('tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);const x=b(t,()=>open(i));x.setAttribute('role','tab');return x}),list=el('div',{},...btns);list.setAttribute('role','tablist');list.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
  d.append(el('header',{},h,list,b('Back to the ride',()=>d.close())),...tabs.map(t=>t[1]));
  document.body.append(d);d.onclose=()=>{stop();clearInterval(poll)};d.onclick=e=>{if(e.target===d)d.close()};
- button.onclick=()=>{button.blur();d.showModal();h.focus();d.scrollTop=0;open(0);poll=setInterval(tickle,500)}}
+ const showTab=i=>{d.showModal();h.focus();d.scrollTop=0;open(i);poll=setInterval(tickle,500)};button.onclick=()=>{button.blur();showTab(0)};return showTab}

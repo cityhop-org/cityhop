@@ -12,7 +12,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     (web / "src").mkdir(parents=True)
     (web / "vendor").mkdir()
     (web / "data").mkdir()
-    for name in ("style.css", "ui.json", "logo.svg", "preview.jpg"):
+    for name in ("style.css", "ui.json", "logo.svg", "preview.jpg", "us-places.json.gz", "robots.txt"):
         (web / name).write_text("x")
     for name, changes in site.WORDING.items():
         (web / name).write_text("".join(old for old, _ in changes))

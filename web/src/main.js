@@ -1,6 +1,6 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import {net,DATA,TOWNS,FIRST,town,county} from './net.js';
+import {net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
 import {open,stream,where,openGates,tiles,world} from './world.js';
 import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from './rider.js';
 import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
@@ -9,7 +9,7 @@ import {S} from './tile-mesh.js';
 import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
-import {landing} from './cities.js';
+import {landing,nearSpot,closest} from './cities.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
@@ -38,10 +38,10 @@ $('ride').append(...rides.map(r=>r.b));$('ride').onkeydown=e=>{const d={ArrowRig
 const arrive=([x,y,a=me.a])=>{if(!world.idx.set.has(Math.floor(x/S)+'_'+Math.floor(y/S)))return'That spot is outside this town';Object.assign(me,{x,y,a,v:0,z:0,vz:0,h:null})};
 // A zip code or "lat, lon" typed into the search box becomes a row of its own.
 function special(q){const ll=q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);if(ll&&Math.abs(+ll[1])<=90&&Math.abs(+ll[2])<=180&&/[.,]/.test(q))return[{name:q,title:`${ll[1]}, ${ll[2]}`,sub:'Coordinates',kind:'place',go:()=>arrive(toLocal(+ll[1],+ll[2]))}];
- if(!/^\d{5}$/.test(q))return[];return[{name:q,title:q,sub:'Zip code',kind:'area',go(){const p=Object.values(world.idx.streets).filter(s=>zipAt(s[0],s[1])===q);if(!p.length)return'That zip code is outside this town';const m=[0,1].map(i=>p.reduce((t,s)=>t+s[i],0)/p.length);return arrive(p.sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0])}}]}
+ if(!/^\d{5}$/.test(q))return[];return[{name:q,title:q,sub:'Zip code',kind:'area',here:Object.hasOwn(world.idx.zips||{},q)&&Object.values(world.idx.streets).some(p=>zipAt(p[0],p[1])===q),go(){const p=Object.values(world.idx.streets).filter(s=>zipAt(s[0],s[1])===q);if(!p.length)return'That zip code is outside this town';const m=[0,1].map(i=>p.reduce((t,s)=>t+s[i],0)/p.length);return arrive(p.sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0])}}]}
 
 LEVELS.forEach(l=>{const d=document.createElement('div'),i=document.createElement('i');i.style.background=l.color;d.append(i,l.name);$('dk').append(d)});
-const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,calls:R.info.render.calls,tris:R.info.render.triangles,dist:me.dist,loaded:tiles.size});let fps=0;about($('how'),stats,()=>world.idx?.tiles.length||0,scene);const menu=(open=!$('set').classList.contains('open'))=>{$('set').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open);$('menu').textContent=open?'Close':'Menu'};$('menu').onclick=()=>{menu();$('menu').blur()};
+const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,calls:R.info.render.calls,tris:R.info.render.triangles,dist:me.dist,loaded:tiles.size});let fps=0;const details=about($('how'),stats,()=>world.idx?.tiles.length||0,scene);$('data').onclick=()=>{$('data').blur();details(3)};const menu=(open=!$('set').classList.contains('open'))=>{$('set').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open);$('menu').textContent=open?'Close':'Menu'};$('menu').onclick=()=>{menu();$('menu').blur()};
 // A short hint and the full credits show at first, then get out of the way.
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 settings($('cust'));await loadConfig();
@@ -62,7 +62,7 @@ if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-const spot=landing(location.search);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+let spot=landing(location.search);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 if(spot&&!arrive(spot)){}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
@@ -75,7 +75,7 @@ function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)ret
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
 let drawMap=()=>{};
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);refine(tiles,me);fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
- if(tick%8===0)drawMap();if(tick++%15===0){stream(me);cars.sync();walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${fps} fps`}
+ if(tick%8===0)drawMap();if(tick++%15===0){stream(me);cars.sync();walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  R.render(scene,cam);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 window.ride={me,keys,tiles,jump,stats,cars:cars.sim};
