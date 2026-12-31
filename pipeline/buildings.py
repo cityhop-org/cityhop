@@ -1,0 +1,159 @@
+"""What each building is: read from OpenStreetMap tags and the places inside it, then corrected by its roof and shape."""
+import math
+from dataclasses import dataclass, field
+
+from .geo import distance_to_segment, signed_area, smallest_rect
+
+OFFICE, HOUSE, TOWNHOUSES, SHOP, PLACE = 0, 1, 2, 3, 4     # numbers used in the tile files
+HOUSE_TAGS = ("house", "residential", "detached", "garage", "shed", "terrace")
+ROW_TAGS = ("yes", "apartments", "terrace", "residential")
+# Amenities with a shop front and a sign. Others (school, church, fire station, ...) are commercial but not shops.
+STOREFRONTS = ("restaurant", "fast_food", "cafe", "ice_cream", "bar", "pub", "bank", "pharmacy", "dentist", "doctors",
+               "clinic", "veterinary", "post_office", "fuel", "car_rental", "car_wash")
+MINOR = ("atm", "parking", "public_bookcase", "vending_machine", "toilets", "bench")    # say nothing about a building
+
+FIXED = ("canopy", "roof")  # open sided places: a measured height would be of whatever stands around them
+# Metres, used where neither levels nor a measurement say more. Storey heights are for buildings with levels.
+HEIGHT = {"canopy": 5, "roof": 4, "store": 4.5, "church": 7, "worship": 7, "parking": 12, "fast_food": 5, "bank": 5,
+          "market": 8, "school": 5, "fire_station": 6.5, "hotel": 15, "tower": 24, "flats": 9}
+HIGHEST = {"parking": 28, "bank": 9, "fast_food": 8, "store": 7}    # a taller measurement is the building next door
+STOREY = {"parking": 3.1, "hotel": 3.3, "flats": 3}
+
+
+@dataclass
+class Building:
+    id: int
+    ring: list              # counter-clockwise, first point not repeated
+    area: float
+    centre: tuple           # average of the corners
+    tag: str                # value of the "building" tag
+    business: bool
+    kind: int
+    levels: float           # 0 when unknown
+    height: float
+    name: str = ""
+    roof: tuple = (0, 0, 0)
+    shop: bool = False
+    signs: list = field(default_factory=list)   # (x, y, name, category)
+    row: tuple | None = None    # townhouses only: (direction, length, depth, centre, garage side)
+    place: str = ""         # recognisable type, see places.py
+    drive: bool = False     # has a drive-through
+    zone: str = ""          # landuse around it, for untagged and residential buildings
+    row_units: int | None = None
+    measured: float = 0     # height tagged on the map, metres; 0 when there is none
+
+
+def read_building(way, ring):
+    """Building from an OSM way, or None when it is too small to matter. ring repeats its first point."""
+    ring = ring[:-1]
+    area = signed_area(ring)
+    if abs(area) < 12:
+        return None
+    if area < 0:
+        ring.reverse()
+        area = -area
+    tags = way["tags"]
+    tag = tags["building"]
+    house = tag in HOUSE_TAGS or (tag == "yes" and area < 520)
+    try:
+        levels = float(tags.get("building:levels") or 0)
+    except ValueError:
+        levels = 0
+    try:
+        tagged = float(tags.get("height", "").removesuffix("m") or 0)     # metres; some cities have measured every one
+    except ValueError:
+        tagged = 0
+    height = tagged or levels * (3 if house else 3.8) or guess_height(area, house, tag)
+    centre = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+    business = bool(tags.get("shop") or tags.get("amenity") or tags.get("office"))
+    b = Building(way["id"], ring, area, centre, tag, business, int(house), levels, height, tags.get("name", ""))
+    b.measured = tagged
+    add_storefront(b, tags, *centre)
+    return b
+
+
+def add_storefront(b, tags, x, y):
+    """Make b a shop with a sign if these tags, its own or a place's, describe a storefront."""
+    if tags.get("shop") and tags["shop"] != "vacant":
+        category = "shop"
+    elif tags.get("amenity") in STOREFRONTS:
+        category = tags["amenity"]
+    elif tags.get("office") and b.tag not in HOUSE_TAGS + ("apartments",):
+        category = "office"
+    else:
+        return
+    if b.tag == "roof":     # petrol station canopy
+        return
+    b.shop = True
+    if tags.get("name") and tags["name"] not in [s[2] for s in b.signs]:
+        b.signs.append((x, y, tags["name"], category))
+
+
+def add_place(b, tags, x, y):
+    """A named point from the map lies inside b."""
+    if tags.get("shop") or tags.get("amenity", "atm") not in MINOR:
+        b.business = True       # an office alone does not count: a row of homes may hold one
+    add_storefront(b, tags, x, y)
+
+
+def guess_height(area, house, tag):
+    if area < 45:
+        return 3
+    if house:
+        return 5.6
+    return 11 if tag == "apartments" else 7
+
+
+def default_height(place, levels):
+    return HEIGHT[place] if place in FIXED or not levels else levels * STOREY.get(place, 3.8)
+
+
+def classify(b, roof, roads=(), override={}):
+    """Set roof, and correct kind, height and row. override is this building's entry in overrides.json."""
+    b.roof = roof
+    brightness = sum(roof) / 3
+    direction, length, depth, centre = smallest_rect(b.ring)
+    forced = override.get("town")
+    if forced or (b.place in ("", "flats") and looks_like_row(b, brightness, length, depth)):
+        side = garage_side(direction, depth, centre, roads, override.get("garage"))
+        b.kind, b.height, b.row = TOWNHOUSES, 9, (direction, length, depth, centre, side)
+        b.row_units = override.get("units")
+        b.signs = []
+    elif b.place:
+        b.kind, b.height = PLACE, default_height(b.place, b.levels)
+    elif b.shop and (b.levels >= 3 or b.tag == "apartments"):   # shops below, homes or offices above
+        b.kind, b.height = OFFICE, b.levels * 3.8 or b.height
+    elif b.shop:
+        b.kind, b.height = SHOP, b.levels * 3.8 or (5 if b.area < 1500 else 7)
+    elif b.kind == HOUSE and (b.business or (b.tag == "yes" and brightness > 185)):
+        b.kind, b.height = OFFICE, 5        # small and commercial: tagged so, or a white flat roof
+
+
+def big_city(b):
+    """For dense cities, after classify: nothing is a suburban house, and a height on the map beats our estimate."""
+    if b.kind in (HOUSE, TOWNHOUSES):
+        b.kind, b.row = OFFICE, None        # flat roofed, on its real outline
+    if not b.measured or (b.kind == PLACE and b.place in FIXED):
+        return
+    if (b.kind == SHOP and b.measured > 7) or (b.kind == PLACE and b.measured > HIGHEST.get(b.place, 999)):
+        b.kind, b.place = OFFICE, ""        # the shop or bank is only the ground floor
+    b.height = max(3, b.measured)
+
+
+def looks_like_row(b, brightness, length, depth):
+    return (not b.business and b.tag in ROW_TAGS and 400 < b.area < 1300 and 9 < depth < 19
+            and length > max(32, 2.1 * depth) and brightness < 150 and b.area > .8 * length * depth)
+
+
+def garage_side(direction, depth, centre, roads, compass=None):
+    """1 or -1: which long side has the garages. The given compass side, else the side nearest a small road."""
+    nx, ny = -direction[1], direction[0]
+    if compass:
+        return 1 if nx * {"W": -1, "E": 1}.get(compass, 0) + ny * {"N": 1, "S": -1}.get(compass, 0) > 0 else -1
+    small = [r for r in roads if 4 < r.width < 9]
+
+    def gap(side):
+        front = centre[0] + nx * side * depth / 2, centre[1] + ny * side * depth / 2
+        return min((distance_to_segment(front, p, q) for r in small for p, q in zip(r.points, r.points[1:])),
+                   default=99)
+    return 1 if gap(1) < gap(-1) else -1

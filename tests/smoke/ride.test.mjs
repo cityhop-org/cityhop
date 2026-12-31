@@ -1,0 +1,101 @@
+// Opens the viewer in the installed Chrome and rides: once in the made-up town, once in web/data when it has been built.
+// data/spawn.json is never served here, so the private start point stays out of test runs.
+import {test, before, after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {execFileSync} from 'node:child_process';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {extname, join, normalize} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {chromium} from 'playwright-core';
+
+const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
+const OPTIONAL = /\/data\/(spawn\.json|listings\.json|prices\.json\.gz)$/;   // the viewer asks for these and copes without them
+let browser;
+before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}); });
+after(() => browser?.close());
+
+// Serves web/ with data/ taken from another folder, on a free port. Counts bytes sent; code is gzipped as a host would.
+async function serve(data) {
+  const sent = {bytes: 0};
+  const server = createServer((req, res) => {
+    const path = normalize(new URL(req.url, 'http://x').pathname);
+    const file = path === '/' ? join(WEB, 'index.html') : path.startsWith('/data/') ? join(data, path.slice(6)) : join(WEB, path);
+    if (path === '/data/spawn.json' || !existsSync(file)) return res.writeHead(404).end();
+    const type = TYPES[extname(file)] ?? 'application/octet-stream', text = /html|javascript/.test(type);
+    const body = text ? gzipSync(readFileSync(file)) : readFileSync(file);
+    sent.bytes += body.length;
+    res.writeHead(200, {'content-type': type, ...(text && {'content-encoding': 'gzip'})}).end(body);
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  return {sent, url: `http://127.0.0.1:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); }};
+}
+
+async function ride(t, data) {
+  const server = await serve(data), page = await browser.newPage({viewport: {width: 1000, height: 640}}), errors = [];
+  t.after(async () => { await page.close(); server.close(); });
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !OPTIONAL.test(m.location().url)) errors.push(m.text()); });
+  const at = () => page.evaluate(() => ({x: ride.me.x, y: ride.me.y, a: ride.me.a}));
+  const search = async text => {
+    if (!await page.isVisible('#q')) await page.click('#menu');
+    await page.fill('#q', text);
+    await page.click('#go button');
+    await page.waitForFunction(() => { const l = document.getElementById('results'), p = l.querySelector('p'); return l.hidden || p && p.textContent !== 'Loading places'; });
+    return page.evaluate(() => document.getElementById('results').hidden ? '' : document.querySelector('#results p').textContent);
+  };
+  const hudShows = (id, text) => page.waitForFunction(([i, s]) => document.getElementById(i).textContent.includes(s), [id, text], {timeout: 10000});
+
+  await t.test('tiles load, under 1 MB in total', async () => {
+    await page.goto(server.url);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000});
+    const bytes = server.sent.bytes, stats = await page.evaluate(() => ride.stats());
+    t.diagnostic(`first load ${(bytes / 1e6).toFixed(2)} MB sent (map data ${(stats.firstBytes / 1e6).toFixed(2)} MB), ${stats.loaded} tiles, ${stats.firstMs} ms`);
+    assert.ok(stats.loaded > 0 && stats.tris > 1000, 'nothing was drawn');
+    assert.ok(bytes < 1e6, `${bytes} bytes`);
+  });
+  await t.test('pressing Up moves the rider forward', async () => {
+    const a = await at();
+    await page.keyboard.down('ArrowUp');
+    await page.waitForFunction(() => ride.me.dist > 2, null, {timeout: 10000});
+    await page.keyboard.up('ArrowUp');
+    const b = await at();
+    assert.ok((b.x - a.x) * Math.sin(a.a) + (b.y - a.y) * Math.cos(a.a) > 1);
+  });
+  // A street and a zip that this town really has.
+  const known = await page.evaluate(async () => {
+    const {world} = await import('/src/world.js'), {zipAt} = await import('/src/geo.js'), streets = Object.entries(world.idx.streets);
+    return {street: streets.at(-1)[0], zip: streets.map(([, s]) => zipAt(s[0], s[1])).find(Boolean), origin: world.idx.origin.join(', ')};
+  });
+  await t.test('search by street', async () => {
+    assert.equal(await search(known.street.toLowerCase()), '');
+    const [x, y] = await page.evaluate(async n => (await import('/src/world.js')).world.idx.streets[n], known.street), me = await at();
+    assert.ok(Math.hypot(me.x - x, me.y - y) < 5);
+  });
+  await t.test('search by zip', async () => {
+    assert.equal(await search(known.zip), '');
+    await hudShows('ll', `zip ${known.zip}`);
+  });
+  await t.test('search by coordinates', async () => {
+    assert.equal(await search(known.origin), '');
+    const me = await at();
+    assert.ok(Math.hypot(me.x, me.y) < 5);
+  });
+  await t.test('bad searches explain themselves and do not move the rider', async () => {
+    const a = await at();
+    for (const text of ['no such street', '99999', '1, 1', '', '%$[(']) assert.notEqual(await search(text), '', `"${text}" was accepted`);
+    assert.deepEqual(await at(), a);
+  });
+  await t.test('no console errors', () => assert.deepEqual(errors, []));
+}
+
+test('made-up town', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'city-ride-'));
+  t.after(() => rmSync(folder, {recursive: true}));
+  execFileSync('uv', ['run', 'python', 'tests/python/made_up_town.py', folder], {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit']});
+  await ride(t, join(folder, 'data'));
+});
+const built = join(WEB, 'data');
+test('town in web/data', {skip: !existsSync(join(built, 'index.json.gz')) && 'web/data is not built, run make build'}, t => ride(t, built));

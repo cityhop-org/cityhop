@@ -1,0 +1,39 @@
+import gzip
+import json
+
+import pytest
+
+from pipeline import publish, site
+from pipeline.tiles import write_json
+
+
+def test_only_public_files_and_fields_are_copied(tmp_path):
+    web = tmp_path / "web"
+    (web / "src").mkdir(parents=True)
+    (web / "vendor").mkdir()
+    (web / "data").mkdir()
+    for name in ("style.css", "ui.json", "logo.svg", "preview.jpg"):
+        (web / name).write_text("x")
+    for name, changes in site.WORDING.items():
+        (web / name).write_text("".join(old for old, _ in changes))
+    tile = {"r": [[80, 0, 0, [0, 0, 1000, 0]]], "names": ["Main Street"], "b": [], "w": "21",
+            "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}
+    write_json(f"{web}/data/0_0.json.gz", tile)
+    for name in ("listings.json", "spawn.json", "secret_new_file.json"):
+        (web / "data" / name).write_text("{}")
+    for name in site.SHARED:
+        write_json(f"{web}/data/{name}", {})
+    out = tmp_path / "dist"
+    data = tmp_path / "public-data"
+    publish.publish(f"{web}/data", str(data), towns=("",))
+    site.assemble(str(web), str(data), str(out))
+    assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
+    assert set(json.loads(gzip.decompress((out / "data/0_0.json.gz").read_bytes()))) == {"r", "names", "b", "p"}
+    assert list(json.loads(gzip.decompress((out / "data/destinations.json.gz").read_bytes()))) == ["Cafe"]
+
+
+@pytest.mark.parametrize("name, content", [("listings.json", {}), ("0_0.json.gz", {"v": []})])
+def test_the_build_stops_on_private_data(tmp_path, name, content):
+    write_json(f"{tmp_path}/{name}", content)
+    with pytest.raises(RuntimeError):
+        site.check(str(tmp_path))

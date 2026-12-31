@@ -1,0 +1,77 @@
+# Tile format
+
+The contract between `pipeline/` (writes) and `web/` (reads). Change both sides and this page together.
+
+## Ground rules
+
+- Local coordinates: metres from the town origin, x east, y north, in web mercator scaled by `cos(origin latitude)`.
+- Tiles are 512 m squares. Tile `i_j` covers x from `i*512` to `(i+1)*512` and y from `j*512` to `(j+1)*512`. Both can be negative.
+- Positions inside a tile are measured from its south-west corner. Shapes may stick out over the edge: a building belongs to the tile holding its centre.
+- **dm** below means whole decimetres (10 cm). Divide by 10 for metres.
+- **Line** means `[x, y, dx, dy, dx, dy, ...]` in dm: the first point, then the step to each next point.
+- Headings (`a` in streets and props) are radians clockwise from north.
+- JSON files are gzipped, and the viewer unpacks them itself. Serve them as plain files, without a `Content-Encoding` header.
+
+## `index.json.gz`, one per town
+
+| Key | Value |
+|---|---|
+| `tiles` | `["i_j", ...]`, every tile that exists |
+| `sharp` | `["i_j", ...]`, tiles that also have a sharp aerial |
+| `streets` | `{name: [x, y, heading]}`, a start point on each named street, whole metres from the origin |
+| `origin` | `[lat, lon]` |
+| `zips` | `{code: [ring, ...]}`, each ring `[x, y, x, y, ...]` in whole metres, not steps. A point is inside when it is inside an odd number of rings, so holes work |
+
+## `i_j.json.gz`, shapes
+
+| Key | Value |
+|---|---|
+| `base` | lowest ground height in the tile, dm above sea level |
+| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it |
+| `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
+| `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
+| `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
+| `s` | New York only, flats sold in the last year: `[building number, floors, [[unit, floor or 0, price in $1000, "2026-07"], ...]]`, newest first |
+| `v` | homes with a tax record: `[x, y, value in $1000, year built, bedrooms, units, street address]`, whole metres in the tile. More than one unit means a condo building and its middle value |
+| `names` | road names used in this tile, `""` for unnamed |
+| `p` | places, `[x, y, name, category]` in whole metres |
+| `t` | trees, `[x, y, x, y, ...]` in 2 m steps, not steps from the last tree. The tree stands at `x*2+1, y*2+1` metres |
+| `g` | props from `overrides.json`, `[type, x, y, heading, width]` in metres. The only type so far is `gate` |
+
+Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kind` decides the shape:
+
+| `kind` | Meaning | `shape` |
+|---|---|---|
+| 0 | office, apartments, school, other commercial | line around the footprint, counter-clockwise, first point not repeated |
+| 1 | house | same |
+| 2 | row of townhouses | `[x, y, length, depth, angle, side]`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right |
+| 3 | shop: anything with a storefront, such as a store, restaurant or bank, that is not one of the places below | same as 0 |
+| 4 | place: a type people recognise by its shape | same as 0 |
+
+`signs` is `[[x, y, name, category], ...]`: position in whole metres from the tile corner, name from OpenStreetMap, and category `shop`, `office` or the amenity, such as `cafe`. The position is where the map puts the business, usually inside the building, not on its wall. Kind 3 always has `signs`, but the list is empty when no name is known. Kind 0 has it only for tall or apartment buildings with shops in them. The same places also stay in `p`.
+
+A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when it has a drive-through. `name` may be `""`, and `signs` may be empty. A viewer that does not know a `type` should draw it as kind 0. The types, set in `pipeline/places.py`:
+
+| `type` | From these tags |
+|---|---|
+| `canopy` | pump roof of a petrol station: `amenity=fuel` with `building=roof`, or crossed by a service road, or the roof next to a fuel point. Where no roof is mapped: over `covered=yes` pump lanes, else 18 x 9 m on the nearest open ground, which is a guess. Always 5 m high |
+| `store` | the station's shop: a `shop=convenience`, else the nearest small untagged building within 40 m |
+| `roof` | any other `building=roof`. Always 4 m high |
+| `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
+| `parking` | `building=parking`, or `amenity=parking` on a building |
+| `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
+| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs` |
+| `school`, `fire_station`, `hotel` | those tags |
+| `tower` | `building=office` or `commercial`, at least 20 m high |
+| `flats` | `building=apartments`; or a plain untagged or residential rectangle of 380 to 2500 m2, not on commercial land, that has a twin within 200 m or is a house-like building with walls over 8.5 m |
+
+## `i_j.webp`, aerial photo
+
+The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
+
+## Optional files, never in git
+
+- `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
+- `listings.json`: homes to highlight, format in `web/src/listings.js`.
+
+The viewer works without either.

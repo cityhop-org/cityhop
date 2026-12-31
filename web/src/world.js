@@ -1,0 +1,23 @@
+// Which tiles are loaded around the rider, and questions about them (height, street name).
+import {gz,pic,net,DATA} from './net.js';
+import {build,hgt,S} from './tile-mesh.js';
+import {shared,paved} from './materials.js';
+export const VIEW=1150,tiles=new Map(),world={idx:null,firstMs:0,firstBytes:0};
+let scene,busy=0;
+export async function open(sc){scene=sc;world.idx=await gz(DATA+'index.json.gz');world.idx.set=new Set(world.idx.tiles);paved.value=world.idx.city?1:0;world.idx.sharpSet=new Set(world.idx.sharp||[])}
+export const at=(x,y)=>{const t=tiles.get(Math.floor(x/S)+'_'+Math.floor(y/S));return t?.H?hgt(t,((x%S)+S)%S,((y%S)+S)%S):null};
+function drop(k,t){tiles.delete(k);if(!t.g)return;t.g.removeFromParent();t.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.isSprite&&!shared.has(o.geometry))o.geometry.dispose();if(o.material&&!shared.has(o.material)){o.material.map?.dispose();o.material.dispose()}})}
+// From higher up you can see farther, so load farther.
+export const reach=z=>Math.min(800,Math.max(0,z)*6);
+export function stream(me){const far=reach(me.z),ahead=Math.max(-300,Math.min(650,me.v*4)),lx=me.x+Math.sin(me.a)*ahead,ly=me.y+Math.cos(me.a)*ahead,want=[];
+ for(const k of world.idx.set){const[i,j]=k.split('_').map(Number),d=Math.hypot(Math.max(i*S-lx,0,lx-i*S-S),Math.max(j*S-ly,0,ly-j*S-S));if(d<VIEW-350+far&&!tiles.has(k))want.push([d,k,i,j])}
+ want.sort((a,b)=>a[0]-b[0]);for(const[,k,i,j]of want){if(busy>=(me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]).then(([o,x])=>{if(tiles.get(k)===t)scene.add(build(t,o,x));else x.dispose()}).catch(e=>{console.error(e);world.idx.set.delete(k);tiles.delete(k)}).finally(()=>busy--)}
+ sharpen(me);
+ if(!world.firstMs&&!want.length&&!busy){world.firstMs=Math.round(performance.now());world.firstBytes=net.bytes}
+ for(const[k,t]of tiles)if(t.g&&Math.hypot(t.i*S+256-me.x,t.j*S+256-me.y)>VIEW+800+far)drop(k,t)}
+// Swap in the sharp aerial for tiles near the rider. Far ones keep the small photo, which looks the same from there.
+export const groundOf=t=>t.g?.children.find(o=>o.isMesh&&o.material.userData.trust);
+function sharpen(me){for(const[k,t]of tiles){if(busy>=4)return;if(!t.g||t.sharp||!world.idx.sharpSet.has(k))continue;if(Math.hypot(Math.max(t.i*S-me.x,0,me.x-t.i*S-S),Math.max(t.j*S-me.y,0,me.y-t.j*S-S))>220)continue;
+ t.sharp=true;busy++;pic(`${DATA}${k}_s.webp`).then(x=>{const m=tiles.get(k)===t&&groundOf(t)?.material;if(!m)return x.dispose();m.map.dispose();m.map=x;m.userData.trust.value=.4}).catch(e=>{console.error(e);world.idx.sharpSet.delete(k)}).finally(()=>busy--)}}
+export function where(me){const t=tiles.get(Math.floor(me.x/S)+'_'+Math.floor(me.y/S));if(!t?.roads)return'';const x=me.x-t.i*S,y=me.y-t.j*S;let b=30,n='';for(const[nm,P]of t.roads)for(let i=0;i+1<P.length;i++){const[a,c]=P[i],dx=P[i+1][0]-a,dy=P[i+1][1]-c,u=Math.max(0,Math.min(1,((x-a)*dx+(y-c)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(a+dx*u-x,c+dy*u-y);if(d<b){b=d;n=nm}}return n}
+export function openGates(me){for(const t of tiles.values())t.gates?.forEach(g=>{const d=Math.hypot(t.i*S+g.position.x-me.x,-t.j*S+g.position.z+me.y),to=d<20?1.45:0;for(const[L,s]of g.userData.leaves)L.rotation.y+=(s*to-L.rotation.y)*.06})}

@@ -1,0 +1,17 @@
+// Up and down: gravity, jumping, rocket thrust and leaving the ground over a crest. No graphics here, so it can be tested.
+export const G=9.8,CEILING=300,JUMP={feet:3.6,wheels:2.6,car:0};
+// pull multiplies gravity: 1 is real, but real falls feel slow on a screen, so the default setting is stronger.
+// s = {z, vz}: height above the ground, and true vertical speed. rise is how fast the ground under the rider is going up (m/s).
+export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hover=false,pull=1}){
+ const rocket=kind==='rocket',ease=Math.min(1,dt*3);
+ if(rocket&&up)s.vz+=(climb-s.vz)*ease;                                   // thrust
+ else if(rocket&&down&&s.z>0)s.vz+=(-climb*1.5-s.vz)*ease;                // powered dive
+ else if(rocket&&hover&&s.z>0)s.vz+=(0-s.vz)*ease;                        // engines hold it level
+ else{if(JUMP[kind]&&up&&s.z<=0)s.vz=Math.max(0,rise)+JUMP[kind]*Math.sqrt(pull);s.vz-=G*pull*dt}  // free fall
+ s.vz=Math.max(-55*pull,s.vz);                                            // 55 m/s is about as fast as a falling person gets
+ s.z+=(s.vz-rise)*dt;
+ if(s.z<=0){const hit=rise-s.vz;s.z=0;s.vz=hit>7?rise+hit*.18:rise*(kind==='feet'?0:.8)} // a hard landing bounces a little
+ if(s.z>CEILING){s.z=CEILING;s.vz=Math.min(0,s.vz)}
+ return s}
+// Hills slow a person down and speed them up. slope is rise over run; effort is how much this ride feels it.
+export const onHill=(slope,effort)=>Math.min(1.5,Math.max(.35,1-slope*effort));

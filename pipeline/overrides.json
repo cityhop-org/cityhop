@@ -1,0 +1,25 @@
+{
+ "buildings": {
+  "1119063750": {
+   "town": true,
+   "units": 2
+  },
+  "615551812": {
+   "town": true,
+   "garage": "W"
+  },
+  "905683592": {
+   "town": true,
+   "garage": "W"
+  }
+ },
+ "props": [
+  {
+   "type": "gate",
+   "x": -885.4,
+   "y": -2133,
+   "a": 0,
+   "w": 10
+  }
+ ]
+}

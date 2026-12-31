@@ -1,0 +1,47 @@
+# Contributing
+
+Thanks for helping. Small fixes are welcome without asking first. For something big, open an issue so we can agree on it before you spend a weekend.
+
+## The easiest way to help
+
+**Fix the map.** If a building or shop is missing or wrong, correct it on [openstreetmap.org](https://www.openstreetmap.org). Cityhop picks it up the next time that city is built, and everyone else who uses the map gets it too.
+
+## Set up
+
+You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
+
+    make hooks    # once: checks each commit for keys and passwords
+    make test     # Python and JavaScript, a few seconds, no network
+    make smoke    # rides through the game in Chrome
+
+## Change something
+
+1. Make a branch and keep the change to one idea.
+2. Add or update a test when behaviour changes.
+3. Run `make test` and `make smoke`.
+4. Open a pull request that says what changed and why. Add a screenshot if it looks different.
+
+Once merged to `main`, it goes live by itself after the tests pass.
+
+## Add a city
+
+1. Copy a file in `pipeline/towns/` and set the name, centre and area.
+2. Build it:
+
+       uv run python -m pipeline.build pipeline/towns/<name>.json --raw raw/<name> --out web/data/<name>
+
+3. Add it to `TOWNS` in `web/src/net.js`, and to `towns` in `pipeline/publish.py`.
+4. Run `make public-data`, and look at the city in the browser.
+
+Aerials and hills cover the US only for now.
+
+## Rules for data
+
+- Only use sources that allow reuse, and add them to [DATA.md](DATA.md).
+- No names of owners or residents, and no copied listing or street photos.
+- Don't add race, religion, health or similar figures about areas. Next to homes they steer people, which fair housing law is there to prevent.
+- Say in the interface when something is estimated or simulated.
+
+## License
+
+Your contributions are shared under the project's license, the [GNU AGPL 3.0](LICENSE).

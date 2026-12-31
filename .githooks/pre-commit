@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stops a commit that contains a key or password. Turn on with: make hooks
+command -v gitleaks >/dev/null || { echo "gitleaks is not installed: https://github.com/gitleaks/gitleaks"; exit 1; }
+exec gitleaks git --pre-commit --staged --redact --no-banner

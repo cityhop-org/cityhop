@@ -1,0 +1,50 @@
+PORT ?= 8932
+TOWN ?= pipeline/towns/dunwoody.json
+
+.PHONY: hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+
+build:          ## downloads what is missing into raw/, then writes web/data/
+	uv run python -m pipeline.build $(TOWN)
+
+sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
+	uv run python -m pipeline.sharpen $(TOWN)
+
+prices:         ## free typical home values and rents, updated monthly
+	uv run python -m pipeline.prices $(TOWN)
+
+serve:
+	python3 -m http.server $(PORT) --bind 127.0.0.1 -d web
+
+nyc:            ## part of Manhattan, opened with ?town=nyc
+	mkdir -p raw/nyc web/data/nyc
+	uv run python -m pipeline.build pipeline/towns/nyc.json --raw raw/nyc --out web/data/nyc
+
+public-data:    ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
+	uv run python -m pipeline.publish
+
+public:         ## assemble the public website in dist/, as Cloudflare does on every push
+	npm run build
+
+share:          ## let other devices on this Wi-Fi play; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
+	@IP=$$(ipconfig getifaddr en0 || ipconfig getifaddr en1) || { echo "Not on a network"; exit 1; }; \
+	echo "On another device on this Wi-Fi, open:  http://$$IP:$(PORT)"; echo "Ctrl+C to stop"; \
+	exec caffeinate -i /usr/bin/python3 -m http.server $(PORT) --bind $$IP -d web
+
+hooks:          ## check every commit for keys and passwords before it is made; needs gitleaks
+	git config core.hooksPath .githooks
+
+test:           ## fast: no network, no browser
+	@$(MAKE) --no-print-directory -j2 test-py test-js
+
+test-py:
+	uv run pytest -q
+
+test-js:
+	node --test --test-reporter=dot tests/js/*.test.mjs
+
+smoke: node_modules     ## needs Google Chrome
+	node --test --test-reporter=spec tests/smoke/*.test.mjs
+
+node_modules: package.json package-lock.json
+	npm ci --no-audit --no-fund
+	@touch node_modules

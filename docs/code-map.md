@@ -1,0 +1,44 @@
+# Code map
+
+The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, no build step) share only the tile file format, described in [tile-format.md](tile-format.md). Keep it that way.
+
+    pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
+    pipeline/build.py      entry point, runs the steps in order
+    pipeline/sources.py    downloads, kept in raw/
+    pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
+    pipeline/buildings.py  decides house, townhouse row or commercial
+    pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
+    pipeline/tiles.py      sorts the map into tiles and writes them
+    web/src/net.js         fetching and the byte counter
+    web/src/world.js       which tiles are loaded, height and street lookups
+    web/src/tile-mesh.js   tile data to meshes
+    web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/places/        those places, one file per family, and car parks (lots.js)
+    web/src/materials.js   textures and shaders, all drawn in code
+    web/src/rider.js       runner, bikes, car, rocket, controls, camera
+    web/src/listings.js    pins for homes for rent and sale, from data/listings.json if there is one
+    web/src/geo.js         lat/lon and zip lookups
+    web/src/about.js       the "How it works" window
+    web/src/system.js      the live system diagram inside that window
+    web/style.css          the interface look
+    web/ui.json            default on-screen setup: edit this for your own copy
+    web/src/config.js      on-screen setup, with each person's own choices on top
+    web/src/settings.js    the "Customize" window
+    web/src/markers.js     icons and names over places
+    web/src/datatab.js     the live Data tab: disk, network, graphics memory
+    web/src/prices.js      typical home values and rents by area
+    web/src/searchbox.js   the search box and its list (search.js does the matching)
+    web/src/links.js       buttons to Zillow and Redfin for the zip you are in
+    web/src/quality.js     how good the data is at each spot, and the overlay for it
+    web/src/physics.js     gravity, jumps, thrust, hills
+    web/src/flight.js      quick rocket settings in the panel
+    web/src/minimap.js     the small map: near, city, county
+    web/src/sky.js         time of day
+    web/src/traffic.js     simulated cars; the driving rules are in traffic-model.js
+    web/src/main.js        wires it together
+    tests/                 python/, js/ and smoke/ (browser)
+    web/src/sold.js        New York flats sold in the last year, on their floor
+    web/src/project.js     links to the code and to donate
+    pipeline/sales.py      matches New York sales to buildings and floors
+    pipeline/publish.py    copies the map files anyone may see into public-data/
+    pipeline/site.py       assembles the public website

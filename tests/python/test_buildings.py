@@ -1,0 +1,146 @@
+import pytest
+
+from pipeline.buildings import HOUSE, OFFICE, SHOP, TOWNHOUSES, add_place, classify, read_building
+from pipeline.tiles import Road, encode_building
+
+GREY, WHITE = (110, 105, 100), (235, 235, 230)
+
+
+def building(w, h, tag="yes", **tags):
+    ring = [(0, 0), (w, 0), (w, h), (0, h), (0, 0)]
+    return read_building({"id": 1, "tags": {"building": tag, **tags}}, ring)
+
+
+def test_explicit_townhouse_count():
+    b = building(32, 22)
+    classify(b, GREY, override={"town": True, "units": 2})
+    assert b.kind == TOWNHOUSES
+    assert encode_building(b, 0, 0)[3][6] == 2
+
+
+def road(y, width=8):
+    return Road([(-50, y), (100, y)], width, "", "residential")
+
+
+def test_normal_house_stays_a_house():
+    for tag in ("yes", "house"):
+        b = building(14, 11, tag)
+        classify(b, GREY)
+        assert (b.kind, b.height, b.row) == (HOUSE, 5.6, None)
+
+
+def test_white_roofed_shop_is_commercial():
+    b = building(18, 15)
+    classify(b, WHITE)
+    assert (b.kind, b.height, b.row) == (OFFICE, 5, None)
+
+
+def test_white_roof_on_a_tagged_house_changes_nothing():
+    b = building(14, 11, "house")
+    classify(b, WHITE)
+    assert b.kind == HOUSE
+
+
+def with_place(b, **tags):
+    add_place(b, {"name": "Test Place", **tags}, 4, 5)
+    classify(b, GREY)
+    return b
+
+
+def test_own_tag_makes_a_shop():
+    b = building(18, 15, shop="bakery", name="Test Bakery")
+    classify(b, GREY)
+    assert (b.kind, b.height, b.signs) == (SHOP, 5, [(9, 7.5, "Test Bakery", "shop")])
+    b = building(18, 15, amenity="bank")
+    classify(b, GREY)
+    assert (b.kind, b.signs) == (SHOP, [])
+
+
+def test_shop_height():
+    assert with_place(building(50, 40), shop="toys").height == 7
+    assert with_place(building(18, 15, **{"building:levels": "2"}), shop="toys").height == 7.6
+
+
+def test_places_that_are_not_storefronts():
+    for amenity in ("school", "place_of_worship", "fire_station", "library", "community_centre"):
+        b = with_place(building(18, 15), amenity=amenity)
+        assert (b.kind, b.signs) == (OFFICE, []), amenity
+    assert with_place(building(14, 11), amenity="atm").kind == HOUSE
+    assert with_place(building(18, 15, "roof"), amenity="fuel").kind == OFFICE
+
+
+def test_office_inside_homes_changes_nothing():
+    for tag in ("apartments", "yes"):
+        b = with_place(building(50, 12, tag), office="company")
+        assert (b.kind, b.signs) == (TOWNHOUSES, []), tag
+    b = with_place(building(40, 30, "apartments"), office="company")
+    assert (b.kind, b.signs) == (OFFICE, [])
+
+
+def test_mixed_use_keeps_its_height_and_gets_signs():
+    b = with_place(building(18, 15, **{"building:levels": "4"}), amenity="cafe")
+    assert (b.kind, b.height, b.signs) == (OFFICE, 15.2, [(4, 5, "Test Place", "cafe")])
+    b = with_place(building(50, 12, "apartments"), shop="toys")
+    assert (b.kind, b.height, len(b.signs)) == (OFFICE, 11, 1)
+
+
+def test_apartments_row_becomes_townhouses():
+    b = building(50, 12, "apartments")
+    assert b.kind == OFFICE
+    classify(b, GREY)
+    assert (b.kind, b.height) == (TOWNHOUSES, 9)
+    assert b.row[1:3] == (50, 12)
+
+
+@pytest.mark.parametrize("w,h,roof,tags", [
+    (40, 30, GREY, {}),                     # too deep
+    (24, 18, GREY, {}),                     # too short for its depth
+    (50, 12, WHITE, {}),                    # flat white roof
+    (50, 12, GREY, {"office": "company"}),
+])
+def test_other_apartments_stay_as_they_are(w, h, roof, tags):
+    b = building(w, h, "apartments", **tags)
+    classify(b, roof)
+    assert (b.kind, b.row) == (OFFICE, None)
+
+
+def test_garages_face_the_nearest_small_road():
+    sides = []
+    for roads in ([road(-10)], [road(22)], [road(-10), road(20, width=14)]):    # wide roads do not count
+        b = building(50, 12, "apartments")
+        classify(b, GREY, roads)
+        sides.append(b.row[4])
+    assert sides == [-1, 1, -1]
+
+
+def test_overrides_force_a_row_and_its_garage_side():
+    b = building(20, 12, "house")
+    classify(b, WHITE, [road(-10)], {"town": True, "garage": "N"})
+    assert b.kind == TOWNHOUSES and b.row[4] == 1
+    classify(b, WHITE, [road(-10)], {"town": True, "garage": "S"})
+    assert b.row[4] == -1
+
+
+def test_reading_tags_and_shape():
+    assert building(3, 3) is None
+    assert building(50, 40).kind == OFFICE
+    assert building(5, 5, "shed").height == 3
+    assert building(14, 11, "house", **{"building:levels": "3"}).height == 9
+    assert building(14, 11, "house", **{"building:levels": "two"}).height == 5.6
+    clockwise = read_building({"id": 1, "tags": {"building": "yes"}}, [(0, 0), (0, 9), (9, 9), (9, 0), (0, 0)])
+    assert clockwise.area == 81 and clockwise.ring == [(9, 0), (9, 9), (0, 9), (0, 0)]
+
+
+def test_big_city_trusts_heights_on_the_map():
+    from pipeline.buildings import HOUSE, OFFICE, PLACE, SHOP, big_city, read_building
+    ring = [(0, 0), (8, 0), (8, 20), (0, 20), (0, 0)]
+    def made(kind, place="", **tags):
+        b = read_building({"id": 1, "tags": {"building": "yes", **tags}}, list(ring))
+        b.kind, b.place, b.height = kind, place, 5
+        big_city(b)
+        return b.kind, b.height
+    assert made(HOUSE, height="16.4") == (OFFICE, 16.4)
+    assert made(SHOP, height="60") == (OFFICE, 60)
+    assert made(SHOP, height="5.5") == (SHOP, 5.5)
+    assert made(PLACE, "canopy", height="40") == (PLACE, 5)
+    assert made(SHOP, height="tall") == (SHOP, 5)

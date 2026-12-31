@@ -1,0 +1,78 @@
+// Wires the parts together and runs the frame loop.
+import * as T from '../vendor/three.module.min.js';
+import {net,DATA,TOWNS,town} from './net.js';
+import {open,stream,where,openGates,tiles,world} from './world.js';
+import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from './rider.js';
+import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
+import {toLatLon,toLocal,zipAt} from './geo.js';
+import {S} from './tile-mesh.js';
+import {projectLinks} from './project.js';
+import {searchBox} from './searchbox.js';
+import {refine} from './buildings/detail.js';
+import {levelAt,showQuality,LEVELS} from './quality.js';
+import {showLinks} from './links.js';
+import {about} from './about.js';
+import {ui,setConfig,loadConfig,onConfig} from './config.js';
+import {markers} from './markers.js';
+import {settings} from './settings.js';
+import {flight} from './flight.js';
+import {minimap} from './minimap.js';
+import {prices,loadPrices,areaAt,dollars} from './prices.js';
+import {sky} from './sky.js';
+import {pedestrians} from './pedestrians.js';
+import {traffic} from './traffic.js';
+const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement);scene.add(bike);
+const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
+$('time').oninput=clock;clock();
+// Ride picker: four buttons that act as one radio group.
+const rides=RIDES.map((r,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';b.setAttribute('role','radio');b.append(r.name,m);b.onclick=()=>{ride(i);b.blur()};return{b,m,r}});
+function ride(i){pick(i);$('fly').hidden=$('flight').hidden=RIDES[i].kind!=='rocket';rides.forEach(({b},j)=>{b.setAttribute('aria-checked',i===j);b.tabIndex=i===j?0:-1})}
+for(const[id,k]of[['up','u'],['down','n']]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k,true)};b.onpointerup=b.onpointercancel=()=>press(k,false)}
+$('ride').append(...rides.map(r=>r.b));$('ride').onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const i=(rides.findIndex(r=>r.b===document.activeElement)+d+rides.length)%rides.length;ride(i);rides[i].b.focus()};ride(DEFAULT);
+// Move the rider to a spot; returns what went wrong, if anything.
+const arrive=([x,y,a=me.a])=>{if(!world.idx.set.has(Math.floor(x/S)+'_'+Math.floor(y/S)))return'That spot is outside this town';Object.assign(me,{x,y,a,v:0,z:0,vz:0,h:null})};
+// A zip code or "lat, lon" typed into the search box becomes a row of its own.
+function special(q){const ll=q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);if(ll&&Math.abs(+ll[1])<=90&&Math.abs(+ll[2])<=180&&/[.,]/.test(q))return[{name:q,title:`${ll[1]}, ${ll[2]}`,sub:'Coordinates',kind:'place',go:()=>arrive(toLocal(+ll[1],+ll[2]))}];
+ if(!/^\d{5}$/.test(q))return[];return[{name:q,title:q,sub:'Zip code',kind:'area',go(){const p=Object.values(world.idx.streets).filter(s=>zipAt(s[0],s[1])===q);if(!p.length)return'That zip code is outside this town';const m=[0,1].map(i=>p.reduce((t,s)=>t+s[i],0)/p.length);return arrive(p.sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0])}}]}
+
+LEVELS.forEach(l=>{const d=document.createElement('div'),i=document.createElement('i');i.style.background=l.color;d.append(i,l.name);$('dk').append(d)});
+const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,calls:R.info.render.calls,tris:R.info.render.triangles,dist:me.dist,loaded:tiles.size});let fps=0;about($('how'),stats,()=>world.idx?.tiles.length||0,scene);const menu=(open=!$('set').classList.contains('open'))=>{$('set').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open);$('menu').textContent=open?'Close':'Menu'};$('menu').onclick=()=>{menu();$('menu').blur()};
+// A short hint and the full credits show at first, then get out of the way.
+setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
+settings($('cust'));await loadConfig();
+flight($('flight'));
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+await open(scene);const homes=await loadListings(scene);
+// The + and - in the corner of the readout and the map.
+const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
+expand('hudx','the readout',u=>u.hud==='full',()=>setConfig({hud:ui.hud==='full'?'compact':'full'}));expand('mapx','the map',u=>u.bigMap,()=>setConfig({bigMap:!ui.bigMap}));
+onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>m.textContent=u.units==='mph'?r.mph+' mph':Math.round(r.mph*1.609)+' km/h');$('ll').hidden=!u.position;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
+const extra={};
+// Cities to switch between, and which credits apply.
+document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k==='dunwoody'?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');$('towns').append(a)}
+projectLinks($('links2'));
+if(town!=='dunwoody'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
+if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
+searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
+// Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
+const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
+if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
+let last=performance.now(),tick=0,fr=0,ft=last;
+// Speed, height, distance and direction, in the units chosen in Customize.
+const POINTS=['N','NE','E','SE','S','SW','W','NW'];
+function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$(id+'u').textContent=u},deg=((me.a*180/Math.PI)%360+360)%360;
+ set('v',Math.round(Math.abs(me.v)*(mi?2.237:3.6)),(me.v<-.3?'reverse ':'')+ui.units);set('alt',Math.round(me.z*(mi?3.281:1)),mi?'ft':'m');set('trip',(me.dist/(mi?1609:1000)).toFixed(2),mi?'mi':'km');set('dir',POINTS[Math.round(deg/45)%8],Math.round(deg)%360+'\u00b0');
+ $('bar').firstChild.style.transform=`scaleX(${Math.min(1,Math.abs(me.v)/topSpeed())})`}
+// Typical prices: the zip's from Zillow, the immediate area's from the Census.
+function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
+ $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
+let drawMap=()=>{};
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);refine(tiles,me);fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
+ if(tick%8===0)drawMap();if(tick++%15===0){stream(me);cars.sync();walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${fps} fps`}
+ R.render(scene,cam);requestAnimationFrame(frame)}
+// For measuring: ride.stats()
+window.ride={me,keys,tiles,jump,stats,cars:cars.sim};
+requestAnimationFrame(frame);
+loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start

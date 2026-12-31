@@ -1,0 +1,71 @@
+"""Assemble the public website: python3 -m pipeline.site [--out dist]
+
+Copies the viewer and the committed map files in public-data/. Cloudflare runs this on every push, so it needs only
+Python itself. `make public-data` is the step before it, run by hand on the machine that has the full data."""
+import argparse
+import gzip
+import json
+import os
+import re
+import shutil
+
+TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
+PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
+SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz")
+PRIVATE_KEYS = ("v", "w")       # home records, wall types
+CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "src", "vendor")
+# Text that would be wrong once the home records are gone.
+WORDING = {
+    "index.html": [("Heights and home records: DeKalb County", "Building heights: DeKalb County"),
+                   ('<p id="tagnote">', '<p id="tagnote" hidden>')],
+    "src/about.js": [("'Brick, siding or stucco, home values, bedrooms and year built, for most homes (county tax records)',", ""),
+                     ("'Windows, doors and the exact shade of each wall'", "'Windows, doors and wall materials'")],
+}
+HEADERS = """/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+/data/*
+  Cache-Control: public, max-age=86400
+"""
+
+
+def check(data):
+    """Stop the build rather than put a private file online."""
+    for folder, _, names in os.walk(data):
+        for name in names:
+            path = f"{folder}/{name}"
+            if TILE.match(name):
+                with gzip.open(path) as f:
+                    private = set(PRIVATE_KEYS) & set(json.load(f))
+                if private:
+                    raise RuntimeError(f"{path} holds private fields {sorted(private)}")
+            elif not (PHOTO.match(name) or name in SHARED):
+                raise RuntimeError(f"{path} is not on the list of public files")
+
+
+def assemble(web, data, out):
+    check(data)
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    for name in CODE:
+        (shutil.copytree if os.path.isdir(f"{web}/{name}") else shutil.copyfile)(f"{web}/{name}", f"{out}/{name}")
+    for name, changes in WORDING.items():
+        with open(f"{out}/{name}") as f:
+            text = f.read()
+        for old, new in changes:
+            if text.count(old) != 1:
+                raise RuntimeError(f"{name} no longer says {old!r}: update pipeline/site.py")
+            text = text.replace(old, new)
+        with open(f"{out}/{name}", "w") as f:
+            f.write(text)
+    with open(f"{out}/_headers", "w") as f:
+        f.write(HEADERS)
+    shutil.copytree(data, f"{out}/data")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default="dist")
+    assemble("web", "public-data", parser.parse_args().out)

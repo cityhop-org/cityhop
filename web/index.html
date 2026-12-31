@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en" data-theme="terminal"><head><meta charset="utf-8"><link rel="icon" type="image/svg+xml" href="logo.svg"><title>Cityhop</title><meta name="description" content="Walk, ride or fly through a real city in your browser, and see what it is like to live there before you move."><meta property="og:title" content="Cityhop: try a city before you move there"><meta property="og:description" content="Walk, ride or fly through real streets in your browser. Free, built from open data."><meta property="og:image" content="https://cityhop.org/preview.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="marks"></div>
+<div id="hud" class="p"><button id="hudx" class="x" type="button"></button><div id="where"><div id="st">Loading</div><div id="ll"></div></div>
+<div id="sp"><div id="fast"><small>Speed</small><b id="v">0</b><em id="vu"></em><span id="bar"><i></i></span></div><div><small>Altitude</small><b id="alt">0</b><em id="altu"></em></div><div><small>Trip</small><b id="trip">0</b><em id="tripu"></em></div><div><small>Heading</small><b id="dir">0</b><em id="diru"></em></div></div>
+<div id="cost"><div><small>Zip home</small><b id="ph"></b></div><div><small>Zip rent</small><b id="pr"></b></div><div><small>This area</small><b id="pa"></b></div></div>
+<div id="data"><span id="ql"></span><span id="net"></span></div></div>
+<form id="go" class="p"><input id="q" name="destination-search" type="search" placeholder="Where to? Home, place, street, ZIP" aria-label="Search for a destination" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"><button aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+<div id="set" class="p"><button id="menu" type="button" aria-expanded="false">Menu</button>
+<div id="brand"><img src="logo.svg" alt="" width="40" height="40"><b>cityhop</b></div>
+
+<section><h2>City</h2><div id="towns"></div></section>
+<section><h2>Ride</h2><div id="ride" class="seg" role="radiogroup" aria-label="Ride"></div><div id="flight"></div></section>
+<section><h2>Time<span id="tl"></span></h2><input id="time" type="range" min="0" max="23.75" step="0.25" value="13" aria-label="Time of day"><div id="tr" title="A made-up weekday pattern, not measured traffic"></div></section>
+<section id="homes"><h2>Homes</h2><div id="key" hidden><i style="background:var(--rent)"></i>For rent<i style="background:var(--sale)"></i>For sale</div><p id="tagnote">House tags show the county’s tax value, bedrooms and year built. That is not an asking price. Click a tag to search for its listing.</p><div id="links"></div></section>
+<section id="photo" hidden><h2>Aerial photo quality</h2><div id="dk"></div></section>
+<section><h2>Keys</h2><dl id="keys"><div><dt><kbd>W A S D</kbd></dt><dd>move</dd></div><div><dt><kbd>Shift</kbd></dt><dd>faster</dd></div><div><dt><kbd>Space</kbd></dt><dd>jump or climb</dd></div><div><dt><kbd>C</kbd></dt><dd>dive</dd></div><div><dt><kbd>F</kbd></dt><dd>hover or fall</dd></div><div><dt><kbd>1 to 6</kbd></dt><dd>pick a ride</dd></div><div><dt><kbd>/</kbd></dt><dd>search</dd></div><div><dt><kbd>M</kbd></dt><dd>this menu</dd></div><div><dt><kbd>H</kbd></dt><dd>hide everything</dd></div></dl></section>
+<div class="two"><button id="how" type="button">How it works</button><button id="cust" type="button">Customize</button></div><div id="links2"></div></div>
+<div id="fly"><button id="up" type="button" aria-label="Fly up">Up</button><button id="down" type="button" aria-label="Fly down">Down</button></div>
+<div id="help" class="p"><kbd>W A S D</kbd> move <kbd>Space</kbd> up <kbd>C</kbd> down <kbd>M</kbd> menu</div>
+<div id="foot"><div id="map" class="p"><button id="mapx" class="x" type="button"></button><div class="seg thin" role="group" aria-label="Map zoom"></div><canvas role="img" aria-label="Small map of where you are"></canvas><span></span></div>
+<details id="by" open><summary>© OpenStreetMap contributors</summary><span id="credit">Aerials: USGS. Heights and home records: DeKalb County (CC BY 4.0). Typical prices: Zillow Research, US Census. Trees, windows and wall colours are estimated.</span></details>
+</div>
+<script type="module" src="src/main.js"></script></body></html>

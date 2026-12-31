@@ -1,0 +1,7 @@
+{
+  // The public website on Cloudflare: static files only, assembled by `npm run build`.
+  "name": "cityhop",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {"directory": "./dist"}
+}

@@ -1,0 +1,20 @@
+// Office tower: the shared glass tower, plus a tall lobby and its name at the top.
+import * as block from '../buildings/block.js';
+import {K, STEEL, DARK, WHITE, rgb, board, wallQuad, shell, letter} from './common.js';
+
+export function plan(P, e, n, tile) {
+  const S = block.plan(P, [Math.max(e[0], 245), 0, e[2], 0, []], n, tile), q = shell(P, e, n, tile); if (!S) return null;
+  S.main = q.front; S.low = q.low;
+  S.edges.filter(x => x.l > 12).sort((a, b) => b.face - a.face).slice(0, 2).forEach(x => letter(S, x.W, x.l / 2, S.H - 1.6, e[5], 2.1, x.l - 3, '#26292c', .02));
+  S.named = !!e[5]; return S;
+}
+export function draw(k, S, near) {
+  block.draw(k, S, near); k.frame(0, 0, S.z, 1, 0);
+  for (const {W, l} of S.edges) {
+    if (l < 3) continue;
+    const n = Math.max(1, Math.round(l / 3)); k.ink(DARK, K.SHOP, 120, 0, 0); for (let i = 0; i < n; i++) wallQuad(k, W, i * l / n, (i + 1) * l / n, 0, 5.2, .13, 0, 0, 1, 1); // lobby glass
+    k.ink(STEEL); board(k, W, 0, l, 5.2, 5.7, .3); if (S.named) { k.ink(WHITE); board(k, W, 0, l, S.H - 3, S.H + .1, .16); }
+    if (near) for (let i = 0; i <= n; i++) { const s = Math.min(l - .1, Math.max(.1, i * l / n)); board(k, W, s - .06, s + .06, 0, S.H - (S.named ? 3 : 0), .24); }
+  }
+  const {W, l} = S.main; k.ink(STEEL); board(k, W, l / 2 - 5, l / 2 + 5, 3.8, 4.1, 3.5);
+}
