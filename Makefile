@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: around sync sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: upload around sync sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -36,6 +36,9 @@ around:         ## zip borders, typical prices and the small map for every US co
 
 sync:           ## upload changed counties to R2, see docs/storage.md
 	uv run python -m pipeline.sync
+
+upload:         ## the same again and again while counties are built, with the key from 1Password. Ctrl+C stops it
+	caffeinate -i op run --env-file=raw/us/r2.refs -- uv run python -m pipeline.sync watch 2>&1 | tee -a raw/us/log/sync.log
 
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
