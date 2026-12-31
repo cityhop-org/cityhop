@@ -12,7 +12,7 @@ import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
-const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz|dates\.json\.gz)$|\/data\/nyc\/(index|destinations)\.json\.gz$/;   // the viewer asks for these and copes without them
+const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz|dates\.json\.gz|water\.json\.gz)$|\/data\/nyc\/(index|destinations)\.json\.gz$/;   // the viewer asks for these and copes without them
 let browser;
 before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}); });
 after(() => browser?.close());
@@ -110,7 +110,7 @@ test('New York opens first, beside Madison Square Park', {skip: !existsSync(join
   assert.equal(await page.textContent('#st'), '5th Avenue');
   const firstLoad = server.sent.bytes;
   await page.keyboard.press('i');
-  assert.ok(await page.isVisible('#about .street canvas'), 'I opens How it works on the street');
+  await page.waitForSelector('#about .street canvas', {timeout: 5000});      // I opens How it works on the street
   await page.keyboard.press('i');
   assert.ok(!await page.isVisible('#about'), 'and closes it');
   assert.ok(firstLoad < 1.2e6, `first load was ${firstLoad} bytes`);

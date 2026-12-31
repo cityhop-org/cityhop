@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {tiles,world,groundOf} from './world.js';
 import {S} from './tile-mesh.js';
-export const LEVELS=[{name:'Basic photo, 2 m',color:'#e08a1e'},{name:'Sharp photo, 0.5 m',color:'#0f9d8a'},{name:'Painted from the map',color:'#7a8794'}];
+export const LEVELS=[{name:'Basic photo, 2 m',color:'#e08a1e'},{name:'Sharp photo, 0.5 m',color:'#0f9d8a'},{name:'Painted ground',color:'#7a8794'}];
 const mats=LEVELS.map(l=>new T.MeshBasicMaterial({color:l.color,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));
 export const levelOf=k=>world.idx.sharpSet.has(k)?1:world.idx.shots&&!world.idx.shots[k]?2:0;
 export const levelAt=(x,y)=>{const k=Math.floor(x/S)+'_'+Math.floor(y/S);return tiles.get(k)?.g?LEVELS[levelOf(k)]:null};

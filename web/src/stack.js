@@ -1,7 +1,7 @@
 // "How a street is built": every data source drops onto the same piece of land, one after another, then the pile is
 // pulled apart to show what came from where. An illustration, not the real map.
 export const LAYERS=[
- {name:'Hills',from:'AWS Terrain Tiles',url:'https://registry.opendata.aws/terrain-tiles/',text:'We start with bare land. Public elevation data says how high the ground is.'},
+ {name:'Hills',from:'Public elevation data (AWS)',url:'https://registry.opendata.aws/terrain-tiles/',text:'We start with bare land. Surveys by USGS and others say how high it is. Amazon hosts them for free as "Terrain Tiles".'},
  {name:'Photo from a plane',from:'USGS',url:'https://www.usgs.gov/programs/national-geospatial-program/national-map',text:'The US government photographs the country from planes and gives the pictures away. They colour the ground and roofs. So far New York and Dunwoody use them. Other places get colours painted from the map.'},
  {name:'Streets and outlines',from:'OpenStreetMap',url:'https://www.openstreetmap.org/copyright',text:'Volunteers mapped the streets, shops and the outline of most buildings.'},
  {name:'Heights',from:'OpenStreetMap, counties',url:'https://www.openstreetmap.org/copyright',text:'Each outline rises to its height. Some are measured by the county or mapped by volunteers. The rest are estimated.'},

@@ -2,6 +2,7 @@
 // Local frame: x runs along the front, the street is towards -y, height 0 is the ground floor.
 import {K} from '../materials.js';
 import {box, rects, area, nearest} from './footprint.js';
+import {here, wallsFrom, TILES, isTile} from './region.js';
 import {rgb, rng, plane, wall, wallQuad, board, opening, roof} from './kit.js';
 
 const C = a => a.map(rgb), pick = (r, a) => a[r() * a.length | 0];
@@ -51,10 +52,10 @@ export function plan(P, [ht, , roofRgb], n, tile) {
   R.forEach((q, i) => { q.h = i && floors > 1 && (q.x1 - q.x0) * (q.y1 - q.y0) < .5 * (main.x1 - main.x0) * (main.y1 - main.y0) && r() < .4 ? FLOOR + .1 : H; });
 
   // Materials. Brick fronts with boarded sides are the most common look here.
-  const look = (v => LOOK[tile.walls?.[n]] ?? v)(r()), brick = [pick(r, look > .78 && look < .88 ? PALE : BRICK), K.BRICK], cloth = look > .88 ? [pick(r, STUCCO), K.STUCCO] : [pick(r, BOARD), r() < .12 ? K.BATTEN : K.SIDING];
+  const look = (v => LOOK[tile.walls?.[n]] ?? (here ? wallsFrom(here, v) : v))(r()), brick = [pick(r, look > .78 && look < .88 ? PALE : BRICK), K.BRICK], cloth = look > .88 ? [pick(r, STUCCO), K.STUCCO] : [pick(r, BOARD), r() < .12 ? K.BATTEN : K.SIDING];
   const front = look < .62 || look > .78 && look < .88 ? brick : cloth, sides = look < .26 || look > .78 && look < .88 ? brick : cloth, peak = r() < .6 ? cloth : front, foot = look > .88 ? cloth : brick;
-  const trim = r() < .75 ? WHITE : CREAM, shut = r() < .62 ? pick(r, SHUTTER) : null, style = r() < .55 ? 1 : 0, roofC = rgb(roofRgb), grey = (roofC.r + roofC.g + roofC.b) / 3;
-  roofC.lerp(rgb('#4c4a48').setRGB(grey, grey, grey), .45).lerp(GREY, .38);
+  const trim = r() < .75 ? WHITE : CREAM, shut = r() < (here?.shutters ?? .62) ? pick(r, SHUTTER) : null, style = r() < .55 ? 1 : 0, roofC = here?.tile && !tile.photo && (n * 7919 + (cx | 0)) % 100 < here.tile * 100 ? rgb(TILES[(n * 31 + (cy | 0)) % TILES.length]) : rgb(roofRgb), grey = (roofC.r + roofC.g + roofC.b) / 3;
+  if (here?.tile && isTile(roofC)) roofC.lerp(GREY, .22); else roofC.lerp(rgb('#4c4a48').setRGB(grey, grey, grey), .45).lerp(GREY, .38);
   const S = {x: cx, y: cy, z, u, R, base, ground, trim, front, sides, peak, foot, roofC, shut, posts: [], steps: [], shrubs: [], shed, reach: Math.hypot(b0.x1 - b0.x0, b0.y1 - b0.y0) / 2, seed: r() * 1e6 | 0};
 
   // Front gables on plain boxes, standing a little proud of the wall.
@@ -64,7 +65,7 @@ export function plan(P, [ht, , roofRgb], n, tile) {
     for (const k of two ? [0, 1] : [at]) { const x = k ? main.x1 - w - .5 : main.x0 + .5; R.push({x0: x, x1: x + w, y0: main.y0 - .5, y1: main.y0, h, bay: true}); }
   }
   // Roofs: the main block first, then every other block runs into it.
-  const hip = r() < .38, pitch = .5 + r() * .2;
+  const hip = r() < (here?.hip ?? .38), pitch = here ? here.pitch[0] + r() * here.pitch[1] : .5 + r() * .2;
   R.forEach((q, i) => {
     const w = q.x1 - q.x0, d = q.y1 - q.y0;
     if (!i) { q.along = (Math.abs(w - d) < 2 ? r() < .6 : w > d) ? 'x' : 'y'; q.pitch = pitch; q.ends = hip ? ['hip', 'hip'] : ['gable', 'gable']; q.rise = Math.min(w, d) / 2 * pitch; if (Math.abs(w - d) < 2) q.rise = (q.along === 'x' ? d : w) / 2 * pitch; return; }

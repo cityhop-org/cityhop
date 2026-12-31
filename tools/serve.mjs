@@ -7,10 +7,10 @@ import worker from '../worker/index.js';
 
 const ROOT = join(import.meta.dirname, '..'), US = join(ROOT, 'us'), port = +process.argv[2] || 8933;
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg'};
-const MARK = '0'.repeat(10), local = key => { const m = /^(map|find|around|photo)\/(\d{5})\/\w+\.(.+)$/.exec(key); return m && join(US, `${m[2]}.${m[3]}`); };
+const MARK = '0'.repeat(10), local = key => { const m = /^(map|find|around|photo|water|addr)\/(\d{5})\/\w+\.(.+)$/.exec(key); return m && join(US, `${m[2]}.${m[3]}`); };
 const MAPS = {async get(key, {range} = {}) {
   const v = /^versions\/(\d\d)\.json$/.exec(key);
-  if (v) return {body: JSON.stringify(Object.fromEntries(readdirSync(US).filter(f => f.startsWith(v[1]) && /^\d{5}\.pack$/.test(f)).map(f => [f.slice(0, 5), {map: MARK, find: MARK, around: MARK, ...(existsSync(join(US, f.replace('.pack', '.photo.json.gz'))) && {photo: MARK})}])))};
+  if (v) return {body: JSON.stringify(Object.fromEntries(readdirSync(US).filter(f => f.startsWith(v[1]) && /^\d{5}\.pack$/.test(f)).map(f => [f.slice(0, 5), {map: MARK, find: MARK, around: MARK, ...(existsSync(join(US, f.replace('.pack', '.water.json.gz'))) && {water: MARK}), ...(existsSync(join(US, f.replace('.pack', '.addr.json.gz'))) && {addr: MARK}), ...(existsSync(join(US, f.replace('.pack', '.photo.json.gz'))) && {photo: MARK})}])))};
   const file = local(key);
   if (!file || !existsSync(file)) return null;
   const size = statSync(file).size;

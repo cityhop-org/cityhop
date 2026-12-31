@@ -3,9 +3,11 @@
 import * as T from '../../vendor/three.module.min.js';
 import {K, paved} from '../materials.js';
 import {area, nearest} from './footprint.js';
+import {here} from './region.js';
 import {rgb, rng, plane, at, wall, wallQuad, board, opening} from './kit.js';
 
 const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb), CITY = ['#7d4a3a', '#8f6350', '#6b4a40', '#b7a58a', '#a39a8c', '#9c5a45', '#c2b8a6', '#85786c'].map(rgb), GLASS = ['#8fa3ad', '#7f9a9a', '#a9a08f', '#98a2ab', '#b3aa9b'].map(rgb), FRAME = rgb('#33383c'), COPING = rgb('#d6d2c8'), STONE = rgb('#a9a498');
+const PALEWALL = ['#d9d0bd', '#cbbca2', '#e2dccf', '#bfae95', '#c8c3b8'].map(rgb);        // where most walls are plaster
 const SHOPWALL = [['#9a5f49', K.BRICK], ['#c9b99c', K.STUCCO], ['#8a5442', K.BRICK], ['#d8cfbd', K.STUCCO], ['#a98a6c', K.BRICK], ['#bdb6a8', K.STUCCO]].map(([c, k]) => [rgb(c), k]);
 const BAND = ['#e4ddcd', '#d5c8ae', '#efece4'].map(rgb), AWNING = ['#5a2b28', '#25402f', '#26384d', '#3a3d40'].map(rgb), INK = ['#b3231f', '#1d4f91', '#1f6b3a', '#22262a', '#8a3b12', '#5b2a6e', '#0f6470'];
 const hash = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
@@ -16,7 +18,7 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
   let lo = 1e9, hi = -1e9, cx = 0, cy = 0; for (const q of P) { const h = tile.ground(...q); lo = Math.min(lo, h); hi = Math.max(hi, h); cx += q[0] / P.length; cy += q[1] / P.length; }
   const H = ht / 10, z = (lo + hi) / 2, r = rng(n * 331 + Math.round(cx * 5 + cy)), shop = kind === 3, k = (roofRgb + n * 7) % 997;
   const S = {x: 0, y: 0, z, H, low: lo - z - .5, shop, P, roofC: rgb(roofRgb).lerp(rgb('#4c4a48'), .1), edges: [], signs: [], reach: Math.max(...P.map(q => Math.hypot(q[0] - cx, q[1] - cy))), cx, cy, band: BAND[r() * 3 | 0]};
-  S.tower = !shop && H > 24; [S.color, S.kind] = S.tower ? [GLASS[r() * GLASS.length | 0], K.OFFICE] : shop ? SHOPWALL[r() * SHOPWALL.length | 0] : [paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
+  S.tower = !shop && H > 24; [S.color, S.kind] = S.tower ? [GLASS[r() * GLASS.length | 0], K.OFFICE] : shop ? SHOPWALL[here?.stucco > .5 ? 1 + 2 * (r() * 3 | 0) : r() * SHOPWALL.length | 0] : [here?.stucco > .5 ? PALEWALL[k % 5] : paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
   const awn = AWNING[r() * 4 | 0], awnings = r() < .55, glassTop = H > 4.4 ? 3 : Math.max(2.2, H - 1.5); S.glassTop = glassTop;
   P.forEach((q, i) => {
     const e = P[(i + 1) % P.length], l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < .05) return;

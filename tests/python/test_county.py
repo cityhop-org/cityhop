@@ -235,3 +235,60 @@ def test_a_huge_county_built_in_strips_is_the_same_county(usa):
     assert cut == whole
     assert again["start"] == index["start"] and again["buildings"] == index["buildings"]
     assert unpack(usa / "us/01001.find.json.gz")["streets"].keys() == streets.keys()
+
+
+def test_water_is_cut_into_squares_with_its_islands(usa, monkeypatch):
+    from pipeline import water
+    county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+    (usa / "raw/us/water").mkdir()
+    lake, island = [corner(*p) for p in rect(-200, -200, 400, 400)], [corner(*p) for p in rect(100, 100, 50, 50)]
+    parts = {k: io.BytesIO() for k in ("shp", "shx", "dbf")}
+    w = shapefile.Writer(**parts, shapeType=shapefile.POLYGON)
+    w.field("MTFCC", "C", 5)
+    w.poly([lake[::-1], island])
+    w.record("H2030")
+    w.poly([[corner(*p) for p in rect(-5000, -5000, 9000, 9000)][::-1]])
+    w.record("H2081")       # a glacier
+    w.close()
+    with zipfile.ZipFile("raw/us/water/01001.zip", "w") as z:
+        for k, b in parts.items():
+            z.writestr(f"x.{k}", b.getvalue())
+    beach = {"geometry": {"type": "Polygon", "coordinates": [[corner(*p) for p in rect(20, 220, 60, 20)]]}}
+    (usa / water.BEACHES).write_text(json.dumps(beach) + "\n")
+    water.all_beaches.cache_clear()
+    code, squares, size = water.county("01001")
+    found = unpack(usa / "us/01001.water.json.gz")["squares"]
+    water.all_beaches.cache_clear()
+    assert set(found) == {"-1_-1", "-1_0", "0_-1", "0_0"} & set(unpack(usa / "us/01001.json.gz")["squares"]) and squares == len(found)
+    kinds = {s[0]: s[1:] for s in found["0_0"]}
+    assert sorted(kinds) == [water.WATER, water.SAND] and len(kinds[water.WATER]) == 2, "the island is a second ring"
+    xs, ys = kinds[water.WATER][0][::2], kinds[water.WATER][0][1::2]
+    assert (min(xs), max(xs), min(ys), max(ys)) == (0, 200, 0, 200)
+    assert all(0 <= v <= TILE for s in found.values() for shape in s for ring in shape[1:] for v in ring)
+
+
+def test_a_shape_that_covers_a_whole_square():
+    from pipeline import water
+    out = water.by_square([[(-2000, -2000), (2000, -2000), (2000, 2000), (-2000, 2000)]], {0: {0}})
+    assert list(out) == [(0, 0)] and sorted(zip(out[0, 0][0][::2], out[0, 0][0][1::2])) == [(0, 0), (0, 512), (512, 0), (512, 512)]
+
+
+def test_house_numbers_keep_their_street_side_and_place(usa):
+    from pipeline import addresses
+    county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+    parts = {k: io.BytesIO() for k in ("shp", "shx", "dbf")}
+    w = shapefile.Writer(**parts, shapeType=shapefile.POLYLINE)
+    fields = ("FULLNAME", "LFROMHN", "LTOHN", "RFROMHN", "RTOHN", "ZIPL", "ZIPR")
+    for f in fields:
+        w.field(f, "C", 40)
+    w.line([[corner(0, 10), corner(200, 10)]])
+    w.record("Long St", "101", "199", "100", "198", "00501", "00501")
+    w.line([[corner(200, 10), corner(300, 10)]])
+    w.record("Long St", "A1", "A9", "", "", "00501", "")        # numbers with letters are skipped
+    w.close()
+    (usa / "raw/us/addr").mkdir()
+    with zipfile.ZipFile("raw/us/addr/01001.zip", "w") as z:
+        for k, b in parts.items():
+            z.writestr(f"x.{k}", b.getvalue())
+    assert addresses.county("01001")[:2] == ("01001", 1)
+    assert unpack(usa / "us/01001.addr.json.gz") == [["Long St", "00501", [101, 98, 0, 0, 10, 200, 10, 100, 98, 1, 0, 10, 200, 10]]]

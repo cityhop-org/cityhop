@@ -28,10 +28,13 @@ const whole=new Map();let queue=[];
 let first=null;const piece=async(u,at,n)=>{if(first)await first;let done;first??=new Promise(ok=>done=ok);try{return await fetchPiece(u,at,n)}finally{done?.()}}; // the first answer shows whether this server sends pieces
 const fetchPiece=async(u,at,n)=>{if(whole.has(u))return(await whole.get(u)).slice(at,at+n);const t0=performance.now(),r=await fetch(u,{headers:{Range:`bytes=${at}-${at+n-1}`}});if(!r.ok)throw Error(u+' '+r.status);seen(r);if(r.status===206){const b=await r.arrayBuffer();note(`${county} ${u.includes('photo')?'photos':'squares'}`,b.byteLength,t0);return b}whole.set(u,r.arrayBuffer());const b=await whole.get(u);note(`${county} whole pack`,b.byteLength,t0);return b.slice(at,at+n)};
 const part=(u,at,n)=>new Promise((ok,no)=>{queue.push({u,at,n,ok,no});if(queue.length===1)setTimeout(()=>{const q=queue;queue=[];for(const u of new Set(q.map(r=>r.u)))for(const g of joined(q.filter(r=>r.u===u)))piece(u,g.at,g.n).then(b=>g.parts.forEach(p=>p.ok(b.slice(p.at-g.at,p.at-g.at+p.n))),e=>g.parts.forEach(p=>p.no(e)))},8)});
-export async function square(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]);
+export async function square(k,where){const[[o,x],wet]=await Promise.all([dry(k,where),water()]);if(wet[k])o.water=wet[k];return[o,x]}
+// {square: shapes} of water and beaches. Loaded beside the first squares.
+let sea=null;export const water=()=>sea??=(county?place().then(f=>f('water','water.json.gz')):Promise.resolve(DATA+'water.json.gz')).then(u=>u?gz(u):{}).then(w=>w.squares||{}).catch(()=>({}));
+async function dry(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]);
  const[at,shapes,painted]=where,file=await place(),ph=(await photos())[k],webp=b=>texture(new Blob([b],{type:'image/webp'}));
  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
- if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
+ if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));o.photo=true;return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
  const b=await part(file('map','pack'),at,shapes+painted);return Promise.all([unzip(b.slice(0,shapes)),webp(b.slice(shapes))])}
 // Three bytes a building, in the square's own order. Another count means the map was rebuilt since: leave the colours alone.
 export function recolour(buildings,rgb){if(rgb.length===buildings.length*3)buildings.forEach((b,n)=>b[2]=rgb[n*3]<<16|rgb[n*3+1]<<8|rgb[n*3+2])}
@@ -40,5 +43,7 @@ let shot=null;export const photos=()=>shot??=place().then(f=>f('photo','photo.js
 export async function openIndex(){if(!county)return gz(DATA+'index.json.gz');const[i,shots]=await Promise.all([place().then(f=>gz(f('map','json.gz'))),photos()]);TOWNS[county].name=`${i.name}, ${i.state}`;return{...i,shots,tiles:Object.keys(i.squares),streets:{},zips:{},bytes:{shapes:i.bytes,photos:0,sharp:0}}}
 // What the search box can find in a town: {places, streets}.
 export async function findable(id){if(TOWNS[id].county)return gz((await place())('find','find.json.gz'));const d=TOWNS[id].data,[places,index]=await Promise.all([gz(d+'destinations.json.gz').catch(()=>({})),gz(d+'index.json.gz')]);return{places,streets:index.streets,index}}
+// House numbers of a county, a few hundred KB, fetched when someone types one.
+let houses=null;export const numbers=()=>houses??=(county?place().then(f=>f('addr','addr.json.gz')):Promise.resolve(null)).then(u=>u?gz(u):[]).catch(()=>[]);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 let near=null;export const around=()=>near??=place().then(f=>f('around','around.json.gz')).then(u=>u?gz(u):{}).catch(()=>({}));
