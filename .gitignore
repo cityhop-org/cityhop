@@ -9,3 +9,6 @@ dist/
 look/
 
 us/
+.envrc
+.env.*
+.dev.vars
