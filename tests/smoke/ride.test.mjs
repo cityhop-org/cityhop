@@ -14,7 +14,7 @@ const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
 const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz)$|\/data\/nyc\/(index|destinations)\.json\.gz$/;   // the viewer asks for these and copes without them
 let browser;
-before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}); });
+before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}); });
 after(() => browser?.close());
 
 // Serves web/ with data/ taken from another folder, on a free port. Counts bytes sent; code is gzipped as a host would.
@@ -97,7 +97,7 @@ test('made-up town', async t => {
   execFileSync('uv', ['run', 'python', 'tests/python/made_up_town.py', folder], {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit']});
   await ride(t, join(folder, 'data'));
 });
-const built = join(WEB, 'data');
+const built = existsSync(join(WEB, 'data/index.json.gz')) ? join(WEB, 'data') : join(ROOT, 'public-data');   // a fresh checkout has only the public maps
 test('town in web/data', {skip: !existsSync(join(built, 'index.json.gz')) && 'web/data is not built, run make build'}, t => ride(t, built));
 
 test('New York opens first, beside Madison Square Park', {skip: !existsSync(join(built, 'nyc/index.json.gz')) && 'New York is not built, run make nyc'}, async t => {

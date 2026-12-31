@@ -25,6 +25,21 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
           tar xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner
+  browser:
+    # The game in a real Chrome, with software graphics: ride tests on both cities, then pictures of every screen.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version: 22}
+      - run: npm ci --no-audit --no-fund && pip install uv
+      - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
+      - run: node tools/look.mjs --mock
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}
   publish:
     # Only after every test, only from main, and only when the key is there (forks never get it).
     needs: [tests, secrets]

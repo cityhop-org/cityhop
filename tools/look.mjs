@@ -58,7 +58,7 @@ const SCREENS = {
   customize: async p => { await p.click('#about header > button'); if (!await p.isVisible('#cust')) await p.click('#menu'); await p.click('#cust'); },
 };
 rmSync(OUT, {recursive: true, force: true}); mkdirSync(OUT);
-const browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}), report = [];
+const browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), report = [];
 await Promise.all(Object.entries(SIZES).map(async ([size, [width, height]]) => {
   const phone = size === 'phone', page = await browser.newPage({viewport: {width, height}, hasTouch: phone, isMobile: phone}), problems = [];
   page.on('pageerror', e => problems.push('script error: ' + e.message));
@@ -81,3 +81,4 @@ await sheet.setContent(`<style>body{margin:16px;background:#fff;font:600 15px sy
 await sheet.screenshot({path: join(OUT, 'sheet.jpg'), type: 'jpeg', quality: 82, fullPage: true});
 await browser.close(); server.close(); if (made) rmSync(made, {recursive: true, force: true});
 report.sort(); const text = `# Interface check, ${mock ? 'made-up town' : town}, ${theme} theme\n\n${report.join('\n\n')}\n`; writeFileSync(join(OUT, 'report.md'), text); console.log(text + '\nPictures: look/sheet.jpg and look/*.jpg');
+if (/script error|stopped:/.test(text)) process.exitCode = 1;     // layout remarks are for people to judge, these are not

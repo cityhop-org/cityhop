@@ -56,7 +56,12 @@ class Terrain(sources.Terrain):
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
             url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png"
-            a = np.asarray(sources.fetch_image(url, f"{self.raw}/{tx}_{ty}.png"), np.float32)
+            path = f"{self.raw}/{tx}_{ty}.png"
+            if not os.path.exists(path):        # neighbouring counties build at the same time: never show a half-written file
+                mine = f"{path}.{os.getpid()}"
+                sources.fetch_image(url, mine)
+                os.replace(mine, path)
+            a = np.asarray(Image.open(path).convert("RGB"), np.float32)
             self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
         return self.tiles[tx, ty]
 
