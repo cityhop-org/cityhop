@@ -27,6 +27,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/markers.js     icons and names over places
     web/src/datatab.js     the live Data tab: disk, network, graphics memory
     web/src/frames.js      frame times, pauses and what caused them
+    web/src/compass.js     the direction strip under the search box
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     web/src/prices.js      typical home values and rents by area
     web/src/searchbox.js   the search box and its list (search.js does the matching)

@@ -87,3 +87,4 @@ a.mk{color:inherit;text-decoration:none}a.mk i,a.mk span{pointer-events:auto;cur
 #load.no i{display:none}#load.no span{pointer-events:auto}#load a{color:var(--brand)}
 #data{width:100%;border:0;border-top:1px solid var(--line);min-height:0;border-radius:0;background:none;text-align:left;cursor:pointer;text-transform:none;letter-spacing:0}#data:hover{background:var(--on);color:var(--on-ink)}#data:hover span{color:inherit}#about .wire{margin-bottom:14px}
 #about canvas.strip{aspect-ratio:10/1;max-width:none;background:var(--bg)}
+#compass{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:min(300px,calc(100vw - 744px));height:28px;opacity:.85;pointer-events:none}#compass canvas{width:100%;height:100%}.bare>#compass{display:none}@media(max-width:1090px){#compass{top:18px;left:calc(50% + 132px);width:min(300px,calc(100vw - 480px))}#by{max-width:calc(50vw - 225px)}}@media(max-width:800px){#compass{display:none}#by{max-width:none}}

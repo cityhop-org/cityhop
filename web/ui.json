@@ -27,6 +27,7 @@
  "hover": false,
  "turn": 1,
  "minimap": true,
+ "compass": true,
  "gravity": 2.5,
  "hud": "full",
  "bigMap": true,

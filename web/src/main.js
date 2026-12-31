@@ -21,6 +21,7 @@ import {markers} from './markers.js';
 import {settings} from './settings.js';
 import {flight} from './flight.js';
 import {minimap} from './minimap.js';
+import {compass} from './compass.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
 import {pedestrians} from './pedestrians.js';
@@ -52,7 +53,7 @@ await open(scene).catch(e=>{notReady();throw e});const homes=await loadListings(
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
 expand('hudx','the readout',u=>u.hud==='full',()=>setConfig({hud:ui.hud==='full'?'compact':'full'}));expand('mapx','the map',u=>u.bigMap,()=>setConfig({bigMap:!ui.bigMap}));
-onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>m.textContent=u.units==='mph'?r.mph+' mph':Math.round(r.mph*1.609)+' km/h');$('ll').hidden=!u.position;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
+onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>m.textContent=u.units==='mph'?r.mph+' mph':Math.round(r.mph*1.609)+' km/h');$('ll').hidden=!u.position;$('compass').hidden=!u.compass;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
 const extra={};
 // Cities to switch between, and which credits apply.
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}
@@ -74,9 +75,9 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 // Typical prices: the zip's from Zillow, the immediate area's from the Census.
 function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
-let drawMap=()=>{};
+let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
- if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
+ turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 window.ride={me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
