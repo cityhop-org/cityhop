@@ -11,3 +11,8 @@ test('saved layer choices are cleaned',()=>{
  assert.deepEqual(merge(FALLBACK,{layers:['+schools','<b>',3,'-crime-map']}).layers,['+schools','-crime-map']);
  assert.deepEqual(merge(FALLBACK,{layers:{}}).layers,[]);
 });
+test('ages read like a person would say them',async()=>{
+ const{age}=await import('../../web/src/howdata.js'),now=new Date(Date.UTC(2026,11,31));
+ assert.deepEqual(age('2026-12-30',now),{label:'Dec 30, 2026',ago:'just now'});assert.deepEqual(age('2026-11',now),{label:'Nov 2026',ago:'4 weeks ago'});
+ assert.equal(age('2025-06-02',now).ago,'19 months ago');assert.equal(age('2023-01-01',now).ago,'4 years ago');
+});

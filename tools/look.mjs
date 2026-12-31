@@ -13,7 +13,7 @@ const arg = n => process.argv.find(a => a === '--' + n || a.startsWith(`--${n}=`
 const mock = !!arg('mock'), town = mock ? 'dunwoody' : arg('town') || 'nyc', theme = arg('theme') || 'terminal';
 const SIZES = {desktop: [1440, 900], laptop: [1100, 700], phone: [390, 844]};
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp'};
-const OPTIONAL = /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|\/data\/nyc\//;
+const OPTIONAL = /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|dates\.json\.gz$|\/data\/nyc\//;
 
 // Mock data stands in for data/ itself. The private start point is never served.
 let data = existsSync(join(WEB, 'data/index.json.gz')) ? join(WEB, 'data') : join(ROOT, 'public-data'), made = '';

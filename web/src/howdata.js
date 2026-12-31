@@ -1,6 +1,7 @@
 // Two tabs of the "How it works" window: how data travels from Cloudflare to the browser, and what the data looks like.
 import {layers,credit} from './layers.js';
 import {world} from './world.js';
+import {gz,DATA,county} from './net.js';
 const NS='http://www.w3.org/2000/svg',S=(t,a={},...k)=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);e.append(...k);return e},el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 let count=0;
 // boxes: [x, y, w, title, second line, planned?]; lines: [path, label, label x, label y, planned?]
@@ -26,9 +27,15 @@ const TABLES=[['City','index.json.gz',[['tiles','list of squares'],['streets','n
  ['Home','inside a square',[['x, y','position'],['value','in $1000'],['units','homes in the building'],['address','street and zip']]],
  ['Sale','inside a square, New York',[['unit','such as 15A'],['floor','read from the unit'],['price','in $1000'],['month','2026-07']]],
  ['Layer','layers.json.gz',[['name, about','what it is'],['source, license','where from, may we share'],['updated','date of the data'],['updated_by','who added it'],['records','place, name, value']]]];
-export function schema(){const list=el('div',{className:'lay'}),built=el('p',{className:'per'});return{root:el('div',{},
+// '2026-11' or '2026-11-30' to 'Nov 2026' and 'about 1 month ago'.
+export function age(date,now=new Date()){const[y,m,d]=date.split('-').map(Number),name=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1],then=Date.UTC(y,d?m-1:m,d||0),days=Math.max(0,Math.floor((now-then)/864e5));
+ return{label:d?`${name} ${d}, ${y}`:`${name} ${y}`,ago:days<2?'just now':days<14?`${days} days ago`:days<60?`${Math.round(days/7)} weeks ago`:days<700?`${Math.round(days/30.4)} months ago`:`${Math.round(days/365)} years ago`}}
+function oldness(){const body=el('tbody'),note=el('p',{className:'per'}),table=el('table',{className:'old'},el('thead',{},el('tr',{},...['Data','From','Last updated'].map(t=>el('th',{scope:'col',textContent:t})))),body);let asked=false;
+ return{root:part('How old is this?','The date of the data itself, as its source reports it.',table,note),load(){if(asked||!world.idx)return;asked=true;const row=(what,from,date)=>{const a=age(date);body.append(el('tr',{},el('td',{textContent:what}),el('td',{textContent:from}),el('td',{textContent:`${a.label}, ${a.ago}`})))};
+  (county?Promise.resolve({rows:world.idx.dates||[]}):gz(DATA+'dates.json.gz')).then(d=>{for(const r of d.rows)row(r.what,r.source,r.date);for(const l of layers)row(l.name,l.source,l.updated);note.textContent=d.built?`Checked on ${age(d.built).label}. Ground photos come from USGS flights of different years.`:''}).catch(()=>{note.textContent='No dates are recorded for this place yet.'})}}}
+export function schema(){const old=oldness();const list=el('div',{className:'lay'}),built=el('p',{className:'per'});return{root:el('div',{},old.root,
  part('What the data looks like','A city is cut into 512 m squares. Each square is one small file that holds everything standing on it. Extra data sits in layers beside it.',el('div',{className:'tables'},...TABLES.map(([n,f,rows])=>el('table',{},el('caption',{},n,el('small',{textContent:f})),el('tbody',{},...rows.map(([a,b])=>el('tr',{},el('th',{scope:'row',textContent:a}),el('td',{textContent:b})))))))),built,
  part('Layers in this city','Switch them on and off in the menu. Each one says where it is from and who last updated it.',list),
  part('Adding one','Write one file that describes itself and lists its places, then open a pull request. No code is needed. The build refuses a layer without a source, a date, a name, or permission to share.',
   figure('A layer file is checked, packed with the others and drawn with its own switch.',122,[[20,30,210,'layers/nyc/name.json','one file you write'],[290,30,200,'Check','source, date, permission'],[550,30,190,'layers.json.gz','all layers of a city'],[800,30,180,'In the ride','icons and a switch']],[['M230 61H286','',0,0],['M490 61H546','',0,0],['M740 61H796','',0,0]]))),
- update(){built.textContent=world.idx?`This city: ${world.idx.tiles.length} squares, ${Object.keys(world.idx.streets).length} named streets.`:'';list.replaceChildren(...(layers.length?layers.map(l=>el('p',{},el('b',{textContent:`${l.name}, ${l.records.length} places. `}),...credit(l))):[el('p',{textContent:'None yet.'})]))}}}
+ update(){old.load();built.textContent=world.idx?`This city: ${world.idx.tiles.length} squares, ${Object.keys(world.idx.streets).length} named streets.`:'';list.replaceChildren(...(layers.length?layers.map(l=>el('p',{},el('b',{textContent:`${l.name}, ${l.records.length} places. `}),...credit(l))):[el('p',{textContent:'None yet.'})]))}}}

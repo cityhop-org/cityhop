@@ -5,5 +5,11 @@
  "city": true,
  "trees": true,
  "sales": {"zips": ["10001","10003","10009","10010","10011","10014","10016","10017","10018","10019","10020","10022","10036"]},
- "start": [40.74244, -73.98894, 28.3]
+ "start": [40.74244, -73.98894, 28.3],
+ "dates": [
+  {"what": "Streets, buildings, shops", "source": "OpenStreetMap", "from": "osm"},
+  {"what": "Condo and co-op sales", "source": "NYC Open Data", "from": "sales"},
+  {"what": "Trees", "source": "NYC Open Data", "from": "socrata:hn5i-inap"},
+  {"what": "Typical prices", "source": "Zillow Research", "from": "prices"}
+ ]
 }
