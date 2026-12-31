@@ -5,6 +5,7 @@ import math
 import os
 import ssl
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -22,9 +23,20 @@ AERIAL_ZOOM = 16        # about 2 m per pixel
 CERTIFICATES = ssl.create_default_context(cafile=certifi.where())      # macOS's own list is missing some current ones
 
 
-def download(url, data=None, timeout=60):
+BUSY = {429, 503}       # "too many requests" and "try again later"
+
+
+def download(url, data=None, timeout=60, tries=4):
+    """The file at url. When the server says it is busy, waits as long as it asks for, up to two minutes, and tries again."""
     request = urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
-    return urllib.request.urlopen(request, timeout=timeout, context=CERTIFICATES).read()
+    for attempt in range(1, tries + 1):
+        try:
+            return urllib.request.urlopen(request, timeout=timeout, context=CERTIFICATES).read()
+        except urllib.error.HTTPError as error:
+            if error.code not in BUSY or attempt == tries:
+                raise
+            asked = error.headers.get("Retry-After") or ""
+            time.sleep(min(int(asked) if asked.isdigit() else 5 * 3 ** (attempt - 1), 120))
 
 
 def fetch_image(url, path):
