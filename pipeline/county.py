@@ -39,7 +39,7 @@ WOODS = {("landuse", "forest"), ("natural", "wood")}
 def read(path):
     """The file's features in the form the rest of the pipeline knows from the map server."""
     out = []
-    for o in osmium.FileProcessor(path).with_locations():
+    for o in osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.EmptyTagFilter()):
         if o.is_node():
             if len(o.tags):
                 out.append({"type": "node", "id": o.id, "lat": o.location.lat, "lon": o.location.lon, "tags": dict(o.tags)})

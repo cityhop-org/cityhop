@@ -12,6 +12,26 @@ TENANTS = STOREFRONTS + ("place_of_worship", "fire_station", "school")
 ANCHORS = ("supermarket", "department_store")
 
 
+class Nearby:
+    """Shapes by the 256 m cells they touch, so a question about one spot looks at a few of them and not at all."""
+
+    def __init__(self, items, points):
+        """points(item) gives the shape's corners."""
+        self.cells = defaultdict(list)
+        for n, item in enumerate(items):
+            xs, ys = zip(*points(item))
+            for i in range(int(min(xs) // 256), int(max(xs) // 256) + 1):
+                for j in range(int(min(ys) // 256), int(max(ys) // 256) + 1):
+                    self.cells[i, j].append((n, item))
+
+    def at(self, spot, reach=0):
+        """Those whose cells come within reach metres, in their first order."""
+        x, y = spot
+        found = {n: item for i in range(int((x - reach) // 256), int((x + reach) // 256) + 1)
+                 for j in range(int((y - reach) // 256), int((y + reach) // 256) + 1) for n, item in self.cells.get((i, j), ())}
+        return [found[n] for n in sorted(found)]
+
+
 def mark(tiles, elements, projection):
     """Set place, and name, on every building whose tags, or the point inside it, name a known type."""
     tags = {e["id"]: e["tags"] for e in elements if e["type"] == "way" and "building" in e.get("tags", {})}
@@ -27,13 +47,14 @@ def mark(tiles, elements, projection):
     lanes = [(e["tags"], [projection.to_local(p["lat"], p["lon"]) for p in e["geometry"]]) for e in elements
              if e["type"] == "way" and e.get("tags", {}).get("highway") == "service" and "geometry" in e]
 
+    zones, lanes = Nearby(zones, lambda z: z[1]), Nearby(lanes, lambda l: l[1])
     everything = [b for t in list(tiles.values()) for b in t.buildings]
     for b in everything:
         if b.tag in ("yes", "residential"):
-            b.zone = next((kind for kind, ring in zones if inside(b.centre, ring)), "")
+            b.zone = next((kind for kind, ring in zones.at(b.centre) if inside(b.centre, ring)), "")
         b.place, name, b.drive = place_type(tags[b.id], tenants[b.id], b.area)
         b.name = b.name or name
-    roads = [r for t in tiles.values() for r in t.roads if r.width >= 7]
+    roads = Nearby([r for t in tiles.values() for r in t.roads if r.width >= 7], lambda r: r.points)
     fuel_stations(tiles, everything, tags, tenants, points, lanes, roads)
 
 
@@ -82,7 +103,7 @@ def place_type(own, inside_it, area):
 def fuel_stations(tiles, buildings, tags, tenants, points, lanes, roads):
     """Each station gets a pump roof, when the map shows where it is, and its store."""
     for b in [b for b in buildings if b.place == "store"]:
-        if any(length_inside(line, b.ring) > 5 for _, line in lanes if touches(line, b.centre, 60)):
+        if any(length_inside(line, b.ring) > 5 for _, line in lanes.at(b.centre, 60) if touches(line, b.centre, 60)):
             b.place = "canopy"      # cars drive through it, so it is not the store
     loose = [(at, t) for at, t in points if t.get("amenity") == "fuel"
              and not any(b.place in ("canopy", "store") and inside(at, b.ring) for b in near(tiles, at))]
@@ -96,7 +117,7 @@ def fuel_stations(tiles, buildings, tags, tenants, points, lanes, roads):
     stores = [b for b in buildings if b.place == "store"]
     for b in stores:                # a store without a mapped roof: pump lanes tagged "covered" show where it is
         if not any(c.place == "canopy" and gap(b.centre, c.ring) < NEAR_FUEL for c in near(tiles, b.centre)):
-            ring = roof_over([line for t, line in lanes if t.get("covered") == "yes" and touches(line, b.centre, 60)])
+            ring = roof_over([line for t, line in lanes.at(b.centre, 60) if t.get("covered") == "yes" and touches(line, b.centre, 60)])
             add_roof(tiles, ring or open_ground(tiles, b.centre, roads), b.name)
     buildings = [b for t in tiles.values() for b in t.buildings]
     for canopy in [b for b in buildings if b.place == "canopy"]:
@@ -122,7 +143,7 @@ def add_roof(tiles, ring, name):
 def open_ground(tiles, at, roads, size=(18, 9)):
     """The nearest spot to at, within 40 m, where a modest pump roof stands clear of buildings and streets, or None."""
     around = [b for b in near(tiles, at) if gap(at, b.ring) < 70]
-    streets = [(r.width / 2 + 3, r.points) for r in roads if touches(r.points, at, 70)]
+    streets = [(r.width / 2 + 3, r.points) for r in roads.at(at, 70) if touches(r.points, at, 70)]
     sides = [(b[0] - a[0], b[1] - a[1]) for o in around[:1] for a, b in zip(o.ring, o.ring[1:])] or [(1, 0)]
     ux, uy = max(sides, key=lambda s: math.hypot(*s))
     n = math.hypot(ux, uy) or 1

@@ -26,15 +26,16 @@ jobs:
           tar xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner
   browser:
-    # The game in a real Chrome, with software graphics: ride tests on both cities, then pictures of every screen.
-    runs-on: ubuntu-latest
+    # The game in a real Chrome: ride tests on both cities, then pictures of every screen. On a Mac, because GitHub's Linux
+    # machines have no graphics chip and draw about one frame a second.
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: {node-version: 22}
-      - run: npm ci --no-audit --no-fund && pip install uv
+      - run: npm ci --no-audit --no-fund && brew install -q uv
       - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
       - run: node tools/look.mjs --mock
       - if: always()
