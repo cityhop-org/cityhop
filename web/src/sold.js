@@ -9,15 +9,19 @@ const S=512,OUT=.3,MONTH=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep',
 export const money=k=>k>=1000?'$'+(k/1000).toFixed(k<10000?2:1).replace(/\.?0+$/,'')+'M':'$'+k+'K';
 export const when=m=>MONTH[+m.slice(5)-1]+' '+m.slice(0,4);
 export const middle=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length>>1;return s.length%2?s[n]:Math.round((s[n-1]+s[n])/2)};
+// How many of these sales have the same price and month as one of them. A deal for many homes is often written down for each of them
+// at its full price, so from MANY on it is not shown as the price of one.
+export const MANY=3;
+export function alike(list){const n=new Map(),key=s=>s.price+' '+s.month;for(const s of list)n.set(key(s),(n.get(key(s))||0)+1);return s=>n.get(key(s))||0}
 // The outline, box and height of every building in a tile, to tell what stands in front of a pin.
 export const hulls=(entries,outlines,ground)=>outlines.map((P,n)=>{if(!P)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,lo=1e9,hi=-1e9;for(const[x,y]of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);const h=ground(x,y);lo=Math.min(lo,h);hi=Math.max(hi,h)}const z=(lo+hi)/2;return{P,x0,y0,x1,y1,z,top:z+entries[n][0]/10}});
 // Called once per tile while it is built. Returns the mesh of bands, or nothing.
 export function soldFloors(t,entries,outlines,ground,material=mSold){
  t.hulls=hulls(entries.b,outlines,ground);
  const p=[];t.sold=[];
- for(const[n,floors,sales]of entries.s||[]){const q=t.hulls[n];if(!q)continue;const each=(q.top-q.z)/floors,by=new Map();
+ for(const[n,floors,sales]of entries.s||[]){const q=t.hulls[n];if(!q)continue;const count=alike(sales.map(s=>({price:s[2],month:s[3]}))),own=sales.filter(s=>count({price:s[2],month:s[3]})<MANY);const each=(q.top-q.z)/floors,by=new Map();
   for(const[unit,floor,price,month]of sales){if(!by.has(floor))by.set(floor,[]);by.get(floor).push({unit,price,month})}
-  t.sold.push({q,each,count:sales.length,middle:middle(sales.map(s=>s[2])),floors:by});
+  t.sold.push({q,each,count:sales.length,middle:own.length?middle(own.map(s=>s[2])):0,worth:s=>count(s)<MANY?money(s.price):'',floors:by});
   let turn=0;q.P.forEach(([x,y],i)=>{const[a,b]=q.P[(i+1)%q.P.length];turn+=x*b-a*y});const s=turn>0?1:-1;
   for(const f of by.keys())if(f){const a=q.z+(f-1)*each+each*.12,b=q.z+f*each-each*.12;q.P.forEach(([x,y],i)=>{const[u,v]=q.P[(i+1)%q.P.length],l=Math.hypot(u-x,v-y);if(l<.05)return;const dx=(u-x)/l*OUT,dy=(v-y)/l*OUT,nx=dy*s,ny=-dx*s,X=x+nx-dx,Y=y+ny-dy,U=u+nx+dx,V=v+ny+dy;p.push(X,a,-Y,U,a,-V,U,b,-V,X,a,-Y,U,b,-V,X,b,-Y)})}}
  if(!p.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));t.soldMesh=new T.Mesh(g,material);t.soldMesh.renderOrder=2;return t.soldMesh}
@@ -31,6 +35,6 @@ export function soldNear(me,on){const near=[];for(const t of tiles.values()){if(
  const eye=[me.x,me.y,(me.h||0)+(me.z||0)+3],found=[];
  for(const t of near)for(const b of t.sold||[]){const[x,y]=facing(b.q.P,me.x-t.i*S,me.y-t.j*S),X=t.i*S+x,Y=t.j*S+y,flat=Math.hypot(X-me.x,Y-me.y);if(flat>REACH)continue;
   const add=(key,z,price,more,title)=>{const far=Math.hypot(flat,z-eye[2]);b.pins??=new Map();let o=b.pins.get(key);if(!o)b.pins.set(key,o={d:{kind:'unit',text:title},price,more});o.d.x=X;o.d.y=Y;o.z=z;found.push({o,far,q:b.q})};
-  if((me.z||0)<12){add('all',b.q.z+7,money(b.middle),b.count>1?b.count+' sold':'1 sold',`${b.count} sold in the last year, middle price ${money(b.middle)}`);continue}
-  for(const[f,list]of b.floors)if(f){const z=b.q.z+(f-.5)*b.each;if(Math.abs(z-eye[2])<LEVEL){const s=list[0];add(f,z,money(s.price),`${s.unit}, ${when(s.month)}${list.length>1?` +${list.length-1}`:''}`,'Sold: '+list.map(s=>`${s.unit} ${money(s.price)} ${when(s.month)}`).join(' · '))}}}
+  if((me.z||0)<12){add('all',b.q.z+7,b.middle?money(b.middle):'Sold',b.count>1?b.count+' sold':'1 sold',`${b.count} sold in the last year, ${b.middle?`middle price ${money(b.middle)}`:'many at one price, perhaps for all of them'}`);continue}
+  for(const[f,list]of b.floors)if(f){const z=b.q.z+(f-.5)*b.each;if(Math.abs(z-eye[2])<LEVEL){const s=list[0];add(f,z,b.worth(s)||'Sold',`${s.unit}, ${when(s.month)}${list.length>1?` +${list.length-1}`:''}`,'Sold: '+list.map(s=>`${s.unit} ${b.worth(s)||'price not clear'} ${when(s.month)}`).join(' · '))}}}
  found.push(...homesNear(near,me));found.sort((a,b)=>a.far-b.far);const out=[];for(const f of found){if(out.length>=MOST)break;if(!hidden(eye,[f.o.d.x,f.o.d.y,f.o.z],f.q,near))out.push(f)}return out}

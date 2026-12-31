@@ -1,6 +1,6 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import {homes as homesSold,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
+import {homes as homesSold,numbers,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
 import {open,stream,where,openGates,tiles,world} from './world.js';
 import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from './rider.js';
 import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
@@ -24,6 +24,7 @@ import {compass} from './compass.js';
 import {sea} from './water.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
+import {recheck} from './sold-homes.js';
 import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
@@ -63,7 +64,7 @@ const extra={};
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}
 arriveIn(()=>{R.render(scene,cam);const c=document.createElement('canvas'),k=Math.min(1,1100/R.domElement.width);c.width=R.domElement.width*k;c.height=R.domElement.height*k;c.getContext('2d').drawImage(R.domElement,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)});
 projectLinks($('links2'));cornerLinks($('corner'));
-if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(h.source)$('credit').textContent+=` Homes sold: ${h.source}.`})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
+if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(!h.source)return;$('credit').textContent+=` Homes sold: ${h.source}.`;const later=()=>world.firstMs?recheck(tiles,numbers):setTimeout(later,500);later()})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);

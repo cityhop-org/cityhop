@@ -4,15 +4,16 @@ import {tiles,where} from './world.js';
 import {S,hgt} from './tile-mesh.js';
 import {inside} from './buildings/footprint.js';
 import {row} from './buildings/townhouse.js';
-import {facing,money,when} from './sold.js';
+import {facing,money,when,alike,MANY} from './sold.js';
+import {parse} from './addresses.js';
 import {area,match} from './sold-homes.js';
 import {dollars} from './prices.js';
 import {homeLinks} from './links.js';
-const OFFICE=0,HOUSE=1,ROW=2,PLACE=4,SHED=35,ROOF={[HOUSE]:2,[ROW]:3},FAR=1200,NEAR=400,MAP='OpenStreetMap',COUNTY='County tax records',CITY='NYC Open Data, sales of the last year';
+const OFFICE=0,HOUSE=1,ROW=2,PLACE=4,SHED=35,ROOF={[HOUSE]:2,[ROW]:3},FAR=1200,NEAR=400,STREET=250,MAP='OpenStreetMap',COUNTY='County tax records',CITY='NYC Open Data, sales of the last year';
 // Every building of a square, made when first asked for. A row of townhouses becomes one entry per home.
 export function buildings(t){if(!t.entries)return[];if(t.picks)return t.picks;const{entries:b,taxed:v,outlines}=t,list=[];
  b.forEach((e,n)=>{const add=(P,home)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,lo=1e9,hi=-1e9;for(const[x,y]of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);const h=hgt(t,x,y);lo=Math.min(lo,h);hi=Math.max(hi,h)}
-   list.push({t,n,home,P,kind:e[1],type:e[1]===PLACE?e[4]:'',x0,y0,x1,y1,lo,top:(lo+hi)/2+e[0]/10,at:[t.i*S+(x0+x1)/2,t.j*S+(y0+y1)/2]})};
+   list.push({t,n,home,P,id:`${t.i}_${t.j}:${n}:${home}`,kind:e[1],type:e[1]===PLACE?e[4]:'',x0,y0,x1,y1,lo,top:(lo+hi)/2+e[0]/10,at:[t.i*S+(x0+x1)/2,t.j*S+(y0+y1)/2]})};
   if(e[1]===ROW){const r=row(e[3]);for(let i=0;i<r.N;i++){const a=-r.L/2+i*r.w,z=a+r.w;add([r.world(a,-r.F),r.world(z,-r.F),r.world(z,r.F),r.world(a,r.F)],i)}}else if(outlines[n])add(outlines[n],0)});
  // Tax records go to buildings the way sales do. match() reads a sale, so a record is put in that order: a 1 lets condos share.
  const taxed=match(v.map(r=>[r[0],r[1],r[2],'',r[5]>1?1:0,r]),list.map(q=>q.P),list.map(q=>q.kind===ROW?HOUSE:q.kind));for(const[i,l]of taxed)list[i].tax=l[0][5];
@@ -36,8 +37,8 @@ export function meets(q,a,d){const top=q.top+(ROOF[q.kind]||0),lo=q.lo-1;let bes
  if(d[2]){const s=(top-a[2])/d[2];if(s>0&&inside(q.P,a[0]+d[0]*s,a[1]+d[1]*s))best=s}
  q.P.forEach(([x,y],i)=>{const[u,v]=q.P[(i+1)%q.P.length],ex=u-x,ey=v-y,c=d[0]*ey-d[1]*ex;if(!c)return;const s=((x-a[0])*ey-(y-a[1])*ex)/c,w=((x-a[0])*d[1]-(y-a[1])*d[0])/c,h=a[2]+d[2]*s;if(s>0&&s<best&&w>=0&&w<=1&&h>=lo&&h<=top)best=s});return best}
 // The building under a click: `from` and `way` are [x, y, height] in metres from the town's origin, way one metre long.
-// A hill in between hides it.
-export function hit(from,way,ground=()=>null){let far=FAR,found=null;
+// A hill in between hides it. From the street only what is near can be meant, from the air more.
+export function hit(from,way,ground=()=>null){let far=Math.min(FAR,STREET+8*Math.max(0,from[2]-(ground(from[0],from[1])??from[2]))),found=null;
  for(const t of tiles.values()){const a=[from[0]-t.i*S,from[1]-t.j*S,from[2]];for(const q of buildings(t)){const s=meets(q,a,way);if(s<far){far=s;found=q}}}
  for(let s=2;found&&s<far-3;s+=3){const h=ground(from[0]+way[0]*s,from[1]+way[1]*s);if(h!==null&&h>from[2]+way[2]*s+.3)return null}
  return found}
@@ -48,21 +49,28 @@ export const homeAt=(x,y,far=45)=>{const l=around(x,y,far),q=l[0]?.d===0&&whatIs
 export const homeOf=P=>[...tiles.values()].flatMap(t=>t.homes||t.sold?buildings(t):[]).find(q=>q.P===P)||null;
 // The closest known home, those in view before the rest, leaving out the ones already seen.
 export const ahead=(q,me)=>{const x=q.at[0]-me.x,y=q.at[1]-me.y;return x*Math.sin(me.a||0)+y*Math.cos(me.a||0)>Math.hypot(x,y)*.8};
-export function nearest(me,seen=new Set(),far=NEAR){const l=around(me.x,me.y,far).filter(({q})=>!seen.has(q)&&whatIs(q).home);
+export function nearest(me,seen=new Set(),far=NEAR){const l=around(me.x,me.y,far).filter(({q})=>!seen.has(q.id)&&whatIs(q).home);
  for(const o of l)if(!ahead(o.q,me))o.d=o.d*2+30;return l.sort((a,b)=>a.d-b.d)[0]?.q||(far<FAR?nearest(me,seen,FAR):null)}   // out in the country the closest one can be far off
 const list=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l.at(-1):l[0]||'';
+// What to say about a price: `list` holds {price, month, unit}, newest first. The same price on many homes in one month may be one
+// deal written down for each of them, so it is not given as the price of one.
+function sale(list){const[s]=list,n=alike(list)(s),rest=list.length>1?`${list.length} sold here`:'';
+ if(n>=MANY)return{value:`${when(s.month)}, price not clear`,more:`The records give the same ${money(s.price)} for ${n} homes here, so it may be one price for all of them. ${rest}`};
+ return{value:`${money(s.price)}, ${when(s.month)}`,more:[s.unit&&(/^\w{1,6}$/.test(s.unit)?'Unit ':'')+s.unit,n===2&&'Another home here has the same price and month, so it may be one price for both',rest].filter(Boolean).join('. ')}}
+// The street in front has numbers of the other kind, odd or even: the sale is of a home on the other side.
+const across=(number,address)=>{const a=parse(number||''),b=parse(address||'');return!!a&&!!b&&a.street===b.street&&(a.number-b.number)%2!==0};
 // Everything the card says about a building. `about` brings what is not in the square: {sold, prices, zip, number}, each may be missing.
 // Unknown things go in `missing` and are never made up. Square feet and the like need only one more row here once we have them.
 export function facts(q,{sold,prices,zip='',number}={}){const what=whatIs(q),rows=[],missing=[],from=sold?.source||'Public sale records',url=sold?.url;
- const s=q.sales?.[0],near=r=>holds(q,r)?'':'The record lies outside this building, so it may mean the one next door';let address='',title='',note='',guess=false,source='';
+ const s=q.sales?.[0],other=!!s&&!holds(q,s)&&across(number,s[5]),near=r=>holds(q,r)?'':'The record lies outside this building, so it may mean the one next door';let address='',title='',note='',guess=false,source='';
  if(q.tax?.[6]&&(holds(q,q.tax)||!s)){address=q.tax[6];source=COUNTY;note=near(q.tax)}
- else if(s?.[5]){address=s[5];source=from;note=near(s);const more=new Set(q.sales.map(s=>s[5])).size-1;if(more)note=[`${more} more ${more>1?'addresses':'address'} in this building`,note].filter(Boolean).join('. ')}
+ else if(s?.[5]&&!other){address=s[5];source=from;note=near(s);const more=new Set(q.sales.map(s=>s[5])).size-1;if(more)note=[`${more} more ${more>1?'addresses':'address'} in this building`,note].filter(Boolean).join('. ')}
  else if(number){address=number;guess=true;source='US Census';note='Estimated from the house numbers along the street, so it can be a few doors off'}
  if(address)title=(guess?'About ':'')+address;else{const street=where({x:q.at[0],y:q.at[1]});title=street?`On or near ${street}`:'Address not known';missing.push('address')}
- if(q.flats){const[f]=q.flats;rows.push({label:'Last sale',value:`${money(f.price)}, ${when(f.month)}`,more:[f.unit&&`Unit ${f.unit}`,q.flats.length>1&&`${q.flats.length} sold here`].filter(Boolean).join('. '),source:CITY})}
- else if(s)rows.push({label:'Last sale',value:`${money(s[2])}, ${when(s[3])}`,more:[q.sales.length>1?`${s[5]}. ${q.sales.length} sold here`:'',s[5]!==address?`For ${s[5]}`:'',near(s)===note?'':near(s)].filter(Boolean).join('. '),guess:!!near(s),source:from,url})
+ if(q.flats)rows.push({label:'Last sale',...sale(q.flats),source:CITY});
+ else if(s){const own=sale(q.sales.map(s=>({price:s[2],month:s[3],unit:q.sales.length>1||s[5]!==address?s[5]:''})));rows.push({label:other?'A sale close by':'Last sale',...own,more:[own.more,other?'That address is next door or across the street':near(s)===note?'':near(s)].filter(Boolean).join('. '),guess:other?'another home':near(s)?'best match':'',source:from,url});if(other)missing.push('last sale')}
  else missing.push('last sale');
- if(q.tax?.[2])rows.push({label:'Tax value',value:money(q.tax[2]),more:[q.tax[5]>1?'The middle one of the homes here':'','Not an asking price',near(q.tax)===note?'':near(q.tax)].filter(Boolean).join('. '),guess:!!near(q.tax),source:COUNTY});else missing.push('tax value');
+ if(q.tax?.[2])rows.push({label:'Tax value',value:money(q.tax[2]),more:[q.tax[5]>1?'The middle one of the homes here':'','Not an asking price',near(q.tax)===note?'':near(q.tax)].filter(Boolean).join('. '),guess:near(q.tax)?'best match':'',source:COUNTY});else missing.push('tax value');
  if(q.tax?.[4])rows.push({label:'Bedrooms',value:String(q.tax[4]),source:COUNTY});if(q.tax?.[3])rows.push({label:'Year built',value:String(q.tax[3]),source:COUNTY});
  const p=prices?.zips?.[zip],typical=p&&(p.value||p.rent)?{title:`Typical in zip ${zip}`,value:p.value?dollars(p.value):'',rent:p.rent?dollars(p.rent)+'/mo':'',source:`Zillow Research, ${prices.month}`}:null;
  return{title,address,guess,match:!!note&&!guess&&note.includes('outside'),note,source,what:{...what,source:what.source==='sale'?from:what.source},rows,missing:missing.length?list(missing):'',typical,links:homeLinks(address,zip,guess)}}

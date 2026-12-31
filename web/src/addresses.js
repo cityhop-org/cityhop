@@ -9,6 +9,13 @@ export function parse(q){const m=/^(\d{1,6})\s+(\S.*)$/.exec(q.trim());if(!m||!/
 // The other way round: the likely number and street of a house at x, y, from the nearest piece of street on its side. '' when none is near.
 export function numberAt(streets,x,y,far=60){let best='',near=far;for(const[name,,p]of streets)for(let i=0;i<p.length;i+=7){const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l=dx*dx+dy*dy;if(!l||((x-ax)*dy-(y-ay)*dx>0?1:0)!==p[i+2])continue;
   const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<near){const step=p[i+1],by=step%2?1:2;near=d;best=`${p[i]+Math.round(step*t/by)*by} ${name}`}}return best}
+// Which side of its street a house number is on. sides(streets) gives (address, x, y), with the spot a record puts it at, which is
+// often in the roadway; that gives a test for other spots nearby: true on the side with such numbers. null when the numbers don't tell.
+export function sides(streets,far=120){const by=new Map();for(const[name,,p]of streets){const k=streetKey(name);by.has(k)?by.get(k).push(p):by.set(k,[p])}
+ return(address,x,y)=>{const q=parse(address);if(!q)return null;const best=[null,null];
+  for(const p of by.get(q.street)||[])for(let i=0;i<p.length;i+=7){const a=p[i],step=p[i+1],b=a+step;if(step%2||(q.number-a)%2)continue;const ax=p[i+3],ay=p[i+4],dx=p[i+5]-ax,dy=p[i+6]-ay,l=dx*dx+dy*dy;if(!l)continue;
+   const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)),d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d>far)continue;const off=q.number<Math.min(a,b)||q.number>Math.max(a,b)?far:0,s=p[i+2];if(!best[s]||d+off<best[s].d)best[s]={d:d+off,right:s,ax,ay,dx,dy}}
+  const[l,r]=best;if(l&&r&&Math.abs(l.d-r.d)<1)return null;const o=!l?r:!r?l:l.d<r.d?l:r;return o&&((u,v)=>((u-o.ax)*o.dy-(v-o.ay)*o.dx>0?1:0)===o.right)}}
 // find(query, me) gives up to `most` {title, zip, point: [x, y, facing]}, nearest first, exact street names before longer ones.
 export function addressIndex(streets){const rows=streets.map(([name,zip,p])=>({name,zip,p,key:streetKey(name)}));
  return(query,me,most=5)=>{const q=parse(query);if(!q)return[];const best=new Map();
