@@ -10,6 +10,7 @@ import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
 import {landing,nearSpot,closest} from './cities.js';
+import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
@@ -59,12 +60,15 @@ const extra={};
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}
 arriveIn(()=>{R.render(scene,cam);const c=document.createElement('canvas'),k=Math.min(1,1100/R.domElement.width);c.width=R.domElement.width*k;c.height=R.domElement.height*k;c.getContext('2d').drawImage(R.domElement,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)});
 projectLinks($('links2'));cornerLinks($('corner'));
+// A town of your own is only on this computer, so there is no link to it.
+if(!TOWNS[town].local)shareButton($('share'),()=>spotLink(town,toLatLon(me.x,me.y),me.a,me.z));
 if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(h.source)$('credit').textContent+=` Homes sold: ${h.source}.`})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-let spot=landing(location.search);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
-if(spot&&!arrive(spot)){}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
+const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
+if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
 const POINTS=['N','NE','E','SE','S','SW','W','NW'];
