@@ -1,7 +1,6 @@
 """Build every county that has been cut and is not built yet: python -m pipeline.us [workers]
 
-Runs beside pipeline.cut and waits for it. Each county gets a fresh process, so memory goes back to the system. Large
-counties run alone at the end. Safe to stop and start: finished counties are skipped. Log: raw/us/log/built.jsonl"""
+Runs beside pipeline.cut and waits for it. Each county gets a fresh process, so memory goes back to the system. Safe to stop and start: finished counties are skipped. Log: raw/us/log/built.jsonl"""
 import json
 import os
 import subprocess
@@ -10,7 +9,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 RAW, OUT = "raw/us", "us"
-LARGE = 45e6        # bytes of map file; a county this size needs many GB while it is built
+BUDGET = 60e6       # bytes of map files open at once. Reading one takes roughly 60 times its size in memory.
+                    # A few counties are larger than this on their own, Los Angeles by far. They are listed at the end
 LOG = f"{RAW}/log/built.jsonl"
 
 
@@ -32,22 +32,23 @@ def ready():
 
 
 def main(workers=5):
-    tried, large = set(), set()
+    """Big and small counties side by side, so that the map files being read at once stay under BUDGET."""
     size = lambda c: os.path.getsize(f"{RAW}/counties/{c}.osm.pbf")
+    tried, running = set(), {}
     with ThreadPoolExecutor(workers) as pool:
         while True:
-            everything = len([f for f in os.listdir(f"{RAW}/states") if f.endswith(".done")]) >= 51
-            new = [c for c in ready() if c not in tried and not built(c)]
-            large |= {c for c in new if size(c) > LARGE}
-            batch = [c for c in new if c not in large]
-            tried |= set(new)
-            list(pool.map(build, sorted(batch, key=size, reverse=True)))
-            if everything and not batch:
+            for c in [c for c, job in running.items() if job.done()]:
+                running.pop(c).result()
+            all_cut = len([f for f in os.listdir(f"{RAW}/states") if f.endswith(".done")]) >= 51
+            waiting = sorted((c for c in ready() if c not in tried and not built(c) and size(c) <= BUDGET), key=size, reverse=True)
+            for c in waiting:
+                if len(running) < workers and (not running or sum(map(size, running)) + size(c) <= BUDGET):
+                    tried.add(c)
+                    running[c] = pool.submit(build, c)
+            if all_cut and not waiting and not running:
                 break
-            if not batch:
-                time.sleep(20)
-    for c in sorted(large, key=size):
-        build(c)
+            time.sleep(1)
+    print("too big to read at once:", *(c for c in ready() if not built(c) and size(c) > BUDGET))
     print("finished", len([f for f in os.listdir(OUT) if f.endswith(".pack")]), "counties", time.strftime("%H:%M"))
 
 

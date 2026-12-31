@@ -11,6 +11,7 @@ import os
 import random
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import osmium
@@ -55,15 +56,27 @@ def read(path):
 class Terrain(sources.Terrain):
     """Coarser heights than for a single town, shared between counties."""
 
+    def fetch(self, tx, ty):
+        path = f"{self.raw}/{tx}_{ty}.png"
+        if not os.path.exists(path):        # neighbouring counties build at the same time: never show a half-written file
+            mine = f"{path}.{os.getpid()}"
+            sources.fetch_image(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png", mine)
+            os.replace(mine, path)
+        return path
+
+    def fetch_for(self, squares):
+        """Everything these squares need, many at a time: one by one, waiting for them took longer than the building."""
+        need = set()
+        for i, j in squares:
+            left, top = self.projection.to_pixel(i * TILE, (j + 1) * TILE, TERRAIN_ZOOM)
+            right, bottom = self.projection.to_pixel((i + 1) * TILE, j * TILE, TERRAIN_ZOOM)
+            need |= {(x, y) for x in (int(left - 2) // 256, int(right + 2) // 256) for y in (int(top - 2) // 256, int(bottom + 2) // 256)}
+        with ThreadPoolExecutor(16) as pool:
+            list(pool.map(lambda t: self.fetch(*t), sorted(need)))
+
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
-            url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png"
-            path = f"{self.raw}/{tx}_{ty}.png"
-            if not os.path.exists(path):        # neighbouring counties build at the same time: never show a half-written file
-                mine = f"{path}.{os.getpid()}"
-                sources.fetch_image(url, mine)
-                os.replace(mine, path)
-            a = np.asarray(Image.open(path).convert("RGB"), np.float32)
+            a = np.asarray(Image.open(self.fetch(tx, ty)).convert("RGB"), np.float32)
             self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
         return self.tiles[tx, ty]
 
@@ -190,6 +203,7 @@ def build(code, county):
     del elements
     keys = worth_keeping(squares)
     terrain = Terrain(f"{RAW}/terrain", projection)
+    terrain.fetch_for(keys)
     for i, j in keys:
         roads = [r for t in tile_files.neighbours(squares, i, j) for r in t.roads]
         for b in squares[i, j].buildings:
