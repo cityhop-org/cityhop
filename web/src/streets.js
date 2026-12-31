@@ -1,0 +1,22 @@
+// Suggesting an address anywhere in the US while it is being typed: "3003 caminito" in New York finds San Diego.
+// The list of streets is cut up by how their names start (see pipeline/streets.py), so typing brings one small piece of it.
+import {parse,streetKey,spellOut} from './addresses.js';
+import {normalize} from './search.js';
+const FIRST=3;
+export const start=(key,letters)=>key.slice(0,letters).padEnd(letters,'_').replace(/[^a-z0-9]/g,'_');
+// The piece for a street name: {names: {name: [[county, zip, low, high], ...]}, more}. more: a few more letters would find more.
+export async function pieceFor(key,get){if(key.length<FIRST)return{names:{},more:true};for(let n=FIRST,more=false;;){more||=key.length<n;const names=await get(start(key,n));if(!names[''])return{names,more};n=names['']}}
+// What was typed after the street, such as "san diego" or "ca", must fit the county, its state or a town in it.
+function fits(rest,{towns=[],counties={}}){if(!rest)return()=>true;const short=rest.split(' ').at(-1),state=/^[a-z]{2}$/.test(short)&&Object.values(counties).some(c=>c.endsWith(', '+short.toUpperCase()))?short.toUpperCase():'',name=state?rest.slice(0,-3).trim():rest,held=new Set(name?towns.filter(t=>normalize(t[0]).startsWith(name)&&(!state||t[1]===state)).map(t=>t[2]):[]);
+ return code=>{const label=counties[code]||'';return held.has(code)||normalize(label).startsWith(rest)||!!state&&label.endsWith(', '+state)&&(!name||normalize(label).startsWith(name))}}
+// {rows, more} for "3003 caminito" or "3003 caminito arenoso san diego". Whole names first, then this county, this state, and the
+// counties with the most zip codes. here: the county the rider is in.
+export async function suggest(q,us,get,here='',most=6){const a=parse(q);if(!a||!us.zips)return null;const comma=normalize(q.split(',').slice(1).join(' ').replace(/\d{5}(-\d{4})?\s*$/,'')),{names,more}=await pieceFor(a.street,get),size={},home=us.counties?.[here]?.slice(-2);
+ for(const[c]of Object.values(us.zips))size[c]=(size[c]||0)+1;
+ const close=c=>c===here?2:home&&us.counties[c]?.endsWith(home)?1:0,streets=Object.entries(names).map(([name,list])=>[name,list,streetKey(name)]);
+ // The last words may be the town: "caminito san diego". Tried only when no street has them in its name.
+ const words=a.street.split(' ');let out=[];for(let cut=0;cut<Math.min(4,words.length)&&!out.length;cut++){const street=words.slice(0,words.length-cut).join(' '),town=words.slice(words.length-cut).join(' '),tests=new Map(),test=rest=>{if(!tests.has(rest))tests.set(rest,fits(rest,us));return tests.get(rest)};
+  for(const[name,list,key]of streets){const whole=street===key||street.startsWith(key+' ');if(!whole&&!key.startsWith(street))continue;const ok=test([whole?street.slice(key.length).trim():'',town,comma].filter(Boolean).join(' '));
+   for(const[county,zip,low,high]of list)if(a.number>=low&&a.number<=high&&us.zips[zip]&&(!a.zip||zip===a.zip)&&ok(county))out.push({whole,name,zip,county,near:close(county),size:size[county]||0})}}
+ out.sort((x,y)=>y.whole-x.whole||y.near-x.near||y.size-x.size||(x.name<y.name?-1:1));
+ return{more,rows:out.slice(0,most).map(r=>{const title=`${a.number} ${spellOut(r.name)}`;return{name:title+r.zip,title,sub:`${r.zip}, ${us.counties?.[r.county]||''}`,kind:'address',county:r.county,ask:`${title}, ${r.zip}`}})}}
