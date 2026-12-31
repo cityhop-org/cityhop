@@ -12,7 +12,7 @@ import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
-const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz)$/;   // the viewer asks for these and copes without them
+const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz|layers\.json\.gz)$|\/data\/nyc\/(index|destinations)\.json\.gz$/;   // the viewer asks for these and copes without them
 let browser;
 before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}); });
 after(() => browser?.close());

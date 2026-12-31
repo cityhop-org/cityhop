@@ -9,6 +9,7 @@ import {S} from './tile-mesh.js';
 import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks} from './project.js';
 import {searchBox} from './searchbox.js';
+import {landing} from './cities.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
 import {showLinks} from './links.js';
@@ -59,7 +60,8 @@ if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
+const spot=landing(location.search);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+if(spot&&!arrive(spot)){}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
 const POINTS=['N','NE','E','SE','S','SW','W','NW'];
