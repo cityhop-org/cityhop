@@ -39,3 +39,10 @@ def test_condos_in_one_building_become_one_tag():
     units = [record(rect(i * 10 + 1, 5, 8, 8), str(i), 40000 + i * 4000) for i in range(3)]
     _, found = homes.match([block], homes.read(units, {}, P))
     assert len(found) == 1 and found[0].units == 3 and found[0].value == 110000
+
+
+def test_public_values_use_only_the_licensed_table():
+    ring = [[lon, lat] for lat, lon in (P.to_latlon(*p) for p in rect(0, 0, 40, 40))]
+    row = lambda **a: {"attributes": {"TOTAPR1": 512100, "CNTASSDVAL": 1, "CLASSDSCRP": "R3", "SITEADDRES": "12  MAIN ST", **a}, "geometry": {"rings": [ring]}}
+    found = homes.read_open([row(), row(TOTAPR1=0, CNTASSDVAL=200000), row(CLASSDSCRP="C3")], P)
+    assert [(h.value, h.address, h.year, h.beds, h.wall) for _, h in found] == [(512100, "12 Main St", 0, 0, 0), (500000, "12 Main St", 0, 0, 0)]

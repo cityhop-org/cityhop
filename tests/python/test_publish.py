@@ -17,7 +17,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     for name, changes in site.WORDING.items():
         (web / name).write_text("".join(old for old, _ in changes))
     tile = {"r": [[80, 0, 0, [0, 0, 1000, 0]]], "names": ["Main Street"], "b": [], "w": "21",
-            "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}
+            "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "vp": [[10, 10, 510, 0, 0, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}
     write_json(f"{web}/data/0_0.json.gz", tile)
     for name in ("listings.json", "spawn.json", "secret_new_file.json"):
         (web / "data" / name).write_text("{}")
@@ -28,11 +28,11 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     publish.publish(f"{web}/data", str(data), towns=("",))
     site.assemble(str(web), str(data), str(out))
     assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
-    assert set(json.loads(gzip.decompress((out / "data/0_0.json.gz").read_bytes()))) == {"r", "names", "b", "p"}
-    assert list(json.loads(gzip.decompress((out / "data/destinations.json.gz").read_bytes()))) == ["Cafe"]
+    assert set(json.loads(gzip.decompress((out / "data/0_0.json.gz").read_bytes()))) == {"r", "names", "b", "p", "v"}
+    assert list(json.loads(gzip.decompress((out / "data/destinations.json.gz").read_bytes()))) == ["12 Main Street", "Cafe"]
 
 
-@pytest.mark.parametrize("name, content", [("listings.json", {}), ("0_0.json.gz", {"v": []})])
+@pytest.mark.parametrize("name, content", [("listings.json", {}), ("0_0.json.gz", {"v": [[1, 1, 500, 1990, 0, 1, ""]]}), ("0_0.json.gz", {"w": "1"})])
 def test_the_build_stops_on_private_data(tmp_path, name, content):
     write_json(f"{tmp_path}/{name}", content)
     with pytest.raises(RuntimeError):

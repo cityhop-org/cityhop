@@ -107,3 +107,24 @@ def load(raw, elements, config, projection):
     parcels = rows(raw, "homes", config["records"], ["OBJECTID", "PARCELID", "CNTASSDVAL", "YRBLT", "RMBED", "EXTWALL", "SITEADDRESS"], elements, True)
     latest = rows(raw, "values", config["values"], ["FID", "PARCELID", "CNTASSDVAL"], elements, False)
     return read(parcels, {r["attributes"]["PARCELID"]: r["attributes"]["CNTASSDVAL"] for r in latest}, projection)
+
+
+def read_open(records, projection):
+    """Like read, from the county's Parcels table alone. That one is CC BY 4.0, so these may be published.
+    It has the county's market value and the street address, but no year, bedrooms or walls."""
+    out = []
+    for r in records:
+        a, rings = r["attributes"], (r.get("geometry") or {}).get("rings")
+        value = a.get("TOTAPR1") or (a.get("CNTASSDVAL") or 0) * MARKET
+        if not rings or not value or not (a.get("CLASSDSCRP") or "").startswith("R"):     # R: residential
+            continue
+        ring = [projection.to_local(lat, lon) for lon, lat in max(rings, key=len)[:-1]]
+        x, y = zip(*ring)
+        out.append((ring, Home((min(x) + max(x)) / 2, (min(y) + max(y)) / 2, round(value), 0, 0, 0,
+                               " ".join((a.get("SITEADDRES") or "").split()).title())))
+    return out
+
+
+def load_open(raw, elements, config, projection):
+    fields = ["FID", "TOTAPR1", "CNTASSDVAL", "CLASSDSCRP", "SITEADDRES"]
+    return read_open(rows(raw, "parcels_open", config["values"], fields, elements, True), projection)

@@ -60,12 +60,16 @@ def build(town, raw, out, overrides):
         if heights:
             known += measured.apply(tiles[i, j].buildings, heights, terrain.height)
     places.finish(tiles)
-    walls, tagged = {}, {}
+    walls, tagged, shared = {}, {}, {}
     if town.get("homes"):
         walls, found = homes.match([b for t in tiles.values() for b in t.buildings], homes.load(raw, elements, town["homes"], projection))
         for h in found:
             tagged.setdefault(tile_of(h.x, h.y), []).append(h)
         print(f"tax records for {len(found)} homes, wall type for {len(walls)} buildings")
+        _, found = homes.match([b for t in tiles.values() for b in t.buildings], homes.load_open(raw, elements, town["homes"], projection))
+        for h in found:
+            shared.setdefault(tile_of(h.x, h.y), []).append(h)
+        print(f"values that may be published for {len(found)} homes")
     sold = {}
     if town.get("sales"):
         sold, usable = sales.load(raw, town, elements, [b for t in tiles.values() for b in t.buildings], projection)
@@ -83,7 +87,7 @@ def build(town, raw, out, overrides):
             trees = tile_files.find_trees(photo, tile_files.occupied(tile, i * TILE, j * TILE), i, j)
         else:
             trees = tile_files.place_trees(known_trees.get((i, j), ()), i, j)
-        data = tile_files.encode_tile(tile, i, j, terrain.height, trees, overrides["props"], walls, tagged.get((i, j), ()), sold)
+        data = tile_files.encode_tile(tile, i, j, terrain.height, trees, overrides["props"], walls, tagged.get((i, j), ()), sold, shared.get((i, j), ()))
         search_tiles.append(((i, j), {k: data[k] for k in ("r", "names", "v", "p")}))
         sizes[f"{i}_{j}"] = [tile_files.write_json(f"{out}/{i}_{j}.json.gz", data),
                              tile_files.write_photo(f"{out}/{i}_{j}.webp", picture),

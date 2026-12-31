@@ -1,8 +1,8 @@
 """The map files anyone may see: python -m pipeline.publish [--out public-data]
 
 Copies only the data files named in site.py, so a new private file can never slip out by itself.
-Left out: listings and the private start point, and county home records (values, beds, year, address, wall type) until the
-county confirms how they may be reused."""
+Left out: listings and the private start point, and county records without a licence (bedrooms, year built, wall type).
+Home values and addresses come from the county's Parcels table alone, which is CC BY 4.0."""
 import argparse
 import gzip
 import json
@@ -24,12 +24,15 @@ def copy_town(source, out):
     tiles = []
     for name in sorted(os.listdir(source)):
         if TILE.match(name):
-            tile = {k: v for k, v in read(f"{source}/{name}").items() if k not in PRIVATE_KEYS}
+            full = read(f"{source}/{name}")
+            tile = {k: v for k, v in full.items() if k not in PRIVATE_KEYS}
+            if full.get("vp"):
+                tile["v"] = full["vp"]
             write_json(f"{out}/{name}", tile)
             tiles.append((tuple(map(int, name.split(".")[0].split("_"))), tile))
         elif PHOTO.match(name) or name in SHARED:
             shutil.copyfile(f"{source}/{name}", f"{out}/{name}")
-    write_json(f"{out}/destinations.json.gz", destinations(tiles))      # places and streets, no home addresses
+    write_json(f"{out}/destinations.json.gz", destinations(tiles))      # places, streets and the addresses above
 
 
 def publish(data, out, towns=("", "nyc")):

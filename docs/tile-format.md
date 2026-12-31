@@ -32,7 +32,8 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
 | `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
 | `s` | New York only, flats sold in the last year: `[building number, floors, [[unit, floor or 0, price in $1000, "2026-07"], ...]]`, newest first |
-| `v` | homes with a tax record: `[x, y, value in $1000, year built, bedrooms, units, street address]`, whole metres in the tile. More than one unit means a condo building and its middle value |
+| `v` | homes with a tax record: `[x, y, value in $1000, year built, bedrooms, units, street address]`, whole metres in the tile. More than one unit means a condo building and its middle value. In the public files year and bedrooms are 0, meaning not included |
+| `vp` | never published: the same list from the licensed table only, which becomes `v` in the public files |
 | `names` | road names used in this tile, `""` for unnamed |
 | `p` | places, `[x, y, name, category]` in whole metres |
 | `t` | trees, `[x, y, x, y, ...]` in 2 m steps, not steps from the last tree. The tree stands at `x*2+1, y*2+1` metres |

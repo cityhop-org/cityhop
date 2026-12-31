@@ -12,13 +12,13 @@ import shutil
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
 SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz")
-PRIVATE_KEYS = ("v", "w")       # home records, wall types
+PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
 CODE = ("index.html", "style.css", "ui.json", "logo.svg", "preview.jpg", "src", "vendor")
 # Text that would be wrong once the home records are gone.
 WORDING = {
-    "index.html": [("Heights and home records: DeKalb County", "Building heights: DeKalb County"),
-                   ('<p id="tagnote">', '<p id="tagnote" hidden>')],
-    "src/about.js": [("'Brick, siding or stucco, home values, bedrooms and year built, for most homes (county tax records)',", ""),
+    "index.html": [("Heights and home records: DeKalb County", "Building heights and home values: DeKalb County"),
+                   ("tax value, bedrooms and year built. That", "tax value. That")],
+    "src/about.js": [("'Brick, siding or stucco, home values, bedrooms and year built, for most homes (county tax records)',", "'Home tax values (county records)',"),
                      ("'Windows, doors and the exact shade of each wall'", "'Windows, doors and wall materials'")],
 }
 HEADERS = """/*
@@ -37,9 +37,10 @@ def check(data):
             path = f"{folder}/{name}"
             if TILE.match(name):
                 with gzip.open(path) as f:
-                    private = set(PRIVATE_KEYS) & set(json.load(f))
-                if private:
-                    raise RuntimeError(f"{path} holds private fields {sorted(private)}")
+                    tile = json.load(f)
+                # Homes may show value, units and address. A year or bedrooms mean the unlicensed table got in.
+                if "w" in tile or "vp" in tile or any(home[3] or home[4] for home in tile.get("v", [])):
+                    raise RuntimeError(f"{path} holds private fields")
             elif not (PHOTO.match(name) or name in SHARED):
                 raise RuntimeError(f"{path} is not on the list of public files")
 

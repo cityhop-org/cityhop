@@ -144,7 +144,11 @@ def encode_building(b, ox, oy):
     return [decimetres(b.height), b.kind, rgb, shape] + ([signs] if signs or b.kind == SHOP else [])
 
 
-def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}):
+def encode_homes(homes, ox, oy):
+    return [[round(h.x - ox), round(h.y - oy), round(h.value / 1000), h.year, h.beds, h.units, h.address] for h in homes]
+
+
+def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}, shared=()):
     ox, oy = i * TILE, j * TILE
     heights = [decimetres(height(ox + c * GRID, oy + r * GRID)) for r in range(33) for c in range(33)]
     base = min(heights)
@@ -154,7 +158,7 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
         "h": [heights[0] - base] + [b - a for a, b in zip(heights, heights[1:])],
         "b": [encode_building(b, ox, oy) for b in tile.buildings],
         "w": "".join(str(walls.get(b.id, 0)) for b in tile.buildings),
-        "v": [[round(h.x - ox), round(h.y - oy), round(h.value / 1000), h.year, h.beds, h.units, h.address] for h in homes],
+        "v": encode_homes(homes, ox, oy),
         "r": [[decimetres(r.width), names.index(r.name), 2 if r.aisle else int(r.highway in PATHS), delta_line(r.points, ox, oy)]
               for r in tile.roads],
         "names": names,
@@ -163,6 +167,8 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
         "g": [[g["type"], round(g["x"] - ox, 1), round(g["y"] - oy, 1), g["a"], g["w"]] for g in props
               if tile_of(g["x"], g["y"]) == (i, j)],
     }
+    if shared:      # the homes the public site may show; publish.py puts them in place of v
+        data["vp"] = encode_homes(shared, ox, oy)
     if sold:        # [building number, floors, [[unit, floor or 0, price in thousands, "2026-07"], ...]]
         data["s"] = [[n, sold[b.id][0], [[s.unit, s.floor, round(s.price / 1000), s.month] for s in sold[b.id][1]]]
                      for n, b in enumerate(tile.buildings) if b.id in sold]
