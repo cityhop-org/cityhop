@@ -20,7 +20,7 @@ export async function gz(u){const t0=performance.now(),r=await fetch(u);if(!r.ok
 export async function pic(u){const t0=performance.now(),r=await fetch(u);if(!r.ok)throw Error(u);const b=await r.blob();note(u,b.size,t0);return texture(b)}
 async function texture(b){const t=new T.Texture(await createImageBitmap(b,{imageOrientation:'flipY'}));t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;return t}
 // Where this county's files are, as a function of the kind and the ending.
-let found=null;export const place=()=>found??=fetch(`us/versions/${county.slice(0,2)}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(v=>{const f=v?.[county];return(kind,end)=>f?f[kind]?`us/${kind}/${county}/${f[kind]}.${end}`:null:`${COUNTIES}${county}.${end}`});
+const places=new Map();export const placeOf=code=>{if(!places.has(code))places.set(code,fetch(`us/versions/${code.slice(0,2)}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(v=>{const f=v?.[code];return(kind,end)=>f?f[kind]?`us/${kind}/${code}/${f[kind]}.${end}`:null:`${COUNTIES}${code}.${end}`}));return places.get(code)};export const place=()=>placeOf(county);
 // One square of a town: its shapes and its ground picture. In a county both sit side by side in the pack, so one request
 // for a range of bytes brings them. A server without ranges sends the whole pack, which is then kept.
 // Squares asked for at the same moment are often neighbours in the pack, so their ranges are joined: fewer requests, less waiting.
@@ -47,6 +47,6 @@ export async function openIndex(){if(!county)return gz(DATA+'index.json.gz');con
 // What the search box can find in a town: {places, streets}.
 export async function findable(id){if(TOWNS[id].county)return gz((await place())('find','find.json.gz'));const d=TOWNS[id].data,[places,index]=await Promise.all([gz(d+'destinations.json.gz').catch(()=>({})),gz(d+'index.json.gz')]);return{places,streets:index.streets,index}}
 // House numbers of a county, a few hundred KB, fetched when someone types one.
-let houses=null;export const numbers=()=>houses??=(county?place().then(f=>f('addr','addr.json.gz')):Promise.resolve(null)).then(u=>u?gz(u):[]).catch(()=>[]);
+const houses=new Map();export const numbersOf=code=>{if(!houses.has(code))houses.set(code,placeOf(code).then(f=>f('addr','addr.json.gz')).then(u=>u?gz(u):[]).catch(()=>[]));return houses.get(code)};export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 let near=null;export const around=()=>near??=place().then(f=>f('around','around.json.gz')).then(u=>u?gz(u):{}).catch(()=>({}));

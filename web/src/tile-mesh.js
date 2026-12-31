@@ -44,6 +44,7 @@ export function build(t,o,tex){const g=t.g=new T.Group(),H=t.H=new Float32Array(
  const names=list.flatMap(q=>q.spec.signs||[]),sign=signs(names);if(sign)g.add(sign);
  const pool=place.pools(list.map(q=>q.spec),ctx.ground);if(pool)g.add(pool);
  if(o.s){const lit=soldFloors(t,o,outlines,ctx.ground);if(lit)g.add(lit)}
+  t.outlines=outlines;t.entries=o.b;
  if(o.homes){const lit=soldHomes(t,o.homes,o.b,outlines,ctx.ground);if(lit)g.add(lit)}
  t.roads=[];t.lines=o.r.filter(r=>r[2]===0).map(([w,,,d])=>[un(d),w>=100]);const asph=new T.Color('#55585b'),conc=new T.Color('#b9b4a8'),yel=new T.Color('#d9ac2e'),wht=new T.Color('#e8e8e4');
  const strip=(P,w,c,up)=>{for(let i=0;i+1<P.length;i++){const q=P[i],r=P[i+1],l=Math.hypot(r[0]-q[0],r[1]-q[1]);if(l<.05)continue;const nx=-(r[1]-q[1])/l*w/2,ny=(r[0]-q[0])/l*w/2,m=Math.ceil(l/4),cr=Math.ceil(w/3.5),X=w>4?w*.25/l:0;

@@ -7,7 +7,8 @@ import {at} from './world.js';
 import {lookUp} from './links.js';
 import {zipAt} from './geo.js';
 import {soldNear} from './sold.js';
-const COL={rent:'#12a150',sale:'#1f6feb',sold:'#8b93a1'},WORD={rent:'For rent',sale:'For sale',sold:'Sold',unit:'Sold'},ROOF=9,HIGH=26,STEMS=[30,64,98];let all=[];
+import {targetNear} from './target.js';
+const COL={rent:'#12a150',sale:'#1f6feb',sold:'#8b93a1'},WORD={rent:'For rent',sale:'For sale',sold:'Sold',unit:'Sold',here:'You looked up'},ROOF=9,HIGH=26,STEMS=[30,64,98];let all=[];
 export async function loadListings(scene){const r=await fetch(DATA+'listings.json').catch(()=>null);if(!r?.ok)return 0;
  all=(await r.json()).map(d=>{const glow=new T.Mesh(new T.BoxGeometry(d.w||7.4,13,d.d||13),new T.MeshBasicMaterial({color:COL[d.kind]||COL.rent,transparent:true,opacity:.24,depthWrite:false}));
   glow.rotation.y=-(d.a||0);glow.visible=false;scene.add(glow);
@@ -35,6 +36,7 @@ export function pins(root,cam){const v=new T.Vector3(),live=new Map(),ruler=docu
   pick(me,ui){const near=[];if(ui.listings)for(const o of all){const far=Math.hypot(o.d.x-me.x,o.d.y-me.y);if(o.ground==null||far>reach(o.d.kind,me.z))continue;const p=screen(o);if(!p||p[0]<-60||p[0]>innerWidth+60||p[1]<-20||p[1]>innerHeight+120)continue;
     const close=far<220&&!!o.more;near.push({o,far,close,x:p[0],y:p[1],w:wide(o.price)+(close?wide(o.more)+8:0)})}
    for(const{o,far}of soldNear(me,ui.listings)){const p=screen(o);if(p&&p[0]>-60&&p[0]<innerWidth+60&&p[1]>-20&&p[1]<innerHeight+120)near.push({o,far,close:far<140,x:p[0],y:p[1],w:wide(o.price)+(far<140?wide(o.more)+8:0)})}
+   for(const{o,far}of targetNear(me)){const p=screen(o);if(p&&p[0]>-60&&p[0]<innerWidth+60&&p[1]>-20&&p[1]<innerHeight+120)near.push({o,far:Math.min(far,1)-2,close:true,x:p[0],y:p[1],w:wide(o.price)+wide(o.more)+8})} // the house looked up goes before all others
    near.sort((a,b)=>a.far-b.far);const{out,taken}=pinLayout(near,ui.scale),keep=new Set(near.map(n=>n.o));
    for(const[o,e]of live)if(!keep.has(o)){e.remove();live.delete(o)}
    out.forEach(({m,stem,dot},i)=>{let e=live.get(m.o);if(!e)live.set(m.o,e=make(m.o));e.classList.toggle('dot',dot);e.classList.toggle('close',m.close);e.style.setProperty('--stem',stem+'px');e.style.zIndex=99-i;e.style.opacity=m.far<400?1:.85});return taken},

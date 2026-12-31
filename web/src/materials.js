@@ -124,4 +124,5 @@ mTree.onBeforeCompile = s => {
 // Materials all tiles share. world.js must not dispose these when a tile goes away.
 export const mSold = new T.MeshBasicMaterial({color: '#1fd6a0', transparent: true, opacity: .62, depthWrite: false, side: T.DoubleSide}); // floors with a recent sale
 export const mGlow = new T.MeshBasicMaterial({color: '#25e8ad', vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -75}); // around a house with a recent sale
-export const shared = new Set([mGlow, mSold, mBuild, mRoad, mLine, mPool, mLeaf, mTree]);
+export const mHere = mGlow.clone(); mHere.color.set('#ffe9a8'); // around the house someone looked up
+export const shared = new Set([mGlow, mHere, mSold, mBuild, mRoad, mLine, mPool, mLeaf, mTree]);

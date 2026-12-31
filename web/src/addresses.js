@@ -2,6 +2,7 @@
 // and the house is taken to be the same share of the way along.
 import {normalize} from './search.js';
 const DIRECTION={n:'north',s:'south',e:'east',w:'west',ne:'northeast',nw:'northwest',se:'southeast',sw:'southwest',hwy:'highway',plz:'plaza',trce:'trace',xing:'crossing',pt:'point',aly:'alley',crk:'creek',mt:'mount'};
+'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth'.split(' ').forEach((w,i)=>DIRECTION[w]=i+1+(['st','nd','rd'][i]||'th'));
 export const streetKey=s=>normalize(s).split(' ').map(w=>DIRECTION[w]||w).join(' ');
 // '3003 Carlsbad Blvd, Carlsbad, CA 92008' to {number, street key, zip}. null when it does not start with a number and a letter.
 export function parse(q){const m=/^(\d{1,6})\s+(\S.*)$/.exec(q.trim());if(!m||!/[a-z]/i.test(m[2]))return null;const zip=/\b(\d{5})(?:-\d{4})?\s*$/.exec(m[2]);const text=(zip?m[2].slice(0,zip.index):m[2]);return{number:+m[1],street:streetKey(text.split(',')[0]),zip:zip?.[1]||''}}
