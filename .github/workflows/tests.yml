@@ -1,5 +1,7 @@
 name: test and publish
-on: [push, pull_request]
+on: {push: {branches: [main]}, pull_request: {}}
+# A newer push to the same pull request replaces the run before it. Runs on main always finish.
+concurrency: {group: "tests-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}"}
 permissions:
   contents: read
 jobs:
