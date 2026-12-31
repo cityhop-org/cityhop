@@ -12,7 +12,7 @@ from made_up_town import elements, projection, rect, way
 from osmium.osm.mutable import Node, Way
 from PIL import Image
 
-from pipeline import around, borders, county, gazetteer, us
+from pipeline import around, borders, county, gazetteer, photos, us
 from pipeline.geo import TILE
 
 
@@ -141,7 +141,7 @@ def test_holes_do_not_count_as_inside():
     assert around.inside(np.array([(1, 1), (5, 5), (20, 20)], float), [ring(0, 10), ring(4, 6)]).tolist() == [True, False, False]
 
 
-def test_the_us_build_skips_finished_counties_and_names_the_ones_too_big(usa, monkeypatch, capsys):
+def test_the_us_build_skips_finished_counties_and_takes_large_ones_too(usa, monkeypatch):
     monkeypatch.setattr(us, "BUDGET", 100)
     monkeypatch.setattr(us.time, "sleep", lambda s: None)
     for n in range(51):
@@ -153,11 +153,85 @@ def test_the_us_build_skips_finished_counties_and_names_the_ones_too_big(usa, mo
     monkeypatch.setattr(us, "build", tried.append)
     monkeypatch.setattr(us, "built", lambda c: c in tried or c == "03001")
     us.main(2)
-    assert sorted(tried) == ["02001", "02003"]
-    assert "too big to read at once: 01001\n" in capsys.readouterr().out
+    assert sorted(tried) == ["01001", "02001", "02003"]
 
 
 def test_a_county_that_fails_is_written_down_and_the_rest_go_on(usa, monkeypatch):
     monkeypatch.setattr(us.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 1, "stdout": "", "stderr": "trace\nValueError: odd height"}))
     us.build("01001")
     assert json.loads((usa / us.LOG).read_text()) == {"code": "01001", "error": "ValueError: odd height", "exit": 1}
+
+
+class Never:
+    def wait(self):
+        pass
+
+
+def test_aerial_photos_are_added_without_touching_the_map(usa, monkeypatch):
+    county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+    before = (usa / "us/01001.pack").read_bytes()
+    monkeypatch.setattr(photos.squares, "__defaults__", (1,))
+
+    def fake(url, path):
+        Image.new("RGB", (256, 256), (200, 80, 40)).save(path, "PNG")
+        return Image.open(path).convert("RGB")
+    monkeypatch.setattr(photos.sources, "fetch_image", fake)
+    photos.build("01001", Never())
+    assert (usa / "us/01001.pack").read_bytes() == before
+    listed, pack = unpack(usa / "us/01001.photo.json.gz"), (usa / "us/01001.photo.pack").read_bytes()
+    _, found = photos.squares("01001")
+    assert sorted(listed["squares"]) == sorted(f"{i}_{j}" for i, j in found) and listed["squares"]
+    for key, (at, colours, size) in listed["squares"].items():
+        assert colours == 3 * len(found[tuple(map(int, key.split("_")))])
+        assert tuple(pack[at:at + 3]) == (200, 80, 40), "the roof has the colour of the photo"
+        assert Image.open(io.BytesIO(pack[at + colours:at + colours + size])).size == (256, 256)
+    assert not (usa / "raw/us/aerials/01001").exists(), "the downloads are cleaned up"
+
+
+def test_no_photo_file_is_written_when_many_pictures_fail(usa, monkeypatch):
+    county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+    monkeypatch.setattr(photos.squares, "__defaults__", (1,))
+
+    def broken(url, path):
+        raise OSError("server is down")
+    monkeypatch.setattr(photos.sources, "fetch_image", broken)
+    with pytest.raises(RuntimeError, match="run it again"):
+        photos.build("01001", Never())
+    assert not (usa / "us/01001.photo.json.gz").exists()
+
+
+def test_the_middle_of_a_building_and_the_pace(monkeypatch):
+    assert photos.middle([60, 1, 0, [100, 200, 100, 0, 0, 50, -100, 0]]) == (15, 22.5)
+    assert photos.middle([90, 2, 0, [300, 400, 100, 80, 0, 1]]) == (30, 40)
+    slept, clock = [], iter([10, 10, 10])
+    monkeypatch.setattr(photos.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(photos.time, "sleep", slept.append)
+    pace = photos.Slowly(2)
+    for _ in range(3):
+        pace.wait()
+    assert slept == [0, .5, 1]
+
+
+def test_the_largest_counties_come_first_and_finished_ones_not_again(usa):
+    from pipeline.tiles import write_json
+    for code, n in (("01001", 5), ("01003", 50), ("01005", 500)):
+        write_json(f"us/{code}.json.gz", {"buildings": n})
+    write_json("us/01005.photo.json.gz", {})
+    write_json("us/01005.find.json.gz", {})
+    assert photos.biggest(5) == ["01003", "01001"]
+
+
+def test_a_huge_county_built_in_strips_is_the_same_county(usa):
+    found = borders.read(borders.COUNTIES, "NAMELSAD")["01001"]
+    county.build("01001", found)
+    def squares():
+        index, pack = unpack(usa / "us/01001.json.gz"), (usa / "us/01001.pack").read_bytes()
+        return {k: pack[at:at + a + b] for k, (at, a, b) in index["squares"].items()}, index
+    whole, index = squares()
+    streets = unpack(usa / "us/01001.find.json.gz")["streets"]
+    size = (usa / "raw/us/counties/01001.osm.pbf").stat().st_size
+    county.build("01001", found, most=size / 4)
+    cut, again = squares()
+    assert cut == whole
+    assert again["start"] == index["start"] and again["buildings"] == index["buildings"]
+    assert unpack(usa / "us/01001.find.json.gz")["streets"].keys() == streets.keys()

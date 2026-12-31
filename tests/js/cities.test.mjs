@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import {joined} from '../../web/src/net.js';
+import {joined,recolour} from '../../web/src/net.js';
 import {progress} from '../../web/src/hop.js';
 import {cityMatches,zipPoint,link,landing,nationwide,nearSpot,closest} from '../../web/src/cities.js';
 test('a city is found by any word of its name, except the one you are in',()=>{
@@ -31,3 +31,4 @@ test('neighbouring squares are fetched in one request',()=>{
  assert.equal(joined([{at:0,n:1.5e6},{at:1.5e6,n:1e6}]).length,2);
  const us={towns:[['Urban Honolulu','HI','15003',21,-157]],zips:{},counties:{15003:'Honolulu County, HI'}};assert.equal(nationwide(us,'honolulu')[0].title,'Honolulu, HI');
 });
+test('roofs take the colours of the photo, unless the map has changed since',()=>{const b=[[1,1,7],[1,1,8]];recolour(b,new Uint8Array([255,0,1,0,16,0]));assert.deepEqual(b.map(q=>q[2]),[0xff0001,0x001000]);recolour(b,new Uint8Array([9,9,9]));assert.equal(b[0][2],0xff0001)});

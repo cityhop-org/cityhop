@@ -17,7 +17,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 US, MEMORY = "us", "raw/us/sync.json"
-PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",)}      # what goes up together
+PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",),
+         "photo": ("photo.pack", "photo.json.gz")}      # what goes up together
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 MOST_GB = 40            # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own

@@ -7,6 +7,7 @@ map/13089/4be1a09c77.pack            all squares of the county, one after anothe
 map/13089/4be1a09c77.json.gz         name, start point, and where each square sits in the pack
 find/13089/91c2....find.json.gz      streets and places for the search box
 around/13089/77d0....around.json.gz  zip borders, typical prices, the small map
+photo/13089/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
 versions/13.json                     which of these are live, for every county in state 13
 history/13/2027-01-06T0900.json      what versions/13.json said before an update
 ```
