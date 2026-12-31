@@ -9,7 +9,7 @@ dist/
 look/
 
 us/
-sold/
+/sold/
 .envrc
 .env.*
 .dev.vars
