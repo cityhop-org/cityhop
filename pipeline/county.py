@@ -34,6 +34,7 @@ PAINT = [   # (tag, values, colour), later ones on top
     ("natural", {"bare_rock", "scree"}, (142, 136, 126)), ("leisure", {"park", "golf_course", "garden", "dog_park"}, (106, 134, 72)),
     ("leisure", {"pitch", "playground"}, (98, 138, 78)), ("amenity", {"parking", "school", "university"}, (140, 138, 132)),
     ("natural", {"wetland"}, (104, 118, 84)), ("natural", {"water"}, (74, 104, 122)), ("waterway", {"riverbank"}, (74, 104, 122)), ("landuse", {"reservoir", "basin"}, (74, 104, 122))]
+SPECKS = np.random.default_rng(7).integers(-6, 7, (2 * GROUND, 2 * GROUND, 1), np.int16)
 WOODS = {("landuse", "forest"), ("natural", "wood")}
 
 
@@ -122,9 +123,10 @@ def ground(painted, tile, i, j, dense):
     pixels = lambda ring: [((x - i * TILE) * k, GROUND - (y - j * TILE) * k) for x, y in ring]
     for _, colour, ring, _ in painted:
         draw.polygon(pixels(ring), fill=colour)
-    a = np.asarray(image, np.int16) + np.random.default_rng((i + 5000) * 10007 + j + 5000).integers(-6, 7, (GROUND, GROUND, 1))
+    at = (i * 37 + j * 101) % GROUND        # a different piece of one speckled sheet for each square
+    a = np.asarray(image, np.int16) + SPECKS[at:at + GROUND, at:at + GROUND]
     buffer = io.BytesIO()
-    Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(buffer, "WEBP", quality=42, method=4)
+    Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(buffer, "WEBP", quality=42, method=1)
     return buffer.getvalue()
 
 

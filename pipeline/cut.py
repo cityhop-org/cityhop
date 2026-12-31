@@ -13,7 +13,7 @@ from . import borders
 RAW = "raw/us"
 KEEP = ("w/building w/highway w/natural w/landuse w/leisure w/amenity w/waterway=riverbank "
         "n/natural=tree n/shop n/amenity n/office").split()
-AT_ONCE = 10            # states in one pass over the big file, under 1 GB of memory each
+AT_ONCE = 3             # states in one pass over the big file. Each needs 1 to 2 GB of memory
 
 
 def run(*command):
