@@ -16,6 +16,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
         (web / name).write_text("x")
     for name, changes in site.WORDING.items():
         (web / name).write_text("".join(old for old, _ in changes))
+    (web / "src/project.js").write_text("export const VERSION={day:'',commit:''};")
     tile = {"r": [[80, 0, 0, [0, 0, 1000, 0]]], "names": ["Main Street"], "b": [], "w": "21",
             "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "vp": [[10, 10, 510, 0, 0, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}
     write_json(f"{web}/data/0_0.json.gz", tile)
@@ -28,6 +29,8 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     publish.publish(f"{web}/data", str(data), towns=("",))
     site.assemble(str(web), str(data), str(out))
     assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
+    day, commit = site.version()
+    assert len(commit) == 40 and f"day:'{day}',commit:'{commit}'" in (out / "src/project.js").read_text()
     assert set(json.loads(gzip.decompress((out / "data/0_0.json.gz").read_bytes()))) == {"r", "names", "b", "p", "v"}
     assert list(json.loads(gzip.decompress((out / "data/destinations.json.gz").read_bytes()))) == ["12 Main Street", "Cafe"]
 

@@ -1,0 +1,163 @@
+"""The whole-US builder, end to end on one made-up county next to another: map file in, packed county, borders and search out."""
+import gzip
+import io
+import json
+import zipfile
+
+import numpy as np
+import osmium
+import pytest
+import shapefile
+from made_up_town import elements, projection, rect, way
+from osmium.osm.mutable import Node, Way
+from PIL import Image
+
+from pipeline import around, borders, county, gazetteer, us
+from pipeline.geo import TILE
+
+
+def corner(x, y):
+    return projection.to_latlon(x, y)[::-1]
+
+
+def write_map(path):
+    extra = [way(20, rect(-300, -300, 160, 160), natural="wood"), way(21, rect(200, 200, 90, 90), natural="water"),
+             {"type": "node", "id": 22, "lat": projection.to_latlon(-60, 100)[0], "lon": projection.to_latlon(-60, 100)[1], "tags": {"natural": "tree"}}]
+    nodes, ways, n = [], [], 1000
+    for e in elements() + extra:
+        if e["type"] == "node":
+            nodes.append(Node(id=e["id"], location=(e["lon"], e["lat"]), tags=e["tags"]))
+            continue
+        closed, refs = e["geometry"][0] == e["geometry"][-1], []
+        for p in e["geometry"][:-1] if closed else e["geometry"]:
+            n += 1
+            nodes.append(Node(id=n, location=(p["lon"], p["lat"])))
+            refs.append(n)
+        ways.append(Way(id=e["id"], nodes=refs + refs[:1] * closed, tags=e["tags"]))
+    with osmium.SimpleWriter(str(path)) as w:
+        for o in sorted(nodes, key=lambda o: o.id):
+            w.add_node(o)
+        for o in ways:
+            w.add_way(o)
+
+
+def write_shapes(path, fields, rows):
+    parts = {k: io.BytesIO() for k in ("shp", "shx", "dbf")}
+    w = shapefile.Writer(**parts, shapeType=shapefile.POLYGON)
+    for f in fields:
+        w.field(f, "N" if f == "ALAND" else "C", 40)
+    for values, ring in rows:
+        w.poly([ring[::-1]])        # the format wants outer rings clockwise
+        w.record(*values)
+    w.close()
+    with zipfile.ZipFile(path, "w") as z:
+        for k, b in parts.items():
+            z.writestr(f"x.{k}", b.getvalue())
+
+
+@pytest.fixture
+def usa(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for d in ("raw/us/counties", "raw/us/terrain", "raw/us/states", "raw/us/census", "raw/us/log", "us", "web"):
+        (tmp_path / d).mkdir(parents=True)
+    write_map(tmp_path / "raw/us/counties/01001.osm.pbf")
+    ours, next_door = [corner(*p) for p in rect(-1000, -1000, 2000, 2000)], [corner(*p) for p in rect(1000, -1000, 2000, 2000)]
+    write_shapes(borders.COUNTIES, ["STATEFP", "GEOID", "NAMELSAD", "STUSPS"],
+                 [(("01", "01001", "Test County", "AL"), ours), (("01", "01003", "Next County", "AL"), next_door), (("72", "72001", "Island", "PR"), ours)])
+    write_shapes("raw/us/census/zips.zip", ["ZCTA5CE20"], [(("00501",), ours), (("00502",), next_door)])
+    write_shapes("raw/us/census/tracts.zip", ["GEOID"], [(("01001000100",), ours), (("01001000200",), ours)])
+    write_shapes("raw/us/census/places.zip", ["NAME", "STUSPS", "ALAND"],
+                 [(("Smallville", "AL", 5), [corner(*p) for p in rect(1500, 0, 300, 300)]), (("Testville", "AL", 900), [corner(*p) for p in rect(-400, -400, 800, 800)])])
+    (tmp_path / "raw/us/census/b25077.dat").write_text("GEO_ID|E|M\n1400000US01001000100|250000|9\n1400000US01001000200|-666666666|9\n")
+    (tmp_path / "raw/us/census/b25064.dat").write_text("GEO_ID|E|M\n1400000US01001000100|1200|9\n")
+    for name, n in (("value", 300000), ("rent", 1500)):
+        (tmp_path / f"raw/us/census/{name}.csv").write_text(f"RegionID,RegionName,2026-10-31,2026-11-30\n1,501,1,{n}\n")
+    slope = np.zeros((256, 256, 3), np.uint8)
+    slope[..., 0], slope[..., 1] = 129, 44      # 300 m everywhere
+    monkeypatch.setattr(county.sources, "fetch_image", lambda url, path: Image.fromarray(slope).save(path, "PNG"))
+    return tmp_path
+
+
+def unpack(path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def test_a_county_is_packed_so_that_every_square_can_be_cut_out(usa):
+    found = borders.read(borders.COUNTIES, "NAMELSAD")
+    assert sorted(found) == ["01001", "01003"], "islands without map data are left out"
+    report = county.build("01001", found["01001"])
+    index, pack = unpack(usa / "us/01001.json.gz"), (usa / "us/01001.pack").read_bytes()
+    assert (index["name"], index["state"], index["bytes"]) == ("Test County", "AL", len(pack))
+    assert index["buildings"] == report["buildings"] >= 4 and index["origin"] == pytest.approx([40, -100], abs=1e-4)
+    end = seen = 0
+    for at, shapes, picture in index["squares"].values():
+        assert at == end, "no gaps and no overlaps"
+        square = json.loads(gzip.decompress(pack[at:at + shapes]))
+        seen += len(square["b"])
+        assert Image.open(io.BytesIO(pack[at + shapes:at + shapes + picture])).size == (county.GROUND, county.GROUND)
+        end = at + shapes + picture
+    assert end == len(pack) and seen == index["buildings"]
+    assert len(index["start"]) == 3 and not list((usa / "us").glob("*.part"))
+    find = unpack(usa / "us/01001.find.json.gz")
+    assert "Long Street" in find["streets"]
+
+
+def test_building_twice_gives_the_same_bytes(usa):
+    found = borders.read(borders.COUNTIES, "NAMELSAD")["01001"]
+    files = [usa / f"us/01001.{e}" for e in ("pack", "json.gz", "find.json.gz")]
+    county.build("01001", found)
+    first = [f.read_bytes() for f in files]
+    county.build("01001", found)
+    assert first == [f.read_bytes() for f in files], "otherwise every update would upload the whole country again"
+
+
+def test_woods_and_water_reach_the_ground_picture(usa):
+    painted, trees = county.land(county.read("raw/us/counties/01001.osm.pbf"), projection)
+    assert [woods for *_, woods in painted[-1, -1]] == [True] and [woods for *_, woods in painted[0, 0]] == [False]
+    assert len(trees[-1, 0]) == 1
+    picture = Image.open(io.BytesIO(county.ground(painted[0, 0], None, 0, 0, False))).convert("RGB")
+    k = county.GROUND / TILE
+    r, g, b = picture.getpixel((int(245 * k), int(county.GROUND - 245 * k)))
+    assert b > r, "the pond is blue"
+
+
+def test_what_surrounds_a_county(usa):
+    around.main()
+    d = unpack(usa / "us/01001.around.json.gz")
+    assert "00501" in d["zips"] and d["prices"]["zips"]["00501"] == {"value": 300000, "rent": 1500} and d["prices"]["month"] == "2026-11"
+    assert [a[:2] for a in d["prices"]["areas"]] == [[250000, 1200]], "an area without any figure is left out"
+    assert [c[0] for c in d["map"]["counties"]] == ["Test", "Next"] and [c[0] for c in d["map"]["cities"]] == ["Testville"]
+
+
+def test_every_town_and_zip_finds_its_county(usa):
+    gazetteer.main()
+    d = unpack(usa / "web/us-places.json.gz")
+    assert [(t[0], t[2]) for t in d["towns"]] == [("Testville", "01001"), ("Smallville", "01003")], "large towns first"
+    assert d["zips"]["00501"][0] == "01001" and d["zips"]["00502"][0] == "01003" and d["counties"]["01003"] == "Next County, AL"
+
+
+def test_holes_do_not_count_as_inside():
+    ring = lambda a, b: np.array([(a, a), (b, a), (b, b), (a, b), (a, a)], float)
+    assert around.inside(np.array([(1, 1), (5, 5), (20, 20)], float), [ring(0, 10), ring(4, 6)]).tolist() == [True, False, False]
+
+
+def test_the_us_build_skips_finished_counties_and_names_the_ones_too_big(usa, monkeypatch, capsys):
+    monkeypatch.setattr(us, "BUDGET", 100)
+    monkeypatch.setattr(us.time, "sleep", lambda s: None)
+    for n in range(51):
+        (usa / f"raw/us/states/{n + 1:02}.done").touch()
+    for code, size in (("01001", 500), ("02001", 60), ("02003", 60), ("03001", 10)):
+        (usa / f"raw/us/counties/{code}.osm.pbf").write_bytes(b"x" * size)
+    (usa / "us/03001.json.gz").touch()
+    tried = []
+    monkeypatch.setattr(us, "build", tried.append)
+    monkeypatch.setattr(us, "built", lambda c: c in tried or c == "03001")
+    us.main(2)
+    assert sorted(tried) == ["02001", "02003"]
+    assert "too big to read at once: 01001\n" in capsys.readouterr().out
+
+
+def test_a_county_that_fails_is_written_down_and_the_rest_go_on(usa, monkeypatch):
+    monkeypatch.setattr(us.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 1, "stdout": "", "stderr": "trace\nValueError: odd height"}))
+    us.build("01001")
+    assert json.loads((usa / us.LOG).read_text()) == {"code": "01001", "error": "ValueError: odd height", "exit": 1}
