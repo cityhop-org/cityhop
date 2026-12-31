@@ -24,6 +24,7 @@ import {compass} from './compass.js';
 import {sea} from './water.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
+import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
@@ -60,10 +61,10 @@ document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWN
 arriveIn(()=>{R.render(scene,cam);const c=document.createElement('canvas'),k=Math.min(1,1100/R.domElement.width);c.width=R.domElement.width*k;c.height=R.domElement.height*k;c.getContext('2d').drawImage(R.domElement,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)});
 projectLinks($('links2'));cornerLinks($('corner'));
 if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(h.source)$('credit').textContent+=` Homes sold: ${h.source}.`})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
-searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
+searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-let spot=landing(location.search);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+let spot=landing(location.search);const looked=new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 if(spot&&!arrive(spot)){}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
