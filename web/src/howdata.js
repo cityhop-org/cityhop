@@ -10,6 +10,27 @@ function figure(label,height,boxes,lines){const id='f'+count++,box=el('div',{cla
  ...lines.map(([d,,,,plan])=>S('path',{d,class:plan?'plan':'','marker-end':`url(#${id})`})),...lines.map(([,t,x,y])=>S('text',{class:'s',x,y,'text-anchor':'middle'},t)),
  ...boxes.map(([x,y,w,t,s,plan])=>S('g',{class:plan?'plan':''},S('rect',{x,y,width:w,height:62}),S('text',{x:x+14,y:y+26},t),S('text',{class:'s',x:x+14,y:y+46},s)))));return box}
 const part=(title,text,...k)=>el('section',{},el('h3',{textContent:title}),el('p',{textContent:text}),...k);
+// From the sources' own files to the squares a browser loads. The example building is made up, its format is not.
+const STEPS=[['Streets and buildings','One OpenStreetMap file of the whole US, about 12 GB','Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimetres inside its square'],
+ ['Hills','Height pictures from AWS, where the colour of a pixel is a height','Read at 33 by 33 points a square, one every 16 m'],
+ ['Plane photos','USGS map pictures, about 2 m per pixel','Glued together, cut to the square, shrunk to 256 pixels. The colour in the middle of each building becomes its roof'],
+ ['Heights','A number from the map or the county, where there is one','Kept if it makes sense, else estimated from the floors, the kind and the size'],
+ ['Prices','Tables from Zillow Research, the Census and city sales','Matched by zip code, area or address, then stored beside the map']];
+export function conversion(){const RAW=`{"type": "way", "id": 1234567,
+ "tags": {"building": "house"},
+ "geometry": [
+  {"lat": 33.9431507, "lon": -84.3060127},
+  {"lat": 33.9431507, "lon": -84.3058612},
+  {"lat": 33.9432409, "lon": -84.3058612},
+  {"lat": 33.9432409, "lon": -84.3060127}]}`,SMALL='[64,1,7037527,[1840,2210,140,0,0,100,-140,0]]',code=(title,t)=>el('figure',{className:'code'},el('figcaption',{textContent:`${title}, ${t.length} bytes`}),el('pre',{textContent:t}));
+ return el('div',{},part('From raw data to a square','We download each source once, on one computer. A program lines them all up on the same ground, keeps what the ride needs and throws the rest away. Riders only ever load the result.',
+  figure('Sources are downloaded, lined up, cut into squares, shrunk and packed, and then stored for riders.',122,[[14,30,170,'Download','each source once'],[224,30,170,'Line up','same ground for all'],[434,30,150,'Cut','512 m squares'],[624,30,150,'Shrink','whole numbers, zip'],[814,30,170,'Pack and store','one file a county']],[['M184 61H220','',0,0],['M394 61H430','',0,0],['M584 61H620','',0,0],['M774 61H810','',0,0]])),
+  part('What happens to each source','',el('table',{className:'old steps'},el('thead',{},el('tr',{},...['Source','What we get','What we do with it'].map(t=>el('th',{scope:'col',textContent:t})))),el('tbody',{},...STEPS.map(r=>el('tr',{},...r.map(t=>el('td',{textContent:t}))))))),
+  part('One house, before and after','The same house as it arrives and as it is stored: height, kind, roof colour, then the first corner and the step to each next one, in decimetres. Zipped with its neighbours it gets smaller still.',el('div',{className:'half'},code('As it arrives',RAW),code('As we store it',SMALL))),
+  part('Updating without starting over','Each county is stored in separate parts, so new prices never touch the map, and new photos never touch the prices. Every part has a fingerprint made from its content. If the fingerprint is the same, nothing is sent.',
+   figure('New data arrives, only its own part of each county is rebuilt, fingerprints are compared, changed parts are uploaded under new names, and the live list switches to them last.',122,[[14,30,170,'New data','say, monthly prices'],[224,30,170,'Rebuild','only that part'],[434,30,150,'Compare','fingerprints'],[624,30,150,'Upload','only what differs'],[814,30,170,'Switch over','live list, last']],[['M184 61H220','',0,0],['M394 61H430','',0,0],['M584 61H620','',0,0],['M774 61H810','',0,0]]),
+   el('table',{className:'old steps'},el('thead',{},el('tr',{},...['What changed','What we redo','How often'].map(t=>el('th',{scope:'col',textContent:t})))),el('tbody',{},...[['Prices, zip codes','A small file for each county that changed','Monthly, planned'],['Streets and buildings','The map file of each county that changed, about 8 MB on average','A few times a year, planned'],['Plane photos','The photo file of that county','When USGS has new flights'],['A mistake','Point the live list back at the version before. Nothing is sent again','Any time']].map(r=>el('tr',{},...r.map(t=>el('td',{textContent:t}))))))),
+  part('Kept honest','Every step has a test. The same input always gives exactly the same file, so an update only uploads the counties that really changed.'))}
 export function delivery(){return el('div',{},
  part('When you ride','Your browser asks the Cloudflare data centre nearest to you for small files. There is no database: Cloudflare hands over the file as it is, and your device does the drawing.',
   figure('The browser asks a nearby Cloudflare data centre for the page, the list of squares and then each nearby square, and draws them.',250,[[20,30,210,'Your browser','decides what is near'],[395,30,210,'Cloudflare','data centre near you'],[770,30,210,'Site files','page, code, map files'],[20,166,210,'Graphics chip','draws the city']],

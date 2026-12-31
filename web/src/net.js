@@ -29,10 +29,10 @@ let first=null;const piece=async(u,at,n)=>{if(first)await first;let done;first??
 const fetchPiece=async(u,at,n)=>{if(whole.has(u))return(await whole.get(u)).slice(at,at+n);const t0=performance.now(),r=await fetch(u,{headers:{Range:`bytes=${at}-${at+n-1}`}});if(!r.ok)throw Error(u+' '+r.status);seen(r);if(r.status===206){const b=await r.arrayBuffer();note(`${county} ${u.includes('photo')?'photos':'squares'}`,b.byteLength,t0);return b}whole.set(u,r.arrayBuffer());const b=await whole.get(u);note(`${county} whole pack`,b.byteLength,t0);return b.slice(at,at+n)};
 const part=(u,at,n)=>new Promise((ok,no)=>{queue.push({u,at,n,ok,no});if(queue.length===1)setTimeout(()=>{const q=queue;queue=[];for(const u of new Set(q.map(r=>r.u)))for(const g of joined(q.filter(r=>r.u===u)))piece(u,g.at,g.n).then(b=>g.parts.forEach(p=>p.ok(b.slice(p.at-g.at,p.at-g.at+p.n))),e=>g.parts.forEach(p=>p.no(e)))},8)});
 export async function square(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]);
- const[at,shapes,painted]=where,file=await place(),ph=(await photos())[k],pic=b=>texture(new Blob([b],{type:'image/webp'}));
+ const[at,shapes,painted]=where,file=await place(),ph=(await photos())[k],webp=b=>texture(new Blob([b],{type:'image/webp'}));
  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
- if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));return[o,await pic(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
- const b=await part(file('map','pack'),at,shapes+painted);return Promise.all([unzip(b.slice(0,shapes)),pic(b.slice(shapes))])}
+ if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
+ const b=await part(file('map','pack'),at,shapes+painted);return Promise.all([unzip(b.slice(0,shapes)),webp(b.slice(shapes))])}
 // Three bytes a building, in the square's own order. Another count means the map was rebuilt since: leave the colours alone.
 export function recolour(buildings,rgb){if(rgb.length===buildings.length*3)buildings.forEach((b,n)=>b[2]=rgb[n*3]<<16|rgb[n*3+1]<<8|rgb[n*3+2])}
 // {square: [where, colours, picture]} for the squares of this county that have an aerial photo.

@@ -16,6 +16,7 @@ jobs:
       - run: npm run build
       # Coverage may not fall below these. Raise them when it grows.
       - run: node --test --experimental-test-coverage --test-coverage-include='web/src/**' --test-coverage-lines=88 --test-coverage-branches=88 tests/js/*.test.mjs
+      - run: sudo apt-get install -y -q osmium-tool
       - run: pip install uv && uv run pytest -q --cov=pipeline --cov-report=term-missing:skip-covered --cov-fail-under=78 tests/python
   secrets:
     runs-on: ubuntu-latest

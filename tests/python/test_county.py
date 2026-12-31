@@ -141,7 +141,7 @@ def test_holes_do_not_count_as_inside():
     assert around.inside(np.array([(1, 1), (5, 5), (20, 20)], float), [ring(0, 10), ring(4, 6)]).tolist() == [True, False, False]
 
 
-def test_the_us_build_skips_finished_counties_and_names_the_ones_too_big(usa, monkeypatch, capsys):
+def test_the_us_build_skips_finished_counties_and_takes_large_ones_too(usa, monkeypatch):
     monkeypatch.setattr(us, "BUDGET", 100)
     monkeypatch.setattr(us.time, "sleep", lambda s: None)
     for n in range(51):
@@ -153,8 +153,7 @@ def test_the_us_build_skips_finished_counties_and_names_the_ones_too_big(usa, mo
     monkeypatch.setattr(us, "build", tried.append)
     monkeypatch.setattr(us, "built", lambda c: c in tried or c == "03001")
     us.main(2)
-    assert sorted(tried) == ["02001", "02003"]
-    assert "too big to read at once: 01001\n" in capsys.readouterr().out
+    assert sorted(tried) == ["01001", "02001", "02003"]
 
 
 def test_a_county_that_fails_is_written_down_and_the_rest_go_on(usa, monkeypatch):
@@ -220,3 +219,19 @@ def test_the_largest_counties_come_first_and_finished_ones_not_again(usa):
     write_json("us/01005.photo.json.gz", {})
     write_json("us/01005.find.json.gz", {})
     assert photos.biggest(5) == ["01003", "01001"]
+
+
+def test_a_huge_county_built_in_strips_is_the_same_county(usa):
+    found = borders.read(borders.COUNTIES, "NAMELSAD")["01001"]
+    county.build("01001", found)
+    def squares():
+        index, pack = unpack(usa / "us/01001.json.gz"), (usa / "us/01001.pack").read_bytes()
+        return {k: pack[at:at + a + b] for k, (at, a, b) in index["squares"].items()}, index
+    whole, index = squares()
+    streets = unpack(usa / "us/01001.find.json.gz")["streets"]
+    size = (usa / "raw/us/counties/01001.osm.pbf").stat().st_size
+    county.build("01001", found, most=size / 4)
+    cut, again = squares()
+    assert cut == whole
+    assert again["start"] == index["start"] and again["buildings"] == index["buildings"]
+    assert unpack(usa / "us/01001.find.json.gz")["streets"].keys() == streets.keys()

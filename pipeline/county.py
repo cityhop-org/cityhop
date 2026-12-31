@@ -9,7 +9,9 @@ import json
 import math
 import os
 import random
+import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,6 +28,8 @@ from .geo import TILE, Projection, inside, tile_of
 
 RAW, OUT = "raw/us", "us"
 TERRAIN_ZOOM = 12       # about 30 m per pixel, like the source data in most of the US
+AT_ONCE = 60e6          # bytes of map file read in one go; a larger county is built in strips
+MARGIN = 2              # squares that strips overlap on each side
 GROUND = 128            # pixels across a square's ground picture
 ROOFS = [(112, 104, 98), (92, 88, 86), (124, 104, 86), (100, 104, 110), (134, 124, 114), (84, 78, 74), (118, 92, 78)]
 FLAT = [(168, 166, 160), (150, 148, 144), (176, 172, 164), (128, 126, 122)]
@@ -172,14 +176,30 @@ def plant(painted, known, tile, i, j, dense):
 
 
 def start_point(squares, keys):
-    """The middle of a named street where the most places are: usually the main street of the biggest town."""
-    for key in sorted(keys, key=lambda k: -(3 * len(squares[k].places) + len(squares[k].buildings)))[:40]:
+    """The middle of a named street where the most places are, usually the main street of the biggest town: (how busy, [x, y, a])."""
+    busy = lambda k: 3 * len(squares[k].places) + len(squares[k].buildings)
+    for key in sorted(keys, key=lambda k: -busy(k))[:40]:
         named = [r for r in squares[key].roads if r.name and 6 <= r.width <= 14 and len(r.points) > 1]
         if named:
             points = max(named, key=lambda r: (r.width, math.dist(r.points[0], r.points[-1]))).points
             a, b = points[(len(points) - 1) // 2], points[(len(points) - 1) // 2 + 1]
-            return [round((a[0] + b[0]) / 2, 1), round((a[1] + b[1]) / 2, 1), round(math.atan2(b[0] - a[0], b[1] - a[1]), 3)]
-    return None
+            return busy(key), [round((a[0] + b[0]) / 2, 1), round((a[1] + b[1]) / 2, 1), round(math.atan2(b[0] - a[0], b[1] - a[1]), 3)]
+    return -1, None
+
+
+def strips(county, projection, count):
+    """The county's columns of squares in this many strips: [(first column, column after the last), ...]"""
+    xs = [projection.to_local(lat, lon)[0] for polygon in county["polygons"] for lon, lat in polygon[0]]
+    first, last = int(min(xs) // TILE) - MARGIN, int(max(xs) // TILE) + 1 + MARGIN
+    edges = [first + (last - first) * n // count for n in range(count + 1)]
+    return list(zip(edges, edges[1:]))
+
+
+def cut_strip(path, projection, first, after, out):
+    """The part of a map file around some columns, a little wider so that buildings at the edge know their neighbours."""
+    (_, west), (_, east) = projection.to_latlon((first - MARGIN) * TILE, 0), projection.to_latlon((after + MARGIN) * TILE, 0)
+    subprocess.run(["osmium", "extract", "--no-progress", "--overwrite", "-s", "complete_ways",
+                    "-b", f"{west:.6f},-85,{east:.6f},85", "-o", out, path], check=True, capture_output=True)
 
 
 def worth_keeping(squares):
@@ -192,47 +212,65 @@ def worth_keeping(squares):
     return sorted(keep)
 
 
-def build(code, county):
+def build(code, county, most=AT_ONCE):
+    """A map file larger than `most` bytes is read in strips, because reading takes about 60 times its size in memory."""
     start = time.time()
-    elements = read(f"{RAW}/counties/{code}.osm.pbf")
+    path = f"{RAW}/counties/{code}.osm.pbf"
     projection = Projection(*middle(county))
-    squares, streets = tile_files.sort_into_tiles(elements, projection)
+    count = math.ceil(os.path.getsize(path) / most)
+    index, streets, search, starts, features = {}, {}, [], [], 0
+    os.makedirs(OUT, exist_ok=True)
+    with open(f"{OUT}/{code}.part", "wb") as pack, tempfile.TemporaryDirectory(dir=RAW) as folder:
+        if count == 1:
+            features = add(path, projection, None, pack, index, streets, search, starts)
+        else:
+            for n, (first, after) in enumerate(strips(county, projection, count)):
+                cut_strip(path, projection, first, after, f"{folder}/strip.osm.pbf")
+                features += add(f"{folder}/strip.osm.pbf", projection, range(first, after), pack, index, streets, search, starts)
+                print(f"{code}: strip {n + 1} of {count}, {len(index)} squares, {time.time() - start:.0f} s", file=sys.stderr, flush=True)
+        at = pack.tell()
+    os.replace(f"{OUT}/{code}.part", f"{OUT}/{code}.pack")
+    buildings = sum(n for *_, n in index.values())
+    tile_files.write_json(f"{OUT}/{code}.find.json.gz", {"streets": streets, "places": destinations(search)})
+    size = tile_files.write_json(f"{OUT}/{code}.json.gz", {"name": county["name"], "state": county["state"], "origin": projection.origin,
+                                                           "start": max(starts, key=lambda s: s[0])[1], "bytes": at, "buildings": buildings,
+                                                           "squares": {k: v[:3] for k, v in index.items()}})
+    return {"code": code, "name": f"{county['name']}, {county['state']}", "squares": len(index), "buildings": buildings, "bytes": at + size, "features": features, "seconds": round(time.time() - start, 1)}
+
+
+def add(path, projection, columns, pack, index, streets, search, starts):
+    """Read one map file and append its squares to the pack, only those in these columns if any are given."""
+    elements = read(path)
+    squares, named = tile_files.sort_into_tiles(elements, projection)
     painted, known = land(elements, projection)
-    count = len(elements)
+    features = len(elements)
     del elements
-    keys = worth_keeping(squares)
+    keys = [k for k in worth_keeping(squares) if columns is None or k[0] in columns]
+    streets.update((n, at) for n, at in named.items() if columns is None or at[0] // TILE in columns)
     terrain = Terrain(f"{RAW}/terrain", projection)
     terrain.fetch_for(keys)
-    for i, j in keys:
+    for i, j in keys if columns is None else list(squares):     # a strip also needs the types of its neighbours' buildings
         roads = [r for t in tile_files.neighbours(squares, i, j) for r in t.roads]
         for b in squares[i, j].buildings:
             rng = b.id % 1009
             classify(b, ROOFS[rng % len(ROOFS)] if b.kind == HOUSE else FLAT[rng % len(FLAT)], roads)
     places.finish(squares)
-    index, search, at, buildings = {}, [], 0, 0
-    os.makedirs(OUT, exist_ok=True)
-    with open(f"{OUT}/{code}.part", "wb") as pack:
-        for i, j in keys:
-            tile, here = squares[i, j], painted.get((i, j), [])
-            dense = sum(b.area for b in tile.buildings) > .3 * TILE * TILE
-            for b in tile.buildings:
-                if dense:
-                    big_city(b)
-                elif b.measured and b.kind != HOUSE:
-                    b.height = max(3, min(b.measured, 450))
-            data = tile_files.encode_tile(tile, i, j, terrain.grid(i, j), plant(here, known.get((i, j), ()), tile, i, j, dense))
-            shapes = tile_files.gzip.compress(json.dumps(data, separators=(",", ":")).encode(), 9, mtime=0)
-            picture = ground(here, tile, i, j, dense)
-            pack.write(shapes + picture)
-            index[f"{i}_{j}"] = [at, len(shapes), len(picture)]
-            at += len(shapes) + len(picture)
-            buildings += len(tile.buildings)
-            search.append(((i, j), {k: data[k] for k in ("r", "names", "v", "p")}))
-    os.replace(f"{OUT}/{code}.part", f"{OUT}/{code}.pack")
-    tile_files.write_json(f"{OUT}/{code}.find.json.gz", {"streets": streets, "places": destinations(search)})
-    size = tile_files.write_json(f"{OUT}/{code}.json.gz", {"name": county["name"], "state": county["state"], "origin": projection.origin,
-                                                           "start": start_point(squares, keys), "bytes": at, "buildings": buildings, "squares": index})
-    return {"code": code, "name": f"{county['name']}, {county['state']}", "squares": len(keys), "buildings": buildings, "bytes": at + size, "features": count, "seconds": round(time.time() - start, 1)}
+    starts.append(start_point(squares, keys))
+    for i, j in keys:
+        tile, here = squares[i, j], painted.get((i, j), [])
+        dense = sum(b.area for b in tile.buildings) > .3 * TILE * TILE
+        for b in tile.buildings:
+            if dense:
+                big_city(b)
+            elif b.measured and b.kind != HOUSE:
+                b.height = max(3, min(b.measured, 450))
+        data = tile_files.encode_tile(tile, i, j, terrain.grid(i, j), plant(here, known.get((i, j), ()), tile, i, j, dense))
+        shapes = tile_files.gzip.compress(json.dumps(data, separators=(",", ":")).encode(), 9, mtime=0)
+        picture = ground(here, tile, i, j, dense)
+        index[f"{i}_{j}"] = [pack.tell(), len(shapes), len(picture), len(tile.buildings)]
+        pack.write(shapes + picture)
+        search.append(((i, j), {k: data[k] for k in ("r", "names", "v", "p")}))
+    return features
 
 
 if __name__ == "__main__":
