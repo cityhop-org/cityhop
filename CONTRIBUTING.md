@@ -14,6 +14,7 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
     make test     # Python and JavaScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
+    make brand    # after changing web/logo.svg: redraws the share card and icons from it
 
 ## Build the maps
 
