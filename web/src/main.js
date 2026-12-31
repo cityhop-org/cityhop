@@ -48,7 +48,7 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 settings($('cust'));await loadConfig();
 flight($('flight'));
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
 await open(scene).catch(e=>{notReady();throw e});const homes=await loadListings(scene);
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};

@@ -13,5 +13,5 @@ export function about(button,stats,squares,scene){const d=el('dialog',{id:'about
  let at=0;const tickle=()=>{if(at===1)sys.update();if(at===3)plan.update();if(at===4)data.update()};
  const open=i=>{street.stop();tabs.forEach(([,p],j)=>{p.hidden=j!==i;btns[j].setAttribute('aria-selected',j===i)});at=i;tickle();if(i===0)street.start()},btns=tabs.map(([t,p],i)=>{p.classList.add('tab');p.setAttribute('role','tabpanel');p.setAttribute('aria-label',t);const x=b(t,()=>open(i));x.setAttribute('role','tab');return x}),list=el('div',{},...btns);list.setAttribute('role','tablist');list.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
  d.append(el('header',{},h,list,b('Back to the ride',()=>d.close())),...tabs.map(t=>t[1]));
- document.body.append(d);d.onclose=()=>{street.stop();clearInterval(poll)};d.onclick=e=>{if(e.target===d)d.close()};
+ document.body.append(d);d.onclose=()=>{street.stop();clearInterval(poll)};d.onkeydown=e=>{if(e.key.toLowerCase()==='i'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){e.stopPropagation();d.close()}};d.onclick=e=>{if(e.target===d)d.close()};
  const showTab=i=>{d.showModal();h.focus();d.scrollTop=0;open(i);poll=setInterval(tickle,500)};button.onclick=()=>{button.blur();showTab(0)};return showTab}

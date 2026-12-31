@@ -108,6 +108,11 @@ test('New York opens first, beside Madison Square Park', {skip: !existsSync(join
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000});
   assert.match(await page.title(), /New York/);
   assert.equal(await page.textContent('#st'), '5th Avenue');
-  assert.ok(server.sent.bytes < 1.2e6, `first load was ${server.sent.bytes} bytes`);
+  const firstLoad = server.sent.bytes;
+  await page.keyboard.press('i');
+  assert.ok(await page.isVisible('#about .street canvas'), 'I opens How it works on the street');
+  await page.keyboard.press('i');
+  assert.ok(!await page.isVisible('#about'), 'and closes it');
+  assert.ok(firstLoad < 1.2e6, `first load was ${firstLoad} bytes`);
   assert.deepEqual(errors, []);
 });
