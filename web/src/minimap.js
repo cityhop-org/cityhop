@@ -37,7 +37,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const buttons=VIEWS.map((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{view=i;b.blur();paint()};seg.append(b);return b});
  const readColors=()=>{const s=getComputedStyle(document.documentElement);for(const k of['text','muted','line-strong','brand','panel'])colors[k]=s.getPropertyValue('--'+k).trim()};
  onConfig(u=>{root.hidden=!u.minimap;readColors()});
- const data=await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.remove();return()=>{}}
+ const data=await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.style.display='none';return()=>{}}
  const path=(lines,closed)=>{const p=new Path2D;for(const l of lines){l.forEach(([x,y],i)=>i?p.lineTo(x,-y):p.moveTo(x,-y));if(closed)p.closePath()}return p},shape=([n,at,rings])=>{const l=rings.map(unpack);return{n,at,l,p:path(l,true),b:box(l)}};
  const counties=data.counties.map(shape),cities=data.cities.map(shape),home=cities.find(q=>q.n===data.town),main=path(data.main.map(unpack)),side=path(data.side.map(unpack)),area=q=>(q.b[2]-q.b[0])*(q.b[3]-q.b[1]);
  m={counties,cities,home,main,side,areas:(prices?.areas||[]).filter(a=>a.value).map(a=>({value:a.value,p:path(a.rings,true)}))};if(!m.areas.length)buttons[3].remove();m.scale=scaleOf(m.areas.map(a=>a.value));

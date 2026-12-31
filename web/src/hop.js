@@ -1,10 +1,15 @@
 // Moving between cities: the view you leave blurs and melts into the one you arrive in. The last picture of the old city
 // travels in sessionStorage, and index.html puts it on screen before anything else loads.
 import {world} from './world.js';
+import {net,TOWNS,town} from './net.js';
 const box=globalThis.document?.getElementById?.('hop'),KEY='city-ride-view',MOST=15000;let snap=null;
-const clear=()=>{box?.classList.add('gone');setTimeout(()=>{if(box)box.style.backgroundImage=''},900)};
+const clear=()=>{bar?.classList.remove('on');box?.classList.add('gone');setTimeout(()=>{if(box)box.style.backgroundImage=''},900)};
 // takePicture() returns a JPEG data URL of the current view.
-export function arriveIn(takePicture){snap=takePicture;const t0=performance.now(),look=()=>{if(world.firstMs||performance.now()-t0>MOST)requestAnimationFrame(()=>requestAnimationFrame(clear));else setTimeout(look,60)};look();
+// A thin line and one line of numbers, only when the wait is long enough to wonder about.
+const bar=globalThis.document?.getElementById?.('load');
+export const progress=({got,need},bytes)=>({share:need?Math.min(1,got/need):0,text:(need?`${got} of ${need} squares · `:'')+(bytes/1e6).toFixed(2)+' MB'});
+const tell=()=>{if(!bar)return;const p=progress(world,net.bytes);bar.firstElementChild.style.transform=`scaleX(${Math.max(.03,p.share)})`;bar.lastElementChild.textContent=TOWNS[town].name.split(' (')[0]+' · '+p.text};
+export function arriveIn(takePicture){snap=takePicture;const t0=performance.now(),look=()=>{tell();if(performance.now()-t0>350)bar?.classList.add('on');if(world.firstMs||performance.now()-t0>MOST)requestAnimationFrame(()=>requestAnimationFrame(clear));else setTimeout(look,60)};look();
  addEventListener('pageshow',e=>{if(e.persisted)clear()})} // coming back with the Back button
 export function hopTo(href){let view='';try{view=snap?.()||'';sessionStorage.setItem(KEY,view)}catch{}
  if(box&&view){box.style.backgroundImage=`url(${view})`;box.classList.remove('gone','soft');void box.offsetWidth;box.classList.add('soft')}

@@ -1,17 +1,18 @@
 // Which tiles are loaded around the rider, and questions about them (height, street name).
-import {gz,pic,net,DATA} from './net.js';
+import {pic,net,DATA,openIndex,square} from './net.js';
 import {build,hgt,S} from './tile-mesh.js';
 import {shared,paved} from './materials.js';
-export const VIEW=1150,tiles=new Map(),world={idx:null,firstMs:0,firstBytes:0};
+export const VIEW=1150,tiles=new Map(),world={idx:null,firstMs:0,firstBytes:0,got:0,need:0};
 let scene,busy=0;
-export async function open(sc){scene=sc;world.idx=await gz(DATA+'index.json.gz');world.idx.set=new Set(world.idx.tiles);paved.value=world.idx.city?1:0;world.idx.sharpSet=new Set(world.idx.sharp||[])}
+export async function open(sc){scene=sc;world.idx=await openIndex();world.idx.set=new Set(world.idx.tiles);paved.value=world.idx.city?1:0;world.idx.sharpSet=new Set(world.idx.sharp||[])}
 export const at=(x,y)=>{const t=tiles.get(Math.floor(x/S)+'_'+Math.floor(y/S));return t?.H?hgt(t,((x%S)+S)%S,((y%S)+S)%S):null};
 function drop(k,t){tiles.delete(k);if(!t.g)return;t.g.removeFromParent();t.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.isSprite&&!shared.has(o.geometry))o.geometry.dispose();if(o.material&&!shared.has(o.material)){o.material.map?.dispose();o.material.dispose()}})}
 // From higher up you can see farther, so load farther.
 export const reach=z=>Math.min(800,Math.max(0,z)*6);
 export function stream(me){const far=reach(me.z),ahead=Math.max(-300,Math.min(650,me.v*4)),lx=me.x+Math.sin(me.a)*ahead,ly=me.y+Math.cos(me.a)*ahead,want=[];
  for(const k of world.idx.set){const[i,j]=k.split('_').map(Number),d=Math.hypot(Math.max(i*S-lx,0,lx-i*S-S),Math.max(j*S-ly,0,ly-j*S-S));if(d<VIEW-350+far&&!tiles.has(k))want.push([d,k,i,j])}
- want.sort((a,b)=>a[0]-b[0]);for(const[,k,i,j]of want){if(busy>=(me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]).then(([o,x])=>{if(tiles.get(k)===t)scene.add(build(t,o,x));else x.dispose()}).catch(e=>{console.error(e);world.idx.set.delete(k);tiles.delete(k)}).finally(()=>busy--)}
+ want.sort((a,b)=>a[0]-b[0]);for(const[,k,i,j]of want){if(busy>=(me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);square(k,world.idx.squares?.[k]).then(([o,x])=>{if(tiles.get(k)===t)scene.add(build(t,o,x));else x.dispose()}).catch(e=>{console.error(e);world.idx.set.delete(k);tiles.delete(k)}).finally(()=>busy--)}
+ if(!world.firstMs){world.got=[...tiles.values()].filter(t=>t.g).length;world.need=tiles.size+want.filter(([,k])=>!tiles.has(k)).length}
  sharpen(me);
  if(!world.firstMs&&!want.length&&!busy){world.firstMs=Math.round(performance.now());world.firstBytes=net.bytes}
  for(const[k,t]of tiles)if(t.g&&Math.hypot(t.i*S+256-me.x,t.j*S+256-me.y)>VIEW+800+far)drop(k,t)}

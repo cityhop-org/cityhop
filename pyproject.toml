@@ -6,7 +6,9 @@ requires-python = ">=3.11"
 dependencies = [
     "certifi>=2026.11.20",
     "numpy",
+    "osmium>=4.4.0",
     "pillow",
+    "pyshp>=3.2.1",
 ]
 
 [dependency-groups]

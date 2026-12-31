@@ -1,6 +1,6 @@
 // The search box and its list. Type, then click a result or press Enter to go there. The list of homes and places is
 // only downloaded when someone first uses the box, so it never slows the start.
-import {gz,DATA,TOWNS,town} from './net.js';
+import {gz,DATA,TOWNS,town,county,findable} from './net.js';
 import {cityMatches,zipPoint,link} from './cities.js';
 import {searchIndex} from './search.js';
 import {hopTo} from './hop.js';
@@ -15,8 +15,8 @@ const remember=n=>{try{localStorage.setItem(KEY,JSON.stringify([n,...recents().f
 export function searchBox(form,{streets,extra,me,special,go,metric}){const input=form.querySelector('input'),list=document.createElement('div');list.id='results';list.setAttribute('role','listbox');list.setAttribute('aria-label','Matching places');list.hidden=true;form.append(list);
  for(const[k,v]of Object.entries({role:'combobox','aria-controls':'results','aria-expanded':'false','aria-autocomplete':'list'}))input.setAttribute(k,v);
  let find=null,all={},loading=null,rows=[],at=-1;const others=[]; // others: {id, name, idx, find} for every other city
- const load=()=>loading??=gz(DATA+'destinations.json.gz').catch(()=>({})).then(d=>{all={...d,...extra,...streets};find=searchIndex({...d,...extra},streets);if(document.activeElement===input)draw();loadOthers()});
- const loadOthers=()=>{for(const[id,t]of Object.entries(TOWNS))if(id!==town)Promise.all([gz(t.data+'index.json.gz'),gz(t.data+'destinations.json.gz')]).then(([idx,d])=>{others.push({id,name:t.name,idx,find:searchIndex(d,idx.streets)});if(document.activeElement===input&&input.value.trim())draw(true)}).catch(()=>{})};
+ const load=()=>loading??=(county?findable(town).then(f=>{Object.assign(streets,f.streets);return f.places}):gz(DATA+'destinations.json.gz')).catch(()=>({})).then(d=>{all={...d,...extra,...streets};find=searchIndex({...d,...extra},streets);if(document.activeElement===input)draw();loadOthers()});
+ const loadOthers=()=>{for(const[id,t]of Object.entries(TOWNS))if(id!==town)findable(id).then(({places,streets:s,index})=>{others.push({id,name:t.name,idx:index||{streets:s},find:searchIndex(places,s)});if(document.activeElement===input&&input.value.trim())draw(true)}).catch(()=>{})};
  const elsewhere=q=>others.flatMap(o=>{const zip=/^\d{5}$/.test(q)&&zipPoint(o.idx,q);if(zip)return[{name:q,title:q,sub:'Zip code in '+o.name,kind:'area',href:link(o.id,zip)}];return o.find(q).slice(0,4).map(r=>{const d=describe(r.name,o.idx.streets);return{...d,name:r.name,sub:d.kind==='address'?d.sub:`${d.sub} in ${o.name}`,href:link(o.id,r.point)}})});
  const row=(name,point,kind)=>({...describe(name,streets),name,point,...(kind?{kind}:{})});
  const matches=()=>{const q=input.value.trim();if(!q)return recents().filter(n=>all[n]).map(n=>row(n,all[n],'recent'));const far=elsewhere(q),zip=far.some(r=>r.kind==='area'),first=[...cityMatches(q),...(zip?[]:special(q))],near=(find?.(q)||[]).map(r=>row(r.name,r.point));return[...first,...near.slice(0,Math.max(1,MAX-first.length-Math.min(3,far.length))),...far].slice(0,MAX)};
