@@ -16,3 +16,7 @@ test('signs on one wall are the same height and never overlap, however tight it 
 });
 test('places with a look of their own keep plain letters',()=>assert.equal(shops(40,['Bo'],{letters:true})[0].board,false));
 test('one mesh holds every sign of a tile',()=>{assert.equal(signs([]),null);assert.equal(signs([...shops(40,['A','B']),...shops(40,['C'],{letters:true})]).geometry.attributes.position.count,12)});
+test('a courtyard has walls, the cut that leads to it has none',()=>{
+ const outline=[[0,0],[30,0],[30,30],[0,30],[0,0],[10,10],[10,20],[20,20],[20,10],[10,10]],S=plan(outline,[200,0,0x888888,0,[]],0,tile);
+ assert.equal(S.edges.length,8);assert.equal(S.plant,0);assert.ok(plan([[0,0],[30,0],[30,30],[0,30]],[200,0,0,0,[]],0,tile).plant>0);assert.ok(S.edges.every(e=>Math.abs(e.l-Math.round(e.l))<1e-9));
+});

@@ -25,6 +25,7 @@ import {compass} from './compass.js';
 import {sea} from './water.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
+import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
@@ -63,10 +64,10 @@ projectLinks($('links2'));cornerLinks($('corner'));
 // A town of your own is only on this computer, so there is no link to it.
 if(!TOWNS[town].local)shareButton($('share'),()=>spotLink(town,toLatLon(me.x,me.y),me.a,me.z));
 if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(h.source)$('credit').textContent+=` Homes sold: ${h.source}.`})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
-searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
+searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const looked=!shared&&new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
 if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;

@@ -19,7 +19,7 @@ import numpy as np
 import osmium
 from PIL import Image, ImageDraw
 
-from . import places, sources
+from . import places, relations, sources
 from . import tiles as tile_files
 from .borders import middle
 from .buildings import HOUSE, big_city, classify
@@ -222,11 +222,11 @@ def build(code, county, most=AT_ONCE):
     os.makedirs(OUT, exist_ok=True)
     with open(f"{OUT}/{code}.part", "wb") as pack, tempfile.TemporaryDirectory(dir=RAW) as folder:
         if count == 1:
-            features = add(path, projection, None, pack, index, streets, search, starts)
+            features = add(code, path, projection, None, pack, index, streets, search, starts)
         else:
             for n, (first, after) in enumerate(strips(county, projection, count)):
                 cut_strip(path, projection, first, after, f"{folder}/strip.osm.pbf")
-                features += add(f"{folder}/strip.osm.pbf", projection, range(first, after), pack, index, streets, search, starts)
+                features += add(code, f"{folder}/strip.osm.pbf", projection, range(first, after), pack, index, streets, search, starts)
                 print(f"{code}: strip {n + 1} of {count}, {len(index)} squares, {time.time() - start:.0f} s", file=sys.stderr, flush=True)
         at = pack.tell()
     os.replace(f"{OUT}/{code}.part", f"{OUT}/{code}.pack")
@@ -238,9 +238,10 @@ def build(code, county, most=AT_ONCE):
     return {"code": code, "name": f"{county['name']}, {county['state']}", "squares": len(index), "buildings": buildings, "bytes": at + size, "features": features, "seconds": round(time.time() - start, 1)}
 
 
-def add(path, projection, columns, pack, index, streets, search, starts):
+def add(code, path, projection, columns, pack, index, streets, search, starts):
     """Read one map file and append its squares to the pack, only those in these columns if any are given."""
     elements = read(path)
+    elements += relations.of(code, elements)
     squares, named = tile_files.sort_into_tiles(elements, projection)
     painted, known = land(elements, projection)
     features = len(elements)

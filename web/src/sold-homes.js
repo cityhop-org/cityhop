@@ -13,15 +13,20 @@ export function match(sales,outlines,kinds){const pairs=[],boxes=outlines.map((P
  pairs.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const done=new Set(),got=new Map();
  for(const[,i,n]of pairs){if(done.has(i))continue;const own=got.get(n);if(own&&(sales[i][4]===0||kinds[n]===HOUSE))continue;done.add(i);own?own.push(sales[i]):got.set(n,[sales[i]])}
  for(const list of got.values())list.sort((a,b)=>a[3]<b[3]?1:-1);return[...got]}
-// Called once per tile while it is built: all glows of the tile in one mesh, or nothing.
-export function soldHomes(t,{sales,newest},entries,outlines,ground,material=mGlow){const p=[],c=[];t.homes=[];t.hulls??=hulls(entries,outlines,ground);
- for(const[n,list]of match(sales,outlines,entries.map(b=>b[1]))){const P=outlines[n],hs=P.map(([x,y])=>ground(x,y)),top=Math.max(...hs)+entries[n][0]/10,k=Math.max(.35,1-months(list[0][3],newest)/36);
-  t.homes.push({P,top,q:t.hulls[n],sales:list});let turn=0;P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length];turn+=x*v-u*y});const s=turn>0?1:-1,add=(x,h,y,a)=>{p.push(x,h,-y);c.push(1,1,1,a)};
-  P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length],l=Math.hypot(u-x,v-y);if(l<.05)return;const nx=(v-y)/l*s,ny=-(u-x)/l*s,h=hs[i],g=hs[(i+1)%P.length],X=x+nx*.12,Y=y+ny*.12,U=u+nx*.12,V=v+ny*.12,W=Math.min(WALL,entries[n][0]/10);
-   add(X,h,Y,.8*k);add(U,g,V,.8*k);add(U,g+W,V,0);add(X,h,Y,.8*k);add(U,g+W,V,0);add(X,h+W,Y,0);             // up the wall
+// A soft light on the walls and the lawn around some buildings: [{P, high, strength}], outlines in tile metres. One mesh, or nothing.
+export function glow(list,ground,material=mGlow){const p=[],c=[];
+ for(const{P,high,strength}of list){const hs=P.map(([x,y])=>ground(x,y));let turn=0;P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length];turn+=x*v-u*y});const s=turn>0?1:-1,add=(x,h,y,a)=>{p.push(x,h,-y);c.push(1,1,1,a)};
+  P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length],l=Math.hypot(u-x,v-y);if(l<.05)return;const nx=(v-y)/l*s,ny=-(u-x)/l*s,h=hs[i],g=hs[(i+1)%P.length],X=x+nx*.12,Y=y+ny*.12,U=u+nx*.12,V=v+ny*.12,W=Math.min(WALL,high);
+   add(X,h,Y,.8*strength);add(U,g,V,.8*strength);add(U,g+W,V,0);add(X,h,Y,.8*strength);add(U,g+W,V,0);add(X,h+W,Y,0);             // up the wall
    const ax=x+nx*RING,ay=y+ny*RING,bx=u+nx*RING,by=v+ny*RING,H=ground(ax,ay)+.3,G=ground(bx,by)+.3;
-   add(X,h+.3,Y,.75*k);add(U,g+.3,V,.75*k);add(bx,G,by,0);add(X,h+.3,Y,.75*k);add(bx,G,by,0);add(ax,H,ay,0)})}  // and out over the lawn
- if(!p.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));t.soldMesh=new T.Mesh(g,material);t.soldMesh.renderOrder=2;return t.soldMesh}
+   add(X,h+.3,Y,.75*strength);add(U,g+.3,V,.75*strength);add(bx,G,by,0);add(X,h+.3,Y,.75*strength);add(bx,G,by,0);add(ax,H,ay,0)})}  // and out over the lawn
+ if(!p.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));const m=new T.Mesh(g,material);m.renderOrder=2;return m}
+// The building closest to a point, -1 when there is none near.
+export const nearestBuilding=([x,y],outlines)=>match([[x,y,0,'',0]],outlines,[])[0]?.[0]??-1;
+// Called once per tile while it is built: all glows of the tile in one mesh, or nothing.
+export function soldHomes(t,{sales,newest},entries,outlines,ground){const list=[];t.homes=[];t.hulls??=hulls(entries,outlines,ground);
+ for(const[n,sold]of match(sales,outlines,entries.map(b=>b[1]))){const P=outlines[n],high=entries[n][0]/10;t.homes.push({P,top:Math.max(...P.map(([x,y])=>ground(x,y)))+high,q:t.hulls[n],sales:sold});list.push({P,high,strength:Math.max(.35,1-months(sold[0][3],newest)/36)})}
+ return t.soldMesh=glow(list,ground)}
 const middle=P=>{const b=P.reduce((b,[x,y])=>[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)],[1e9,1e9,-1e9,-1e9]);return[(b[0]+b[2])/2,(b[1]+b[3])/2]};
 // Homes ahead whose pin may show, nearest first; sold.js leaves out the hidden ones. From the air you see farther.
 export const homesReach=me=>Math.min(700,190+(me.z||0)*4);
