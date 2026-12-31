@@ -1,9 +1,11 @@
-// The screen between cities. index.html shows it from the first moment; it leaves when the first squares are drawn.
-import {TOWNS,town} from './net.js';
+// Moving between cities: the view you leave blurs and melts into the one you arrive in. The last picture of the old city
+// travels in sessionStorage, and index.html puts it on screen before anything else loads.
 import {world} from './world.js';
-const box=globalThis.document?.getElementById?.('hop'),line=box?.querySelector('p'),city=n=>n.split(/[,(]/)[0].trim(),MOST=15000;
-const say=n=>{if(line)line.textContent='Hopping to '+city(n)};
-export function arriveIn(){say(TOWNS[town].name);const t0=performance.now(),look=()=>{if(world.firstMs||performance.now()-t0>MOST)box?.classList.add('gone');else setTimeout(look,120)};look();
- addEventListener('pageshow',e=>{if(e.persisted)box?.classList.add('gone')})} // coming back with the Back button
-// Fade out, then load the other city. Its page opens on this same screen, so it reads as one move.
-export function hopTo(href){const id=new URL(href,location.href).searchParams.get('town'),to=TOWNS[id]||Object.values(TOWNS)[0];say(to.name);box?.classList.remove('gone');setTimeout(()=>{location.href=href},matchMedia('(prefers-reduced-motion: reduce)').matches?0:380)}
+const box=globalThis.document?.getElementById?.('hop'),KEY='city-ride-view',MOST=15000;let snap=null;
+const clear=()=>{box?.classList.add('gone');setTimeout(()=>{if(box)box.style.backgroundImage=''},900)};
+// takePicture() returns a JPEG data URL of the current view.
+export function arriveIn(takePicture){snap=takePicture;const t0=performance.now(),look=()=>{if(world.firstMs||performance.now()-t0>MOST)requestAnimationFrame(()=>requestAnimationFrame(clear));else setTimeout(look,60)};look();
+ addEventListener('pageshow',e=>{if(e.persisted)clear()})} // coming back with the Back button
+export function hopTo(href){let view='';try{view=snap?.()||'';sessionStorage.setItem(KEY,view)}catch{}
+ if(box&&view){box.style.backgroundImage=`url(${view})`;box.classList.remove('gone','soft');void box.offsetWidth;box.classList.add('soft')}
+ setTimeout(()=>{location.href=href},view&&!matchMedia('(prefers-reduced-motion: reduce)').matches?320:0)}

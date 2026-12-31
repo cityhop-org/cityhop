@@ -56,7 +56,6 @@ const SCREENS = {
   how: async p => { await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); if (!await p.isVisible('#how')) await p.click('#menu'); await p.click('#how'); },
   layers: async p => { await p.click('#about [role=tab]:has-text("Data and layers")'); },
   customize: async p => { await p.click('#about header > button'); if (!await p.isVisible('#cust')) await p.click('#menu'); await p.click('#cust'); },
-  hop: async p => { await p.click('#custom header button'); await p.evaluate(() => document.getElementById('hop').classList.remove('gone')); },
 };
 rmSync(OUT, {recursive: true, force: true}); mkdirSync(OUT);
 const browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}), report = [];

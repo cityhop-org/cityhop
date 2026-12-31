@@ -55,7 +55,7 @@ onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.
 const extra={};
 // Cities to switch between, and which credits apply.
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}
-arriveIn();
+arriveIn(()=>{R.render(scene,cam);const c=document.createElement('canvas'),k=Math.min(1,1100/R.domElement.width);c.width=R.domElement.width*k;c.height=R.domElement.height*k;c.getContext('2d').drawImage(R.domElement,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)});
 projectLinks($('links2'));cornerLinks($('corner'));
 if(town!=='dunwoody'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
 if(world.idx.origin.join(',')==='33.9429,-84.3064')extra.Dunwoody=[0,0,0];
