@@ -86,3 +86,4 @@ a.mk{color:inherit;text-decoration:none}a.mk i,a.mk span{pointer-events:auto;cur
 #about table.old{max-width:760px}#about .old thead th{color:var(--muted);width:auto}#about .old td{color:var(--text)}#about .old td:nth-child(2){color:var(--muted)}
 #load.no i{display:none}#load.no span{pointer-events:auto}#load a{color:var(--brand)}
 #data{width:100%;border:0;border-top:1px solid var(--line);min-height:0;border-radius:0;background:none;text-align:left;cursor:pointer;text-transform:none;letter-spacing:0}#data:hover{background:var(--on);color:var(--on-ink)}#data:hover span{color:inherit}#about .wire{margin-bottom:14px}
+#about canvas.strip{aspect-ratio:10/1;max-width:none;background:var(--bg)}

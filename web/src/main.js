@@ -10,6 +10,7 @@ import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
 import {landing,nearSpot,closest} from './cities.js';
+import {begin,end,timed,health,frames} from './frames.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
@@ -74,11 +75,11 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
 let drawMap=()=>{};
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);refine(tiles,me);fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
- if(tick%8===0)drawMap();if(tick++%15===0){stream(me);cars.sync();walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
- R.render(scene,cam);requestAnimationFrame(frame)}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
+ if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
+ timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
-window.ride={me,keys,tiles,jump,stats,cars:cars.sim};
+window.ride={me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 loadLayers().then(()=>onConfig(layerSwitches($('layers'))));
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start

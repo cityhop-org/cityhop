@@ -38,6 +38,7 @@ jobs:
       - run: npm ci --no-audit --no-fund && brew install -q uv
       - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
       - run: node tools/look.mjs --mock
+      - run: node tools/perf.mjs      # downloads, triangles and draw calls, against tools/perf-limits.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}

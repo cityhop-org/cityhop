@@ -1,0 +1,18 @@
+{
+ "New York: first load, KB": 1020,
+ "New York: code, KB": 346,
+ "New York: requests": 107,
+ "New York, street: triangles, thousands": 1589,
+ "New York, street: draw calls": 160,
+ "New York, high up: triangles, thousands": 2412,
+ "New York, high up: draw calls": 222,
+ "New York: whole visit, KB": 1837,
+ "Dunwoody: first load, KB": 1090,
+ "Dunwoody: code, KB": 346,
+ "Dunwoody: requests": 110,
+ "Dunwoody, street: triangles, thousands": 1439,
+ "Dunwoody, street: draw calls": 124,
+ "Dunwoody, high up: triangles, thousands": 2368,
+ "Dunwoody, high up: draw calls": 182,
+ "Dunwoody: whole visit, KB": 1584
+}

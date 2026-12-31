@@ -74,12 +74,31 @@ export function rects(P) {
   return out;
 }
 
-// Nearest point on any of these road pieces: {d, x, y, w} or null.
+// Nearest point on any of these road pieces: {d, x, y, w} or null. Long lists get a grid of 64 m cells, made once, and are
+// searched outwards from the spot, because this runs for every wall of every building.
+const CELL = 64, grids = new WeakMap();
+function gridOf(segs) {
+  let g = grids.get(segs);
+  if (g?.n === segs.length) return g;
+  g = {n: segs.length, cells: new Map(), x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9};
+  segs.forEach((s, n) => {
+    const a = Math.floor(Math.min(s.x, s.x + s.dx) / CELL), b = Math.floor(Math.max(s.x, s.x + s.dx) / CELL), c = Math.floor(Math.min(s.y, s.y + s.dy) / CELL), d = Math.floor(Math.max(s.y, s.y + s.dy) / CELL);
+    g.x0 = Math.min(g.x0, a); g.x1 = Math.max(g.x1, b); g.y0 = Math.min(g.y0, c); g.y1 = Math.max(g.y1, d);
+    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const k = i * 4096 + j, l = g.cells.get(k); l ? l.push(n) : g.cells.set(k, [n]); }
+  });
+  grids.set(segs, g); return g;
+}
 export function nearest(segs, x, y, max) {
-  let best = null, bd = max;
-  for (const s of segs) {
-    const u = Math.max(0, Math.min(1, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.l2)), px = s.x + s.dx * u, py = s.y + s.dy * u, d = Math.hypot(px - x, py - y);
-    if (d < bd) { bd = d; best = {d, x: px, y: py, w: s.w}; }
+  let best = null, bd = max, at = Infinity;
+  const look = n => {
+    const s = segs[n], u = Math.max(0, Math.min(1, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.l2)), px = s.x + s.dx * u, py = s.y + s.dy * u, d = Math.hypot(px - x, py - y);
+    if (d < bd || d === bd && best && n < at) { bd = d; at = n; best = {d, x: px, y: py, w: s.w}; }
+  };
+  if (segs.length < 24) { for (let n = 0; n < segs.length; n++) look(n); return best; }
+  const g = gridOf(segs), ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
+  for (let r = 0; (r - 1) * CELL < bd; r++) {       // everything in ring r is at least (r - 1) cells away
+    if (ci - r < g.x0 && ci + r > g.x1 && cj - r < g.y0 && cj + r > g.y1) break;
+    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j += r && i > ci - r && i < ci + r ? 2 * r : 1) { const l = g.cells.get(i * 4096 + j); if (l) for (const n of l) look(n); }
   }
   return best;
 }
