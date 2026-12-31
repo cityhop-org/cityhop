@@ -47,6 +47,11 @@ export async function openIndex(){if(!county)return gz(DATA+'index.json.gz');con
 // What the search box can find in a town: {places, streets}.
 export async function findable(id){if(TOWNS[id].county)return gz((await place())('find','find.json.gz'));const d=TOWNS[id].data,[places,index]=await Promise.all([gz(d+'destinations.json.gz').catch(()=>({})),gz(d+'index.json.gz')]);return{places,streets:index.streets,index}}
 // House numbers of a county, a few hundred KB, fetched when someone types one.
-const houses=new Map();export const numbersOf=code=>{if(!houses.has(code))houses.set(code,placeOf(code).then(f=>f('addr','addr.json.gz')).then(u=>u?gz(u):[]).catch(()=>[]));return houses.get(code)};export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
+const houses=new Map();export const numbersOf=code=>{if(!houses.has(code))houses.set(code,placeOf(code).then(f=>f('addr','addr.json.gz')).then(u=>u?gz(u):[]).catch(()=>[]));return houses.get(code)};
+// The [lat, lon] another county's metres are counted from. null when it cannot be had.
+export const originOf=code=>placeOf(code).then(f=>gz(f('map','json.gz'))).then(i=>i.origin).catch(()=>null);
+// One piece of the list of US streets, {} when no street starts that way. Kept, so typing on asks for nothing twice.
+const pieces=new Map();export const streetPiece=(mark,start)=>{const k=`streets/${mark}/${start}.json.gz`;if(!pieces.has(k))pieces.set(k,gz('us/'+k).catch(()=>gz(COUNTIES+k)).catch(e=>{if(/ 404$/.test(e.message))return{};pieces.delete(k);throw e}));return pieces.get(k)};
+export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 let near=null;export const around=()=>near??=place().then(f=>f('around','around.json.gz')).then(u=>u?gz(u):{}).catch(()=>({}));

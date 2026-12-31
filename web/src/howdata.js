@@ -5,11 +5,11 @@ import {gz,DATA,county} from './net.js';
 const NS='http://www.w3.org/2000/svg',S=(t,a={},...k)=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);e.append(...k);return e},el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 let count=0;
 // boxes: [x, y, w, title, second line, planned?]; lines: [path, label, label x, label y, planned?]
-function figure(label,height,boxes,lines){const id='f'+count++,box=el('div',{className:'sys'});box.append(S('svg',{viewBox:`0 0 1000 ${height}`,role:'img','aria-label':label},
+export function figure(label,height,boxes,lines){const id='f'+count++,box=el('div',{className:'sys'});box.append(S('svg',{viewBox:`0 0 1000 ${height}`,role:'img','aria-label':label},
  S('defs',{},S('marker',{id,viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:7,markerHeight:7,orient:'auto'},S('path',{d:'M0 0L8 4L0 8z'}))),
  ...lines.map(([d,,,,plan])=>S('path',{d,class:plan?'plan':'','marker-end':`url(#${id})`})),...lines.map(([,t,x,y])=>S('text',{class:'s',x,y,'text-anchor':'middle'},t)),
  ...boxes.map(([x,y,w,t,s,plan])=>S('g',{class:plan?'plan':''},S('rect',{x,y,width:w,height:62}),S('text',{x:x+14,y:y+26},t),S('text',{class:'s',x:x+14,y:y+46},s)))));return box}
-const part=(title,text,...k)=>el('section',{},el('h3',{textContent:title}),el('p',{textContent:text}),...k);
+export const part=(title,text,...k)=>el('section',{},el('h3',{textContent:title}),el('p',{textContent:text}),...k);
 // From the sources' own files to the squares a browser loads. The example building is made up, its format is not.
 const STEPS=[['Streets and buildings','One OpenStreetMap file of the whole US, about 12 GB','Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimetres inside its square'],
  ['Hills','Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The colour of a pixel is a height','Read at 33 by 33 points a square, one every 16 m'],

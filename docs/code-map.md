@@ -31,6 +31,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/compass.js     the direction strip under the search box
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
+    web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
+    web/src/howaddress.js  explains both in How it works
     web/src/buildings/region.js   how homes usually look in each part of the US
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
@@ -47,6 +49,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.js    a full US address, looked up in whichever county it is in
     web/src/target.js      the glow and pin on the house someone looked up
+    web/src/homecard.js    click a home: which building was meant, and the card about it
     web/src/sold.js        New York flats sold in the last year, on their floor
     web/src/sold-homes.js  homes sold elsewhere: finds the house, its glow and its pin
     web/src/project.js     links to the code and to donate
