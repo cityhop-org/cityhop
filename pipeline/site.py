@@ -1,6 +1,6 @@
 """Assemble the public website: python3 -m pipeline.site [--out dist]
 
-Copies the viewer and the committed map files in public-data/. Cloudflare runs this on every push, so it needs only
+Copies the viewer and the committed map files in public-data/. GitHub runs this on every push, so it needs only
 Python itself. `make public-data` is the step before it, run by hand on the machine that has the full data."""
 import argparse
 import gzip

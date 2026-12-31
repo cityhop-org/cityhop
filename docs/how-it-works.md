@@ -8,7 +8,7 @@ The same story, with live numbers, is in the game under Menu, How it works.
 flowchart LR
   A["Open data"] --> B["Map builder<br/>pipeline/"] --> C["Map files<br/>public-data/"]
   L["Extra data<br/>layers/"] --> C
-  C --> G["GitHub"] --> D["Cloudflare build<br/>tests, privacy check"] --> E["Live site"] --> F["Your browser"]
+  C --> G["GitHub"] --> D["GitHub tests<br/>and privacy check"] --> E["Live site"] --> F["Your browser"]
 ```
 
 Heavy work happens once, on one computer. The site is only files: no database and no server program.

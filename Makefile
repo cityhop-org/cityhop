@@ -25,7 +25,7 @@ layers:         ## pack layers/<town>/*.json for the viewer
 public-data: layers ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 
-public:         ## assemble the public website in dist/, as Cloudflare does on every push
+public:         ## assemble the public website in dist/, as GitHub does on every push
 	npm run build
 
 share:          ## let other devices on this Wi-Fi play; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
