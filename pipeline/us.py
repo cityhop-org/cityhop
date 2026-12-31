@@ -49,7 +49,7 @@ def main(workers=5):
                 break
             time.sleep(1)
     print("too big to read at once:", *(c for c in ready() if not built(c) and size(c) > BUDGET))
-    print("finished", len([f for f in os.listdir(OUT) if f.endswith(".pack")]), "counties", time.strftime("%H:%M"))
+    print("finished", len([f for f in os.listdir(OUT) if f.endswith(".pack") and not f.endswith(".photo.pack")]), "counties", time.strftime("%H:%M"))
 
 
 if __name__ == "__main__":
