@@ -1,0 +1,149 @@
+"""Keep the finished counties in R2 up to date.
+
+python -m pipeline.sync              upload what changed, once
+python -m pipeline.sync watch        the same every two minutes, while counties are being built
+python -m pipeline.sync dates GA     which earlier versions of a state exist
+python -m pipeline.sync back GA <date>   make an earlier version live again
+
+Files are never overwritten: a changed county gets a new name, made from its content, and versions/<state>.json says which
+names are live. That list goes up last, so a stopped upload is never visible. The list it replaces is kept in history/.
+The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket."""
+import datetime
+import hashlib
+import json
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+US, MEMORY = "us", "raw/us/sync.json"
+PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",)}      # what goes up together
+FOREVER = "public, max-age=31536000, immutable"
+SHORT = "public, max-age=60"
+
+
+class R2:
+    def __init__(self):
+        import boto3
+        from botocore.config import Config
+        missing = [k for k in ("R2_ACCOUNT", "R2_BUCKET", "R2_KEY_ID", "R2_SECRET") if not os.environ.get(k)]
+        if missing:
+            sys.exit("Not set: " + ", ".join(missing) + ". See docs/storage.md")
+        self.bucket = os.environ["R2_BUCKET"]
+        self.s3 = boto3.client("s3", endpoint_url=f"https://{os.environ['R2_ACCOUNT']}.r2.cloudflarestorage.com", region_name="auto",
+                               aws_access_key_id=os.environ["R2_KEY_ID"], aws_secret_access_key=os.environ["R2_SECRET"],
+                               config=Config(retries={"max_attempts": 6, "mode": "standard"}))
+
+    def get(self, key):
+        try:
+            return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except self.s3.exceptions.NoSuchKey:
+            return None
+
+    def put(self, key, body, cache):
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, CacheControl=cache,
+                           ContentType="application/json" if key.endswith(".json") else "application/octet-stream")
+
+    def names(self, prefix):
+        pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
+        return sorted(o["Key"] for page in pages for o in page.get("Contents", []))
+
+
+def fingerprint(paths, known):
+    """Ten characters that change when any of these files do. known remembers files that were not touched since."""
+    marks = [[p, os.path.getsize(p), os.stat(p).st_mtime_ns] for p in paths]
+    old = known.get(paths[0])
+    if old and old["marks"] == marks:
+        return old["print"]
+    h = hashlib.sha256()
+    for p in paths:
+        with open(p, "rb") as f:
+            while block := f.read(1 << 20):
+                h.update(block)
+    known[paths[0]] = {"marks": marks, "print": h.hexdigest()[:10]}
+    return known[paths[0]]["print"]
+
+
+def finished(folder):
+    """{state code: [county codes]} with every file in place. The index is written after the pack, so it means "done"."""
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        code = name[:5]
+        if name == f"{code}.json.gz" and all(os.path.exists(f"{folder}/{code}.{e}") for e in ("pack", "find.json.gz")):
+            out.setdefault(code[:2], []).append(code)
+    return out
+
+
+def sync(store, folder=US, known=None, now=None):
+    """Upload what changed. Returns (files sent, bytes sent)."""
+    known = {} if known is None else known
+    now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    sent = [0, 0]
+    for state, codes in finished(folder).items():
+        raw = store.get(f"versions/{state}.json")
+        live = json.loads(raw) if raw else {}
+        new, jobs = dict(live), []
+        for code in codes:
+            for part, ends in PARTS.items():
+                paths = [f"{folder}/{code}.{e}" for e in ends]
+                if not all(map(os.path.exists, paths)):
+                    continue
+                mark = fingerprint(paths, known)
+                if live.get(code, {}).get(part) != mark:
+                    new[code] = {**new.get(code, {}), part: mark}
+                    jobs += [(f"{part}/{code}/{mark}.{e}", p) for e, p in zip(ends, paths)]
+
+        def send(job):
+            with open(job[1], "rb") as f:
+                body = f.read()
+            store.put(job[0], body, FOREVER)
+            return len(body)
+
+        with ThreadPoolExecutor(6) as pool:
+            sizes = list(pool.map(send, jobs))      # raises here if one failed, before the list changes
+        if new != live:
+            if raw:
+                store.put(f"history/{state}/{now}.json", raw, FOREVER)
+            store.put(f"versions/{state}.json", json.dumps(new, separators=(",", ":"), sort_keys=True).encode(), SHORT)
+            print(f"{state}: {len(jobs)} files, {sum(sizes) / 1e6:.1f} MB, {len(new)} counties live", flush=True)
+        sent[0] += len(jobs)
+        sent[1] += sum(sizes)
+    return tuple(sent)
+
+
+def back(store, state, when, now=None):
+    """Make the newest version from before or at `when` live. The one it replaces goes into history too."""
+    now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    choices = [n for n in store.names(f"history/{state}/") if n.split("/")[-1][: len(when)] <= when]
+    if not choices:
+        raise ValueError(f"no version of {state} from {when} or before")
+    old = store.get(choices[-1])
+    store.put(f"history/{state}/{now}.json", store.get(f"versions/{state}.json"), FOREVER)
+    store.put(f"versions/{state}.json", old, SHORT)
+    return choices[-1]
+
+
+def main(args):
+    store = R2()
+    if args[:1] == ["dates"]:
+        print("\n".join(n.split("/")[-1].removesuffix(".json") for n in store.names(f"history/{args[1]}/")) or "none yet")
+        return
+    if args[:1] == ["back"]:
+        print("live again:", back(store, args[1], args[2]))
+        return
+    known = {}
+    if os.path.exists(MEMORY):
+        with open(MEMORY) as f:
+            known = json.load(f)
+    while True:
+        files, size = sync(store, known=known)
+        with open(MEMORY, "w") as f:
+            json.dump(known, f)
+        print(time.strftime("%H:%M"), f"{files} files, {size / 1e6:.0f} MB sent", flush=True)
+        if args[:1] != ["watch"]:
+            break
+        time.sleep(120)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

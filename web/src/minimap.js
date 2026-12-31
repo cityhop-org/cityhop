@@ -1,6 +1,6 @@
 // The small map: near you, the whole town, or the county. North is up. Click a spot in town to go there.
 import {ui,onConfig} from './config.js';
-import {gz,DATA} from './net.js';
+import {gz,DATA,county,around} from './net.js';
 import {world} from './world.js';
 import {S} from './tile-mesh.js';
 import {me} from './rider.js';
@@ -37,13 +37,13 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const buttons=VIEWS.map((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{view=i;b.blur();paint()};seg.append(b);return b});
  const readColors=()=>{const s=getComputedStyle(document.documentElement);for(const k of['text','muted','line-strong','brand','panel'])colors[k]=s.getPropertyValue('--'+k).trim()};
  onConfig(u=>{root.hidden=!u.minimap;readColors()});
- const data=await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.style.display='none';return()=>{}}
+ const data=county?(await around()).map:await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.style.display='none';return()=>{}}
  const path=(lines,closed)=>{const p=new Path2D;for(const l of lines){l.forEach(([x,y],i)=>i?p.lineTo(x,-y):p.moveTo(x,-y));if(closed)p.closePath()}return p},shape=([n,at,rings])=>{const l=rings.map(unpack);return{n,at,l,p:path(l,true),b:box(l)}};
- const counties=data.counties.map(shape),cities=data.cities.map(shape),home=cities.find(q=>q.n===data.town),main=path(data.main.map(unpack)),side=path(data.side.map(unpack)),area=q=>(q.b[2]-q.b[0])*(q.b[3]-q.b[1]);
- m={counties,cities,home,main,side,areas:(prices?.areas||[]).filter(a=>a.value).map(a=>({value:a.value,p:path(a.rings,true)}))};if(!m.areas.length)buttons[3].remove();m.scale=scaleOf(m.areas.map(a=>a.value));
- const mapped=box([...data.main,...data.side].map(unpack)),part=home&&area({b:mapped})<.4*area(home); // only a piece of this city is built: show that piece
+ const counties=data.counties.map(shape),cities=data.cities.map(shape),home=data.whole?counties[0]:cities.find(q=>q.n===data.town),main=path(data.main.map(unpack)),side=path(data.side.map(unpack)),area=q=>(q.b[2]-q.b[0])*(q.b[3]-q.b[1]);
+ m={counties,cities,home,main,side,areas:(prices?.areas||[]).filter(a=>a.value).map(a=>({value:a.value,p:path(a.rings,true)}))};if(!m.areas.length)buttons[3].remove();m.whole=data.whole;m.scale=scaleOf(m.areas.map(a=>a.value));
+ const mapped=box([...data.main,...data.side].map(unpack)),part=home&&!data.whole&&area({b:mapped})<.4*area(home); // only a piece of this city is built: show that piece
  const big=cities.filter(q=>q!==home).sort((a,b)=>area(b)-area(a));
- const view2=()=>view===0?{k:w/(w>300?2200:1500),x:me.x,y:me.y}:(view===1||view===3||view===4)&&home?fit(part?mapped:home.b,w,h,10):fit(counties[0].b,w,h);
+ const view2=()=>view===0?{k:w/(w>300?2200:1500),x:me.x,y:me.y}:(view===1||view===3||view===4)&&home?fit(part?mapped:home.b,w,h,10):fit(data.whole?box(counties.flatMap(q=>q.l)):counties[0].b,w,h);
  function paint(){
   if(root.hidden||!m)return;if(!colors.brand)readColors();if(!colors.brand)return; // the stylesheet may still be loading
   fitCanvas();buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view));v=view2();const px=(x,y)=>[w/2+(x-v.x)*v.k,h/2-(y-v.y)*v.k],world_=()=>g.setTransform(r*v.k,0,0,r*v.k,r*(w/2-v.x*v.k),r*(h/2+v.y*v.k)),flat=()=>g.setTransform(r,0,0,r,0,0),stroke=(p,col,size)=>{g.strokeStyle=col;g.lineWidth=size/v.k;g.stroke(p)};
@@ -53,6 +53,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
   if(m.home&&view!==2){g.fillStyle=colors.text;g.globalAlpha=.07;g.fill(m.home.p);g.globalAlpha=1;
    if(view===3){g.save();g.clip(m.home.p);for(const a of m.areas){g.fillStyle=shade(a.value,m.scale);g.globalAlpha=.8;g.fill(a.p);g.globalAlpha=1;stroke(a.p,colors.panel,.8)}g.restore();g.globalAlpha=.45;stroke(m.main,colors.panel,1.2);g.globalAlpha=1}
    else{const small=view===1&&w<300;if(!small){g.globalAlpha=view?.35:.6;stroke(m.side,colors.muted,view?.6:1.8);g.globalAlpha=1}g.globalAlpha=view?.8:.95;stroke(m.main,colors.text,view?(small?1:1.4):3.2);g.globalAlpha=1}
+   if(m.whole&&view===1){g.globalAlpha=.3;for(const q of m.cities){g.fillStyle=colors.muted;g.fill(q.p)}g.globalAlpha=1}
    g.globalAlpha=.55;if(view)stroke(m.home.p,colors.text,1);g.globalAlpha=1}
   flat();const[X,Y]=px(me.x,me.y);
   if(ui.listings&&view<=1){
@@ -66,10 +67,10 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
    }
    saleLabels(g,points,w,h,X,Y);
   }
-  if(view===2){g.font='600 11px '+getComputedStyle(root).fontFamily;g.textAlign='center';g.textBaseline='middle';const used=[[X-30,Y-12,X+30,Y+12]],put=(t,x,y,col)=>{const n=g.measureText(t).width/2,b=[x-n-3,y-8,x+n+3,y+8];if(b[0]<2||b[2]>w-2||b[1]<2||b[3]>h-2||used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]))return;used.push(b);g.lineWidth=3;g.strokeStyle=colors.panel;g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
+  if(view===2||m.whole&&view===1){g.font='600 11px '+getComputedStyle(root).fontFamily;g.textAlign='center';g.textBaseline='middle';const used=[[X-30,Y-12,X+30,Y+12]],put=(t,x,y,col)=>{const n=g.measureText(t).width/2,b=[x-n-3,y-8,x+n+3,y+8];if(b[0]<2||b[2]>w-2||b[1]<2||b[3]>h-2||used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]))return;used.push(b);g.lineWidth=3;g.strokeStyle=colors.panel;g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
    for(const q of big.slice(0,w>300?40:9))put(q.n,...px(...q.at),colors.text)}
   g.save();g.translate(X,Y);g.rotate(me.a);const cone=g.createLinearGradient(0,0,0,-24);cone.addColorStop(0,colors.brand);cone.addColorStop(1,'transparent');g.globalAlpha=.7;g.fillStyle=cone;g.beginPath();g.moveTo(0,0);g.lineTo(-10,-24);g.lineTo(10,-24);g.closePath();g.fill();g.globalAlpha=1;g.beginPath();g.arc(0,0,4.5,0,7);g.fillStyle=colors.brand;g.strokeStyle=colors.panel;g.lineWidth=2.5;g.stroke();g.fill();g.restore();
-  const tag=view===0?'500 m':view===1?data.town:view===2?m.counties[0].n+' County':'';if(name.dataset.t!==view+tag){name.dataset.t=view+tag;name.replaceChildren(tag);if(view===3)m.scale.forEach(([top,c],i)=>{const e=document.createElement('em');e.style.background=c;e.title=i&&m.scale.length>1?(top===Infinity?'over ':'under ')+dollars(top===Infinity?m.scale[i-1][0]:top):'under '+dollars(top);name.append(e)});if(view===3){if(m.scale.length>1){name.prepend('<'+dollars(m.scale[0][0]));name.append(dollars(m.scale.at(-2)[0])+'+')}}}
+  const tag=view===0?'500 m':view===1?data.town:view===2?data.whole?'Neighbours':m.counties[0].n+' County':'';if(name.dataset.t!==view+tag){name.dataset.t=view+tag;name.replaceChildren(tag);if(view===3)m.scale.forEach(([top,c],i)=>{const e=document.createElement('em');e.style.background=c;e.title=i&&m.scale.length>1?(top===Infinity?'over ':'under ')+dollars(top===Infinity?m.scale[i-1][0]:top):'under '+dollars(top);name.append(e)});if(view===3){if(m.scale.length>1){name.prepend('<'+dollars(m.scale[0][0]));name.append(dollars(m.scale.at(-2)[0])+'+')}}}
   if(view===0){g.fillStyle=colors.text;g.globalAlpha=.7;g.fillRect(12,h-4,500*v.k,1.5);g.globalAlpha=1}}
  c.onclick=e=>{const b=c.getBoundingClientRect(),[x,y]=toMetres(v,(e.clientX-b.left)*w/b.width,(e.clientY-b.top)*h/b.height,w,h);if(view!==2&&world.idx.set.has(Math.floor(x/S)+'_'+Math.floor(y/S)))Object.assign(me,{x,y,v:0,h:null})};
  onConfig(paint);return paint}

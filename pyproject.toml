@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Bike through a real town in the browser, built from open data"
 requires-python = ">=3.11"
 dependencies = [
+    "boto3>=1.45.11",
     "certifi>=2026.11.20",
     "numpy",
     "osmium>=4.4.0",

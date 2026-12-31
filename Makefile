@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: around sync sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -30,6 +30,12 @@ us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes
 
 dates:          ## how old each kind of data is, asked from the sources
 	uv run python -m pipeline.dates
+
+around:         ## zip borders, typical prices and the small map for every US county, from raw/us/census/
+	uv run python -m pipeline.around
+
+sync:           ## upload changed counties to R2, see docs/storage.md
+	uv run python -m pipeline.sync
 
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
