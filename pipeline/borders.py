@@ -22,3 +22,10 @@ def read(path, name):
         out[r["GEOID"]] = {"name": r[name], "state": r["STUSPS"],
                            "polygons": [[[[round(x, 5), round(y, 5)] for x, y in ring] for ring in p] for p in polygons]}
     return out
+
+
+def middle(county):
+    """[lat, lon] that a county's squares are measured from. Everything about a county must use the same point."""
+    xs = [p[0] for polygon in county["polygons"] for p in polygon[0]]
+    ys = [p[1] for polygon in county["polygons"] for p in polygon[0]]
+    return round((min(ys) + max(ys)) / 2, 5), round((min(xs) + max(xs)) / 2, 5)

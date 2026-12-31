@@ -43,6 +43,15 @@ class Building:
     measured: float = 0     # height tagged on the map, metres; 0 when there is none
 
 
+def number(text, most):
+    """A tag as a sensible positive number, else 0. Anyone can type anything on the map, "nan" included."""
+    try:
+        value = float(text or 0)
+    except ValueError:
+        return 0
+    return value if 0 < value <= most else 0
+
+
 def read_building(way, ring):
     """Building from an OSM way, or None when it is too small to matter. ring repeats its first point."""
     ring = ring[:-1]
@@ -55,14 +64,8 @@ def read_building(way, ring):
     tags = way["tags"]
     tag = tags["building"]
     house = tag in HOUSE_TAGS or (tag == "yes" and area < 520)
-    try:
-        levels = float(tags.get("building:levels") or 0)
-    except ValueError:
-        levels = 0
-    try:
-        tagged = float(tags.get("height", "").removesuffix("m") or 0)     # metres; some cities have measured every one
-    except ValueError:
-        tagged = 0
+    levels = number(tags.get("building:levels"), 200)
+    tagged = number(tags.get("height", "").removesuffix("m"), 1000)     # metres; some cities have measured every one
     height = tagged or levels * (3 if house else 3.8) or guess_height(area, house, tag)
     centre = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
     business = bool(tags.get("shop") or tags.get("amenity") or tags.get("office"))

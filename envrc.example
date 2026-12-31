@@ -1,0 +1,3 @@
+# Only for people who upload maps to R2. Copy this to .envrc, put in your own token, then: chmod 600 .envrc && direnv allow
+# The token belongs to a 1Password service account that can read one vault and nothing else. Git ignores .envrc.
+export OP_SERVICE_ACCOUNT_TOKEN=paste_your_token_here

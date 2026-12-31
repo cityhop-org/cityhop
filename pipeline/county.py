@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 
 from . import places, sources
 from . import tiles as tile_files
+from .borders import middle
 from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
@@ -194,9 +195,7 @@ def worth_keeping(squares):
 def build(code, county):
     start = time.time()
     elements = read(f"{RAW}/counties/{code}.osm.pbf")
-    xs = [p[0] for polygon in county["polygons"] for p in polygon[0]]
-    ys = [p[1] for polygon in county["polygons"] for p in polygon[0]]
-    projection = Projection(round((min(ys) + max(ys)) / 2, 5), round((min(xs) + max(xs)) / 2, 5))
+    projection = Projection(*middle(county))
     squares, streets = tile_files.sort_into_tiles(elements, projection)
     painted, known = land(elements, projection)
     count = len(elements)

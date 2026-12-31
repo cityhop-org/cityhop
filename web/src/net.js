@@ -21,3 +21,5 @@ export async function square(k,where){if(!where)return Promise.all([gz(`${DATA}$
 export async function openIndex(){if(!county)return gz(DATA+'index.json.gz');const i=await gz(`${COUNTIES}${county}.json.gz`);TOWNS[county].name=`${i.name}, ${i.state}`;return{...i,tiles:Object.keys(i.squares),streets:{},zips:{},bytes:{shapes:i.bytes}}}
 // What the search box can find in a town: {places, streets}.
 export async function findable(id){if(TOWNS[id].county)return gz(`${COUNTIES}${id}.find.json.gz`);const d=TOWNS[id].data,[places,index]=await Promise.all([gz(d+'destinations.json.gz').catch(()=>({})),gz(d+'index.json.gz')]);return{places,streets:index.streets,index}}
+// Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
+let near=null;export const around=()=>near??=gz(`${COUNTIES}${county}.around.json.gz`).catch(()=>({}));

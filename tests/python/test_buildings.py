@@ -144,3 +144,8 @@ def test_big_city_trusts_heights_on_the_map():
     assert made(SHOP, height="5.5") == (SHOP, 5.5)
     assert made(PLACE, "canopy", height="40") == (PLACE, 5)
     assert made(SHOP, height="tall") == (SHOP, 5)
+
+
+def test_nonsense_numbers_on_the_map_are_ignored():
+    from pipeline.buildings import number
+    assert [number(t, 1000) for t in ("12.5", "12.5 ", None, "", "nan", "inf", "-3", "tall", "99999")] == [12.5, 12.5, 0, 0, 0, 0, 0, 0, 0]
