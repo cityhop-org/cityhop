@@ -45,10 +45,10 @@ It is a separate file so that a new month of sales never touches the maps. Uploa
 
 ## Uploading by itself
 
-`.github/workflows/sold.yml` runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
+`.github/workflows/ingest.yml` is for every kind of data that goes to storage; homes sold are the first. It runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
 
-1. In Cloudflare, make an R2 key that can read and write objects in the map bucket only.
+1. In Cloudflare, make an R2 key named `github-ingestion` that can read and write objects in the map bucket only.
 2. In the repository settings, make an environment named `map-storage`, limited to the `main` branch, with secrets `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`.
-3. Add a repository variable `UPLOAD_SOLD` with the value `yes`.
+3. Add a repository variable `INGESTION` with the value `on`.
 
 GitHub switches scheduled jobs off after 60 days without activity in a public repository. The Actions page has a button to switch them on again.
