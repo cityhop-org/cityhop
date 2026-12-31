@@ -10,7 +10,7 @@ import {dollars} from './prices.js';
 import {homeLinks} from './links.js';
 const OFFICE=0,HOUSE=1,ROW=2,PLACE=4,SHED=35,ROOF={[HOUSE]:2,[ROW]:3},FAR=1200,NEAR=400,MAP='OpenStreetMap',COUNTY='County tax records',CITY='NYC Open Data, sales of the last year';
 // Every building of a square, made when first asked for. A row of townhouses becomes one entry per home.
-export function buildings(t){if(!t.shapes)return[];if(t.picks)return t.picks;const{b,v,outlines}=t.shapes,list=[];
+export function buildings(t){if(!t.entries)return[];if(t.picks)return t.picks;const{entries:b,taxed:v,outlines}=t,list=[];
  b.forEach((e,n)=>{const add=(P,home)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,lo=1e9,hi=-1e9;for(const[x,y]of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);const h=hgt(t,x,y);lo=Math.min(lo,h);hi=Math.max(hi,h)}
    list.push({t,n,home,P,kind:e[1],type:e[1]===PLACE?e[4]:'',x0,y0,x1,y1,lo,top:(lo+hi)/2+e[0]/10,at:[t.i*S+(x0+x1)/2,t.j*S+(y0+y1)/2]})};
   if(e[1]===ROW){const r=row(e[3]);for(let i=0;i<r.N;i++){const a=-r.L/2+i*r.w,z=a+r.w;add([r.world(a,-r.F),r.world(z,-r.F),r.world(z,r.F),r.world(a,r.F)],i)}}else if(outlines[n])add(outlines[n],0)});

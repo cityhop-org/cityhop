@@ -10,7 +10,7 @@ import {homeLinks} from '../../web/src/links.js';
 
 const square=(x,y,s=10)=>[[x,y],[x+s,y],[x+s,y+s],[x,y+s]];
 // Flat ground at 5 m. Each building is [kind, outline, height in m, type].
-function town(list,{v=[],sales,flats}={}){const b=list.map(([k,shape,h=8,type])=>[h*10,k,0,k===2?shape:[],type]),outlines=list.map(([k,P])=>k===2?null:P),t={i:0,j:0,H:new Float32Array(1089).fill(5),shapes:{b,v,outlines}};
+function town(list,{v=[],sales,flats}={}){const b=list.map(([k,shape,h=8,type])=>[h*10,k,0,k===2?shape:[],type]),outlines=list.map(([k,P])=>k===2?null:P),t={i:0,j:0,H:new Float32Array(1089).fill(5),entries:b,taxed:v,outlines};
  if(sales)soldHomes(t,{sales,newest:'2025-09'},b,outlines,()=>5);if(flats)soldFloors(t,{b,s:flats},outlines,()=>5);tiles.clear();tiles.set('0_0',t);return buildings(t)}
 const look=(from,to)=>{const d=to.map((v,i)=>v-from[i]),l=Math.hypot(...d);return[from,d.map(v=>v/l)]};
 const everything=f=>JSON.stringify(f);

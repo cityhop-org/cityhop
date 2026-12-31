@@ -100,7 +100,7 @@ async function ride(t, data) {
     await page.waitForTimeout(600);
     const spot = await page.evaluate(async () => {     // a point on the screen where a home is
       const card = await ride.homes();
-      for (let y = 300; y > 120; y -= 20) for (const x of [500, 460, 540, 620]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS' && card.under(ride.aim(x, y))) return [x, y];
+      for (let y = 300; y > 120; y -= 20) for (const x of [500, 460, 540, 620]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS' && card.under(ride.sight(x, y))) return [x, y];
       return null;
     });
     assert.ok(spot, 'no home on screen');

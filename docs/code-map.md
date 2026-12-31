@@ -45,12 +45,15 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/traffic.js     simulated cars; the driving rules are in traffic-model.js
     web/src/main.js        wires it together
     tests/                 python/, js/ and smoke/ (browser)
+    web/src/anywhere.js    a full US address, looked up in whichever county it is in
+    web/src/target.js      the glow and pin on the house someone looked up
     web/src/sold.js        New York flats sold in the last year, on their floor
     web/src/sold-homes.js  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.js       which building was clicked, and what we know about it
     web/src/home-card.js   the card about a home and the light around it; openAt(x, y) opens it from anywhere
     web/src/tap.js         tells a tap from a drag
     web/src/project.js     links to the code and to donate
+    pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/

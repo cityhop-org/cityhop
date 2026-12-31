@@ -24,13 +24,14 @@ import {compass} from './compass.js';
 import {sea} from './water.js';
 import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
+import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card;const homes3d=()=>card??=import('./home-card.js').then(m=>m.homeCard(scene,me,()=>menu(false))).catch(e=>{card=null;throw e});
-const aim=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{if(world.firstMs)homes3d().then(c=>c.tap(ray))};
+const sight=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{if(world.firstMs)homes3d().then(c=>c.tap(ray))};
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
-R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,aim,tapped);scene.add(bike);
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,sight,tapped);scene.add(bike);
 const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
 const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam,P=>homes3d().then(c=>c.openOutline(P))),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
 $('time').oninput=clock;clock();
@@ -63,10 +64,10 @@ document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWN
 arriveIn(()=>{R.render(scene,cam);const c=document.createElement('canvas'),k=Math.min(1,1100/R.domElement.width);c.width=R.domElement.width*k;c.height=R.domElement.height*k;c.getContext('2d').drawImage(R.domElement,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)});
 projectLinks($('links2'));cornerLinks($('corner'));
 if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.':'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';$('tagnote').hidden=true;homesSold().then(h=>{if(h.source)$('credit').textContent+=` Homes sold: ${h.source}.`})}else if(town!=='local'){$('credit').textContent='Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';$('tagnote').hidden=true}
-searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:arrive,metric:()=>ui.units!=='mph'});
+searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null);
-let spot=landing(location.search);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+let spot=landing(location.search);const looked=new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=county&&nearSpot(location.search);if(wish)spot=await findable(county).then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 if(spot&&!arrive(spot)){}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
@@ -82,7 +83,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);c
  turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
-window.ride={homes:homes3d,aim,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
+window.ride={homes:homes3d,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 loadLayers().then(()=>onConfig(layerSwitches($('layers'))));
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start

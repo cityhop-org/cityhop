@@ -1,4 +1,4 @@
 [out:json][timeout:120];
 areaAREA->.a;
-(way["building"](area.a);way["highway"](area.a);way["natural"](area.a);way["landuse"](area.a);way["leisure"](area.a);node["natural"="tree"](area.a);node["shop"](area.a);node["amenity"](area.a);relationAREA;);
+(way["building"](area.a);relation["building"](area.a);way["highway"](area.a);way["natural"](area.a);way["landuse"](area.a);way["leisure"](area.a);node["natural"="tree"](area.a);node["shop"](area.a);node["amenity"](area.a);relationAREA;);
 out body geom;

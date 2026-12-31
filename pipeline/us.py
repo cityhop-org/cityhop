@@ -1,12 +1,16 @@
 """Build every county that has been cut and is not built yet: python -m pipeline.us [workers]
 
-Runs beside pipeline.cut and waits for it. Each county gets a fresh process, so memory goes back to the system. Safe to stop and start: finished counties are skipped. Log: raw/us/log/built.jsonl"""
+Runs beside pipeline.cut and waits for it. Each county gets a fresh process, so memory goes back to the system. Safe to stop and start: finished counties are skipped. Log: raw/us/log/built.jsonl
+
+"again 10" builds counties once more where pipeline.relations found at least ten buildings they lack."""
 import json
 import os
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+
+from . import relations
 
 RAW, OUT = "raw/us", "us"
 BUDGET = 60e6       # bytes of map files open at once. Reading one takes roughly 60 times its size in memory.
@@ -31,7 +35,16 @@ def ready():
     return [f[:5] for f in sorted(os.listdir(f"{RAW}/counties")) if f.endswith(".osm.pbf") and f[:2] in states]
 
 
-def main(workers=5):
+def again(least=10, workers=5):
+    """Build the counties once more where relations.py found at least this many buildings since. Safe to stop and start."""
+    code_of = lambda name: name[:5]
+    found = {code_of(f): f"{relations.OUT}/{f}" for f in os.listdir(relations.OUT)}
+    late = [c for c, path in found.items() if built(c) and os.path.getmtime(f"{OUT}/{c}.json.gz") < os.path.getmtime(path) and sum(1 for _ in open(path)) >= least]
+    print(len(late), "counties to build again", time.strftime("%H:%M"), flush=True)
+    main(workers, late)
+
+
+def main(workers=5, codes=None):
     """Big and small counties side by side, so that the map files being read at once stay under BUDGET."""
     size = lambda c: min(BUDGET, os.path.getsize(f"{RAW}/counties/{c}.osm.pbf"))
     tried, running = set(), {}
@@ -40,12 +53,12 @@ def main(workers=5):
             for c in [c for c, job in running.items() if job.done()]:
                 running.pop(c).result()
             all_cut = len([f for f in os.listdir(f"{RAW}/states") if f.endswith(".done")]) >= 51
-            waiting = sorted((c for c in ready() if c not in tried and not built(c)), key=size, reverse=True)
+            waiting = sorted((c for c in (codes if codes is not None else ready()) if c not in tried and (codes is not None or not built(c))), key=size, reverse=True)
             for c in waiting:
                 if len(running) < workers and (not running or sum(map(size, running)) + size(c) <= BUDGET):
                     tried.add(c)
                     running[c] = pool.submit(build, c)
-            if all_cut and not waiting and not running:
+            if (all_cut or codes is not None) and not waiting and not running:
                 break
             time.sleep(1)
     print("finished", len([f for f in os.listdir(OUT) if f.endswith(".pack") and not f.endswith(".photo.pack")]), "counties", time.strftime("%H:%M"))
@@ -53,4 +66,7 @@ def main(workers=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    main(*map(int, sys.argv[1:]))
+    if sys.argv[1:2] == ["again"]:
+        again(*map(int, sys.argv[2:]))
+    else:
+        main(*map(int, sys.argv[1:]))

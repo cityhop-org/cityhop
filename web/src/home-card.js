@@ -11,8 +11,9 @@ import {numberAt} from './addresses.js';
 import {facts,hit,homeAt,homeOf,nearest,ahead,whatIs} from './homes.js';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(Boolean));return e},LIT='#ffd166';
 // A see-through skin around the walls, and a rim along the roof and the ground that shows through what stands in front.
-function glow({t,P,top}){const skin=[],rim=[],quad=(o,a,b,c,d)=>o.push(...a,...b,...c,...a,...c,...d);let turn=0;P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length];turn+=x*v-u*y});const s=turn>0?1:-1;
- P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length],l=Math.hypot(u-x,v-y);if(l<.05)return;const dx=(u-x)/l,dy=(v-y)/l,nx=dy*s,ny=-dx*s,g=hgt(t,x,y),h=hgt(t,u,v),p=(X,Y,H,o,e)=>[X+nx*o+dx*e,H,-(Y+ny*o+dy*e)];
+function glow({t,P,top}){const skin=[],rim=[],quad=(o,a,b,c,d)=>o.push(...a,...b,...c,...a,...c,...d);const way=(a,b)=>a.join()+' '+b.join(),walked=new Set(P.map((a,i)=>way(a,P[(i+1)%P.length])));let turn=0;P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length];turn+=x*v-u*y});const s=turn>0?1:-1;
+ P.forEach(([x,y],i)=>{const[u,v]=P[(i+1)%P.length],l=Math.hypot(u-x,v-y);if(l<.05||walked.has(way([u,v],[x,y])))return;   // the cut to a courtyard is no wall
+  const dx=(u-x)/l,dy=(v-y)/l,nx=dy*s,ny=-dx*s,g=hgt(t,x,y),h=hgt(t,u,v),p=(X,Y,H,o,e)=>[X+nx*o+dx*e,H,-(Y+ny*o+dy*e)];
   quad(skin,p(x,y,g-.3,.2,-.2),p(u,v,h-.3,.2,.2),p(u,v,top,.2,.2),p(x,y,top,.2,-.2));
   quad(rim,p(x,y,top-.2,.25,-.25),p(u,v,top-.2,.25,.25),p(u,v,top+.25,.25,.25),p(x,y,top+.25,.25,-.25));
   quad(rim,p(x,y,g+.35,.2,-.2),p(u,v,h+.35,.2,.2),p(u,v,h+.35,1,1),p(x,y,g+.35,1,-1))});
