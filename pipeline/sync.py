@@ -20,6 +20,7 @@ US, MEMORY = "us", "raw/us/sync.json"
 PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",)}      # what goes up together
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
+MOST_GB = 40            # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
 
 
 class R2:
@@ -43,6 +44,10 @@ class R2:
     def put(self, key, body, cache):
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, CacheControl=cache,
                            ContentType="application/json" if key.endswith(".json") else "application/octet-stream")
+
+    def size(self):
+        pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
+        return sum(o["Size"] for page in pages for o in page.get("Contents", []))
 
     def names(self, prefix):
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
@@ -78,7 +83,7 @@ def sync(store, folder=US, known=None, now=None):
     """Upload what changed. Returns (files sent, bytes sent)."""
     known = {} if known is None else known
     now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
-    sent = [0, 0]
+    sent, held = [0, 0], store.size()
     for state, codes in finished(folder).items():
         raw = store.get(f"versions/{state}.json")
         live = json.loads(raw) if raw else {}
@@ -92,6 +97,11 @@ def sync(store, folder=US, known=None, now=None):
                 if live.get(code, {}).get(part) != mark:
                     new[code] = {**new.get(code, {}), part: mark}
                     jobs += [(f"{part}/{code}/{mark}.{e}", p) for e, p in zip(ends, paths)]
+
+        more = sum(os.path.getsize(p) for _, p in jobs)
+        if held + more > MOST_GB * 1e9:
+            raise RuntimeError(f"{state} would bring the bucket to {(held + more) / 1e9:.1f} GB, over the limit of {MOST_GB} GB. Nothing of it was sent")
+        held += more
 
         def send(job):
             with open(job[1], "rb") as f:

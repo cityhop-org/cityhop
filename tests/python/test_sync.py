@@ -15,6 +15,9 @@ class Fake(dict):
         self[key] = body
         self.order = (*self.order, key)
 
+    def size(self):
+        return sum(map(len, self.values()))
+
     def names(self, prefix):
         return sorted(k for k in self if k.startswith(prefix))
 
@@ -65,3 +68,12 @@ def test_going_back_in_time(tmp_path):
     assert sync.back(store, "13", "2027-02-07", "2027-02-08T0900") and store["versions/13.json"] == second
     with pytest.raises(ValueError):
         sync.back(store, "13", "2020-01-01")
+
+
+def test_the_bucket_cannot_grow_past_the_limit(tmp_path, monkeypatch):
+    store = Fake()
+    county(tmp_path, "13089")
+    monkeypatch.setattr(sync, "MOST_GB", 1e-9)
+    with pytest.raises(RuntimeError, match="over the limit"):
+        sync.sync(store, str(tmp_path), {}, "t1")
+    assert not store
