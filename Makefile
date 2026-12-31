@@ -15,7 +15,7 @@ prices:         ## free typical home values and rents, updated monthly
 serve:
 	python3 -m http.server $(PORT) --bind 127.0.0.1 -d web
 
-nyc:            ## part of Manhattan, opened with ?town=nyc
+nyc:            ## part of Manhattan, the city that opens first
 	mkdir -p raw/nyc web/data/nyc
 	uv run python -m pipeline.build pipeline/towns/nyc.json --raw raw/nyc --out web/data/nyc
 

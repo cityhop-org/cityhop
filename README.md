@@ -18,14 +18,14 @@ Free, built from open data, no account and no install.
 - In New York, see condo and co-op sales from the last year on the floor where they happened
 - Change the time of day, with traffic that follows the clock
 
-**Cities so far:** Dunwoody, Georgia, and part of Manhattan (about 14th to 59th Street).
+**Cities so far:** part of Manhattan (about 14th to 59th Street), and Dunwoody, Georgia.
 
 ## Run it on your computer
 
 | | You need | What to do |
 |---|---|---|
 | **Play with the included maps** | Node 20+, Python 3 | `make public`, then `python3 -m http.server 8000 -d dist` and open http://127.0.0.1:8000 |
-| **Build the maps yourself** | also [uv](https://docs.astral.sh/uv/) | `make build` for Dunwoody or `make nyc` for Manhattan, then `make serve` and open http://127.0.0.1:8932 (add `?town=nyc` for New York) |
+| **Build the maps yourself** | also [uv](https://docs.astral.sh/uv/) | `make build` for Dunwoody or `make nyc` for Manhattan, then `make serve` and open http://127.0.0.1:8932 (New York opens first; add `?town=dunwoody` for Dunwoody) |
 | **Add your own city** | also some patience | Follow [Add a city](CONTRIBUTING.md#add-a-city) |
 
 Start with a copy of the repo. Both cities are in it, about 25 MB:

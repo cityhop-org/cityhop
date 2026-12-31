@@ -12,7 +12,7 @@ import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '../..'), WEB = join(ROOT, 'web');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp'};
-const OPTIONAL = /\/data\/(spawn\.json|listings\.json|prices\.json\.gz)$/;   // the viewer asks for these and copes without them
+const OPTIONAL = /\/data\/(?:nyc\/)?(spawn\.json|listings\.json|prices\.json\.gz)$/;   // the viewer asks for these and copes without them
 let browser;
 before(async () => { browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=metal']}); });
 after(() => browser?.close());
@@ -23,7 +23,7 @@ async function serve(data) {
   const server = createServer((req, res) => {
     const path = normalize(new URL(req.url, 'http://x').pathname);
     const file = path === '/' ? join(WEB, 'index.html') : path.startsWith('/data/') ? join(data, path.slice(6)) : join(WEB, path);
-    if (path === '/data/spawn.json' || !existsSync(file)) return res.writeHead(404).end();
+    if (path.endsWith('/spawn.json') || !existsSync(file)) return res.writeHead(404).end();
     const type = TYPES[extname(file)] ?? 'application/octet-stream', text = /html|javascript/.test(type);
     const body = text ? gzipSync(readFileSync(file)) : readFileSync(file);
     sent.bytes += body.length;
@@ -49,7 +49,7 @@ async function ride(t, data) {
   const hudShows = (id, text) => page.waitForFunction(([i, s]) => document.getElementById(i).textContent.includes(s), [id, text], {timeout: 10000});
 
   await t.test('tiles load, under 1 MB in total', async () => {
-    await page.goto(server.url);
+    await page.goto(server.url + '?town=dunwoody');
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000});
     const bytes = server.sent.bytes, stats = await page.evaluate(() => ride.stats());
     t.diagnostic(`first load ${(bytes / 1e6).toFixed(2)} MB sent (map data ${(stats.firstBytes / 1e6).toFixed(2)} MB), ${stats.loaded} tiles, ${stats.firstMs} ms`);
@@ -99,3 +99,15 @@ test('made-up town', async t => {
 });
 const built = join(WEB, 'data');
 test('town in web/data', {skip: !existsSync(join(built, 'index.json.gz')) && 'web/data is not built, run make build'}, t => ride(t, built));
+
+test('New York opens first, beside Madison Square Park', {skip: !existsSync(join(built, 'nyc/index.json.gz')) && 'New York is not built, run make nyc'}, async t => {
+  const server = await serve(built), page = await browser.newPage({viewport: {width: 1000, height: 640}}), errors = [];
+  t.after(async () => { await page.close(); server.close(); });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(server.url);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 20000});
+  assert.match(await page.title(), /New York/);
+  assert.equal(await page.textContent('#st'), '5th Avenue');
+  assert.ok(server.sent.bytes < 1.2e6, `first load was ${server.sent.bytes} bytes`);
+  assert.deepEqual(errors, []);
+});
