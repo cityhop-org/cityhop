@@ -26,10 +26,13 @@ import {prices,loadPrices,areaAt,dollars} from './prices.js';
 import {sky} from './sky.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
+// The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
+let card;const homes3d=()=>card??=import('./home-card.js').then(m=>m.homeCard(scene,me,()=>menu(false))).catch(e=>{card=null;throw e});
+const aim=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{if(world.firstMs)homes3d().then(c=>c.tap(ray))};
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
-R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement);scene.add(bike);
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,aim,tapped);scene.add(bike);
 const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
-const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
+const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),carParts=scene.children.slice(before),walkers=pedestrians(scene,tiles),places=markers($('marks'),tiles,cam),prices3d=pins($('marks'),cam,P=>homes3d().then(c=>c.openOutline(P))),clock=()=>{const h=+$('time').value;light.setTime(h);$('tr').textContent=cars.setHour(h);$('tl').textContent=`${(Math.floor(h)+11)%12+1}:${String(Math.round(h%1*60)).padStart(2,'0')} ${h%24<12?'am':'pm'}`};
 $('time').oninput=clock;clock();
 // Ride picker: four buttons that act as one radio group.
 const rides=RIDES.map((r,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';b.setAttribute('role','radio');b.append(r.name,m);b.onclick=()=>{ride(i);b.blur()};return{b,m,r}});
@@ -48,7 +51,7 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 settings($('cust'));await loadConfig();
 flight($('flight'));
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n')homes3d().then(c=>c.nearest());if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
 await open(scene).catch(e=>{notReady();throw e});const homes=await loadListings(scene);
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
@@ -79,7 +82,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);c
  turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
-window.ride={me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
+window.ride={homes:homes3d,aim,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 loadLayers().then(()=>onConfig(layerSwitches($('layers'))));
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start

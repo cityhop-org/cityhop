@@ -41,6 +41,8 @@ One request at a time, a second apart, up to 50,000 rows each: Connecticut takes
 
 `sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.js` gives each sale the nearest building within 45 m. That is sometimes the house next door; the address on the pin is the one from the records.
 
+Clicking a building opens a card with its sale (`web/src/homes.js`). A sale that lies outside the building it was given is marked "best match" there, and never makes an office a home.
+
 It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
 
 ## Uploading by itself
