@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= pipeline/towns/dunwoody.json
 
-.PHONY: dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: sources dates us look layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -18,6 +18,9 @@ serve:
 nyc:            ## part of Manhattan, the city that opens first
 	mkdir -p raw/nyc web/data/nyc
 	uv run python -m pipeline.build pipeline/towns/nyc.json --raw raw/nyc --out web/data/nyc
+
+sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/restrooms for one
+	uv run python -m pipeline.fetch $(ONLY)
 
 layers:         ## pack layers/<town>/*.json for the viewer
 	uv run python -m pipeline.layers

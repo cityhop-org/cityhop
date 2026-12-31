@@ -10,7 +10,7 @@ import shutil
 import statistics
 import sys
 
-from . import build, dates, layers, prices, publish
+from . import build, dates, fetch, layers, prices, publish
 
 NEW = "web/data/nyc"
 OLD = "public-data/nyc"
@@ -49,6 +49,7 @@ def main(report):
         town = json.load(f)
     build.build(town, "raw/nyc", NEW, {"buildings": {}, "props": []})
     prices.main("pipeline/towns/nyc.json", "raw/nyc", NEW)
+    fetch.main([])
     layers.main()
     dates.main()
     old, new = measure(OLD), measure(NEW)

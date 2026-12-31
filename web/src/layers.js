@@ -6,7 +6,7 @@ import {ui,setConfig} from './config.js';
 export const layers=[];
 export const shown=(l,choices=ui.layers)=>choices.includes('-'+l.id)?false:choices.includes('+'+l.id)||l.on;
 export const choose=(l,on)=>setConfig({layers:[...ui.layers.filter(c=>c.slice(1)!==l.id),(on?'+':'-')+l.id]});
-export async function loadLayers(){const all=await gz(DATA+'layers.json.gz').catch(()=>[]);layers.push(...all);for(const l of all)l.places=l.records.map(([x,y,name,value])=>({x,y,name:value+' · '+name,cat:'school',type:'layer',layer:l}));return layers}
+export async function loadLayers(){const all=await gz(DATA+'layers.json.gz').catch(()=>[]);layers.push(...all);for(const l of all)l.places=l.records.map(([x,y,name,value])=>({x,y,name:value+' · '+name,cat:l.id==='schools'?'school':'',type:'layer',layer:l}));return layers}
 // Places of the layers that are on, near the rider. Heights are only known where squares are loaded.
 export function layerPlaces(me,far){const out=[];for(const l of layers)if(shown(l))for(const p of l.places){const d=Math.hypot(p.x-me.x,p.y-me.y);if(d<far){const h=at(p.x,p.y);if(h!=null){p.z=h+14;out.push({p,d})}}}return out}
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};

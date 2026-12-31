@@ -1,0 +1,13 @@
+{
+ "name": "Public restrooms",
+ "about": "Restrooms the city lists as open to everyone. Opening hours are not shown.",
+ "source": "NYC Open Data, Public Restrooms",
+ "url": "https://data.cityofnewyork.us/d/i7jb-7jku",
+ "license": "NYC Open Data terms of use",
+ "share": true,
+ "kind": "socrata",
+ "address": "https://data.cityofnewyork.us/resource/i7jb-7jku.json",
+ "where": "status='Operational'",
+ "columns": {"lat": "latitude", "lon": "longitude", "name": "{facility_name}", "value": "Restroom, {location_type}"},
+ "added_by": "zackasaurus"
+}

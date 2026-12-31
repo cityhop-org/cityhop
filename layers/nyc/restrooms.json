@@ -1,0 +1,253 @@
+{
+ "name": "Public restrooms",
+ "about": "Restrooms the city lists as open to everyone. Opening hours are not shown.",
+ "source": "NYC Open Data, Public Restrooms",
+ "url": "https://data.cityofnewyork.us/d/i7jb-7jku",
+ "license": "NYC Open Data terms of use",
+ "share": true,
+ "updated": "2026-11-04",
+ "updated_by": "zackasaurus",
+ "on": false,
+ "records": [
+  {
+   "lat": 40.751936,
+   "lon": -73.978306,
+   "name": "120 Park Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.760815,
+   "lon": -73.977365,
+   "name": "53rd Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.759132,
+   "lon": -73.973672,
+   "name": "55 East 52nd Street POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.76147,
+   "lon": -73.973505,
+   "name": "550 Madison Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.756276,
+   "lon": -73.978243,
+   "name": "575 Fifth Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.759207,
+   "lon": -73.976087,
+   "name": "645 Fifth Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.762319,
+   "lon": -73.973895,
+   "name": "725 Fifth Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.762238,
+   "lon": -73.986944,
+   "name": "825 Eighth Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.740474,
+   "lon": -73.993358,
+   "name": "Andrew Heiskell Braille and Talking Book Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.73564,
+   "lon": -73.9821,
+   "name": "Augustus St. Gaudens Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75632,
+   "lon": -73.9997,
+   "name": "Bella Abzug Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.73636,
+   "lon": -74.0056,
+   "name": "Bleecker Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75404,
+   "lon": -73.9827,
+   "name": "Bryant Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.753347,
+   "lon": -73.98418,
+   "name": "Bryant Park - 40th St",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74986,
+   "lon": -74.0008,
+   "name": "Chelsea Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74936,
+   "lon": -74.007768,
+   "name": "Chelsea Waterside Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.73894,
+   "lon": -74.0047,
+   "name": "Corporal John A. Seravalli Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.738095,
+   "lon": -73.98205,
+   "name": "Epiphany Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.73631,
+   "lon": -73.9896,
+   "name": "Evelyn's Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.751816,
+   "lon": -73.976715,
+   "name": "Grand Central (Metro North) LIRR Restroom",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.748533,
+   "lon": -73.98846,
+   "name": "Greeley Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.750455,
+   "lon": -73.987505,
+   "name": "Herald Square",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.734643,
+   "lon": -73.999171,
+   "name": "Jefferson Market Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.743818,
+   "lon": -73.979903,
+   "name": "Kips Bay Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.741309,
+   "lon": -73.987845,
+   "name": "Madison Square Park APT",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.76122,
+   "lon": -73.9929,
+   "name": "Mathews-Palmer Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75916,
+   "lon": -73.9914,
+   "name": "McCaffrey Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.752417,
+   "lon": -73.99929,
+   "name": "Moynihan Connector",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.744496,
+   "lon": -73.99597,
+   "name": "Muhlenberg Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.750588,
+   "lon": -73.993581,
+   "name": "Penn Station LIRR Restroom",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.76017,
+   "lon": -74.003494,
+   "name": "Pier 79 Ferry Landing",
+   "value": "Restroom, EDC"
+  },
+  {
+   "lat": 40.7569,
+   "lon": -73.99245,
+   "name": "Port Authority Bus Terminal - NW/SW Level 2",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.75687,
+   "lon": -73.99253,
+   "name": "Port Authority Bus Terminal - SW Main Level",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.74496,
+   "lon": -73.9733,
+   "name": "St. Vartan Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7519,
+   "lon": -73.9817,
+   "name": "Stavros Niarchos Foundation Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.753213,
+   "lon": -73.982232,
+   "name": "Stephen A. Schwarzman Building, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.74364,
+   "lon": -74.0069,
+   "name": "The High Line Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75258,
+   "lon": -74.0021,
+   "name": "The High Line Zone 2",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.73645,
+   "lon": -73.9899,
+   "name": "Union Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.73075,
+   "lon": -73.9983,
+   "name": "Washington Square Park Western Half",
+   "value": "Restroom, Park"
+  }
+ ]
+}

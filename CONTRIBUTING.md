@@ -48,7 +48,7 @@ Aerials and hills cover the US only for now.
 
 ## Add data to a city
 
-Schools, transit stops, noise: one file per topic, no code. See [Layers](docs/how-it-works.md#layers-adding-your-own-data).
+Point at a public table and choose its columns, in one settings file: [Adding a data source](docs/adding-sources.md). For something that needs its own script, see [Layers](docs/how-it-works.md#layers-adding-your-own-data).
 
 ## Rules for data
 
