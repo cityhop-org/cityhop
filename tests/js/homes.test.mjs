@@ -56,6 +56,7 @@ test('the number is read from the right side of the street',()=>{const s=[['Oak 
 test('the nearest home, ahead first, then the next one; a spot finds its home',()=>{
  const[behind,ahead,far]=town([[1,square(100,80)],[1,square(100,130)],[1,square(100,160)],[0,square(100,115)]]),me={x:105,y:100,a:0};
  assert.equal(nearest(me),ahead);assert.equal(nearest(me,new Set([ahead])),behind);assert.equal(nearest(me,new Set([ahead,behind])),far);assert.equal(nearest(me,new Set([ahead,behind,far])),null);
+ assert.equal(nearest({x:105,y:900,a:0}),far,'and far away when nothing is close');
  assert.equal(homeAt(105,85),behind);assert.equal(homeAt(105,152),far);assert.equal(homeAt(400,400),null);
 });
 test('links go to listing sites over https, by address when there is one',()=>{const l=homeLinks('1 Main St #2','06830');assert.equal(l[1][1],'https://www.zillow.com/homes/1-Main-St-2-06830_rb/');assert.ok(l.every(([,u])=>u.startsWith('https://')));assert.equal(homeLinks('','06830').length,2)});

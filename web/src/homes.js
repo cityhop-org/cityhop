@@ -48,8 +48,8 @@ export const homeAt=(x,y,far=45)=>{const l=around(x,y,far),q=l[0]?.d===0&&whatIs
 export const homeOf=P=>[...tiles.values()].flatMap(t=>t.homes||t.sold?buildings(t):[]).find(q=>q.P===P)||null;
 // The closest known home, those in view before the rest, leaving out the ones already seen.
 export const ahead=(q,me)=>{const x=q.at[0]-me.x,y=q.at[1]-me.y;return x*Math.sin(me.a||0)+y*Math.cos(me.a||0)>Math.hypot(x,y)*.8};
-export function nearest(me,seen=new Set()){const l=around(me.x,me.y,NEAR).filter(({q})=>!seen.has(q)&&whatIs(q).home);
- for(const o of l)if(!ahead(o.q,me))o.d=o.d*2+30;return l.sort((a,b)=>a.d-b.d)[0]?.q||null}
+export function nearest(me,seen=new Set(),far=NEAR){const l=around(me.x,me.y,far).filter(({q})=>!seen.has(q)&&whatIs(q).home);
+ for(const o of l)if(!ahead(o.q,me))o.d=o.d*2+30;return l.sort((a,b)=>a.d-b.d)[0]?.q||(far<FAR?nearest(me,seen,FAR):null)}   // out in the country the closest one can be far off
 const list=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l.at(-1):l[0]||'';
 // Everything the card says about a building. `about` brings what is not in the square: {sold, prices, zip, number}, each may be missing.
 // Unknown things go in `missing` and are never made up. Square feet and the like need only one more row here once we have them.
