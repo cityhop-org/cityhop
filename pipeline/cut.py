@@ -17,6 +17,9 @@ KEEP = (
     "n/natural=tree n/shop n/amenity n/office"
 ).split()
 AT_ONCE = 3  # states in one pass over the big file. Each needs 1 to 2 GB of memory
+COUNTIES_AT_ONCE = (
+    25  # in one pass over a state. Each needs 0.2 GB: a bit for every way number there is, up to 1.5 billion
+)
 
 
 def run(*command):
@@ -61,10 +64,14 @@ def main():
             for s in need:
                 os.replace(f"{RAW}/states/{s}.part.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
             say("states out:", *(states[s]["state"] for s in need))
-        for s in group:  # small numbers instead of the map's own ids keep the lists of points short
-            run("renumber", "-o", f"{RAW}/states/compact.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
-            mine = {f"{c}.osm.pbf": counties[c]["polygons"] for c in counties if c.startswith(s)}
-            extract(f"{RAW}/states/compact.osm.pbf", mine, f"{RAW}/counties", "cut_counties")
+        for s in group:
+            # Small numbers for the points keep osmium's lists of them short. Ways and relations keep the map's own ids, so that
+            # a building has the same id each time the map is cut. See docs/world.md.
+            run("renumber", "-t", "node", "-o", f"{RAW}/states/compact.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
+            mine = [c for c in counties if c.startswith(s)]
+            for k in range(0, len(mine), COUNTIES_AT_ONCE):
+                some = {f"{c}.osm.pbf": counties[c]["polygons"] for c in mine[k : k + COUNTIES_AT_ONCE]}
+                extract(f"{RAW}/states/compact.osm.pbf", some, f"{RAW}/counties", "cut_counties")
             open(f"{RAW}/states/{s}.done", "w").close()
             os.remove(f"{RAW}/states/{s}.osm.pbf")
             say(states[s]["name"], len(mine), "counties")

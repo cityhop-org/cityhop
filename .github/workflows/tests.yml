@@ -5,6 +5,20 @@ concurrency: {group: "tests-${{ github.ref }}", cancel-in-progress: "${{ github.
 permissions:
   contents: read
 jobs:
+  what:
+    # What a pull request changes decides which checks on a Mac it needs: tools/needs-mac.mjs. GitHub gives us few Macs at a time.
+    # It runs on main too and says yes to all: were it skipped there, GitHub would skip publishing with it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs: {browser: "${{ steps.ask.outputs.browser }}", pictures: "${{ steps.ask.outputs.pictures }}"}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false, fetch-depth: 2}
+      # HEAD is the pull request merged into main, and HEAD^1 is main. No files at all means everything.
+      - id: ask
+        run: |
+          set -o pipefail
+          { if [ "$GITHUB_EVENT_NAME" = pull_request ]; then git diff --name-only HEAD^1 HEAD; fi; } | node tools/needs-mac.mjs | tee -a "$GITHUB_OUTPUT"
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,7 +49,10 @@ jobs:
           ./gitleaks git --redact --no-banner
   browser:
     # The game in a real Chrome: ride tests on both cities, then pictures of every screen. On a Mac, because GitHub's Linux
-    # machines have no graphics chip and draw about one frame a second.
+    # machines have no graphics chip and draw about one frame a second. Always on main. Only a clear "false" skips it: when "what"
+    # fails, it runs.
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.browser != 'false' }}
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -52,7 +69,8 @@ jobs:
         with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}
   golden:
     # Takes eight pictures of the game and compares them with the approved ones in tests/golden/. See docs/golden.md.
-    if: github.event_name == 'pull_request'
+    needs: what
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.what.outputs.pictures != 'false' }}
     runs-on: macos-15
     timeout-minutes: 8
     steps:
@@ -67,7 +85,8 @@ jobs:
   speed:
     # Opens five places with the old code and the new, in turns on the same machine, so only a change in our code shows. Uses no
     # network: New York from public-data/, pieces of four counties from tests/fixtures/counties/.
-    if: github.event_name == 'pull_request'
+    needs: what
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.what.outputs.pictures != 'false' }}
     runs-on: macos-15
     timeout-minutes: 10
     steps:

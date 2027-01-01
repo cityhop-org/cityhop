@@ -424,8 +424,9 @@ export function pointedAt(
   return best;
 }
 export const paint = () => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: picture() });
-export function streetObjects(scene: T.Scene, data: Objects) {
-  let drawn: Near = {};
+export function streetObjects(scene: T.Scene, first: Objects) {
+  let data = first,
+    drawn: Near = {};
   const lines = new T.LineSegments(
       new T.BufferGeometry(),
       new T.LineBasicMaterial({ color: '#24272a', transparent: true, opacity: 0.75 }),
@@ -519,6 +520,11 @@ export function streetObjects(scene: T.Scene, data: Objects) {
   onSource('wires', () => {
     missing = true;
   });
+  // Another list, once a county next door is here too.
+  update.show = (d: Objects) => {
+    data = d;
+    missing = true;
+  };
   // Switched off: everything goes from the scene and from graphics memory. The next update makes it again.
   update.clear = () => {
     for (const m of sets.values())
