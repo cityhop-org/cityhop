@@ -36,7 +36,7 @@ test('a petrol station has pumps, paving, light and a sign without a price', () 
   assert.ok(S.board && S.board.y !== undefined);
   assert.ok(S.signs.some(g => g.name === 'Test Fuel'));
   assert.ok(!S.signs.some(g => /\d/.test(g.name)));
-  assert.ok(pools([S], tile.ground).geometry.attributes.position.count > 0);
+  assert.ok(pools([S], tile.ground).attributes.position.count > 0);
   const store = entry('store', 'Test Fuel', 45), Q = rect(65, 85, 18, 10);
   assert.ok(!plan(P, e, 0, town([e, store], [P, Q])).booth);
 });
@@ -47,6 +47,6 @@ test('parking aisles are paved up to walls and streets, not through them', () =>
   const lines = lots([aisle], tile, (x, y) => at.push([x, y]), () => {});
   assert.ok(at.length > 100);
   assert.ok(Math.max(...at.map(p => p[1])) <= wall + .5 && Math.min(...at.map(p => p[1])) >= 51);
-  assert.ok(lines.geometry.attributes.position.count > 0);
+  assert.ok(lines.attributes.position.count > 0);
   assert.equal(lots([], town([], []), () => assert.fail('nothing to pave'), () => {}), null);
 });

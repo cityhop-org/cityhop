@@ -32,7 +32,7 @@ for (const [what, get] of [['houses', () => sample('houses')], ['town houses', (
     assert.ok(far > 2000, `${far} triangles is hardly a square`);
     assert.equal(t.items.length > 0, true); assert.equal(g.position.x, i * 512);
     // Ride up to one building: its detail appears, and nothing else breaks.
-    const near = t.items[0].spec, me = {x: i * 512 + (near.cx ?? near.x), y: j * 512 + (near.cy ?? near.y), z: 0};
+    const near = t.items[0], me = {x: i * 512 + near.x, y: j * 512 + near.y, z: 0};
     for (let n = 0; n < 40; n++) refine(new Map([[k, t]]), me);
     assert.ok(check(g) > far, 'no detail was added nearby');
   });

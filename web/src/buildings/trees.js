@@ -40,17 +40,23 @@ function far(kind, detail) {
 }
 const SHAPE = {oak: [near('oak', 150, .4, .085), far('oak', 1), far('oak', 0)], pine: [near('pine', 110, .34, .05), far('pine', 1), far('pine', 0)]};
 
-// Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
-export function trees(cells, height, blocked) {
-  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), group = new T.Group(), kinds = {oak: [], pine: []};
+// Where each tree stands, how large it is and its colour, as numbers.
+export function grow(cells, height, blocked) {
+  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), kinds = {oak: [], pine: []};
   for (let i = 0; i + 1 < cells.length; i += 2) { const a = cells[i], b = cells[i + 1]; if (!blocked(a, b)) kinds[(a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak'].push([a * 2 + 1, b * 2 + 1]); }
-  const sets = Object.entries(kinds).filter(([, a]) => a.length).map(([kind, list]) => {
-    const n = list.length, mat = new Float32Array(n * 16), col = new Float32Array(n * 3), xy = new Float32Array(n * 2), F = new T.InstancedMesh(SHAPE[kind][2], mTree, n);
+  return Object.entries(kinds).filter(([, a]) => a.length).map(([kind, list]) => {
+    const n = list.length, mat = new Float32Array(n * 16), col = new Float32Array(n * 3), xy = new Float32Array(n * 2);
     list.forEach(([x, y], i) => {
       const r = ((x * 37 + y * 91) % 101) / 101, r2 = ((x * 13 + y * 7) % 17) / 17, h = (9 + r * 11) * (kind === 'pine' ? 1.25 : 1), w = (2.8 + r * 2.3) * (kind === 'pine' ? .85 : 1.1);
       M.compose(v.set(x, height(x, y) - .15, -y), q.setFromAxisAngle(up, r * 40), s.set(w, h, w)).toArray(mat, i * 16); xy[i * 2] = x; xy[i * 2 + 1] = y; col[i * 3] = .8 + r2 * .5; col[i * 3 + 1] = .82 + r * .3; col[i * 3 + 2] = .8 + r2 * .25;
     });
-    F.instanceMatrix.array.set(mat); F.instanceColor = new T.InstancedBufferAttribute(col.slice(), 3); F.computeBoundingSphere(); group.add(F);
+    return {kind, n, mat, col, xy};
+  });
+}
+// Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
+export function trees(grown) {
+  const group = new T.Group(), sets = grown.map(({kind, n, mat, col, xy}) => {
+    const F = new T.InstancedMesh(SHAPE[kind][2], mTree, n); F.instanceMatrix.array.set(mat); F.instanceColor = new T.InstancedBufferAttribute(col.slice(), 3); F.computeBoundingSphere(); group.add(F);
     return {kind, n, mat, col, xy, F, N: null, sphere: F.boundingSphere};
   });
   let px = 1e9, py = 1e9, was = -1;

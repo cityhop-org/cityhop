@@ -1,7 +1,7 @@
 """Assemble the public website: python3 -m pipeline.site [--out dist]
 
 Copies the viewer and the committed map files in public-data/. GitHub runs this on every push, so it needs only
-Python itself. `make public-data` is the step before it, run by hand on the machine that has the full data."""
+Python itself, and Node with the packages of `npm ci` to pack the code. `make public-data` is the step before it, run by hand on the machine that has the full data."""
 import argparse
 import gzip
 import json
@@ -76,11 +76,32 @@ def version_folder(out, commit):
         if text.count(old) != 1:
             raise RuntimeError(f"index.html no longer says {old}: update pipeline/site.py")
         text = text.replace(old, old.replace('="', f'="{home}/'))
+    text = text.replace('rel="modulepreload" href="src/', f'rel="modulepreload" href="{home}/src/')
     with open(f"{out}/index.html", "w") as f:
         f.write(text)
 
 
-def assemble(web, data, out):
+def pack(out):
+    """One file of code in place of some sixty, see tools/bundle.mjs. Returns the files main.js needs at once."""
+    done = subprocess.run(["node", "tools/bundle.mjs", out], stdout=subprocess.PIPE, text=True)
+    if done.returncode:
+        raise RuntimeError("Could not pack the code. Run: npm ci")
+    return done.stdout.split()
+
+
+def preload(out, names):
+    """Name those files in the page, so that they are asked for together with main.js and not after it."""
+    main = '<script type="module" src="src/main.js">'
+    with open(f"{out}/index.html") as f:
+        text = f.read()
+    if text.count("</head>") != 1 or text.count(main) != 1:
+        raise RuntimeError("index.html has another shape now: update pipeline/site.py")
+    links = "".join(f'<link rel="modulepreload" href="src/{n}">' for n in ["main.js", *names])
+    with open(f"{out}/index.html", "w") as f:
+        f.write(text.replace("</head>", links + "</head>"))
+
+
+def assemble(web, data, out, packed=True):
     check(data)
     if os.path.exists(out):
         shutil.rmtree(out)
@@ -98,6 +119,8 @@ def assemble(web, data, out):
             text = text.replace(old, new)
         with open(f"{out}/{name}", "w") as f:
             f.write(text)
+    if packed:
+        preload(out, pack(out))
     version_folder(out, commit)
     with open(f"{out}/_headers", "w") as f:
         f.write(HEADERS)

@@ -28,7 +28,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     out = tmp_path / "dist"
     data = tmp_path / "public-data"
     publish.publish(f"{web}/data", str(data), towns=("",))
-    site.assemble(str(web), str(data), str(out))
+    site.assemble(str(web), str(data), str(out), packed=False)
     assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
     day, commit = site.version()
     home = f"v/{commit[:10]}"
