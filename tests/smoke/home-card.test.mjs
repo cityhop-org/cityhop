@@ -65,7 +65,12 @@ test('a click on a house shows a label over it and a card', async (t) => {
   };
   // Stands in front of a house that can be seen from there, and gives the spot on the screen to click.
   const stand = async (page) => {
-    await page.waitForFunction(() => [...ride.tiles.values()].filter((q) => q.g).length > 3, null, { timeout: 30000 });
+    // All of them: which house is the first depends on the squares that are here, and it has to be the same one each time.
+    await page.waitForFunction(
+      () => ride.tiles.size > 3 && !ride.stats().missing && [...ride.tiles.values()].every((q) => q.g),
+      null,
+      { timeout: 30000 },
+    );
     await page.evaluate(async () => {
       const { buildings, hit } = await import('/src/homes.ts'),
         { at } = await import('/src/world.ts');
