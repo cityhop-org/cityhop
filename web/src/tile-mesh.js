@@ -23,7 +23,7 @@ export function build(t,o,tex,d=null,wet=o.water?mask(o.water):null){d??=shape(o
  if(o.homes){const lit=soldHomes(t,o.homes,o.b,outlines,height);if(lit)g.add(lit)}
  // Existing tiles encode OSM footway and path at 1.8 and 1.5 m, cycleway at 2.5 m.
  t.walks=o.r.filter(([w,,kind])=>kind===1&&(w===18||w===15)).map(r=>un(r[3]));t.lines=o.r.filter(r=>r[2]===0).map(([w,,,d])=>[un(d),w>=100]);t.roads=o.r.filter(r=>r[2]!==1&&o.names[r[1]]).map(([,n,,d])=>[o.names[n],un(d)]);
- add(d.stalls,mLine);add(d.road,mRoad,-1);t.trees=trees(d.trees);g.add(t.trees.group);
+ add(d.stalls,mLine);add(d.road,mRoad,-1);t.planted=d.planted;t.trees=trees(d.trees);g.add(t.trees.group);
  t.places=(o.v||[]).map(([x,y,k,year,beds,units,address])=>({x:t.i*S+x,y:t.j*S+y,z:hgt(t,x,y)+9,name:`$${k>=1000?(k/1000).toFixed(2)+'M':k+'K'}${units>1?`, ${units} units`:beds?`, ${beds} bed`:''}${year?`, ${year}`:''}`,type:'home',address})).concat(o.p.map(([x,y,name,cat])=>({x:t.i*S+x,y:t.j*S+y,z:hgt(t,x,y)+(names.some(q=>q.name===name)?8:10),name,cat})));
  t.gates=(o.g||[]).filter(p=>p[0]==='gate').map(([,x,y,a,w])=>{const s=gate(w);s.position.set(x,hgt(t,x,y)+.1,-y);s.rotation.y=-a;g.add(s);return s});
  g.position.set(t.i*S,0,-t.j*S);return g}

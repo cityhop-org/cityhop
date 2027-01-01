@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import {hgt,S} from './tile-mesh.js';
 import {Traffic,MAX,darkness,level} from './traffic-model.js';
 const WHITE=[1,1,1],GLASS=[.09,.12,.15],TYRE=[.06,.06,.065],HUB=[.5,.5,.52],DARK=[.05,.05,.055],LAMP=[1,.97,.86],RED=[1,.08,.05];
-const PAINT=['#e9eaea','#e9eaea','#17191c','#17191c','#9ba1a6','#9ba1a6','#5b6167','#5b6167','#26406b','#8f1f22','#6f7f73','#b5a68b'].map(c=>new T.Color(c));
+export const PAINT=['#e9eaea','#e9eaea','#17191c','#17191c','#9ba1a6','#9ba1a6','#5b6167','#5b6167','#26406b','#8f1f22','#6f7f73','#b5a68b'].map(c=>new T.Color(c));
 // f = forward, x = right, y = up, in metres from the middle of the car at road level
 class Shape{constructor(){this.p=[];this.c=[];this.u=[]}
  quad(c,...q){for(const i of[0,1,2,0,2,3]){const[x,y,f]=q[i];this.p.push(x,y,-f);this.c.push(...c);this.u.push(i===1||i===2?1:0,i>1?1:0)}return this}
@@ -13,10 +13,10 @@ class Shape{constructor(){this.p=[];this.c=[];this.u=[]}
  cap(c,y0,b0,f0,w0,y1,b1,f1,w1){const A=[[-w0,y0,b0],[w0,y0,b0],[w0,y0,f0],[-w0,y0,f0]],B=[[-w1,y1,b1],[w1,y1,b1],[w1,y1,f1],[-w1,y1,f1]];for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(c,A[i],A[j],B[j],B[i])}return this.quad(c,...B)}
  wheel(x,f,r){const n=10,o=x+Math.sign(x)*.11,i=x-Math.sign(x)*.11,at=(q,k,R)=>[q,r+Math.sin(k/n*2*Math.PI)*R,f+Math.cos(k/n*2*Math.PI)*R];for(let k=0;k<n;k++){this.quad(TYRE,at(i,k,r),at(o,k,r),at(o,k+1,r),at(i,k+1,r));this.quad(TYRE,[o,r,f],at(o,k,r),at(o,k+1,r),[o,r,f]);const h=o+Math.sign(x)*.012;this.quad(HUB,[h,r,f],at(h,k,r*.58),at(h,k+1,r*.58),[h,r,f])}return this}
  geo(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2));g.computeVertexNormals();return g}}
-function sedan(){const s=new Shape().slab(WHITE,[[-2.22,.3],[2.26,.28],[2.36,.5],[2.3,.7],[1.05,.9],[-1.55,.95],[-2.26,.92],[-2.36,.64]],.89);
+export function sedan(){const s=new Shape().slab(WHITE,[[-2.22,.3],[2.26,.28],[2.36,.5],[2.3,.7],[1.05,.9],[-1.55,.95],[-2.26,.92],[-2.36,.64]],.89);
  s.cap(GLASS,.9,-1.75,1.1,.8,1.4,-.95,.2,.6).cap(WHITE,1.385,-1,.26,.63,1.44,-.9,.12,.55);for(const x of[-1,1])s.quad(WHITE,[x*.815,.9,-.42],[x*.815,.9,-.28],[x*.625,1.4,-.3],[x*.625,1.4,-.42]);
  return finish(s,.33,1.38,.6)}
-function suv(){const s=new Shape().slab(WHITE,[[-2.3,.36],[2.28,.34],[2.36,.6],[2.3,.9],[1.15,1.06],[-2.28,1.08],[-2.36,.7]],.93);
+export function suv(){const s=new Shape().slab(WHITE,[[-2.3,.36],[2.28,.34],[2.36,.6],[2.3,.9],[1.15,1.06],[-2.28,1.08],[-2.36,.7]],.93);
  s.cap(GLASS,1.05,-2.25,1.2,.86,1.66,-1.95,.35,.7).cap(WHITE,1.645,-2.02,.42,.73,1.72,-1.9,.25,.65);for(const x of[-1,1])for(const f of[-1.35,-.25])s.quad(WHITE,[x*.875,1.05,f-.08],[x*.875,1.05,f+.08],[x*.725,1.66,f+.06],[x*.725,1.66,f-.06]);
  return finish(s,.38,1.45,.62)}
 function finish(s,r,axle,y){for(const x of[-.81,.81])for(const f of[-axle,axle])s.wheel(x,f,r);

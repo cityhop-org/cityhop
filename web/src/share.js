@@ -13,8 +13,9 @@ const menu=()=>!!navigator.share&&!!globalThis.matchMedia?.('(pointer:coarse)').
 export async function send(url,title){if(menu())try{await navigator.share({title,url});return'shared'}catch(e){if(e.name==='AbortError')return'closed'}
  try{await navigator.clipboard.writeText(url);return'copied'}catch{return'refused'}}
 let timer=0;const message=()=>document.getElementById('said'),hide=()=>{clearTimeout(timer);message().classList.remove('on');message().replaceChildren()};
-// A short message. With a link, it stays until closed, for copying by hand.
-export function say(text,url){clearTimeout(timer);const box=message(),p=document.createElement('p');p.textContent=text;box.replaceChildren(p);box.classList.add('on');if(!url){timer=setTimeout(hide,6000);return}
+// A short message. With a link, it stays until closed: one to copy by hand, or with a label one to follow.
+export function say(text,url,label){clearTimeout(timer);const box=message(),p=document.createElement('p');p.textContent=text;box.replaceChildren(p);box.classList.add('on');if(!url){timer=setTimeout(hide,6000);return}
+ if(label){const a=document.createElement('a'),b=document.createElement('button');Object.assign(a,{href:url,textContent:label,target:'_blank',rel:'noopener noreferrer'});Object.assign(b,{type:'button',textContent:'Close',onclick:hide});box.append(a,b);return}
  const i=document.createElement('input'),b=document.createElement('button');Object.assign(i,{value:url,readOnly:true,onfocus:()=>i.select(),onkeydown:e=>{if(e.key==='Escape')hide()}});i.setAttribute('aria-label','Link to this spot');Object.assign(b,{type:'button',textContent:'Close',onclick:hide});box.append(i,b);i.focus()}
 // Shares a link of this site, such as one from spotLink(), and tells the person how it went.
 export async function share(link,title){const url=new URL(link,location.origin+location.pathname).href,how=await send(url,title);if(how==='copied')say('Link copied. It opens at this exact spot.');if(how==='refused')say('Your browser did not let us copy. Copy the link from here:',url);return how}

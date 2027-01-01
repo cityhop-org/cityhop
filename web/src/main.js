@@ -12,12 +12,13 @@ import {searchBox} from './searchbox.js';
 import {landing,nearSpot,closest,wishedStreet} from './cities.js';
 import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
-import {frameStrip,chipClock} from './framestrip.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
 import {showLinks} from './links.js';
 import {on,onSource,quick} from './sources.js';
+import {frameStrip,chipClock} from './framestrip.js';
+import {rich} from './materials.js';
 import {ui,setConfig,loadConfig,onConfig} from './config.js';
 import {markers} from './markers.js';
 import {settings} from './settings.js';
@@ -31,10 +32,12 @@ import {sky} from './sky.js';
 import {recheck} from './sold-homes.js';
 import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
-import {traffic} from './traffic.js';
+import {traffic,sedan,suv,PAINT} from './traffic.js';
+// Lights, poles and signs on the street, once they are there. See street-objects.js.
+let furnish=null,wordFor,photosAt;
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card;const homes3d=()=>card??=import('./home-card.js').then(m=>m.homeCard(scene,me,()=>menu(false),arrive)).catch(e=>{card=null;say('A new version is out. Reload the page to go on.');throw e});
-const sight=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{if(world.firstMs)homes3d().then(c=>c.tap(ray))};
+const sight=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{const thing=furnish?.hit(ray);if(thing)return say(`${wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few metres off.`,photosAt(toLatLon(thing.x,thing.y)),'See the real photos');if(world.firstMs)homes3d().then(c=>c.tap(ray))};
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
 R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,sight,tapped);
 // The outline of the home under the mouse, see hover.js. Nothing is loaded for it on a phone.
@@ -103,14 +106,16 @@ function cost(z){const show=prices&&ui.prices&&on('prices');$('cost').hidden=!sh
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
 const chip=chipClock(R.getContext()),drawPace=frameStrip($('pace'),!!chip);onConfig(u=>$('pace').hidden=!u.graph);
 // Lights, poles and signs come well after the first picture: the squares around the rider need the connection more.
-const LATER=3000;let furnish=null;let thinging=false;const things=(wait=LATER)=>!on('objects')||furnish||thinging?0:world.firstMs?(thinging=true,setTimeout(async()=>{const d=await objects();thinging=false;if(!d)return;const{streetObjects}=await import('./street-objects.js').catch(()=>({}));if(!streetObjects)return;furnish=streetObjects(scene,d);$('credit').append(' Street lights, signs and bins: ',Object.assign(document.createElement('a'),{href:d.url,textContent:d.source,target:'_blank',rel:'noopener noreferrer'}),` (${d.licence}).`)},wait)):setTimeout(things,500);things();onSource('objects',yes=>yes?things(0):furnish?.clear());
+const LATER=3000;let thinging=false;const things=(wait=LATER)=>!on('objects')||furnish||thinging?0:world.firstMs?(thinging=true,setTimeout(async()=>{const d=await objects();thinging=false;if(!d)return;const made=await import('./street-objects.js').catch(()=>null);if(!made)return;const{streetObjects}=made;({wordFor,photosAt}=made);furnish=streetObjects(scene,d);$('credit').append(' Street lights, signs and bins: ',Object.assign(document.createElement('a'),{href:d.url,textContent:d.source,target:'_blank',rel:'noopener noreferrer'}),` (${d.licence}).`)},wait)):setTimeout(things,500);things();onSource('objects',yes=>yes?things(0):furnish?.clear());
+// What we estimate close by, see garden.js. It comes as late, and not at all while both are off.
+let plant=null,sowing=false;const estimated=()=>on('plants')||on('surfaces'),planting=(wait=LATER)=>!estimated()||plant||sowing?0:world.firstMs?(sowing=true,setTimeout(async()=>{const m=await import('./garden.js').catch(()=>null);sowing=false;if(m)plant=m.garden(scene,tiles,objects,{sedan,suv,PAINT})},wait)):setTimeout(planting,500);planting();for(const id of['plants','surfaces'])onSource(id,yes=>yes&&planting(0));onConfig(()=>rich.value=on('surfaces')?1:0);
 let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
 function frame(now){const gap=now-last,dt=Math.min(.05,gap/1000);last=now;begin(now,net.files);const from=performance.now();test?.(dt,gap);step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
  turnCompass(me.a);if(tick%8===0)drawMap();if(ui.graph&&tick%6===3)drawPace();if(tick++%15===0||!world.firstMs){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
- if(ui.graph)chip?.start(frames.at);if(furnish&&on('objects')&&tick%15===7)timed('things on the street',()=>furnish(me));if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
+ if(ui.graph)chip?.start(frames.at);if(furnish&&on('objects')&&tick%15===7)timed('things on the street',()=>furnish(me));if(plant&&tick%15===11)timed('hedges, trees and parked cars',()=>plant(me));if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 try{sessionStorage.removeItem('city-ride-retry')}catch{}
-window.ride={homes:homes3d,pointed:()=>pointed?.on()?.id||null,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
+window.ride={get planted(){return!!plant},homes:homes3d,pointed:()=>pointed?.on()?.id||null,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 let listing=false;const moreLayers=()=>loadLayers().then(l=>{if(l.length&&!listing){listing=true;onConfig(layerSwitches($('layers')))}});if(on('layers'))moreLayers();else $('layers').hidden=true;onSource('layers',yes=>yes?moreLayers():$('layers').hidden=true);
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start
