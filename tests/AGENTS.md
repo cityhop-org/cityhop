@@ -2,7 +2,7 @@
 
     python/       the builder, with a small made-up town (made_up_town.py)
     js/           the game's code without a browser, and the Worker
-    smoke/        the game in Chrome: a ride, the start in five places, and a page opened while a new version goes online
+    smoke/        the game in Chrome: a ride, the start in five places, looking up an address, and a page opened while a new version goes online
     one-plane.mjs finds walls of two buildings in one place, in Node and in the page
     fixtures/     pieces of four real counties, cut by tools/cut_places.py, and lint/, mistakes that make lint must notice
     golden/       the approved pictures, see docs/golden.md
@@ -13,7 +13,7 @@
 - Import the real code. Node runs `.ts` files by itself.
 - The code checks what it loads. A made-up file must be a whole one: a sale is `[x, y, price, month, kind, address]`, not `[x, y]`.
 - Count things rather than time them. Counts are the same on every machine.
-- Made-up names and addresses only.
+- Made-up names and addresses only. The one exception are the public buildings in `tools/addresses.json`, such as libraries and city halls. Never a home.
 - Never accept a golden picture to make a job pass. Look at it first: `make golden-accept` is for changes that were meant.
 - Coverage may not fall below the limits in `.github/workflows/tests.yml`.
 

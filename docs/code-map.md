@@ -53,7 +53,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
     web/src/level.ts       makes the ground level where the water is
     web/src/buildings/overlap.ts  buildings that stand in one another: which is not drawn, and which stands back
-    web/src/addresses.ts   finds a house number
+    web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
@@ -88,7 +88,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/main.ts        wires it together
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
-    web/src/target.ts      the glow and pin on the house someone looked up
+    web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year, on their floor
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it

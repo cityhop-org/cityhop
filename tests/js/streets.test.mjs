@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { start, pieceFor, suggest, streetOf } from '../../web/src/streets.ts';
-import { streetKey, spellOut, addressIndex } from '../../web/src/addresses.ts';
+import { pieceFor, suggest, streetOf } from '../../web/src/streets.ts';
+import { start, streetKey, spellOut, addressIndex } from '../../web/src/addresses.ts';
 import { blockOf } from '../../web/src/howaddress.ts';
 const us = {
   zips: {

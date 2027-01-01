@@ -308,6 +308,7 @@ interface Known {
   zip?: string;
   number?: string;
   asked?: string;
+  by?: string; // who published the exact place of the asked address
 }
 interface Row {
   label: string;
@@ -327,8 +328,15 @@ const NEXT_DOOR = 'another home';
 const unsure = (q: Home, r: Sale | TaxRecord) =>
   holds(q, r) ? '' : 'The record lies outside this building, so it may mean the one next door';
 const sentences = (...all: (string | false)[]) => all.filter(Boolean).join('. ');
+// The address someone looked up. by: who published its exact place. Without one it was worked out from a range.
+const searched = (address: string, by = '') => ({
+  address,
+  guess: !by,
+  source: by || 'US Census',
+  note: by ? 'The address you searched' : 'The address you searched. House numbers are right to within a few houses',
+});
 // The address of a building, where it is from and how sure that is.
-function addressOf(q: Home, from: string, { number, asked }: Known) {
+function addressOf(q: Home, from: string, { number, asked, by }: Known) {
   const last = lastSale(q, number),
     s = last.other ? undefined : last.s;
   if (q.tax?.[6] && (holds(q, q.tax) || !q.sales?.length))
@@ -342,13 +350,7 @@ function addressOf(q: Home, from: string, { number, asked }: Known) {
       note: sentences(more > 0 && `${more} more ${more > 1 ? 'addresses' : 'address'} in this building`, unsure(q, s)),
     };
   }
-  if (asked)
-    return {
-      address: asked,
-      guess: true,
-      source: 'US Census',
-      note: 'The address you searched. House numbers are right to within a few houses',
-    };
+  if (asked) return searched(asked, by);
   if (number)
     return {
       address: number,

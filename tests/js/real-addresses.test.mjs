@@ -16,6 +16,11 @@ const kept = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/addresses.j
     pieces: get('pieces'),
     origin: get('origin'),
     streets: get('streets'),
+  },
+  exact = {
+    ...from,
+    exact: async (c, street) => kept.exact[`${c} ${street}`] ?? null,
+    points: async (c) => kept.points[c] ?? false,
   };
 test('real public addresses end up where they are', async () => {
   const results = await Promise.all(LIST.map((a) => check(a, from, { lookFor, closest })));
@@ -25,6 +30,22 @@ test('real public addresses end up where they are', async () => {
     [],
   );
   assert.ok(results.filter(right).length >= LIST.filter((a) => a.gets === 'house' && !a.within).length);
+});
+test('where the county publishes exact numbers they are used, and more land right', async () => {
+  const list = LIST.filter((a) => a.exact),
+    ask = (source) => Promise.all(list.map((a) => check(a, source, { lookFor, closest }))),
+    before = await ask(from),
+    after = await ask(exact),
+    close = (l) => l.filter((r) => r.got === 'house' && r.metres <= 50).length;
+  assert.ok(list.length >= 20);
+  assert.ok(after.every((r) => r.exact && r.got === 'house'));
+  assert.deepEqual(
+    list.filter((a, n) => !asExpected(a, after[n])).map((a) => a.name),
+    [],
+  );
+  assert.ok(before.every((r) => !r.exact));
+  assert.ok(close(after) >= 20 && close(after) >= 3 * close(before), `${close(before)} before, ${close(after)} after`);
+  assert.ok(after.filter(right).length > before.filter(right).length);
 });
 test('a street that does not exist is not answered with another one', async () => {
   const a = LIST.find((a) => a.gets === 'house'),

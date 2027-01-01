@@ -23,19 +23,34 @@ const words = (n) => (typeof n === 'string' ? n : (n.textContent || '') + n.kids
 const files = {
   'us-places.json.gz': {
     streets: '0123456789',
-    zips: { '00777': ['02003', 30, -90] },
+    zips: { '00777': ['02003', 30, -90], '00888': ['02005', 30, -90] },
     towns: [],
-    counties: { '02003': 'Far County, AL' },
+    counties: { '02003': 'Far County, AL', '02005': 'Near County, AL' },
   },
   'us/streets/0123456789/cam.json.gz': { 'Cmt Arenoso': [['02003', '00777', 3001, 3999]] },
+  'us/streets/0123456789/mad.json.gz': { 'Made-up St': [['02005', '00888', 1, 99]] },
+  'data/us/02005.points.json.gz': {
+    source: {
+      name: 'Made-up County',
+      url: 'https://x.test',
+      licence: 'CC BY',
+      licence_url: 'https://y.test',
+      edited: '',
+    },
+    count: 1,
+    pieces: { mad: [0, 500] },
+  },
+  'data/us/02005.points.pack': [['Made-up St', '00888', [12], [5], [5]]],
   'data/us/02003.addr.json.gz': [['Cmt Arenoso', '00777', [3001, 98, 1, 0, 0, 0, 100]]],
 };
 test('the demo shows each step, and says so when nothing fits', async () => {
   const doc = globalThis.document,
     get = globalThis.fetch;
   globalThis.document = { ...doc, createElement: node, createElementNS: (_, t) => node(t) };
-  globalThis.fetch = async (u) =>
-    u in files ? new Response(gzipSync(JSON.stringify(files[u]))) : new Response('', { status: 404 });
+  globalThis.fetch = async (address) => {
+    const u = address.split('?')[0];
+    return u in files ? new Response(gzipSync(JSON.stringify(files[u]))) : new Response('', { status: 404 });
+  };
   try {
     const { finding } = await import('../../web/src/howaddress.ts'),
       root = finding(),
@@ -62,6 +77,10 @@ test('the demo shows each step, and says so when nothing fits', async () => {
     ])
       assert.match(good, t);
     assert.match(await ask('3501 Caminito Arenoso'), /falls in a gap/);
+    const known = await ask('12 Made-up St');
+    for (const t of [/Open the exact addresses of Near County, AL/, /Made-up County publishes/, /The spot is exact/])
+      assert.match(known, t);
+    assert.ok(!/Find the block/.test(known), 'nothing to work out');
     assert.match(await ask('3051 Zebra'), /Nothing fits/);
     assert.match(await ask('3 ca'), /little more/);
     assert.match(await ask('Caminito'), /Start with a house number/);

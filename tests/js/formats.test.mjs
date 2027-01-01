@@ -413,3 +413,67 @@ test('the pieces of real counties pass', () => {
   assert.ok(squares > 20, `${squares} squares`);
   assert.deepEqual(bad, []);
 });
+
+const pointsFile = () => ({
+    source: {
+      name: 'Made-up County',
+      url: 'https://x.test/addresses',
+      licence: 'CC BY',
+      licence_url: 'https://x.test/by',
+      edited: '',
+    },
+    count: 3,
+    pieces: { mad: [0, 90], oak: [90, 40] },
+  }),
+  exactPiece = () => [
+    ['Made-up St', '00501', [10, 2, 0], [-100, 5, 900], [50, -3, 0]],
+    ['Made-up Way', '', [7], [0], [0]],
+  ];
+test('exact house numbers: a bad piece or street goes, the rest stays', async () => {
+  for (const [is, make] of [
+    [F.isPointsFile, pointsFile],
+    [F.isExactPiece, exactPiece],
+  ]) {
+    const [got, warned] = await quietly(() => open(is, make()));
+    assert.deepEqual([got, warned], [make(), 0]);
+  }
+  const one = { ...pointsFile(), pieces: { oak: [90, 40] } };
+  for (const bad of [[-1, 90], [0, 0], [0], [0.5, 90], ['0', 90], null, [0, '1e999']])
+    await becomes(
+      F.isPointsFile,
+      spoiled(pointsFile, (o) => (o.pieces.mad = bad)),
+      one,
+    );
+  for (const spoil of [
+    (s) => s[2].pop(),
+    (s) => s[3].push(1),
+    (s) => (s[2][0] = 0),
+    (s) => (s[2][1] = -20),
+    (s) => (s[2][1] = 1e6),
+    (s) => (s[3][1] = 0.5),
+    (s) => (s[3][1] = 1e9),
+    (s) => (s[4][1] = null),
+    (s) => (s[4] = 'x'),
+    (s) => (s[0] = ''),
+    (s) => (s[1] = 501),
+    (s) => s.pop(),
+  ])
+    await becomes(
+      F.isExactPiece,
+      spoiled(exactPiece, (o) => spoil(o[0])),
+      [exactPiece()[1]],
+    );
+});
+test('exact house numbers nobody can be credited for are refused', async () => {
+  for (const spoil of [
+    (o) => delete o.source,
+    (o) => (o.source.name = ' '),
+    (o) => delete o.source.licence,
+    (o) => (o.source.url = 'javascript:alert(1)'),
+    (o) => (o.source.licence_url = ''),
+    (o) => (o.pieces = null),
+    (o) => (o.count = -1),
+  ])
+    await refused(F.isPointsFile, spoiled(pointsFile, spoil));
+  await refused(F.isExactPiece, {});
+});
