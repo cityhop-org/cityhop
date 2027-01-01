@@ -39,6 +39,7 @@ PARTS = {
     "schools": ("schools.json.gz",),
     "gates": ("gates.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
+    "ways": ("ways.json.gz",),
 }  # what goes up together
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
