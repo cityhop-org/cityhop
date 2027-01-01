@@ -674,8 +674,7 @@ export class Traffic {
       if (n.lock && (this.t > n.lockT || n.lock.wait > 3)) n.lock = null;
       if (n.lock === c) continue;
       if (n.phases && A.len > 25 && !this.#green(n, n.phases, A)) stop = true;
-      else if (gap < d + c.len / 2 + 2 && lead < 1.5 && c.wait < 25)
-        stop = true; // no room beyond: keep the junction free
+      else if (gap < d + c.len / 2 + 2 && lead < 1.5 && c.wait < 25) stop = true; // no room beyond: keep the junction free
       else if (this.#yields(A, B)) {
         if (g < 9 && !n.lock && (k === 0 || !c.lock) && this.#clear(c, A)) {
           if (c.lock?.lock === c) c.lock.lock = null;

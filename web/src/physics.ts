@@ -39,12 +39,9 @@ export function fall(
   }
   const rocket = kind === 'rocket',
     ease = Math.min(1, dt * 3);
-  if (rocket && up)
-    s.vz += (climb - s.vz) * ease; // thrust
-  else if (rocket && down && s.z > floor)
-    s.vz += (-climb * 1.5 - s.vz) * ease; // powered dive
-  else if (rocket && hover && s.z > floor)
-    s.vz += (0 - s.vz) * ease; // engines hold it level
+  if (rocket && up) s.vz += (climb - s.vz) * ease; // thrust
+  else if (rocket && down && s.z > floor) s.vz += (-climb * 1.5 - s.vz) * ease; // powered dive
+  else if (rocket && hover && s.z > floor) s.vz += (0 - s.vz) * ease; // engines hold it level
   else {
     if (JUMP[kind] && up && s.z <= floor) s.vz = Math.max(0, floor ? 0 : rise) + JUMP[kind] * Math.sqrt(pull);
     s.vz -= G * pull * dt;
