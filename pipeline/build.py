@@ -78,7 +78,8 @@ def build(town, raw, out, overrides):
             towers.COLUMNS,
         )
         print("city heights: %d added, %d raised, years for %d buildings" % towers.heights(elements, listed))
-    tiles, streets = tile_files.sort_into_tiles(elements, projection)
+    tiles, streets, lanes = tile_files.sort_into_tiles(elements, projection)
+    streets.update(lanes)
     heights = (
         measured.Heights(sources.county_buildings(raw, elements, town["heights"]["layer"]), projection)
         if town.get("heights")

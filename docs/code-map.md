@@ -46,8 +46,10 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
+    pipeline/lanes.py      adds named service roads to the search of counties that are already built
     web/src/names.js       finds places, streets and states anywhere in the US, pipeline/names.py makes its list
     tools/find-check.mjs   checks that about 70 known places are found
+    tools/live-addresses.mjs  asks for the real public addresses in tools/addresses.json: make live
     web/src/howaddress.js  explains both in How it works
     web/src/buildings/region.js   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area

@@ -1,7 +1,7 @@
 // Finding a place, a street or a state anywhere in the US by its name: "Coors Field", "La Jolla", "Peachtree Street", "Texas".
 // The lists are cut up by first letters (pipeline/names.py and pipeline/streets.py), so typing brings one small piece of each.
 // Loaded with the first use of the search box. No drawing here.
-import { streetKey } from './addresses.js';
+import { streetKey, plain } from './addresses.js';
 import { link } from './cities.js';
 import { normalize } from './search.js';
 import { start, pieceFor, fits } from './streets.js';
@@ -140,8 +140,6 @@ export async function places(q, us, get, here = '') {
   return [];
 }
 const proper = (s) => s.replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase());
-// A street's name without the part of town it is in: Peachtree Street Northeast is Peachtree Street to most people.
-const plain = (k) => k.replace(/ (north|south|east|west|northeast|northwest|southeast|southwest)$/, '');
 // Streets without a house number, one row for each county that has it. The county you are in is left to the search box's own list.
 export async function streets(q, us, get, here = '') {
   const far = distances(us, here),

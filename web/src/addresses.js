@@ -43,6 +43,46 @@ export const streetKey = (s) =>
     .split(' ')
     .map((w, i, all) => (i < all.length - 1 && SPANISH[w]) || DIRECTION[w] || w)
     .join(' ');
+// A street's name without the part of town it is in: Peachtree Street Northeast is Peachtree Street to most people.
+export const plain = (key) => key.replace(/ (north|south|east|west|northeast|northwest|southeast|southwest)$/, '');
+// How well a street fits what was typed: 2 the same name, 0 another street, 1 the same but for an apartment or the part of town, which
+// people leave out and the Census puts on either end: N Skinker Blvd is its Skinker Blvd N. Two different parts are two streets.
+const SIDE = /^(north|south|east|west|northeast|northwest|southeast|southwest)$/;
+const parts = (key) => {
+  const w = key.split(' ');
+  let side = '';
+  if (w.length > 2 && SIDE.test(w[0])) side = w.shift();
+  else if (w.length > 2 && SIDE.test(w.at(-1))) side = w.pop();
+  return [w.join(' '), side];
+};
+export function fit(typed, key) {
+  if (typed === key) return 2;
+  if (typed.startsWith(key + ' ')) return 1;
+  const [a, s] = parts(typed),
+    [b, t] = parts(key);
+  return a === b && (!s || !t || s === t) ? 1 : 0;
+}
+// The closest we can get to a number that is not on record: {number, point} of the nearest one on that street. p: its pieces.
+export function nearestNumber(p, number) {
+  let best = null,
+    far = Infinity;
+  for (let i = 0; i < p.length; i += 7) {
+    const a = p[i],
+      step = p[i + 1],
+      n = Math.max(Math.min(a, a + step), Math.min(Math.max(a, a + step), number)),
+      d = Math.abs(n - number) + ((a - number) % 2 && step % 2 === 0 ? 4 : 0);
+    if (d >= far) continue;
+    far = d;
+    const t = step ? (n - a) / step : 0.5,
+      dx = p[i + 5] - p[i + 3],
+      dy = p[i + 6] - p[i + 4];
+    best = {
+      number: (n - a) % 2 && step % 2 === 0 ? n + (n < Math.max(a, a + step) ? 1 : -1) : n,
+      point: [p[i + 3] + dx * t, p[i + 4] + dy * t, Math.atan2(dx, dy)],
+    };
+  }
+  return best;
+}
 // '3003 Carlsbad Blvd, Carlsbad, CA 92008' to {number, street key, zip}. null when it does not start with a number and a letter.
 export function parse(q) {
   const m = /^(\d{1,6})\s+(\S.*)$/.exec(q.trim());
@@ -111,7 +151,7 @@ export function sides(streets, far = 120) {
     return o && ((u, v) => ((u - o.ax) * o.dy - (v - o.ay) * o.dx > 0 ? 1 : 0) === o.right);
   };
 }
-// find(query, me) gives up to `most` {title, zip, point: [x, y, facing]}, nearest first, exact street names before longer ones.
+// find(query, me) gives up to `most` {title, zip, fit, point: [x, y, facing]}, the best fit first, then the nearest. fit 0: a longer name that starts this way.
 export function addressIndex(streets) {
   const rows = streets.map(([name, zip, p]) => ({ name, zip, p, key: streetKey(name) }));
   return (query, me, most = 5) => {
@@ -120,8 +160,8 @@ export function addressIndex(streets) {
     const best = new Map();
     for (const r of rows) {
       if (q.zip && r.zip !== q.zip) continue;
-      const whole = r.key === q.street || q.street.startsWith(r.key + ' ');
-      if (!whole && !r.key.startsWith(q.street)) continue;
+      const good = fit(q.street, r.key);
+      if (!good && !r.key.startsWith(q.street)) continue;
       const p = r.p;
       for (let i = 0; i < p.length; i += 7) {
         const a = p[i],
@@ -134,11 +174,12 @@ export function addressIndex(streets) {
           dy = p[i + 6] - p[i + 4],
           x = p[i + 3] + dx * t,
           y = p[i + 4] + dy * t,
-          d = Math.hypot(x - me.x, y - me.y) + (whole ? 0 : 1e7),
+          d = Math.hypot(x - me.x, y - me.y) + (2 - good) * 1e7,
           id = r.name + r.zip;
         if (!best.has(id) || best.get(id).d > d)
           best.set(id, {
             d,
+            fit: good,
             title: `${q.number} ${spellOut(r.name)}`,
             zip: r.zip,
             point: [x, y, Math.atan2(dx, dy) + ((right ? 1 : -1) * Math.PI) / 2],

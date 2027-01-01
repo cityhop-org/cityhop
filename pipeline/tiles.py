@@ -4,6 +4,7 @@ import gzip
 import io
 import json
 import math
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -32,6 +33,16 @@ ROAD_WIDTH = {
     "path": 1.5,
 }
 PATHS = ("footway", "cycleway", "path")
+STREET = re.compile(
+    r"\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|cir|place|pl|way|trace|trail|terrace|boulevard|blvd|parkway|square|walk|"
+    r"row|alley|mews|crossing|close|loop|run|path|point|ridge|glen|cove|landing|commons|plaza)( (north|south|east|west)+| [nsew]{1,2})?$",
+    re.I,
+)
+NOT_A_STREET = re.compile(
+    r"^\d+ |driveway|parking|entrance|entry|\bexit|\bramp|access|service r(oa)?d|maintenance|fire (road|lane)|bus (lane|loop)|drop.?off|"
+    r"drive.?(thru|through)|private|aqueduct|campground|loading|car wash|residence",
+    re.I,
+)
 APRON = 17  # metres: a parking aisle with a row of cars on each side
 
 
@@ -51,9 +62,28 @@ class Tile:
     places: list = field(default_factory=list)  # (x, y, name, category)
 
 
+def halfway(points):
+    """[x, y, heading] in the middle of a road: where someone who looks for it is put down."""
+    a, b = points[len(points) // 2 - 1], points[len(points) // 2]
+    return [round(a[0]), round(a[1]), round(math.atan2(b[0] - a[0], b[1] - a[1]), 2)]
+
+
+def is_lane(tags):
+    """A service road that people give as their address, such as one inside a townhouse complex. Not a driveway, a ramp or a car park."""
+    name, kind = tags.get("name", ""), tags.get("service")
+    if (
+        tags.get("highway") != "service"
+        or tags.get("tunnel") == "yes"
+        or not re.search("[^\\W\\d_]{3}", name)
+        or NOT_A_STREET.search(name)
+    ):
+        return False
+    return kind in (None, "alley") or kind == "driveway" and bool(STREET.search(name))
+
+
 def sort_into_tiles(elements, projection):
-    """OSM elements to ({(i, j): Tile}, {street name: [x, y, heading]})."""
-    tiles, streets, points_of_interest = defaultdict(Tile), {}, []
+    """OSM elements to ({(i, j): Tile}, {street name: [x, y, heading]}, the same for named service roads that share no street's name)."""
+    tiles, streets, lanes, points_of_interest = defaultdict(Tile), {}, {}, []
     for e in elements:
         tags = e.get("tags", {})
         if e["type"] == "node":
@@ -76,8 +106,9 @@ def sort_into_tiles(elements, projection):
             elif tags.get("highway") in ROAD_WIDTH and tags.get("tunnel") != "yes" and len(points) > 1:
                 width, name = ROAD_WIDTH[tags["highway"]], tags.get("name", "")
                 if name and width >= 6:
-                    a, b = points[len(points) // 2 - 1], points[len(points) // 2]
-                    streets[name] = [round(a[0]), round(a[1]), round(math.atan2(b[0] - a[0], b[1] - a[1]), 2)]
+                    streets[name] = halfway(points)
+                elif is_lane(tags):
+                    lanes[name] = halfway(points)
                 for key, run in runs_by_tile(points):
                     tiles[key].roads.append(
                         Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle")
@@ -87,7 +118,7 @@ def sort_into_tiles(elements, projection):
         if around:  # outlines can overlap: a store inside a mall belongs to the store
             add_place(min(around, key=lambda b: b.area), tags, x, y)
     places.mark(tiles, elements, projection)
-    return tiles, streets
+    return tiles, streets, {n: at for n, at in lanes.items() if n not in streets}
 
 
 def neighbours(tiles, i, j):

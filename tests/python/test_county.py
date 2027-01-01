@@ -14,7 +14,7 @@ from made_up_town import elements, projection, rect, way
 from osmium.osm.mutable import Node, Way
 from PIL import Image
 
-from pipeline import around, borders, county, gazetteer, match, photos, us
+from pipeline import around, borders, county, gazetteer, lanes, match, photos, tiles, us
 from pipeline.geo import TILE
 
 
@@ -22,7 +22,7 @@ def corner(x, y):
     return projection.to_latlon(x, y)[::-1]
 
 
-def write_map(path):
+def write_map(path, also=()):
     extra = [
         way(20, rect(-300, -300, 160, 160), natural="wood"),
         way(21, rect(200, 200, 90, 90), natural="water"),
@@ -35,7 +35,7 @@ def write_map(path):
         },
     ]
     nodes, ways, n = [], [], 1000
-    for e in elements() + extra:
+    for e in elements() + extra + list(also):
         if e["type"] == "node":
             nodes.append(Node(id=e["id"], location=(e["lon"], e["lat"]), tags=e["tags"]))
             continue
@@ -129,6 +129,35 @@ def test_a_county_is_packed_so_that_every_square_can_be_cut_out(usa):
     assert len(index["start"]) == 3 and not list((usa / "us").glob("*.part"))
     find = unpack(usa / "us/01001.find.json.gz")
     assert "Long Street" in find["streets"]
+
+
+def test_a_named_service_road_is_found_and_a_driveway_is_not(usa):
+    def road(n, y, **tags):
+        return way(n, [(-50, y), (50, y)], highway="service", **tags)
+
+    roads = [
+        road(90, 60, name="Oak Trace", access="private"),
+        road(91, 70, name="Elm Glen", service="driveway"),
+        road(92, 80, name="Long Street"),
+        road(93, 90),
+        road(94, 95, name="Bank Driveway"),
+        road(95, 96, name="School", service="driveway"),
+        road(96, 97, name="Row 7", service="parking_aisle"),
+        road(97, 98, name="12"),
+    ]
+    (usa / "raw/us/counties/01001.osm.pbf").unlink()
+    write_map(usa / "raw/us/counties/01001.osm.pbf", roads)
+    county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+    path = usa / "us/01001.find.json.gz"
+    built, streets = path.read_bytes(), unpack(path)["streets"]
+    assert streets["Oak Trace"][1] == 60 and streets["Long Street"][1] == 10, "a street keeps its name"
+    assert streets.keys() & {"Elm Glen", "Bank Driveway", "School", "Row 7", "12"} == {"Elm Glen"}
+    # The quick pass over a county built before gives the same file as a full build.
+    tiles.write_json(
+        path, {**unpack(path), "streets": {n: at for n, at in streets.items() if n not in ("Oak Trace", "Elm Glen")}}
+    )
+    assert lanes.county(("01001", "us")) == ("01001", 2, len(built)) and path.read_bytes() == built
+    assert lanes.county(("01001", "us")) == ("01001", 0, 0)
 
 
 def test_building_twice_gives_the_same_bytes(usa):

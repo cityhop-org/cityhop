@@ -3,12 +3,13 @@
 import { gz } from './net.js';
 import { findable, numbers, numbersOf, streetPiece } from './files.js';
 import { DATA, TOWNS, town, county } from './town.js';
-import { addressIndex, parse } from './addresses.js';
+import { addressIndex, parse, streetKey, fit } from './addresses.js';
 import { cityMatches, zipPoint, link, nationwide } from './cities.js';
 import { fullAddress, lookFor } from './anywhere.js';
 import { suggest } from './streets.js';
 import { searchIndex, withoutNumber } from './search.js';
 import { hopTo } from './hop.js';
+import { say } from './share.js';
 // Places in the city you are in are a ride, all others a link. The list measures Manhattan from the built-in New York, so in Manhattan's
 // county map, which counts from another point, those stay links too.
 export function own(places, home, county) {
@@ -61,6 +62,25 @@ const remember = (n) => {
     localStorage.setItem(KEY, JSON.stringify([n, ...recents().filter((x) => x !== n)].slice(0, 5)));
   } catch {}
 };
+// The streets here that were meant by an address, for when its number is not known: {name: point} to rows.
+export function streetsFor(q, streets) {
+  const a = parse(q);
+  return a
+    ? Object.keys(streets)
+        .map((name) => ({ name, good: fit(a.street, streetKey(name)) }))
+        .filter((r) => r.good)
+        .sort((x, y) => y.good - x.good)
+        .slice(0, 2)
+        .map(({ name }) => ({
+          name,
+          title: name,
+          sub: `Street here. Number ${a.number} is not on record`,
+          kind: 'street',
+          point: streets[name],
+          without: a.number,
+        }))
+    : [];
+}
 // special(query) gives extra rows such as a zip code or coordinates: {name, title, sub, kind, go}. go(point) moves the rider.
 export function searchBox(form, { streets, extra, me, special, go, metric }) {
   const input = form.querySelector('input'),
@@ -96,6 +116,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
       title: h.title,
       sub: h.zip ? 'Zip ' + h.zip : 'Address',
       kind: 'address',
+      fit: h.fit,
       point: h.point,
       go: () => go(h.point, h.title),
     }));
@@ -118,7 +139,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
       if (known) return known.done;
       const e = { busy: true };
       asked.set(q, e);
-      return (e.done = lookFor(q, us, numbersOf)
+      return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets, s))
         .then((r) => Object.assign(e, r, { busy: false }))
         .catch(() => asked.delete(q))
         .then(() => {
@@ -240,7 +261,8 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
         .map((n) => row(n, all[n], 'recent'));
     const own = houses(q);
     if (fullAddress(q, us)) {
-      if (own.length) return own;
+      const sure = own.filter((r) => r.fit);
+      if (sure.length) return sure;
       const f = afar(q);
       return f.found ? [f.found] : f.missing || [];
     }
@@ -260,14 +282,23 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
       );
     }
     const wider_ = (guess(q)?.rows || []).filter(
-      (r) => !own.some((h) => h.title === r.title && h.sub === 'Zip ' + r.sub.slice(0, 5)),
+      (r) =>
+        !own.some((h) => h.title === r.title && h.sub === 'Zip ' + r.sub.slice(0, 5)) &&
+        !(r.without && r.county === home && streetsFor(q, streets).length),
     );
     far = [...wider_, ...all_.slice(0, far.length ? 4 : 6), ...far];
     const first = [...cityMatches(q), ...(zip ? [] : special(q))],
       at_ = own,
-      near = at_.length
-        ? at_
-        : (find?.(q)?.length ? find(q) : find?.(withoutNumber(q)) || []).map((r) => row(r.name, r.point));
+      known = own.some((r) => r.fit) ? own : [...streetsFor(q, streets), ...own],
+      near = known.length
+        ? known
+        : (find?.(q)?.length ? find(q) : (find?.(withoutNumber(q)) || []).map((r) => ({ ...r, similar: true }))).map(
+            (r) => ({
+              ...row(r.name, r.point),
+              ...(r.similar && { similar: true, sub: 'Similar name, without the number' }),
+            }),
+          );
+    if (near[0]?.similar && far.length) return [...first, ...far.slice(0, MAX - 2), ...near.slice(0, 2)].slice(0, MAX);
     return [...first, ...near.slice(0, Math.max(1, MAX - first.length - Math.min(4, far.length))), ...far].slice(
       0,
       MAX,
@@ -291,6 +322,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
     if (i < 0) input.removeAttribute('aria-activedescendant');
   };
   const choose = (r) => {
+    if (r.without && r.point) say(`Number ${r.without} is not on record. This is ${r.name}.`);
     if (r.ask) {
       input.value = r.ask;
       form.requestSubmit();
@@ -348,11 +380,24 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
       );
       return;
     }
-    const lost = afar(input.value.trim())?.missing && rows.every((r) => r.href),
+    const gone = afar(input.value.trim()),
+      lost = gone?.missing && rows.every((r) => r.href),
       head = input.value.trim()
         ? lost
-          ? [el('p', '', 'That number is not in our records. The closest we have:')]
-          : []
+          ? [
+              el(
+                'p',
+                '',
+                gone.street
+                  ? 'That number is not on record. The closest we have:'
+                  : 'That street is not in our records. The closest we have:',
+              ),
+            ]
+          : rows[0].similar
+            ? [el('p', '', 'No street here is called exactly that. Similar names:')]
+            : rows[0].without && rows[0].href
+              ? [el('p', '', 'That number is not on record. The street is:')]
+              : []
         : [el('p', '', 'Recent')];
     list.replaceChildren(
       ...head,
@@ -388,6 +433,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
           )
         : -1,
     );
+    if (rows[0].similar && !was) mark(-1);
   }
   input.onfocus = () => {
     load();
@@ -423,7 +469,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
     )
       await Promise.race([wideNow(q), new Promise((ok) => setTimeout(ok, 2500))]);
     if (input.value.trim() !== q) return;
-    if (!houses(q).length && fullAddress(q, us)) {
+    if (!houses(q).some((r) => r.fit) && fullAddress(q, us)) {
       draw();
       await look(q);
       if (input.value.trim() !== q) return;
@@ -432,6 +478,6 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
     }
     draw();
     const r = rows[Math.max(0, at)];
-    if (r) choose(r);
+    if (r && (at >= 0 || !r.similar)) choose(r);
   };
 }
