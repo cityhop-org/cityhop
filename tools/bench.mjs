@@ -29,7 +29,7 @@ async function launch(tries = 3) {
 async function measure(site, place) {
   const browser = await launch();
   try {
-    const page = await browser.newPage({viewport: {width: 1280, height: 720}, ignoreHTTPSErrors: true}), t0 = Date.now();
+    const page = await browser.newPage({viewport: {width: 1280, height: 720}}), t0 = Date.now();
     await page.goto(`${site}?town=${place}`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 60000});
     const first = Date.now() - t0;

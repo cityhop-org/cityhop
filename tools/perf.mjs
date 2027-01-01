@@ -13,7 +13,7 @@ const browser = await chromium.launch({channel: 'chrome', headless: true, args: 
 
 async function ride(name, query) {
   sent.bytes = sent.code = sent.requests = 0;
-  const context = await browser.newContext({viewport: {width: 1280, height: 720}, ignoreHTTPSErrors: true}), page = await context.newPage(), t0 = Date.now();
+  const context = await browser.newContext({viewport: {width: 1280, height: 720}}), page = await context.newPage(), t0 = Date.now();
   await page.addInitScript(() => { Math.random = (s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, (s >>> 0) / 4294967296))(7); });
   await page.goto(`${site.url}?town=${query}`);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 60000});

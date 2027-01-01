@@ -52,6 +52,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/quality.js     how good the data is at each spot, and the overlay for it
     web/src/coverage.js    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.js       the light outline around the home under the mouse
+    web/src/tile-shape.js  from a square's numbers to its triangles. Runs in worker.js, which shapes.js hands the work
     web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel

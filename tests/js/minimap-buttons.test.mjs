@@ -21,6 +21,7 @@ globalThis.fetch=async u=>u.endsWith('around.json.gz')?zip({map}):u.endsWith('so
 const {minimap}=await import('../../web/src/minimap.js'),{setConfig,ui}=await import('../../web/src/config.js').then(m=>({setConfig:m.setConfig,ui:()=>m.ui}));
 const {tiles}=await import('../../web/src/world.js');
 const parts={canvas:new Thing,'.seg':new Thing,span:new Thing,'.over':new Thing},root=Object.assign(new Thing,{querySelector:q=>parts[q]});
+const {build}=await import('../../web/src/tile-mesh.js'),{Texture}=await import('../../web/vendor/three.module.min.js'),{readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib');
 const street={i:0,j:0,places:[],lines:[[[[0,0],[50,0]],true],[[[0,0],[0,50]],false]]};tiles.set('0_0',street);
 const paint=await minimap(root);
 const button=(row,name)=>parts[row].kids.find(b=>b.textContent===name),view=n=>button('.seg',n),chip=n=>button('.over',n),on=b=>b.attributes['aria-pressed']==='true';
@@ -50,4 +51,7 @@ test('Schools shows schools, and not everything else without a name of its own',
  const dots=cats=>{street.places=cats.map(cat=>({cat,x:5,y:5}));arcs.length=0;paint();return arcs.filter(a=>a[2]===3.6).length};
  begin('Near','civic');assert.equal(dots(['school','kindergarten','university','college']),4);assert.equal(dots(['bicycle_rental','post_box','theatre','fortune_teller','place_of_worship']),0);
  begin('Near','food');assert.equal(dots(['restaurant','school']),1);street.places=[];
+});
+test('a square as the game builds it can be drawn on the map',()=>{
+ const o=JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/houses.json.gz',import.meta.url)))),t={i:1,j:0};build(t,o,new Texture);tiles.set('1_0',t);begin('Near');stroked.length=0;paint();assert.ok(stroked.length>1);begin('City');paint();tiles.delete('1_0');
 });

@@ -49,3 +49,11 @@ test('what loads on demand is there too, and every file says where to read it', 
   const code = readFileSync(join(out, 'dist', /src="(v[^"]+main\.js)"/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]), 'utf8'), map = /sourceMappingURL=(\S+)/.exec(code)[1];
   assert.match(code, /^\/\/ Readable code: https:/); assert.ok(readFileSync(join(out, 'dist', /v\/\w+\/src\//.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[0], map), 'utf8').includes('sourcesContent'));
 });
+test('squares are built in a worker, and by the game itself where there is none', async () => {
+  misses = 0;
+  for (const without of [false, true]) {
+    const page = await browser.newPage(), wrong = []; page.on('pageerror', e => wrong.push(e.message)); if (without) await page.addInitScript(() => { delete window.Worker; });
+    await page.goto(url); await page.waitForFunction(() => { const t = window.ride?.tiles && [...ride.tiles.values()]; return t?.length > 8 && t.every(q => q.g); }, null, {timeout: 30000});
+    assert.equal(page.workers().length, without ? 0 : 1); assert.deepEqual(wrong, []); await page.close();
+  }
+});
