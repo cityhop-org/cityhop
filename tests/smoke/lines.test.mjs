@@ -194,6 +194,14 @@ test('the card of a home, its label and what is nearby are those of the county i
       updated: '2026-01-01',
       kinds: { grocery: [[x, y + 100, `Store of ${code}`]] },
     };
+    made[`/data/us/${code}.schools.json.gz`] = {
+      source: 'Made-up Center',
+      url: 'https://example.org/',
+      years: { public: '2025-26', private: '2023-24' },
+      levels: ['', 'elementary'],
+      districts: [[`${code}00`, `District of ${code}`]],
+      schools: [[Math.round(x), Math.round(y) + 100, `School of ${code}`, 1, 'K-5', 300, 15, '', 0, '00001']],
+    };
     made[`/data/us/${code}.addr.json.gz`] = [
       [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
       ...(code === '08059'
@@ -224,9 +232,11 @@ test('the card of a home, its label and what is nearby are those of the county i
   // Standing in Denver: a house here, and one over there.
   let c = await card(1);
   assert.match(c.text, /Store of 08031/);
+  assert.match(c.text, /School of 08031.*Run by District of 08031/);
   assert.match(c.label, /Street of 08031/);
   c = await card(-1);
   assert.match(c.text, /Store of 08059/);
+  assert.match(c.text, /School of 08059.*Run by District of 08059/);
   assert.match(c.label, /Street of 08059/);
   // An address over there is a ride, and no other page.
   await page.keyboard.press('Escape');

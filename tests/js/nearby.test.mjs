@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { closestOf, edge, timeTo, wayTo, onStreet, KINDS } from '../../web/src/nearby.ts';
+import { closestOf, edge, timeOf, timeTo, onStreet, KINDS } from '../../web/src/nearby.ts';
 import { tiles } from '../../web/src/world.ts';
 import worker from '../../worker/index.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url))));
@@ -34,11 +34,10 @@ test('the closest of each kind, and the map may know none', () => {
   assert.equal(by('park').far, 100);
   assert.equal(by('gym').far, undefined);
 });
-test('distances are rounded, and no walk of hours is offered', () => {
-  assert.equal(wayTo(10), 'right here');
-  assert.equal(wayTo(1000), 'about 0.8 mi, 15 min on foot');
-  assert.equal(wayTo(300, false), 'about 390 m, 5 min on foot');
-  assert.equal(wayTo(20000), 'about 16.2 mi');
+test('times are rounded, and there is none for a place that is right here', () => {
+  assert.equal(timeOf(10), null);
+  assert.deepEqual(timeOf(1000), { min: 15, by: 'walk' });
+  assert.deepEqual(timeOf(1700), { min: 4, by: 'drive' });
 });
 test('a short walk is given on foot, the rest by car', () => {
   assert.equal(timeTo(10), 'right here');

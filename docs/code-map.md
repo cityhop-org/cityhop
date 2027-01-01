@@ -119,6 +119,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-place.ts  the town, state and zip code a home stands in
+    web/src/home-look.ts   how the card looks, loaded with it
+    web/src/home-icons.ts  the small grey pictures in the card
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
@@ -152,7 +155,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
-    pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
+    pipeline/us_schools.py public and private schools of every county, one file each
+    web/src/schools.ts     the closest elementary, middle and high school in the home card. Loaded with the card
+    web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

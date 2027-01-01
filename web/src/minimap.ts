@@ -5,8 +5,8 @@ import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
-import { homes, smallMap } from './files.ts';
-import { now, onEnter, unpack } from './county.ts';
+import { homes, schools, smallMap } from './files.ts';
+import { counties, countyAt, now, onEnter, unpack } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
 import { S } from './tile-mesh.ts';
@@ -14,6 +14,7 @@ import { me } from './rider.ts';
 import { prices, loadPrices, dollars } from './prices.ts';
 import { on as source, onSource } from './sources.ts';
 import { mapLabels } from './map-labels.ts';
+import type * as SchoolDots from './map-schools.ts';
 import { AGES, passes, colourOf, record, records, version } from './filter.ts';
 // Colours for home values, low to high.
 const HUES = ['#2b4a6b', '#2f7f8f', '#4fae7b', '#c9b84a', '#e07b39'];
@@ -202,6 +203,9 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   let view = 1,
     v: View = { k: 0, x: 0, y: 0 }; // no paint yet: a click then leads nowhere
   let paint = () => {}; // until the map is here
+  // The list of schools, loaded once they are to be shown.
+  let taught: typeof SchoolDots | null = null,
+    coming: Promise<void> | null = null;
   const colors: Record<string, string | undefined> = {};
   const buttons = VIEWS.map((t, i) => {
     const b = document.createElement('button');
@@ -518,19 +522,33 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
         }
       }
   };
+  const drawPlace = (k: string, x: number, y: number) => {
+    const [a, b] = px(x, y);
+    if (a < 0 || b < 0 || a > w || b > h) return;
+    g.beginPath();
+    g.arc(a, b, 3.6, 0, 7);
+    g.fillStyle = tone(k);
+    g.strokeStyle = ink('panel');
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.fill();
+  };
+  const drawSchools = () => {
+    if (taught) {
+      taught.askSchools(paint, { schools, counties, countyAt });
+      for (const q of taught.mapSchools()) drawPlace('civic', q.x, q.y);
+      return;
+    }
+    coming ??= import('./map-schools.ts').then((m) => {
+      taught = m;
+      paint();
+    });
+  };
   const drawPlaces = (t: Tile) => {
     for (const p of t.places ?? []) {
       const k = p.cat && typeOf(p.cat);
-      if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && !isSchool(p.cat))) continue;
-      const [a, b] = px(p.x, p.y);
-      if (a < 0 || b < 0 || a > w || b > h) continue;
-      g.beginPath();
-      g.arc(a, b, 3.6, 0, 7);
-      g.fillStyle = tone(k);
-      g.strokeStyle = ink('panel');
-      g.lineWidth = 1.5;
-      g.stroke();
-      g.fill();
+      if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && (!isSchool(p.cat) || taught?.inList(p)))) continue;
+      drawPlace(k, p.x, p.y);
     }
   };
   // Homes for sale. X, Y: where the rider is on the map.
@@ -646,6 +664,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   const drawDots = (X: number, Y: number) => {
     if (on('sold')) drawSold();
     if (!view) for (const t of tiles.values()) drawPlaces(t);
+    if (!view && on('civic')) drawSchools();
     if (ui.listings && view <= 1) drawHomes(X, Y);
     if (view === 2 || (m.whole && view === 1)) drawNames(X, Y);
   };
@@ -665,6 +684,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     drawDots(X, Y);
     const homesAt = onMap.homes().map((q) => px(...q));
     words.draw(g, {
+      taught,
       busy: homesAt.map(([x, y]): Box => [x - 7, y - 8, x + 7, y + 8]),
       view,
       w,
