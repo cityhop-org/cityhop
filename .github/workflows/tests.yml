@@ -64,7 +64,7 @@ jobs:
       - run: node tools/bench.mjs --open --goal=0 --runs=3 --against=before
   publish:
     # Only after every test, only from main, and only when the key is there (forks never get it).
-    needs: [tests, secrets]
+    needs: [tests, secrets, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
