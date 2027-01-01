@@ -173,6 +173,23 @@ An eleventh value is the code of the county the school is in, when that is anoth
 - Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
 - **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
 
+## `districts.json.gz`, school districts
+
+One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pipeline/us_districts.py`. Fetched when the lines of school districts are switched on, or a home card opens. Half of the counties are under 18 KB, the largest, on the coast of Louisiana, has 520 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `year` | `"2025-26"`, the school year. Show it beside the name |
+| `error` | 5, how many metres a border may be off from the one in the source, because it was made simpler |
+| `districts` | `[[code, name, lowest grade, highest grade, [ring, ...]], ...]`. The code is the seven-digit one of NCES, as in `schools.json.gz`. Grades are `PK`, `K`, `1` to `12`, or `""`. A ring is a first point and steps, in whole metres from the county's origin. A spot is inside when it is inside an odd number of rings |
+
+- **Two districts can serve one address**: one for elementary and middle school, one for high school. The grades tell which. One with grades from `PK` or `K` to `12` does it all.
+- Whole districts are in the file, also what lies in the next county, and so are those within about 300 m of the county. So a home at a county line can be told about the district over there.
+- Neighbours share their border point for point, give or take the rounding.
+- Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
+- **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.

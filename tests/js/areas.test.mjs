@@ -48,7 +48,7 @@ test('a town that ends where its county does has no second line there', () => {
   assert.equal(long(town, 'cities'), 508 + 400 + 508 + 400);
 });
 test('cut into squares of the map, the same lines come out', () => {
-  const sum = { counties: 0, cities: 0, zips: 0 };
+  const sum = Object.fromEntries(KINDS.map((k) => [k, 0]));
   for (let x = -1536; x < 1536; x += 512)
     for (let y = -512; y < 1536; y += 512) {
       const runs = dividing(made, [x, y, x + 512, y + 512], all);

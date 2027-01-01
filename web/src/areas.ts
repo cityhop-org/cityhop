@@ -4,9 +4,11 @@
 import type { Border, MapFile } from './formats.ts';
 import type { Point } from './types.ts';
 import { awayFrom, unpack } from './county.ts';
-// The same names as their switches in sources.ts.
-export const KINDS = ['counties', 'cities', 'zips'] as const;
+// The same names as their switches in sources.ts. highs: districts that only have high schools, over those for the younger ones. They go with
+// the switch for districts, see switchOf.
+export const KINDS = ['counties', 'districts', 'highs', 'cities', 'zips'] as const;
 export type Kind = (typeof KINDS)[number];
+export const switchOf = (k: Kind) => (k === 'highs' ? 'districts' : k);
 export type Box = [x0: number, y0: number, x1: number, y1: number];
 export interface Area {
   name: string;
@@ -52,6 +54,12 @@ export const isKnown = (all: Area[], a: Area) =>
 const add = (all: Area[], a: Area) => {
   if (a.rings.length && !isKnown(all, a)) all.push(a);
 };
+// Those of several files. One that reaches into two counties is in the file of each.
+export function joined(lists: Area[][]) {
+  const all: Area[] = [];
+  for (const l of lists) for (const a of l) add(all, a);
+  return all;
+}
 // The areas of some small maps, one for each county that is near, and zip codes as index.json.gz has them.
 export function gather(maps: MapFile[], zips: Record<string, number[][]>, on: (k: Kind) => boolean): Areas {
   const out: Areas = {},
@@ -260,6 +268,7 @@ function inside({ kind, from, points }: Run, has: (x: number, y: number) => bool
 // Where no area of a kind is, it is outside the other one.
 export const called = (k: Kind, a: Area | null, other: Area | null): string => {
   if (a) return k === 'zips' ? `Zip ${a.name}` : a.name;
+  if (k === 'highs') return ''; // the district for all grades says it
   return other ? `outside ${called(k, other, null)}` : '';
 };
 // What lies on the two sides of a line, as words: [there, here]. Each kind that is the same on both sides is left out. here: the spot of the two
@@ -279,5 +288,5 @@ export function sides(
     words[0].push(called(k, a, b));
     words[1].push(called(k, b, a));
   }
-  return [words[0].join(', '), words[1].join(', ')];
+  return [words[0].filter(Boolean).join(', '), words[1].filter(Boolean).join(', ')];
 }

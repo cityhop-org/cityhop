@@ -71,7 +71,7 @@ test('a source that is off is never asked for', async (t) => {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript((o) => {
         if (!localStorage.getItem('city-ride-ui'))
-          localStorage.setItem('city-ride-ui', JSON.stringify({ off: o, v: 4 }));
+          localStorage.setItem('city-ride-ui', JSON.stringify({ off: o, v: 5 }));
       }, off);
       await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
       await page.waitForFunction(
@@ -97,20 +97,10 @@ test('a source that is off is never asked for', async (t) => {
     await page.evaluate(() => document.querySelector('#cover').click());
     await page.waitForSelector('.sources');
     const low = await page.evaluate(() => ride.stats());
-    for (const id of filed) {
-      const before = asked.length;
-      await page.click(`#src-${id}`);
-      for (let i = 0; i < 80 && !asked.slice(before).includes(id); i++) await page.waitForTimeout(100);
-      await settled();
-      const now = new Set(asked.slice(before));
-      assert.ok(now.has(id), `${name}: ${id} was switched on and not asked for`);
-      for (const other of filed)
-        if (other !== id) assert.ok(!now.has(other), `${name}: switching ${id} on asked for ${other}`);
-    }
-    // The lines come from files that are there anyway. What they do not ask for while off is their code.
+    // The lines mostly come from files that are there anyway. What they do not ask for while off is their code.
     assert.equal(everything.code.length, 1, `${name}: the lines are on and did not come`);
     assert.deepEqual(code, [], `${name}: the lines are off and their code was asked for`);
-    for (const id of LINES) {
+    for (const id of LINES.filter((l) => !filed.includes(l))) {
       const before = asked.length;
       await page.click(`#src-${id}`);
       for (let i = 0; i < 80 && !code.length; i++) await page.waitForTimeout(100);
@@ -121,6 +111,16 @@ test('a source that is off is never asked for', async (t) => {
         [],
         `${name}: switching ${id} on asked for another source`,
       );
+    }
+    for (const id of filed) {
+      const before = asked.length;
+      await page.click(`#src-${id}`);
+      for (let i = 0; i < 80 && !asked.slice(before).includes(id); i++) await page.waitForTimeout(100);
+      await settled();
+      const now = new Set(asked.slice(before));
+      assert.ok(now.has(id), `${name}: ${id} was switched on and not asked for`);
+      for (const other of filed)
+        if (other !== id) assert.ok(!now.has(other), `${name}: switching ${id} on asked for ${other}`);
     }
     await page.click('#covers button:has-text("Everything")');
     await settled();

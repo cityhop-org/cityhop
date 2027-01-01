@@ -14,6 +14,7 @@ import { ui } from './config.ts';
 import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
+import { districtPart } from './district-part.ts';
 import { nearbyPart } from './nearby.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
 import { homeLabel } from './home-label.ts';
@@ -71,6 +72,7 @@ export function homeCard(
   go: Go = () => undefined,
 ) {
   let around: Node | null = null,
+    school: Node | null = null,
     keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
@@ -170,7 +172,7 @@ export function homeCard(
       el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
       ...(keep ? [keep.root] : []),
-      ...(around ? [around] : []),
+      ...[school, around].flatMap((e) => e ?? []),
       el(
         'nav',
         { ariaLabel: 'Listing sites and sources' },
@@ -198,6 +200,7 @@ export function homeCard(
     now = q;
     known = null;
     dark();
+    school = districtPart(q.at);
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
     lit = outline(q);

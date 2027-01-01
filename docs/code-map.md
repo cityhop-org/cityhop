@@ -27,6 +27,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/districts.ts   school districts: the file of a county, and which serve a home
+    web/src/district-part.ts  what the home card says about them
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
@@ -142,6 +144,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
+    pipeline/us_districts.py  borders of school districts, one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

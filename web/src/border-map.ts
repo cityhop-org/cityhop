@@ -1,7 +1,7 @@
 // The same borders on the small map, in the same patterns. What is on view is worked out piece by piece, and kept.
 import type { Areas, Box, Kind, Run } from './areas.ts';
 import { on } from './sources.ts';
-import { KINDS, dividing } from './areas.ts';
+import { KINDS, dividing, switchOf } from './areas.ts';
 import { DASHES } from './border-looks.ts';
 // What the small map says about a paint. v: pixels for each metre, and the metres in its middle. r: pixels of the screen for one of the page.
 export interface Paint {
@@ -13,10 +13,12 @@ export interface Paint {
 const CELL = 2048, // metres
   PIECE = 96,
   TIME = 4; // ms for each paint. A whole county takes some of them
-const isOn = (k: Kind) => on(k);
+const isOn = (k: Kind) => on(switchOf(k));
 // On a dark map, on a light one, and how wide.
 const INK: Record<Kind, [dark: string, light: string, wide: number]> = {
   counties: ['#5df0b4', '#0b7a55', 2.2],
+  districts: ['#a8f7d5', '#0b7a55', 2],
+  highs: ['#a8f7d5', '#0b7a55', 1.5],
   cities: ['#ffffff', '#1b1f24', 1.5],
   zips: ['#c3f5e2', '#0b7a55', 1.8],
 };

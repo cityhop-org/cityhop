@@ -1,4 +1,5 @@
-// How a border looks: solid for a county, dashed for a city, dotted for a zip code, and a colour for each. First on the ground, then the
+// How a border looks: solid for a county, a long and a short dash for a school district, dashed for a city,
+// dotted for a zip code, and a colour for each. First on the ground, then the
 // curtain over it, which only shows close by. Dashes grow with the distance, so that from the air they are still dashes.
 import * as T from '../vendor/three.module.min.js';
 import { KINDS } from './areas.ts';
@@ -28,11 +29,14 @@ const fragment = (body: string) => `
 ${shared}
 uniform vec2 haze;
 float part(float across) {
-  if (vKind == 0) return across - 1.;
+  if (vKind == ${KINDS.indexOf('counties')}) return across - 1.;
   float grow = exp2(ceil(log2(vUnit / ${HALF}) - .01)) * ${HALF},
-    period = (vKind == 1 ? 15. : 6.) * grow,
-    q = (fract(vAlong / period) - .5) * period / vUnit;
-  return vKind == 1 ? max(abs(q) - period / vUnit * .3, across - 1.) : length(vec2(q, across)) - 1.25;
+    period = (vKind == ${KINDS.indexOf('cities')} ? 15. : vKind == ${KINDS.indexOf('zips')} ? 6. : 22.) * grow,
+    full = period / vUnit,
+    q = abs(fract(vAlong / period) - .5) * full;
+  if (vKind == ${KINDS.indexOf('zips')}) return length(vec2(q, across)) - 1.25;
+  if (vKind == ${KINDS.indexOf('cities')}) return max(q - full * .3, across - 1.);
+  return max(min(q - full * .27, full * .43 - q), across - 1.); // a dash, a short one, a dash
 }
 void main() {
   ${body}

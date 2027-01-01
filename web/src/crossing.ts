@@ -32,8 +32,9 @@ export function crossing(say: (text: string) => void, clock = () => performance.
     where.set(k, a);
     // No county at all is open water, or one that is not known yet.
     if (k === 'counties' && !a) return false;
-    words.set(k, called(k, a, was));
-    return true;
+    const name = called(k, a, was);
+    words.set(k, name);
+    return name !== '';
   };
   return {
     // What it knew is of other areas now.
@@ -52,7 +53,7 @@ export function crossing(say: (text: string) => void, clock = () => performance.
       }
       if (!news) return;
       said = t;
-      say(sentence([...KINDS].reverse().flatMap((k) => words.get(k) ?? [])));
+      say(sentence([...KINDS].reverse().flatMap((k) => words.get(k) || [])));
     },
   };
 }

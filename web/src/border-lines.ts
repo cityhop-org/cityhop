@@ -10,8 +10,9 @@ import { at, index } from './world.ts';
 import { S, hgt } from './tile-shape.ts';
 import { on } from './sources.ts';
 import { ui } from './config.ts';
-import { KINDS, dividing, gather, sides } from './areas.ts';
+import { KINDS, dividing, gather, joined, sides, switchOf } from './areas.ts';
 import { borderMap } from './border-map.ts';
+import { districts } from './districts.ts';
 import { crossing } from './crossing.ts';
 import { paints } from './border-paint.ts';
 import { signs } from './border-signs.ts';
@@ -19,7 +20,7 @@ const STEP = 8, // metres between two points of a line, so that it follows the g
   MOST = 60, // squares looked at before the line is drawn again
   // A county whose land is this close is asked for its towns and zip codes too.
   BEYOND = 1500;
-const isOn = (k: Kind) => on(k);
+const isOn = (k: Kind) => on(switchOf(k));
 interface Made {
   t: Tile;
   runs: Run[];
@@ -105,9 +106,20 @@ export function borderLines(
       key = [KINDS.filter(isOn), codes, isOn('zips') && Object.keys(zips).length].join(' ');
     if (key === known) return;
     known = key;
-    const maps = (await Promise.all(codes.map((c) => smallMap(c)))).filter((m) => m !== null);
+    const [maps, schools] = await Promise.all([
+      Promise.all(codes.map((c) => smallMap(c))),
+      Promise.all(isOn('districts') ? codes.map((c) => districts(c)) : []),
+    ]);
     if (key !== known) return;
-    areas = codes.length ? gather(maps, zips, isOn) : {};
+    areas = codes.length
+      ? gather(
+          maps.filter((m) => m !== null),
+          zips,
+          isOn,
+        )
+      : {};
+    areas.districts = joined(schools.map((d) => d?.first ?? []));
+    areas.highs = joined(schools.map((d) => d?.later ?? []));
     made.clear();
     dirty = true;
     map.know(areas);

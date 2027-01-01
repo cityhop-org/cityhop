@@ -208,13 +208,53 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
   await until(page, () => !Object.keys(ride.borders()).length);
   assert.equal(await sign(), '');
   const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
-  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'zips']);
-  for (const id of ['cities', 'zips']) {
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'zips']);
+  for (const id of ['districts', 'cities', 'zips']) {
     await page.click(`#lay-${id}`);
     await until(page, (id) => Object.keys(ride.borders()).join() === id, id);
     await page.click(`#lay-${id}`);
     await until(page, () => !Object.keys(ride.borders()).length);
   }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('school districts: their line, and what the card of a home near it says', async () => {
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  await settled(page);
+  assert.ok(!asked.some((p) => p.includes('districts')), 'nothing is asked for before someone wants it');
+  await page.click('#lay');
+  await page.click('#lay-districts');
+  await page.click('#layered .x');
+  await until(page, () => ride.borders?.()?.counties > 0);
+  // The county line is theirs too, and says so.
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 60);
+  await until(page, () => {
+    const t = document.querySelector('.end')?.textContent ?? '';
+    return (
+      /Jefferson County\nJefferson County School District/.test(t) &&
+      /Denver County\nDenver County School District 1/.test(t)
+    );
+  });
+  const card = (far) =>
+    page.evaluate(
+      async ([x, far]) => {
+        const { buildings } = await import('/src/homes.ts'),
+          all = [...ride.tiles.values()].flatMap((t) => buildings(t)).filter((q) => q.kind === 1),
+          off = (q) => Math.hypot(q.at[0] - x - far, q.at[1] - ride.me.y);
+        await (await ride.homes()).openAt(...all.sort((a, b) => off(a) - off(b))[0].at);
+      },
+      [line, far],
+    );
+  await card(60);
+  await until(page, () => /ask the district/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.match(
+    await text(page, 'homedistrict'),
+    /School district.*Denver County School District 1.*starts about \d+ ft (north|south)?west: Jefferson County School District/,
+  );
+  await card(500);
+  await until(page, () => /School District 1/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.doesNotMatch(await text(page, 'homedistrict'), /Another/);
   assert.deepEqual(errors, []);
   await page.close();
 });

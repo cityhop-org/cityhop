@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points ways node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: points ways node lanes live format format-check nearby schools districts names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -54,6 +54,9 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 
 schools:        ## public and private schools of every finished county, once a year, from raw/us/schools/. See docs/tile-format.md
 	uv run python -m pipeline.us_schools
+
+districts:      ## school district borders of every finished county and New York, once a year, from raw/us/districts/. See docs/tile-format.md
+	uv run python -m pipeline.us_districts
 
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water

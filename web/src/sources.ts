@@ -97,6 +97,14 @@ export const SOURCES: Source[] = [
   { id: 'surfaces', name: 'Worn brick and asphalt', by: 'Estimated', extra: true },
   { id: 'layers', name: 'Schools and restrooms', by: 'NYC Open Data', town: 'layers.json.gz', own: true },
   { id: 'counties', name: 'County lines', by: 'US Census', line: true },
+  {
+    id: 'districts', // off, a home card still asks for the county's file when it opens: it is about that home
+    name: 'School district lines',
+    by: 'National Center for Education Statistics',
+    file: ['districts', 'districts.json.gz'],
+    town: 'districts.json.gz',
+    line: true,
+  },
   { id: 'cities', name: 'City and town lines', by: 'US Census', line: true },
   { id: 'zips', name: 'Zip code lines', by: 'US Census', line: true },
 ];
@@ -138,6 +146,7 @@ const KIND: [id: string, file: RegExp][] = [
   ['roofs', /roofs\.json/],
   ['objects', /objects\.json/],
   ['layers', /layers\.json/],
+  ['districts', /districts\.json/],
   ['prices', /prices\.json/],
   ['more', /find|addr|points|around|beside|streets\/|places|destinations|minimap|coverage|dates/],
 ];

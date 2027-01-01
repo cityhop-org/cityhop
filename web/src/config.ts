@@ -91,7 +91,7 @@ export const FALLBACK: Config = {
   layers: [],
   over: ['sold'],
   filter: {},
-  off: ['cities', 'zips'], // too many lines hide the city
+  off: ['districts', 'cities', 'zips'], // too many lines hide the city
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
 export const PRESETS: Record<string, Partial<Config>> = {
@@ -226,7 +226,8 @@ export function merge(base: Config, extra: unknown): Config {
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }
-// v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, most of them off at first.
+// v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
+// districts, most of them off at first.
 const saved = (): unknown => {
   let text: string | null = null;
   try {
@@ -238,7 +239,8 @@ const saved = (): unknown => {
   if (!isObject(s)) return s;
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
-  if (!(isNumber(s.v) && s.v >= 4) && Array.isArray(s.off)) s.off.push(...FALLBACK.off);
+  const v = isNumber(s.v) ? s.v : 0;
+  if (Array.isArray(s.off)) s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []));
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
@@ -261,7 +263,7 @@ export async function loadConfig() {
 export function setConfig(change: Partial<Config>) {
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 4 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 5 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }

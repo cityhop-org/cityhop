@@ -63,6 +63,7 @@ test('bytes go to the source they came for', () => {
     ['data/nyc/water.json.gz', 'water'],
     ['us/sold/09001/a.sold.json.gz', 'sold'],
     ['data/nyc/objects.json.gz', 'objects'],
+    ['us/districts/13089/a.districts.json.gz', 'districts'],
     ['data/nyc/prices.json.gz', 'prices'],
     ['us/find/06073/a.find.json.gz', 'more'],
     ['us/points/13089/a.points.json.gz', 'more'],
@@ -109,10 +110,10 @@ test('of the lines only that of the county is on at first, also for who was here
     ['counties'],
   );
   for (const [saved, off] of [
-    [{ v: 3, off: ['water'] }, ['water', 'cities', 'zips']],
-    [{ v: 4, off: ['water'] }, ['water']],
-    [{ v: 4, off: [] }, []],
-    [{}, ['cities', 'zips']],
+    [{ v: 3, off: ['water'] }, ['water', 'cities', 'zips', 'districts']],
+    [{ v: 4, off: ['water'] }, ['water', 'districts']],
+    [{ v: 5, off: [] }, []],
+    [{}, FALLBACK.off],
   ]) {
     globalThis.localStorage = { getItem: () => JSON.stringify(saved), setItem() {}, removeItem() {} };
     const { ui } = await import(`../../web/src/config.ts?${JSON.stringify(saved)}`);
