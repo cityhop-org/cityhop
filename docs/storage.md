@@ -29,6 +29,8 @@ Files from before January 2027 have no fingerprint. There only the number of bui
 
 ## Uploading
 
+Everything in this storage is public. So before anything is sent, gitleaks looks for keys and passwords in the files. When it finds one, or is not installed, nothing goes up. Packs are not checked: they hold numbers and pictures.
+
 `make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
 
 It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. Use a key that can read and write objects in this one bucket and nothing else. Keep it in a password manager that passes it to the command, not in a file. We use 1Password: `envrc.example` shows the one local setting, and `make upload` does the rest.
