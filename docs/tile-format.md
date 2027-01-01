@@ -89,3 +89,24 @@ One per county (`us/<code>.near.json.gz`) and one for New York, fetched when som
 | `kinds` | `{kind: [[x, y, name], ...]}`, whole metres from the origin. The kinds are `grocery`, `pharmacy`, `cafe`, `restaurant`, `gym`, `park`, `playground`, `school`, `daycare`, `doctor`, `hospital`, `train`, `bus` |
 
 A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.
+
+## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
+
+Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
+
+`points.json.gz` is the index:
+
+| Key | Value |
+|---|---|
+| `source` | `name`, `url`, `licence`, `licence_url` and `edited` ("2025-06-02" or `""`). Show the name wherever an address from it is shown |
+| `count` | addresses in the pack |
+| `pieces` | `{"oak": [where, length]}`, in bytes. The key is the first three letters of the street as the search box spells it, with `_` for anything that is not a letter or a digit: `start(streetKey(name), 3)`, as for the list of US streets |
+
+Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, ys]`. The three lists are equally long and hold steps: each value is measured from the one before it, the first from 0. Numbers go up. x and y are whole metres from the county's origin.
+
+- One point for each number, however many flats it has. `12A` and `12 1/2` are left out where there is a 12, and count as 12 where there is none. Numbers such as `12-34` are left out.
+- The same number twice in a street means two places more than 300 m apart: two roads with one name in one zip code. Offer both.
+- A road that runs through two zip codes is there twice.
+- No names, flats or remarks are in it.
+
+To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
