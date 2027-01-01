@@ -17,7 +17,11 @@ const ROOT = join(import.meta.dirname, '../..'),
   };
 const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-117.2600' };
 // The button, and something that is only there once its window works.
-const WINDOWS = { lay: '#layered input[type=checkbox]', filt: '#filter:not([hidden])', cover: '#covers .sources input' };
+const WINDOWS = {
+  lay: '#layered input[type=checkbox]',
+  filt: '#filter:not([hidden])',
+  cover: '#covers .sources input',
+};
 test('every window opens on the first click', async (t) => {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
