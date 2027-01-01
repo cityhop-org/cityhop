@@ -1,18 +1,21 @@
 // How fast a place opens and how smooth it is to fly through. Times depend on the machine and the network, so compare runs made together.
-// It fails when the first picture takes longer than GOAL.
-// node tools/bench.mjs [--live] [--against=../other-checkout] [--runs=3] [--wait=50] [--only=Denver]
+// It fails when the first picture takes longer than the goal, or, with --against, clearly longer than in the other checkout.
+// node tools/bench.mjs [--live] [--against=../other-checkout] [--runs=3] [--wait=50] [--only=Denver] [--open] [--goal=1000]
+// --pieces uses those pieces even when us/ is there, as GitHub does.
+// --open only opens each place and does not fly. --goal=0 switches the goal off, for machines slower than a player's.
 // Without --live it serves this checkout, so the network takes no time and only our own work shows; --wait adds that many ms to each
-// answer. New York comes from public-data/. The other places need us/, which only a computer that builds the counties has.
+// answer. New York comes from public-data/. The other places come from us/, or from the small
+// pieces in tests/fixtures/counties/ when this computer has not built the counties.
 import {createServer} from 'node:http';
-import {closeSync, existsSync, openSync, readSync, statSync} from 'node:fs';
+import {appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, statSync} from 'node:fs';
 import {extname, join, normalize, resolve} from 'node:path';
 import {chromium} from 'playwright-core';
 
-const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1], live = process.argv.includes('--live'), runs = +(arg('runs') || 3), wait = +(arg('wait') || 0), FLY = 5000, STILL = 1000, GOAL = 1000;
+const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1], live = process.argv.includes('--live'), runs = +(arg('runs') || 3), wait = +(arg('wait') || 0), FLY = 5000, STILL = 1000, GOAL = +(arg('goal') ?? 1000), opens = process.argv.includes('--open');
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp'};
 const servers = [], here = join(import.meta.dirname, '..');
 // In a worktree us/ is in the main checkout, three folders up.
-const US = [join(here, 'us'), join(here, '../../../us')].find(f => existsSync(join(f, '06073.pack')));
+const US = [...(process.argv.includes('--pieces') ? [] : [join(here, 'us'), join(here, '../../../us')]), join(here, 'tests/fixtures/counties')].find(f => existsSync(join(f, '06073.pack')));
 async function serve(root) {
   const server = createServer((req, res) => {
     const path = normalize(new URL(req.url, 'http://x').pathname), file = path === '/' ? join(root, 'web/index.html') : US && path.startsWith('/data/us/') ? join(US, path.slice(9)) : path.startsWith('/data/') ? join(root, 'public-data', path.slice(6)) : join(root, 'web', path);
@@ -28,11 +31,15 @@ async function serve(root) {
 const sites = live ? {live: 'https://cityhop.cityhop.workers.dev/'} : {now: await serve(here)};
 if (!live && arg('against')) sites.before = await serve(resolve(arg('against')));
 // Different kinds of place: dense, suburb, two skylines and open country.
-const PLACES = {'New York': 'nyc', ...((live || US) && {'Solana Beach': '06073&near=32.9935,-117.2600', Chicago: '17031&near=41.8827,-87.6278', Denver: '08031&near=39.7528,-104.9992', 'Ness City, Kansas': '20135&near=38.4528,-99.9057'})};
+const PLACES = {'New York': 'nyc', ...Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(here, 'tools/places.json')))).map(([n, [code, lat, lon]]) => [n, `${code}&near=${lat},${lon}`]))};
 
+// Chrome sometimes hangs as it starts on a fresh machine. That says nothing about the game, so try again.
+async function launch(tries = 3) {
+  try { return await chromium.launch({channel: 'chrome', headless: true, timeout: 45000, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []}); } catch (e) { if (tries < 2) throw e; console.log('Chrome did not start, trying again'); return launch(tries - 1); }
+}
 // One new browser a time, so nothing is left over from the run before.
 async function measure(site, place) {
-  const browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []});
+  const browser = await launch();
   try {
     const page = await browser.newPage({viewport: {width: 1280, height: 720}}), t0 = Date.now();
     await page.goto(`${site}?town=${place}`);
@@ -43,7 +50,8 @@ async function measure(site, place) {
       if (w.key !== key || !t.every(q => q.g)) Object.assign(w, {key, at: performance.now()});
       return performance.now() - w.at > still;
     }, STILL, {timeout: 60000, polling: 50});
-    const around = Date.now() - t0 - STILL, kb = await page.evaluate(() => ride.stats().bytes / 1e3);
+    const around = Date.now() - t0 - STILL, kb = await page.evaluate(() => ride.stats().bytes / 1e3), open = {'first picture, ms': first, 'everything around you, ms': around, 'downloaded by then, KB': kb};
+    if (opens) return open;
     const flight = await page.evaluate(async ms => {
       const files = new Set(ride.stats().log), before = files.size, jobs = ride.frames.jobs && structuredClone(ride.frames.jobs), gaps = [], waits = [];
       Object.assign(ride.me, {z: 60, v: 0, a: 0}); ride.keys.f = true;
@@ -55,19 +63,22 @@ async function measure(site, place) {
       return {gaps, waits, built: b && b.n - a.n, build: b && b.n > a.n ? (b.ms - a.ms) / (b.n - a.n) : null, worst: b?.worst ?? null};
     }, FLY);
     const mid = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null;
-    return {'first picture, ms': first, 'everything around you, ms': around, 'downloaded by then, KB': kb, 'flying: wait for a file, ms': mid(flight.waits), 'flying: squares built': flight.built,
+    return {...open, 'flying: wait for a file, ms': mid(flight.waits), 'flying: squares built': flight.built,
       'flying: build one square, ms': flight.build, 'slowest square, ms': flight.worst, 'flying: late frames, of 100': flight.gaps.filter(g => g > 25).length / flight.gaps.length * 100, 'flying: worst frame, ms': Math.max(...flight.gaps)};
   } finally { await browser.close(); }
 }
 const slow = [];
+const say = t => { console.log(t); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, t + '\n'); };
 const show = v => v == null ? '–' : v < 20 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US');
 for (const [name, place] of Object.entries(PLACES).filter(([n]) => !arg('only') || n.includes(arg('only')))) {
   const got = Object.fromEntries(Object.keys(sites).map(s => [s, []]));
   for (let n = 0; n < runs; n++) for (const s of n % 2 ? Object.keys(sites).reverse() : Object.keys(sites)) got[s].push(await measure(sites[s], place));     // taking turns, so a busy moment hits both
   const middle = (s, k) => { const v = got[s].map(r => r[k]).filter(x => x != null).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; }, names = Object.keys(sites);
-  console.log(`\n${name}, middle of ${runs} runs\n| | ${names.join(' | ')} |\n|---|${names.map(() => '---:|').join('')}`);
-  if (middle(names[0], 'first picture, ms') > GOAL) slow.push(name);
-  for (const k of Object.keys(got[names[0]][0])) console.log(`| ${k} | ${names.map(s => show(middle(s, k))).join(' | ')} |`);
+  say(`\n${name}, middle of ${runs} runs\n\n| | ${names.join(' | ')} |\n|---|${names.map(() => '---:|').join('')}`);
+  const now = middle(names[0], 'first picture, ms'), was = sites.before && middle('before', 'first picture, ms');
+  if (GOAL && now > GOAL) slow.push(`${name} is over the goal of ${GOAL} ms`);
+  if (was && now > was * 1.3 && now > was + 250) slow.push(`${name} went from ${Math.round(was)} to ${Math.round(now)} ms`);
+  for (const k of Object.keys(got[names[0]][0])) say(`| ${k} | ${names.map(s => show(middle(s, k))).join(' | ')} |`);
 }
 servers.forEach(s => s.close());
-if (slow.length) { console.log(`\nSlower than the goal of ${GOAL} ms to the first picture: ${slow.join(', ')}`); process.exitCode = 1; }
+if (slow.length) { say(`\nToo slow to the first picture: ${slow.join(', ')}`); process.exitCode = 1; }
