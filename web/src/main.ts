@@ -3,7 +3,7 @@ import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
 import type { filterPanel } from './filterpanel.ts';
-import type { ZipPrice } from './formats.ts';
+import type { PointsSource, ZipPrice } from './formats.ts';
 import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { Found } from './search.ts';
@@ -15,7 +15,7 @@ import { fields, isNumber, maybe } from './read.ts';
 import * as T from '../vendor/three.module.min.js';
 import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
-import { objects, homes as homesSold, numbers, findable } from './files.ts';
+import { objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
@@ -46,7 +46,7 @@ import { sea } from './water.ts';
 import { prices, loadPrices, areaAt, dollars } from './prices.ts';
 import { sky } from './sky.ts';
 import { recheck } from './sold-homes.ts';
-import { aim } from './target.ts';
+import { aim, settle, vouch } from './target.ts';
 import { pedestrians } from './pedestrians.ts';
 import { traffic, sedan, suv, PAINT } from './traffic.ts';
 // Lights, poles and signs on the street, once they are there. See street-objects.ts.
@@ -517,7 +517,7 @@ if (county) {
   const credit = () => {
     void homesSold().then((h) => {
       if (!h.source) return;
-      $('credit').textContent += ` Homes sold: ${h.source}.`;
+      $('credit').append(` Homes sold: ${h.source}.`);
       const later = () => {
         if (world.firstMs) void recheck(tiles, numbers);
         else setTimeout(later, 500);
@@ -537,15 +537,34 @@ if (county) {
     'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
   $('tagnote').hidden = true;
 }
+// Exact house numbers may be shown when their publisher is named, with the licence and that we changed them.
+const thanked = new Set<string>(),
+  exactFrom = (s: PointsSource) => {
+    vouch(s.name);
+    if (thanked.has(s.name)) return;
+    thanked.add(s.name);
+    const out = (href: string, textContent: string) =>
+      Object.assign(document.createElement('a'), { href, textContent, target: '_blank', rel: 'noopener noreferrer' });
+    $('credit').append(
+      ' Exact house numbers: ',
+      out(s.url, s.name),
+      ' (',
+      out(s.licence_url, s.licence),
+      '), rounded to whole metres.',
+    );
+  };
 searchBox(must($('go'), HTMLFormElement, 'go'), {
   streets: index().streets,
   extra,
   me,
   special,
-  go: (p, home) => {
+  go: (p, home, from) => {
     const bad = arrive(p);
-    if (!bad && home) aim(home, p);
-    return bad;
+    if (bad || !home) return bad;
+    aim(home, p, !!from);
+    if (from) exactFrom(from);
+    settle(me);
+    return undefined;
   },
   metric: () => ui.units !== 'mph',
 });
@@ -556,7 +575,18 @@ const asked = new URLSearchParams(location.search).has('spot'),
 let spot: Spot | null = shared ? [...toLocal(shared.lat, shared.lon), shared.a] : landing(location.search);
 const onStreet = wishedStreet(location.search),
   looked = !shared && new URLSearchParams(location.search).get('home');
-if (spot && looked) aim(looked, spot);
+if (spot && looked) {
+  const exact = county && new URLSearchParams(location.search).get('exact') === '1' ? county : null;
+  aim(looked, spot, !!exact);
+  // Whom to credit is in the county's own file, and the start does not wait for it.
+  if (exact)
+    void started
+      .then(() => pointsOf(exact))
+      .then((p) => {
+        if (p) exactFrom(p.source);
+        else vouch(null);
+      });
+}
 const wish = !shared && county && nearSpot(location.search);
 if (wish && wishing)
   spot = await wishing
@@ -691,6 +721,7 @@ function count(now: number) {
 // What only needs doing a few times a second: squares to load, labels and pins, and the readout.
 function lookAround() {
   stream(me);
+  settle(me);
   timed('traffic for new streets', () => {
     cars.sync();
   });

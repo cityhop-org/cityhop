@@ -64,6 +64,8 @@ test('bytes go to the source they came for', () => {
     ['data/nyc/objects.json.gz', 'objects'],
     ['data/nyc/prices.json.gz', 'prices'],
     ['us/find/06073/a.find.json.gz', 'more'],
+    ['us/points/13089/a.points.json.gz', 'more'],
+    ['us/points/13089/a.points.pack', 'more'],
   ])
     assert.equal(sourceOf(u), id, u);
 });
