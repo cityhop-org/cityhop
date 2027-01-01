@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import time
 
+from pipeline.keep import start_list
+
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
 SHARED = (
@@ -147,6 +149,8 @@ def assemble(web, data, out, packed=True):
     if packed:
         preload(out, pack(out))
     version_folder(out, commit)
+    if commit:
+        start_list(out, commit[:10])
     with open(f"{out}/_headers", "w") as f:
         f.write(HEADERS)
     shutil.copytree(data, f"{out}/data")
