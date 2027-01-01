@@ -1,0 +1,37 @@
+// Every source of the city, one line each: the loader (net.js, world.js), the switches (sourcepanel.js) and the P key all go
+// by this list. What is off is never asked for.
+//   file    its kind and ending among a county's files, as in docs/storage.md. Without one it comes inside the squares or is made here.
+//   town    its file in a town of its own, such as New York. No town: towns have none, or have it inside the squares.
+//   first   the first picture waits for it, because it changes what buildings or ground look like. The rest comes after.
+//   square  it is part of a square, so a switch builds the squares again, nearest first.
+//   without what to take out of a square's numbers when it is off, where it comes inside them.
+//   extra   P switches these together.
+//   needs   it only makes sense where this other one is.
+import {ui,setConfig,onConfig} from './config.js';
+export const SOURCES=[
+ {id:'osm',name:'Streets and buildings',by:'OpenStreetMap',base:true},
+ {id:'roofs',name:'Measured heights and roofs',by:'USGS laser scans',file:['roofs','roofs.json.gz'],first:true,square:true},
+ {id:'photo',name:'Aerial photos',by:'USGS',file:['photo','photo.json.gz'],town:'photo',first:true,square:true},
+ {id:'water',name:'Water and beaches',by:'US Census, OpenStreetMap',file:['water','water.json.gz'],town:'water.json.gz',first:true,square:true},
+ {id:'trees',name:'Trees',by:'City records, photos and estimates',square:true,without:o=>{o.t=[]}},
+ {id:'places',name:'Shops and places',by:'OpenStreetMap',square:true,without:o=>{o.p=[]}},
+ {id:'prices',name:'Typical prices',by:'Zillow Research, US Census',town:'prices.json.gz'},
+ {id:'sold',name:'Homes sold',by:'Public sale records',file:['sold','sold.json.gz'],town:'sold',square:true,without:o=>{delete o.s}},
+ {id:'objects',name:'Street lights, signs and bins',by:'Mapillary',file:['objects','objects.json.gz'],town:'objects.json.gz',extra:true},
+ {id:'wires',name:'Wires between poles',by:'Estimated',extra:true,needs:'objects'},
+ {id:'plants',name:'Hedges, trees, parked cars',by:'Estimated',extra:true},
+ {id:'surfaces',name:'Worn brick and asphalt',by:'Estimated',extra:true},
+ {id:'layers',name:'Schools and restrooms',by:'NYC Open Data',town:'layers.json.gz',own:true}];
+const switched=SOURCES.filter(s=>!s.base);
+export const on=id=>!ui.off.includes(id);
+export const turn=(id,yes)=>setConfig({off:yes?ui.off.filter(o=>o!==id):[...new Set([...ui.off,id])]});
+export const bones=()=>setConfig({off:switched.map(s=>s.id)}),everything=()=>setConfig({off:[]});
+// P: everything extra away, or all of it back.
+export function quick(){const extra=SOURCES.filter(s=>s.extra).map(s=>s.id),show=!extra.some(on);setConfig({off:show?ui.off.filter(o=>!extra.includes(o)):[...new Set([...ui.off,...extra])]});return show}
+// Calls f(true or false) each time a source is switched, not at the start.
+export function onSource(id,f){let was=on(id);onConfig(()=>{const now=on(id);if(now!==was){was=now;f(now)}})}
+// Which source a downloaded file belongs to. 'more' is what no switch is about: search, house numbers, the small map.
+const KIND=[['photo',/photo|\.webp$/],['water',/water\.json/],['sold',/sold\.json/],['roofs',/roofs\.json/],['objects',/objects\.json/],['layers',/layers\.json/],['prices',/prices\.json/],['more',/find|addr|around|streets\/|places|destinations|minimap|coverage|dates/]];
+export const sourceOf=u=>KIND.find(([,r])=>r.test(u))?.[0]||'osm';
+// The sources this place has, in order. file(kind, ending) is null for a file that is not there.
+export const here=(file,county,local)=>SOURCES.filter(s=>s.base||(county?s.own?false:!s.file||file(...s.file)!==null:!s.file&&!s.own||!!s.town&&!(local&&['objects','layers'].includes(s.id)))).filter((s,_,all)=>!s.needs||all.some(o=>o.id===s.needs));

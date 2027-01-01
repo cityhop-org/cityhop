@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SOURCES,on,turn,bones,everything,quick,onSource,sourceOf,here} from '../../web/src/sources.js';
+import {setConfig,ui} from '../../web/src/config.js';
+import {floor} from '../../web/src/net.js';
+
+test('a source can be switched off and on, and only its own listeners hear it',()=>{everything();const heard=[];onSource('water',y=>heard.push(y));
+ turn('water',false);turn('trees',false);assert.ok(!on('water')&&!on('trees')&&on('roofs'));turn('water',true);assert.deepEqual(heard,[false,true]);everything();assert.deepEqual(ui.off,[])});
+test('only the bones leaves just the map itself',()=>{bones();assert.deepEqual(SOURCES.filter(s=>on(s.id)).map(s=>s.id),['osm']);everything();assert.ok(SOURCES.every(s=>on(s.id)))});
+test('P switches the extras and nothing else',()=>{everything();turn('water',false);assert.equal(quick(),false);assert.ok(!on('objects')&&!on('plants')&&!on('surfaces')&&!on('wires')&&!on('water')&&on('roofs'));assert.equal(quick(),true);assert.ok(on('objects')&&!on('water'));everything()});
+test('a broken saved choice does no harm',()=>{setConfig({off:'water'});assert.deepEqual(ui.off,[]);setConfig({off:['water',3,'<b>','water']});assert.deepEqual(ui.off,['water']);everything()});
+test('bytes go to the source they came for',()=>{for(const[u,id]of[['data/nyc/0_1.json.gz','osm'],['us/map/06073/a.pack','osm'],['data/nyc/0_1.webp','photo'],['us/photo/06073/a.pack','photo'],['us/roofs/06073/a.roofs.json.gz','roofs'],['data/nyc/water.json.gz','water'],['us/sold/09001/a.sold.json.gz','sold'],['data/nyc/objects.json.gz','objects'],['data/nyc/prices.json.gz','prices'],['us/find/06073/a.find.json.gz','more']])assert.equal(sourceOf(u),id,u)});
+test('a place only offers the sources it has',()=>{const ids=(f,...a)=>here(f,...a).map(s=>s.id),county=ids(k=>k==='water'?'us/x':null,'06073');assert.ok(county.includes('water')&&county.includes('trees'));assert.ok(!county.includes('roofs')&&!county.includes('layers'));assert.ok(county.includes('plants')&&!county.includes('wires'),'no wires where no poles are known');
+ const town=ids(null,null);assert.ok(town.includes('layers')&&town.includes('photo')&&!town.includes('roofs'))});
+test('without water the sea floor is level ground, and land keeps its height',()=>{const o={base:-3,h:[0,1,6,-2]};floor(o);let h=o.base;assert.deepEqual(o.h.map(d=>h+=d),[0,0,4,2])});

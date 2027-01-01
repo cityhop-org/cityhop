@@ -1,13 +1,13 @@
 // Draws the planting and small things close to the rider that planting.js placed, and the soft shade where walls meet the ground.
-// Loaded after the first picture. ui.things switches it all on and off, with the street objects.
+// Loaded after the first picture. The switches are in sources.js: plants for what stands there, surfaces for the shade.
 import * as T from '../vendor/three.module.min.js';
 import {S as SIZE, hgt} from './tile-mesh.js';
 import {row} from './buildings/townhouse.js';
-import {K, mBuild, mLeaf, mTree, rich, shared} from './materials.js';
+import {K, mBuild, mLeaf, mTree, shared} from './materials.js';
 import {Kit, rgb} from './buildings/kit.js';
 import {nearTree, farTree} from './buildings/trees.js';
 import {sedan, suv, PAINT} from './traffic.js';
-import {ui, onConfig} from './config.js';
+import {on, onSource} from './sources.js';
 
 const two = kind => /^(bloom|pine)/.test(kind), corners = shape => { const {L, F, world} = row(shape); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => world(a * L / 2, b * F)); };
 // How far each kind is drawn in metres, and the most of each at once.
@@ -49,13 +49,14 @@ export function garden(scene, tiles) {
   const mShade = new T.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -90, side: T.DoubleSide}), group = new T.Group(); scene.add(group); shared.add(mShade);
   for (const [kind, [, most]] of Object.entries(KINDS)) { const [g, m] = TREES[kind] ? TREES[kind]() : [model(kind), kind === 'sedan' || kind === 'suv' ? paint : mBuild], o = sets[kind] = new T.InstancedMesh(g, m, most); o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3); o.count = 0; o.visible = false; o.frustumCulled = false; group.add(o); }
   let px = 1e9, py = 1e9, high = false, squares = 0;
-  onConfig(u => { rich.value = u.things ? 1 : 0; group.visible = mShade.visible = u.things; px = 1e9; });
+  mShade.visible = on('surfaces'); onSource('surfaces', yes => { mShade.visible = yes; }); onSource('plants', yes => { group.visible = yes; px = 1e9; });
   const gap = (t, me) => Math.hypot(Math.max(0, t.i * SIZE - me.x, me.x - (t.i + 1) * SIZE), Math.max(0, t.j * SIZE - me.y, me.y - (t.j + 1) * SIZE));
   const size = (kind, z, r) => kind.startsWith('pine') ? [3 + z * 1.5, 20 + z * 9, 3 + z * 1.5] : kind.startsWith('bloom') ? [1.7 + z * .9, 4.2 + z * 2, 1.7 + z * .9] : kind === 'hedge' ? [1, z, 1] : [z, z, z];
   const colour = (kind, r) => kind.startsWith('bloom') ? tint.copy(BLOSSOM[r * 5 | 0]).multiplyScalar(kind === 'bloom' ? 2.8 : 1.5) : kind === 'sedan' || kind === 'suv' ? tint.copy(PAINT[r * PAINT.length | 0]) : kind === 'hedge' || kind === 'shrub' ? tint.setRGB(.8 + r * .5, .85 + r * .3, .8) : kind.startsWith('pine') ? tint.setRGB(.8 + r * .4, .85 + r * .25, .8) : tint.setRGB(1, 1, 1);
   const update = me => {
-    const was = high; high = me.z > HIGH; group.visible = ui.things && !high; if (!group.visible) return;
-    for (const t of tiles.values()) { if (!t.g) continue; const k = known.get(t) || {}, near = gap(t, me) < SHADE; known.set(t, k); if (near && !k.foot) { const {p, c} = shade([...t.outlines, ...t.entries.filter(b => b[1] === 2).map(b => corners(b[3]))], (x, y) => hgt(t, x, y)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.computeBoundingSphere(); k.foot = new T.Mesh(g, mShade); k.foot.renderOrder = -1; t.g.add(k.foot); break; } if (k.foot) k.foot.visible = near; }
+    const was = high; high = me.z > HIGH; group.visible = on('plants') && !high; if (high) return;
+    for (const t of tiles.values()) { if (!t.g) continue; const k = known.get(t) || {}, near = on('surfaces') && gap(t, me) < SHADE; known.set(t, k); if (near && !k.foot) { const {p, c} = shade([...t.outlines, ...t.entries.filter(b => b[1] === 2).map(b => corners(b[3]))], (x, y) => hgt(t, x, y)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.computeBoundingSphere(); k.foot = new T.Mesh(g, mShade); k.foot.renderOrder = -1; t.g.add(k.foot); break; } if (k.foot) k.foot.visible = near; }
+    if (!group.visible) return;
     let count = 0; for (const t of tiles.values()) if (t.planted) count++;
     if (count === squares && was === high && Math.hypot(me.x - px, me.y - py) < STEP) return; px = me.x; py = me.y; squares = count;
     const n = {}, put = (kind, t, x, y, h, a, z, r) => { const o = sets[kind], i = n[kind] ||= 0; if (i >= KINDS[kind][1]) return; n[kind]++; const car = kind === 'sedan' || kind === 'suv', [sx, sy, sz] = size(kind, z, r); M.compose(v.set(t.i * SIZE + x, h + (car ? .1 : two(kind) ? -.45 : .02), -(t.j * SIZE + y)), q.setFromAxisAngle(up, car ? a - Math.PI / 2 : a), s.set(sx, sy, sz)).toArray(o.instanceMatrix.array, i * 16); colour(kind, r).toArray(o.instanceColor.array, i * 3); };
