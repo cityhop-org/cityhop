@@ -66,4 +66,6 @@ Homes for sale and for rent are not in yet, and the panel says so.
 2. In the repository settings, make an environment named `map-storage`, limited to the `main` branch, with secrets `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`.
 3. Add a repository variable `INGESTION` with the value `on`.
 
+The same switch lets this workflow and the monthly update of New York write down how they went, see [what each job did](storage.md#what-each-job-did). A failed run opens an issue, also without it.
+
 GitHub switches scheduled jobs off after 60 days without activity in a public repository. The Actions page has a button to switch them on again.

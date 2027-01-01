@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from . import sources, tiles
+from . import records, sources, tiles
 from .buildings import TOWNHOUSES
 from .geo import TILE, Projection
 from .match import print_of
@@ -134,13 +134,16 @@ def biggest(count):
 
 
 def main(args):
-    slowly = Slowly(A_SECOND)
+    slowly, failed = Slowly(A_SECOND), 0
     for code in biggest(int(args[1])) if args[:1] == ["top"] else args:
         try:
             build(code, slowly)
         except Exception as error:  # one county must not stop the rest
             print(f"{code} not done: {error}", flush=True)
+            failed += 1
+    return failed
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    with records.job("photo") as done:
+        done.missed(main(sys.argv[1:]))
