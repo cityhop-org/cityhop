@@ -1,15 +1,16 @@
 // What we know about a home, made short enough to read at a glance: for the card and for the label over its roof. Only words, so it can
 // be tested without a browser. homes.ts finds the facts, home-card.ts and home-label.ts show this.
-import type { Deal, Facts } from './homes.ts';
+import type { Deal, Facts, OneSale } from './homes.ts';
 // why: this is an estimate, and here is why. The card shows it behind a small mark.
 export interface Said {
   text: string;
   why?: string;
 }
-// A price, large, with what it is a price of right below it. The one of a whole zip code always says so.
+// A number, with what it is above it. date: of a sale, as "2025-09", for its colour.
 export interface Price {
+  label: string;
   big: string;
-  what: string;
+  date?: string;
   why?: string;
 }
 export interface Source {
@@ -19,9 +20,10 @@ export interface Source {
 }
 export interface Words {
   title: Said;
-  price: Price | null;
-  also: string; // one more price, small
-  facts: Said[];
+  prices: Price[]; // one or two
+  note: string; // that they are not of this home
+  facts: Said[]; // a new one only needs its place in factsOf
+  sales: OneSale[]; // all those in the building, when there is more than one
   sources: Source[];
   label: [title: string, line: string];
 }
@@ -33,12 +35,13 @@ const MARK = ' ~',
       .map((s) => `${s}.`)
       .join(' ');
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-// "Unit 15A" goes in the middle of a sentence too.
-const inside = (unit: string) => unit.replace(/^Unit /, 'unit ');
-function ownPrice({ price, month, unit, doubt }: Deal, source: string): Price {
-  const note = doubt ? why(doubt, `Source: ${source}`) : undefined;
-  if (!price) return { big: 'Sold', what: `${month}, price not clear`, why: note };
-  return { big: price, what: `sold ${month}${unit && `, ${inside(unit)}`}`, why: note };
+function ownPrice({ price, month, date, unit, doubt }: Deal, source: string): Price {
+  return {
+    label: `Sold ${month}${unit && ` \u00b7 ${unit}`}`,
+    big: price || 'Price not clear',
+    date,
+    why: doubt ? why(doubt, `Source: ${source}`) : undefined,
+  };
 }
 // A building with many homes is not sold as one, so the label names the home or says it was the last one.
 function ownLine({ price, month, unit, count, doubt }: Deal) {
@@ -47,22 +50,28 @@ function ownLine({ price, month, unit, count, doubt }: Deal) {
   if (/^Unit /.test(unit)) return `${unit} sold ${price}, ${month}${mark}`;
   return `${count > 1 ? 'Last sold' : 'Sold'} ${price}, ${month}${mark}`;
 }
-function typicalPrice(f: Facts): { price: Price | null; rent: string; home: string } {
+// The sale of this home and what is typical around it, or else only what is typical. Those of a whole zip code always say so.
+function pricesOf(f: Facts, own: Price | null): Price[] {
   const { value = '', rent = '' } = f.typical ?? {};
-  return {
-    price: value ? { big: value, what: 'typical home in this zip' } : null,
-    home: value && `Typical home in this zip: ${value}`,
-    rent: rent && `Typical rent in this zip: ${rent}`,
-  };
+  const all = own
+    ? [own, { label: 'Typical here', big: value }]
+    : [
+        { label: 'Typical home', big: value },
+        { label: 'Typical rent', big: rent },
+      ];
+  return all.filter((p) => p.big);
 }
-// The rows other than the sale that is shown large: bedrooms, year, tax value, a sale next door.
-function rowFacts(rows: Facts['rows']): Said[] {
-  return rows.flatMap((r): Said[] => {
-    if (r.deal) return r.deal.count > 1 ? [{ text: `${r.deal.count} sold here` }] : [];
-    if (r.label === 'Bedrooms') return [{ text: `${r.value} bedroom${r.value === '1' ? '' : 's'}` }];
-    if (r.label === 'Year built') return [{ text: `Built ${r.value}` }];
-    return [{ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) }];
-  });
+// What is known of the home itself, in the order people ask for it. What is not known is left out.
+function factsOf(f: Facts): Said[] {
+  const row = (label: string) => f.rows.find((r) => r.label === label),
+    year = row('Year built'),
+    beds = row('Bedrooms'),
+    rest = f.rows.filter((r) => !r.deal && r !== year && r !== beds);
+  return [
+    ...(year ? [{ text: `Built ${year.value}` }] : []),
+    ...(beds ? [{ text: `${beds.value} bed` }] : []),
+    ...rest.map((r) => ({ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) })),
+  ];
 }
 // One line for each source, with everything that came from it.
 function sourcesOf(f: Facts): Source[] {
@@ -85,17 +94,20 @@ function sourcesOf(f: Facts): Source[] {
 }
 function kindOf({ what }: Facts): Said {
   const { word = 'Building', guess, why: reason = 'an estimate', source = MAP } = what;
-  return { text: word, why: guess ? why(upper(reason), `Source: ${source}`) : undefined };
+  return {
+    text: word.replace(/^(Condo.*) building$/, '$1'),
+    why: guess ? why(upper(reason), `Source: ${source}`) : undefined,
+  };
 }
 // Without an address or a street the card is named after what it is, and does not say that twice.
 function titleOf(f: Facts, kind: Said, unsure: boolean): Said {
   if (!f.title) return kind;
   return { text: f.address || f.title, why: unsure ? why(f.note, `Source: ${f.source}`) : undefined };
 }
-function labelLine(f: Facts, deal: Deal | undefined, typical: Price | null, kind: Said) {
+function labelLine(f: Facts, deal: Deal | undefined, kind: Said) {
   if (deal) return ownLine(deal);
   // Over an office a price of homes would only confuse.
-  if (typical && f.what.home) return `Zip typical: ${typical.big}`;
+  if (f.typical?.value && f.what.home) return `Zip typical: ${f.typical.value}`;
   return f.title ? kind.text : '';
 }
 export function words(f: Facts): Words {
@@ -103,18 +115,19 @@ export function words(f: Facts): Words {
     kind = kindOf(f),
     title = titleOf(f, kind, unsure),
     last = f.rows.find((r) => r.deal),
-    typical = typicalPrice(f),
     own = last?.deal ? ownPrice(last.deal, last.source) : null,
-    facts = rowFacts(f.rows);
+    prices = pricesOf(f, own),
+    facts = factsOf(f);
   if (f.title) facts.unshift(kind);
   if (f.place) facts.unshift({ text: f.place.text, why: why(f.place.why) });
   if (f.note && !unsure) facts.push({ text: f.note });
   return {
     title,
-    price: own ?? typical.price,
-    also: own ? typical.home : typical.rent,
+    prices,
+    note: !own && prices.length ? `in this zip, not this ${/house$/i.test(kind.text) ? 'house' : 'building'}` : '',
     facts,
+    sales: f.sales.length > 1 ? f.sales : [],
     sources: sourcesOf(f),
-    label: [title.text + (title.why ? MARK : ''), labelLine(f, last?.deal, typical.price, kind)],
+    label: [title.text + (title.why ? MARK : ''), labelLine(f, last?.deal, kind)],
   };
 }
