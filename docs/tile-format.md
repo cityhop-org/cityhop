@@ -103,6 +103,27 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 - About 1 in 30 has the middle of its crown over a roadway. Its trunk stands beside it.
 - The trees do not depend on the order of the buildings, so there is no fingerprint (`pipeline/match.py`).
 
+## `ground.pack` and `ground.json.gz`, finer ground
+
+**A draft.** A test for [issue 173](https://github.com/cityhop-org/cityhop/issues/173): the game does not read it, nothing uploads it, and it may still change. Two per county (`<code>.ground.pack`), made by `pipeline/ground.py` from the 1 m ground models of USGS. What it is good for: [ground.md](ground.md).
+
+| Key in `ground.json.gz` | Value |
+|---|---|
+| `source`, `model`, `flown`, `updated` | `USGS 3DEP 1 m`, the name of the model, the year the plane flew, the day the file was made |
+| `unit` | centimetres in one step of height: 2 |
+| `steps` | metres between two points, coarse to fine: `[8, 4, 2, 1]` |
+| `squares` | `{"i_j": [first byte, bytes, front, percent]}` in the pack. `front` is how many of these bytes hold the sizes and the patches of 8 and 4 m. `percent` of the square that the model does not know. A square that is not listed has only its 16 m heights |
+
+Each patch has 65 x 65 points, whatever its step. So an 8 m patch is the whole square, a 4 m patch a quarter of it, then 16 patches of 2 m and 64 of 1 m. Neighbours share the points on their edge.
+
+A square in the pack starts with the size in bytes of its 85 patches, two bytes each, low byte first. Then come the patches without gaps, coarse to fine, each step from the south-west, west to east, then north. So one request for the front gets the sizes, the 8 m and the 4 m. Patches of 2 m and 1 m can be fetched one at a time.
+
+To read a step:
+
+1. Start from the coarser one. For 8 m that is the square's own `h` and `base`, times 5 to get steps of 2 cm.
+2. Put a point between each two: their sum halved. In the middle of four: their sum divided by 4. Both rounded down, also below zero.
+3. Add the patch. It is raw deflate, and holds first the low bytes and then the high bytes of signed 16-bit numbers, row by row from the south-west. The 8 m patch has all 4225 points. Finer ones leave out the 33 x 33 points that the coarser step has already, so they have 3136. A size of 0 means nothing to add.
+
 ## `ways.json.gz`, streets as a network
 
 One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. Nothing on screen uses it yet. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.

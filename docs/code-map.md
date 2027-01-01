@@ -71,6 +71,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
+    pipeline/ground.py     finer ground from the 1 m models of USGS, a test. Not drawn yet (docs/ground.md)
     pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
     pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
     web/src/ways-file.ts   what is in that file, and the check for it
