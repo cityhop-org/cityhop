@@ -353,6 +353,26 @@ def test_water_is_cut_into_squares_with_its_islands(usa, monkeypatch):
     assert all(0 <= v <= TILE for s in found.values() for shape in s for ring in shape[1:] for v in ring)
 
 
+def test_creeks_around_manhattan_are_sea(tmp_path, monkeypatch):
+    from pipeline import water
+
+    monkeypatch.setattr(water, "RAW", str(tmp_path))
+    (tmp_path / "water").mkdir()
+    parts = {k: io.BytesIO() for k in ("shp", "shx", "dbf")}
+    w = shapefile.Writer(**parts, shapeType=shapefile.POLYGON)
+    w.field("MTFCC", "C", 5)
+    w.field("FULLNAME", "C", 100)
+    for kind, name in (("H3010", ""), ("H2051", "Upper New York Bay"), ("H2030", "Harlem Meer")):
+        w.poly([[(0, 0), (0, 1), (1, 1), (1, 0)]])
+        w.record(kind, name)
+    w.close()
+    with zipfile.ZipFile(tmp_path / "water/36061.zip", "w") as z:
+        for k, b in parts.items():
+            z.writestr(f"x.{k}", b.getvalue())
+    assert [sea for sea, _ in water.areas("36061", water.TIDAL)] == [True, True, False]
+    assert [sea for sea, _ in water.areas("36061")] == [False, False, False], "elsewhere a stream can run down a hill"
+
+
 def test_a_shape_that_covers_a_whole_square():
     from pipeline import water
 

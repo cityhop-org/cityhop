@@ -32,7 +32,10 @@ TIDAL = {
     "Harlem Riv",
     "Upper New York Bay",
     "New York Bay",
+    "Wallabout Bay",
+    "Morris Canal Basin",
 }  # around Manhattan, drawn as sea: it goes on past the last square
+CREEK = "H3010"  # streams and canals. Around Manhattan all of them rise and fall with the sea, and some have no name
 
 
 def areas(code, tidal=()):
@@ -57,7 +60,7 @@ def areas(code, tidal=()):
             starts = [*item.shape.parts, len(item.shape.points)]
             out.append(
                 (
-                    kind == "H2053" or bool(tidal) and item.record["FULLNAME"] in tidal,
+                    kind == "H2053" or bool(tidal) and (kind == CREEK or item.record["FULLNAME"] in tidal),
                     [item.shape.points[a:b] for a, b in zip(starts, starts[1:])],
                 )
             )

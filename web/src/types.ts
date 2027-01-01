@@ -146,6 +146,7 @@ interface Picked<Square> extends Rect {
   lo: number;
   top: number;
   at: Point;
+  seen: boolean; // false for one that stands inside another
   tax?: TaxRecord;
   sales?: Sale[];
   flats?: FlatRecord[];

@@ -17,7 +17,9 @@ import { lots } from './places/lots.ts';
 import { grow } from './buildings/trees.ts';
 import { farShape } from './buildings/detail.ts';
 import { inside } from './buildings/footprint.ts';
+import { overlap, withSigns } from './buildings/overlap.ts';
 import { hasSea, seaLevel } from './water.ts';
+import { level } from './level.ts';
 import { planted } from './planting.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
 export type Sent = Omit<Square, 'p'>;
@@ -218,10 +220,13 @@ export function plans(t: Heights, o: Sent) {
       return false;
     },
   };
+  const { buried, outline, signs } = overlap(o.b, outlines, ctx.ground);
   // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
   const plan = (n: number): Built | null => {
-    const b = o.b[n],
-      P = outlines[n];
+    if (buried.has(n)) return null;
+    const more = signs.get(n),
+      b = more ? withSigns(o.b[n], more) : o.b[n],
+      P = outline.get(n) ?? outlines[n];
     if (!P) return built(townhouse.plan(b, n, ctx), townhouse.draw);
     if (b[1] === place.PLACE) {
       const q = built(place.plan(P, b, n, ctx), place.draw);
@@ -348,6 +353,7 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     t = { H },
     sea = hasSea(o.water);
   if (sea) seaLevel(H);
+  if (o.water) level(H, o.water);
   const { ctx, plan, parked, drives, lawns } = plans(t, o),
     doors: Point[] = [],
     list: (Built & { n: number })[] = [];

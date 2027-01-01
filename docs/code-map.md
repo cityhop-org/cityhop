@@ -51,6 +51,8 @@ A plan for one description of the world behind those files, with the source of e
     web/src/compass.ts     the direction strip under the search box
     web/src/street-objects.ts   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
+    web/src/level.ts       makes the ground level where the water is
+    web/src/buildings/overlap.ts  buildings that stand in one another: which is not drawn, and which stands back
     web/src/addresses.ts   finds a house number
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used

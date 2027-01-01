@@ -23,13 +23,41 @@ const OFFICE = 0,
   MAP = 'OpenStreetMap',
   COUNTY = 'County tax records',
   CITY = 'NYC Open Data, sales of the last year';
+// Gives each building its tax record and its sales.
+function addRecords(t: Tile, list: Home[]) {
+  // Tax records go to buildings the way sales do. match() reads a sale, so a record is put in that order: a 1 lets condos share.
+  const taxed = match(
+    (t.taxed ?? []).map((r): [number, number, number, string, number, TaxRecord] => [
+      r[0],
+      r[1],
+      r[2],
+      '',
+      r[5] > 1 ? 1 : 0,
+      r,
+    ]),
+    list.map((q) => q.P),
+    list.map((q) => (q.kind === ROW ? HOUSE : q.kind)),
+  );
+  for (const [i, l] of taxed) list[i].tax = l[0][5];
+  for (const h of t.homes ?? []) {
+    const q = list.find((q) => q.P === h.P);
+    if (q) q.sales = h.sales;
+  }
+  for (const s of t.sold ?? []) {
+    const q = list.find((q) => q.P === s.q.P);
+    if (q) q.flats = [...s.floors.values()].flat().sort((a, b) => (a.month < b.month ? 1 : -1));
+  }
+  // One inside another is not drawn, see buildings/overlap.ts. With a record of its own it still counts.
+  for (const q of list) q.seen ||= !!(q.tax ?? q.sales ?? q.flats);
+}
 // Every building of a square, made when first asked for. A row of townhouses becomes one entry per home.
 export function buildings(t: Tile): Home[] {
   if (!t.entries) return [];
   if (t.picks) return t.picks;
   if (!t.H) return [];
-  const { entries: b, taxed: v = [], outlines = [] } = t,
+  const { entries: b, outlines = [] } = t,
     land = { H: t.H },
+    drawn = t.items && new Set(t.items.map((i) => i.n)),
     list: Home[] = [];
   b.forEach((e, n) => {
     const add = (P: Point[], home: number) => {
@@ -64,6 +92,7 @@ export function buildings(t: Tile): Home[] {
         lo,
         top: (lo + hi) / 2 + e[0] / 10,
         at: [t.i * S + (x0 + x1) / 2, t.j * S + (y0 + y1) / 2],
+        seen: !drawn || drawn.has(n),
       });
     };
     if (e[1] === ROW) {
@@ -78,21 +107,7 @@ export function buildings(t: Tile): Home[] {
       if (P) add(P, 0);
     }
   });
-  // Tax records go to buildings the way sales do. match() reads a sale, so a record is put in that order: a 1 lets condos share.
-  const taxed = match(
-    v.map((r): [number, number, number, string, number, TaxRecord] => [r[0], r[1], r[2], '', r[5] > 1 ? 1 : 0, r]),
-    list.map((q) => q.P),
-    list.map((q) => (q.kind === ROW ? HOUSE : q.kind)),
-  );
-  for (const [i, l] of taxed) list[i].tax = l[0][5];
-  for (const h of t.homes ?? []) {
-    const q = list.find((q) => q.P === h.P);
-    if (q) q.sales = h.sales;
-  }
-  for (const s of t.sold ?? []) {
-    const q = list.find((q) => q.P === s.q.P);
-    if (q) q.flats = [...s.floors.values()].flat().sort((a, b) => (a.month < b.month ? 1 : -1));
-  }
+  addRecords(t, list);
   return (t.picks = list);
 }
 const holds = (q: Home, [x, y]: readonly [x: number, y: number, ...rest: unknown[]]) => inside(q.P, x, y);
@@ -184,7 +199,7 @@ export function hit(from: Vec3, way: Vec3, ground: (x: number, y: number) => num
     const a: Vec3 = [from[0] - t.i * S, from[1] - t.j * S, from[2]];
     for (const q of buildings(t)) {
       const s = meets(q, a, way);
-      if (s < far) {
+      if (s < far && q.seen) {
         far = s;
         found = q;
       }
