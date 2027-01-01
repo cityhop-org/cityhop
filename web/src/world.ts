@@ -3,6 +3,7 @@ import { pic, net } from './net.ts';
 import { openIndex, begin as began, homes, sales } from './files.ts';
 import { square, forget } from './square.ts';
 import { DATA } from './town.ts';
+import { now } from './county.ts';
 import { SOURCES, on, onSource } from './sources.ts';
 import { soldHomes } from './sold-homes.ts';
 import { build, hgt, S } from './tile-mesh.ts';
@@ -168,7 +169,8 @@ async function addSales() {
 }
 function drop(k: string, t: Tile) {
   tiles.delete(k);
-  forget(k);
+  if (now.beyond) now.beyond.forget(k);
+  else forget(k);
   free(t);
 }
 function free(t: Tile) {
@@ -189,6 +191,19 @@ function free(t: Tile) {
 }
 // From higher up you can see farther, so load farther.
 export const reach = (z: number) => Math.min(800, Math.max(0, z) * 6);
+// Whether the map ends within view: a square there is on no list, or did not come.
+export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
+  const far = VIEW + reach(z),
+    { set } = index();
+  for (let i = Math.floor((x - far) / S); i <= Math.floor((x + far) / S); i++)
+    for (let j = Math.floor((y - far) / S); j <= Math.floor((y + far) / S); j++) if (!set.has(`${i}_${j}`)) return true;
+  return false;
+}
+// A county this close is worth getting ready for, in metres: farther than anyone sees from the ground. From the air they see more. And some
+// seconds of the way ahead.
+export const CLOSE = 1500,
+  AHEAD = 6;
+export const reachOf = (me: Pick<Rider, 'v' | 'z'>) => CLOSE + reach(me.z) + Math.abs(me.v) * AHEAD;
 // The squares that have to be there and are not, nearest first, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
   const ahead = Math.max(-300, Math.min(650, me.v * 4)),
@@ -258,7 +273,7 @@ function start() {
 function load(k: string, t: Tile, d: number, old?: Tile) {
   busy++;
   if (old) redo++;
-  square(k, index().squares?.[k]).then(
+  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
       const wet = o.water ? mask(o.water) : null,
         made = await shapes.shape(o, wet?.spots, d, !t.near);

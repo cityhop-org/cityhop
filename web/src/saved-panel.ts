@@ -4,12 +4,11 @@ import type { Cell, Line } from './saved-words.ts';
 import type { Go } from './nearby.ts';
 import { NOTE, onSaved, remove, removed, restore, savedHomes, stays, write } from './saved.ts';
 import { asText, compare, day, glance, nameOf, UNKNOWN } from './saved-words.ts';
-import { linkTo, openSaved, showSaved, standAt } from './saved-home.ts';
+import { isHere, linkTo, openSaved, showSaved, standAt } from './saved-home.ts';
 import { el } from './home-parts.ts';
 import { hopTo } from './hop.ts';
 import { rideOn } from './keys.ts';
 import { say } from './share.ts';
-import { town } from './town.ts';
 const FEW = 2,
   MANY = 4;
 interface Game {
@@ -87,7 +86,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
   const visit = (h: SavedHome) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
-    if (h.town !== town) {
+    if (!isHere(h)) {
       hopTo(linkTo(h));
       return;
     }
@@ -294,6 +293,10 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
     if (!(on instanceof HTMLTextAreaElement && box.contains(on))) draw();
   });
   showSaved();
+  // The county this page was opened with can be far behind by now. A link back to it differs only after the #, which loads nothing.
+  addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#saved=')) location.reload();
+  });
   function toggle(open = box.hidden) {
     if (open === !box.hidden) return;
     box.hidden = !open;

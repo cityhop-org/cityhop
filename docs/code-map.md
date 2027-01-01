@@ -23,6 +23,13 @@ A plan for one description of the world behind those files, with the source of e
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
+    web/src/county.ts      the county the rider is in, and who wants to know when that changes
+    web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
+    web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
+    web/src/lines.ts       riding over it: which counties are here, and what the squares of this page are made of
+    web/src/seam.ts        one square from the squares of several counties
+    web/src/shift.ts       from one county's metres to another's
+    web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
@@ -66,7 +73,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
-    tools/cut_places.py    cuts the pieces of four counties that the tests use, from tools/places.json
+    tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/bundle.mjs       packs the code for the website, pipeline/site.py runs it. tools/published.mjs serves the result to measure it
     tools/bench.mjs        times opening a place and flying through it: make bench
     web/src/prices.ts      typical home values and rents by area
@@ -116,6 +123,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/share.ts       a link to exactly where you are, and landing on one
     web/src/hop.ts         melts one city into the next while it loads
     pipeline/around.py     zip borders, prices and small maps for every county
+    pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
     pipeline/match.py      whether heights and roof colours belong to this version of a square
@@ -138,6 +146,15 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 - No casts: no `as` but `as const`, no `any`, no `!`. Give the thing its real type, or check it. `make lint` refuses them.
 - What comes from outside (map files, the address bar, saved settings) is `unknown` until a check in `web/src/formats.ts` has looked at it. `web/src/read.ts` has the small checks to build one from.
 - A function too long or nested too deep? Cut it into small ones with names, as the rest is. There is no list of exceptions: code that breaks a rule is fixed, and the rule stays.
+
+## Over a county line
+
+Every county is a map of its own, with its own middle and its own grid of squares, and its file holds all that touches the county. The page counts its metres from the county it was opened with, and goes on doing so. When another county is close, `lines.ts` fetches its lists, and a square of this page that it reaches into is made from both: `seam.ts` puts the other county's buildings, streets, trees, water and heights into it, and leaves out what came twice. The rest of the code sees ordinary squares.
+
+- **A loader in `files.ts`** takes a county's code, and without one means the county the rider is in. What it gives is in the metres of this page. Only what becomes a link stays in the county's own metres: `numbersOf()`.
+- **Something that is about the place the rider is in** asks `now.county` or `placeNow()` from `county.ts` each time it needs it, and uses `onEnter()` to hear about a new one. `county` in `town.ts` is only where the page was opened.
+- **A new fact in a square** also needs a line in `seam.ts`, or it stops at the line.
+- New York's own map takes part in the same way. Its code is `''`.
 
 ## Where new things go in a square
 

@@ -4,8 +4,9 @@
 import type { Home, Point, Rider, Vec3 } from './types.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
-import { county, town } from './town.ts';
+import { town } from './town.ts';
 import { at, tiles } from './world.ts';
+import { countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { zipAt, toLatLon, toLocal } from './geo.ts';
 import { recheck } from './sold-homes.ts';
@@ -29,7 +30,8 @@ const MANHATTAN = '36061';
 async function numberOf({ t, n, at: middle }: Home) {
   const door = t.doors?.[n],
     at: Point = door ? [t.i * S + door[0], t.j * S + door[1]] : middle;
-  if (county) return numberAt(await numbers(), ...at);
+  const code = countyAt(...at);
+  if (code) return numberAt(await numbers(code), ...at);
   if (town !== 'nyc') return '';
   const [list, origin] = await Promise.all([numbersOf(MANHATTAN), originOf(MANHATTAN)]);
   return origin ? numberAt(list, ...toLocal(...toLatLon(...at), origin)) : '';
@@ -198,7 +200,7 @@ export function homeCard(
     show(q, facts(q, about));
     if (focus) document.getElementById('homet')?.focus();
     // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
-    const sold = await homesSold();
+    const sold = await homesSold(countyAt(...q.at));
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;

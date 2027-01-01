@@ -6,7 +6,8 @@ import type { SavedFacts, SavedHome } from './saved.ts';
 import { add, KEY, onSaved, refresh, remove, removed, reread, restore, savedHomes } from './saved.ts';
 import { closestOf, onStreet } from './nearby.ts';
 import type { Go } from './nearby.ts';
-import { homes as homesSold, nearby, sales } from './files.ts';
+import { homes as homesSold, listOf, nearby, sales } from './files.ts';
+import { counties, countyAt } from './county.ts';
 import { inside } from './buildings/footprint.ts';
 import { FIRST, town, TOWNS } from './town.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -24,7 +25,7 @@ async function factsOf(q: Home, f: Facts): Promise<SavedFacts> {
   const { title } = words(f),
     deal = f.rows.find((r) => r.deal)?.deal,
     row = (label: string) => f.rows.find((r) => r.label === label)?.value ?? '',
-    list = await nearby();
+    list = await nearby(countyAt(...q.at));
   return {
     title: f.title ? title.text : '', // else it only says what it is
     about: !!f.address && !!title.why,
@@ -44,6 +45,17 @@ async function factsOf(q: Home, f: Facts): Promise<SavedFacts> {
       ),
   };
 }
+// The county a home stands in, which need not be the one this page was opened with, or the one the rider is in. Else a town of its own.
+async function placeOfHome(q: Home) {
+  const code = countyAt(...q.at);
+  if (!code || code === town) return { town, county: TOWNS[town].name };
+  const county = await listOf(code)
+    .then((i) => `${i.name}, ${i.state}`)
+    .catch(() => '');
+  return { town: code, county };
+}
+// Whether its map is part of this page now, so that going there is a ride.
+export const isHere = (h: SavedHome) => (/^\d/.test(h.town) ? counties().includes(h.town) : h.town === town);
 // Whether this is the building that was saved.
 const isIt = (q: Home, h: SavedHome) => {
   const [x, y] = toLocal(...h.at);
@@ -98,8 +110,7 @@ export function saveButton(q: Home) {
     const bad = add({
       at: [fixed(lat), fixed(lon)],
       stand: s && [fixed(a), fixed(b), Math.round(s[2] * DEG)],
-      town,
-      county: TOWNS[town].name,
+      ...(await placeOfHome(q)),
       facts: await factsOf(q, f),
     });
     note.textContent = bad || 'Saved in this browser only.';
@@ -147,7 +158,7 @@ export async function openSaved(h: SavedHome, go: Go, card: { openAt: (x: number
     [x, y] = toLocal(...h.at),
     k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;
   await until(() => !!tiles.get(k)?.g);
-  await Promise.all([homesSold(), loadPrices()]);
+  await Promise.all([homesSold(countyAt(x, y)), loadPrices()]);
   if (sales(k)) await until(() => !!tiles.get(k)?.homes);
   if (mine !== trip) return true;
   const street = h.stand ? null : onStreet(x, y);
