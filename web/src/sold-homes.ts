@@ -1,7 +1,7 @@
 // Homes sold, outside New York: a soft glow around the house and a price pin over it. The data is one file per county, see
 // docs/housing.md. A sale's position is often the street in front, so each one looks for the building it most likely means.
 import type { Building, Houses, Sale } from './formats.ts';
-import type { Ground, Looker, Point, SoldHome, Tile } from './types.ts';
+import type { Ground, Looker, Pin, Point, SoldHome, Tile } from './types.ts';
 import type { Shown } from './sold.ts';
 import * as T from '../vendor/three.module.min.js';
 import { money, when, facing, hulls, alike, MANY, tint } from './sold.ts';
@@ -138,6 +138,10 @@ export function glow(list: Glow[], ground: Ground, material = mGlow) {
 // The building closest to a point, -1 when there is none near.
 export const nearestBuilding = ([x, y]: Point, outlines: (Point[] | null)[]) =>
   match([[x, y, 0, '', 0]], outlines, []).at(0)?.[0] ?? -1;
+const middle = (P: Point[]): Point => {
+  const b = corners(P);
+  return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+};
 // Which side of the street has a sale's house number. The list of numbers comes late, or never: until then the closest wall counts.
 let sideOf: ReturnType<typeof sides> | null = null;
 const right = (t: Tile, sales: Sale[], outlines: (Point[] | null)[], side: ReturnType<typeof sides>) => {
@@ -203,51 +207,54 @@ export function soldHomes(
   }
   return (t.soldMesh = glow(list, ground));
 }
-const middle = (P: Point[]): Point => {
-  const b = corners(P);
-  return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
-};
 // Homes ahead whose pin may show, nearest first; sold.ts leaves out the hidden ones. From the air you see farther.
 export const homesReach = (me: Looker) => Math.min(700, 190 + (me.z || 0) * 4);
+// The sales of a home that the filters let through. Kept, like its pin, until the next choice.
+function salesOf(h: SoldHome) {
+  if (h.seen && h.version === version()) return h.seen;
+  h.version = version();
+  h.pin = null;
+  return (h.seen = h.sales.filter((s) => passes(record(s))));
+}
+// The pin over a home at x, y.
+function pinOf(h: SoldHome, seen: Sale[], x: number, y: number): Pin {
+  const [, , price, month, , address] = seen[0],
+    same = alike(h.sales.map((s) => ({ price: s[2], month: s[3] })))({ price, month });
+  return {
+    d: {
+      kind: 'unit',
+      x,
+      y,
+      text: seen
+        .slice(0, 12)
+        .map((s) => `${s[5]} ${money(s[2])} ${when(s[3])}`)
+        .join(' · '),
+    },
+    price: same < MANY ? money(price) : 'Sold',
+    more: seen.length > 1 ? `${seen.length} sold` : when(month),
+    z: h.top + 2,
+    address,
+    colour: colourOf(month),
+    ink: inkOf(month),
+  };
+}
 export function homesNear(tiles: Tile[], me: Looker) {
   const far = homesReach(me),
     found: Shown[] = [],
-    sin = Math.sin(me.a || 0),
-    cos = Math.cos(me.a || 0);
+    { x: X, y: Y, a = 0, h: ground, z = 0 } = me,
+    low = ground ?? 0,
+    sin = Math.sin(a),
+    cos = Math.cos(a);
   for (const t of tiles)
     for (const h of t.homes ?? []) {
-      let seen = h.seen;
-      if (!seen || h.version !== version()) {
-        h.version = version();
-        h.pin = null;
-        h.seen = seen = h.sales.filter((s) => passes(record(s)));
-      }
+      const seen = salesOf(h);
       if (!seen.length) continue;
       h.at ??= middle(h.P);
       const x = t.i * S + h.at[0],
         y = t.j * S + h.at[1],
-        d = Math.hypot(x - me.x, y - me.y, h.top - (me.h || 0) - (me.z || 0));
-      if (d > far || (x - me.x) * sin + (y - me.y) * cos < Math.hypot(x - me.x, y - me.y) * 0.5) continue;
-      const [, , price, month, , address] = seen[0],
-        n = seen.length;
-      h.pin ??= {
-        d: {
-          kind: 'unit',
-          x,
-          y,
-          text: seen
-            .slice(0, 12)
-            .map((s) => `${s[5]} ${money(s[2])} ${when(s[3])}`)
-            .join(' · '),
-        },
-        price:
-          alike(h.sales.map((s) => ({ price: s[2], month: s[3] })))({ price, month }) < MANY ? money(price) : 'Sold',
-        more: n > 1 ? `${n} sold` : when(month),
-        z: h.top + 2,
-        address,
-        colour: colourOf(month),
-        ink: inkOf(month),
-      };
+        d = Math.hypot(x - X, y - Y, h.top - low - z);
+      if (d > far || (x - X) * sin + (y - Y) * cos < Math.hypot(x - X, y - Y) * 0.5) continue;
+      h.pin ??= pinOf(h, seen, x, y);
       found.push({ o: h.pin, far: d, q: h.q });
     }
   return found.sort((a, b) => a.far - b.far).slice(0, MOST);

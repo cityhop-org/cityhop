@@ -76,8 +76,11 @@ export async function loadListings(scene: T.Scene) {
   return all.length;
 }
 // How far a pin can be seen: across town from the air, a few blocks for rentals, only next door for past sales.
-export const reach = (kind: string | undefined, z: number) =>
-  kind === 'sold' ? 90 : kind === 'sale' ? (z > 25 ? 2000 : 1200) : 400;
+export function reach(kind: string | undefined, z: number) {
+  if (kind === 'sold') return 90;
+  if (kind !== 'sale') return 400;
+  return z > 25 ? 2000 : 1200;
+}
 export function showListings(me: Rider, on = true) {
   for (const o of all) {
     const { d, glow } = o,
@@ -161,6 +164,24 @@ export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] 
     root.append(e);
     return e;
   };
+  // Where a pin goes on the screen, null when that is not in view or close to it.
+  const inView = (o: Shown): Point | null => {
+    const p = screen(o);
+    return p && p[0] > -60 && p[0] < innerWidth + 60 && p[1] > -20 && p[1] < innerHeight + 120 ? p : null;
+  };
+  const add = (near: Near[], o: Shown, far: number, close: boolean) => {
+    const p = inView(o);
+    if (p) near.push({ o, far, close, x: p[0], y: p[1], w: wide(o.price) + (close ? wide(o.more) + 8 : 0) });
+  };
+  // Takes away the pins that are not wanted now.
+  const clear = (near: Near[]) => {
+    const keep = new Set(near.map((n) => n.o));
+    for (const [o, e] of live)
+      if (!keep.has(o)) {
+        e.remove();
+        live.delete(o);
+      }
+  };
   return {
     // Returns the screen boxes in use, so place markers can keep clear of them.
     pick(me: Rider, ui: Config) {
@@ -168,45 +189,17 @@ export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] 
       if (ui.listings)
         for (const o of all) {
           const far = Math.hypot(o.d.x - me.x, o.d.y - me.y);
-          if (o.ground == null || far > reach(o.d.kind, me.z)) continue;
-          const p = screen(o);
-          if (!p || p[0] < -60 || p[0] > innerWidth + 60 || p[1] < -20 || p[1] > innerHeight + 120) continue;
-          const close = far < 220 && !!o.more;
-          near.push({ o, far, close, x: p[0], y: p[1], w: wide(o.price) + (close ? wide(o.more) + 8 : 0) });
+          if (o.ground != null && far <= reach(o.d.kind, me.z)) add(near, o, far, far < 220 && !!o.more);
         }
       for (const { o, far, q } of soldNear(me, ui.listings)) {
         if (q) o.outline = q.P;
-        const p = screen(o);
-        if (p && p[0] > -60 && p[0] < innerWidth + 60 && p[1] > -20 && p[1] < innerHeight + 120)
-          near.push({
-            o,
-            far,
-            close: far < 140,
-            x: p[0],
-            y: p[1],
-            w: wide(o.price) + (far < 140 ? wide(o.more) + 8 : 0),
-          });
+        add(near, o, far, far < 140);
       }
-      for (const { o, far } of targetNear(me)) {
-        const p = screen(o);
-        if (p && p[0] > -60 && p[0] < innerWidth + 60 && p[1] > -20 && p[1] < innerHeight + 120)
-          near.push({
-            o,
-            far: Math.min(far, 1) - 2,
-            close: true,
-            x: p[0],
-            y: p[1],
-            w: wide(o.price) + wide(o.more) + 8,
-          });
-      } // the house looked up goes before all others
+      // the house looked up goes before all others
+      for (const { o, far } of targetNear(me)) add(near, o, Math.min(far, 1) - 2, true);
       near.sort((a, b) => a.far - b.far);
-      const { out, taken } = pinLayout(near, ui.scale),
-        keep = new Set(near.map((n) => n.o));
-      for (const [o, e] of live)
-        if (!keep.has(o)) {
-          e.remove();
-          live.delete(o);
-        }
+      const { out, taken } = pinLayout(near, ui.scale);
+      clear(near);
       out.forEach(({ m, stem, dot }, i) => {
         let e = live.get(m.o);
         if (!e) live.set(m.o, (e = make(m.o)));

@@ -21,6 +21,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 };
 // Every sale known here. A county's come in one file; New York's come with the squares around the rider.
 let all: SaleRecord[] | null = null;
+let tell = () => {
+  // nothing to draw until there is a panel
+};
 const fill = () =>
   homes().then((d) => {
     all = Object.values(d.squares || {}).flatMap((l) => records(l));
@@ -32,11 +35,15 @@ if (county) {
 }
 const known = (): SaleRecord[] =>
   county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
-let tell = () => {
-  // nothing to draw until there is a panel
-};
 export const tally = (n: number, of: number, where: string) =>
   !of ? '' : `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
+// How many of these sales show, or why none do.
+function inWords(list: SaleRecord[]) {
+  if (!list.length) return 'No public sales records here yet.';
+  if (!ui.listings) return 'Homes sold are hidden.';
+  const where = county ? `in ${TOWNS[town].name}` : 'in the streets around you';
+  return tally(list.filter((r) => passes(r)).length, list.length, where);
+}
 // The first month of each step of the scale that this place has sales in: [[colour, "Sep 2026 on"], ...].
 export function legend(list: SaleRecord[], newest: string) {
   if (!list.length) return [];
@@ -215,17 +222,7 @@ export function filterPanel(button: HTMLElement) {
     form.hidden = none || !ui.listings;
     scale.hidden = form.hidden;
     reset.disabled = !active().length;
-    count.textContent = waiting
-      ? 'Looking for sales'
-      : none
-        ? 'No public sales records here yet.'
-        : ui.listings
-          ? tally(
-              list.filter((r) => passes(r)).length,
-              list.length,
-              county ? `in ${TOWNS[town].name}` : 'in the streets around you',
-            )
-          : 'Homes sold are hidden.';
+    count.textContent = waiting ? 'Looking for sales' : inWords(list);
     note.textContent = none
       ? ''
       : `Newest record: ${when(newest)}. \u201cSold within\u201d counts back from that month.`;

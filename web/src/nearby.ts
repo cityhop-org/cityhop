@@ -97,11 +97,12 @@ export function wayTo(far: number, miles = true) {
 }
 // The closest spot on a street, looking at the place: nobody wants to land inside a store. Only squares that are loaded are known.
 export function onStreet(x: number, y: number, far = 250) {
-  let best: [x: number, y: number, heading: number] | null = null;
+  let best: [x: number, y: number, heading: number] | null = null,
+    bd = far;
   for (const t of tiles.values()) {
     const X = x - t.i * S,
       Y = y - t.j * S;
-    if (!t.g || X < -far || Y < -far || X > S + far || Y > S + far) continue;
+    if (!t.g || X < -bd || Y < -bd || X > S + bd || Y > S + bd) continue;
     for (const [P] of t.lines ?? [])
       for (let i = 0; i + 1 < P.length; i++) {
         const [a, b] = P[i],
@@ -111,8 +112,8 @@ export function onStreet(x: number, y: number, far = 250) {
           u = a + dx * f,
           v = b + dy * f,
           d = Math.hypot(u - X, v - Y);
-        if (d < far) {
-          far = d;
+        if (d < bd) {
+          bd = d;
           best = [u + t.i * S, v + t.j * S, Math.atan2(X - u, Y - v)];
         }
       }
