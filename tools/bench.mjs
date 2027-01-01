@@ -3,45 +3,33 @@
 // node tools/bench.mjs [--live] [--against=../other-checkout] [--runs=3] [--wait=50] [--only=Denver] [--open] [--goal=1000]
 // --pieces uses those pieces even when us/ is there, as GitHub does.
 // --open only opens each place and does not fly. --goal=0 switches the goal off, for machines slower than a player's.
-// Without --live it serves this checkout, so the network takes no time and only our own work shows; --wait adds that many ms to each
+// Without --live it builds the website from this checkout and serves it, so the network takes no time and only our own work shows; --wait adds that many ms to each
 // answer. New York comes from public-data/. The other places come from us/, or from the small
 // pieces in tests/fixtures/counties/ when this computer has not built the counties.
-import {createServer} from 'node:http';
-import {appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, statSync} from 'node:fs';
-import {extname, join, normalize, resolve} from 'node:path';
+import {appendFileSync, existsSync, readFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {chromium} from 'playwright-core';
+import {TRUST, publish} from './published.mjs';
 
 const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1], live = process.argv.includes('--live'), runs = +(arg('runs') || 3), wait = +(arg('wait') || 0), FLY = 5000, STILL = 1000, GOAL = +(arg('goal') ?? 1000), opens = process.argv.includes('--open');
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp'};
 const servers = [], here = join(import.meta.dirname, '..');
 // In a worktree us/ is in the main checkout, three folders up.
 const US = [...(process.argv.includes('--pieces') ? [] : [join(here, 'us'), join(here, '../../../us')]), join(here, 'tests/fixtures/counties')].find(f => existsSync(join(f, '06073.pack')));
-async function serve(root) {
-  const server = createServer((req, res) => {
-    const path = normalize(new URL(req.url, 'http://x').pathname), file = path === '/' ? join(root, 'web/index.html') : US && path.startsWith('/data/us/') ? join(US, path.slice(9)) : path.startsWith('/data/') ? join(root, 'public-data', path.slice(6)) : join(root, 'web', path);
-    if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
-    // A county is one large file, asked for in pieces.
-    const size = statSync(file).size, part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || ''), from = part ? +part[1] : 0, to = part ? Math.min(+part[2], size - 1) : size - 1, body = Buffer.alloc(Math.max(0, to - from + 1)), f = openSync(file);
-    readSync(f, body, 0, body.length, from); closeSync(f);
-    setTimeout(() => res.writeHead(part ? 206 : 200, {'content-type': TYPES[extname(file)] ?? 'application/octet-stream'}).end(body), wait);
-  });
-  await new Promise(done => server.listen(0, '127.0.0.1', done)); servers.push(server);
-  return `http://127.0.0.1:${server.address().port}/`;
-}
-const sites = live ? {live: 'https://cityhop.cityhop.workers.dev/'} : {now: await serve(here)};
-if (!live && arg('against')) sites.before = await serve(resolve(arg('against')));
+const sites = {};
+if (live) sites.live = 'https://cityhop.cityhop.workers.dev/';
+else for (const [name, root] of [['now', here], ...(arg('against') ? [['before', resolve(arg('against'))]] : [])]) { const site = await publish(root, {us: US, wait}); servers.push(site); sites[name] = site.url; }
 // Different kinds of place: dense, suburb, two skylines and open country.
 const PLACES = {'New York': 'nyc', ...Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(here, 'tools/places.json')))).map(([n, [code, lat, lon]]) => [n, `${code}&near=${lat},${lon}`]))};
 
 // Chrome sometimes hangs as it starts on a fresh machine. That says nothing about the game, so try again.
 async function launch(tries = 3) {
-  try { return await chromium.launch({channel: 'chrome', headless: true, timeout: 45000, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []}); } catch (e) { if (tries < 2) throw e; console.log('Chrome did not start, trying again'); return launch(tries - 1); }
+  try { return await chromium.launch({channel: 'chrome', headless: true, timeout: 45000, args: [TRUST, ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])]}); } catch (e) { if (tries < 2) throw e; console.log('Chrome did not start, trying again'); return launch(tries - 1); }
 }
 // One new browser a time, so nothing is left over from the run before.
 async function measure(site, place) {
   const browser = await launch();
   try {
-    const page = await browser.newPage({viewport: {width: 1280, height: 720}}), t0 = Date.now();
+    const page = await browser.newPage({viewport: {width: 1280, height: 720}, ignoreHTTPSErrors: true}), t0 = Date.now();
     await page.goto(`${site}?town=${place}`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 60000});
     const first = Date.now() - t0;

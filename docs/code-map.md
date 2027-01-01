@@ -44,6 +44,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/cut_places.py    cuts the pieces of four counties that the tests use, from tools/places.json
+    tools/bundle.mjs       packs the code for the website, pipeline/site.py runs it. tools/published.mjs serves the result to measure it
     tools/bench.mjs        times opening a place and flying through it: make bench
     web/src/prices.js      typical home values and rents by area
     web/src/searchbox.js   the search box and its list (search.js does the matching)

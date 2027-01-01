@@ -9,14 +9,15 @@ import {extname, join} from 'node:path';
 import {chromium} from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '../..'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp'};
-let browser, out, server, url, misses = 0, old = false, loads = 0;
+let browser, out, server, url, part, misses = 0, old = false, loads = 0;
 before(async () => {
   out = mkdtempSync(join(tmpdir(), 'release-'));
   execFileSync('python3', ['-m', 'pipeline.site', '--out', join(out, 'dist')], {cwd: ROOT});
+  part = /src\/(chunk-[^"]+\.js)/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1];      // a file the game cannot start without
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname, file = join(out, 'dist', path === '/' ? 'index.html' : path);
     if (path === '/') loads++;
-    if (path.endsWith('/src/addresses.js') && misses > 0) { misses--; return old ? res.writeHead(200, {'content-type': 'text/javascript'}).end('export const x = 1;') : res.writeHead(404).end(); }
+    if (path.endsWith('/' + part) && misses > 0) { misses--; return old ? res.writeHead(200, {'content-type': 'text/javascript'}).end('export const x = 1;') : res.writeHead(404).end(); }
     if (!existsSync(file) || statSync(file).isDirectory()) return res.writeHead(404).end();
     res.writeHead(200, {'content-type': TYPES[extname(file)] ?? 'application/octet-stream'}).end(readFileSync(file));
   });
@@ -36,6 +37,15 @@ const start = async (n, stale, started) => {
   return loads;
 };
 test('the published page starts', async () => assert.equal(await start(0, false, true), 1));
-test('a missing file is asked for again', async () => assert.equal(await start(1, false, true), 2));
+test('a missing file is asked for again', async () => assert.ok(await start(1, false, true) <= 2));      // by the browser itself, or with one reload
 test('an old file is replaced by the new one', async () => assert.equal(await start(2, true, true), 3));
 test('a page that stays broken gives up after three tries', async () => assert.equal(await start(99, false, false), 4));
+test('what loads on demand is there too, and every file says where to read it', async () => {
+  misses = 0; const page = await browser.newPage(), wrong = []; page.on('pageerror', e => wrong.push(e.message)); page.on('response', r => { if (/\.js$/.test(r.url()) && !r.ok()) wrong.push(r.url()); });
+  await page.goto(url); await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 25000});
+  await page.keyboard.press('i'); await page.waitForSelector('#about .street canvas', {timeout: 5000}); await page.keyboard.press('Escape');
+  await page.click('#filt'); await page.waitForSelector('#filter:not([hidden])', {timeout: 5000}); await page.keyboard.press('Escape');
+  await page.keyboard.press('n'); await page.waitForSelector('#home:not([hidden])', {timeout: 10000}); assert.deepEqual(wrong, []); await page.close();
+  const code = readFileSync(join(out, 'dist', /src="(v[^"]+main\.js)"/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]), 'utf8'), map = /sourceMappingURL=(\S+)/.exec(code)[1];
+  assert.match(code, /^\/\/ Readable code: https:/); assert.ok(readFileSync(join(out, 'dist', /v\/\w+\/src\//.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[0], map), 'utf8').includes('sourcesContent'));
+});

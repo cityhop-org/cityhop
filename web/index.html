@@ -2,7 +2,14 @@
 <script>
 // A page opened while a new version is going online can miss a file. Then it loads again by itself, three times at most.
 addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|export/i.test(e.message):t.tagName==='SCRIPT'||t.tagName==='LINK'&&t.rel==='stylesheet';if(!code||window.ride?.stats)return;
- let n=0;try{n=+sessionStorage.getItem('city-ride-retry')||0;if(n>2)return;sessionStorage.setItem('city-ride-retry',n+1)}catch{return}setTimeout(()=>location.reload(),1500*(n+1))},true)</script><link rel="stylesheet" href="style.css"></head><body>
+ let n=0;try{n=+sessionStorage.getItem('city-ride-retry')||0;if(n>2)return;sessionStorage.setItem('city-ride-retry',n+1)}catch{return}setTimeout(()=>location.reload(),1500*(n+1))},true)</script>
+<script>
+// Asks for the files every start needs while the code is still on its way. net.js and config.js pick the answers up.
+{const early=window.early={},ask=u=>{const p=early[u]=fetch(u);p.catch(()=>{});return p},q=new URLSearchParams(location.search),c=q.get('town')||'nyc',us=/^\d{5}$/.test(c);ask('ui.json');
+ if(us||c==='nyc')for(const f of['listings','spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
+ if(c==='nyc')for(const f of['index','water'])ask(`data/nyc/${f}.json.gz`);
+ if(us)early.more=ask(`us/versions/${c.slice(0,2)}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['sold','sold.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(v[c]?.[k])ask(`us/${k}/${c}/${v[c][k]}.${end}`)}).catch(()=>{})}
+</script><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="stylesheet" href="style.css"></head><body>
 <div id="hop" class="soft" aria-hidden="true"></div><div id="load" role="status"><i></i><span></span></div><script>try{const v=sessionStorage.getItem('city-ride-view');sessionStorage.removeItem('city-ride-view');if(v&&v.startsWith('data:image/jpeg'))document.getElementById('hop').style.backgroundImage='url('+v+')'}catch{}</script>
 <div id="marks"></div>
 <div id="hud" class="p"><button id="hudx" class="x" type="button"></button><div id="where"><div id="st">Loading</div><div id="ll"></div></div>
