@@ -21,6 +21,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.ts     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
+    web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees

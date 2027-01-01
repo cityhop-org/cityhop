@@ -13,6 +13,7 @@ import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { fields, isNumber, maybe } from './read.ts';
 import * as T from '../vendor/three.module.min.js';
+import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
@@ -404,14 +405,7 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   },
 };
 addEventListener('keydown', (e) => {
-  if (
-    (e.target instanceof Element && e.target.matches('input,select')) ||
-    e.metaKey ||
-    e.ctrlKey ||
-    e.repeat ||
-    document.querySelector('dialog[open]')
-  )
-    return;
+  if (typing(e) || e.metaKey || e.ctrlKey || e.repeat || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(),
     n = Number(k) - 1;
   if (rides[n]) ride(n);
