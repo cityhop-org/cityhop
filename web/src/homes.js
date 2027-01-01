@@ -13,7 +13,7 @@ const OFFICE=0,HOUSE=1,ROW=2,PLACE=4,SHED=35,ROOF={[HOUSE]:2,[ROW]:3},FAR=1200,N
 // Every building of a square, made when first asked for. A row of townhouses becomes one entry per home.
 export function buildings(t){if(!t.entries)return[];if(t.picks)return t.picks;const{entries:b,taxed:v,outlines}=t,list=[];
  b.forEach((e,n)=>{const add=(P,home)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,lo=1e9,hi=-1e9;for(const[x,y]of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);const h=hgt(t,x,y);lo=Math.min(lo,h);hi=Math.max(hi,h)}
-   list.push({t,n,home,P,id:`${t.i}_${t.j}:${n}:${home}`,kind:e[1],type:e[1]===PLACE?e[4]:'',x0,y0,x1,y1,lo,top:(lo+hi)/2+e[0]/10,at:[t.i*S+(x0+x1)/2,t.j*S+(y0+y1)/2]})};
+   list.push({t,n,home,P,id:`${t.i}_${t.j}:${n}:${home}`,kind:e[1],year:t.years?.[n]||0,type:e[1]===PLACE?e[4]:'',x0,y0,x1,y1,lo,top:(lo+hi)/2+e[0]/10,at:[t.i*S+(x0+x1)/2,t.j*S+(y0+y1)/2]})};
   if(e[1]===ROW){const r=row(e[3]);for(let i=0;i<r.N;i++){const a=-r.L/2+i*r.w,z=a+r.w;add([r.world(a,-r.F),r.world(z,-r.F),r.world(z,r.F),r.world(a,r.F)],i)}}else if(outlines[n])add(outlines[n],0)});
  // Tax records go to buildings the way sales do. match() reads a sale, so a record is put in that order: a 1 lets condos share.
  const taxed=match(v.map(r=>[r[0],r[1],r[2],'',r[5]>1?1:0,r]),list.map(q=>q.P),list.map(q=>q.kind===ROW?HOUSE:q.kind));for(const[i,l]of taxed)list[i].tax=l[0][5];
@@ -72,6 +72,6 @@ export function facts(q,{sold,prices,zip='',number,asked}={}){const what=whatIs(
  else if(s){const own=sale(q.sales.map(s=>({price:s[2],month:s[3],unit:q.sales.length>1||s[5]!==address?s[5]:''})));rows.push({label:other?'A sale close by':'Last sale',...own,more:[own.more,other?'That address is next door or across the street':near(s)===note?'':near(s)].filter(Boolean).join('. '),guess:other?'another home':near(s)?'best match':'',source:from,url});if(other)missing.push('last sale')}
  else missing.push('last sale');
  if(q.tax?.[2])rows.push({label:'Tax value',value:money(q.tax[2]),more:[q.tax[5]>1?'The middle one of the homes here':'','Not an asking price',near(q.tax)===note?'':near(q.tax)].filter(Boolean).join('. '),guess:near(q.tax)?'best match':'',source:COUNTY});else missing.push('tax value');
- if(q.tax?.[4])rows.push({label:'Bedrooms',value:String(q.tax[4]),source:COUNTY});if(q.tax?.[3])rows.push({label:'Year built',value:String(q.tax[3]),source:COUNTY});
+ if(q.tax?.[4])rows.push({label:'Bedrooms',value:String(q.tax[4]),source:COUNTY});if(q.tax?.[3])rows.push({label:'Year built',value:String(q.tax[3]),source:COUNTY});else if(q.year)rows.push({label:'Year built',value:String(q.year),source:'NYC Open Data, building footprints'});
  const p=prices?.zips?.[zip],typical=p&&(p.value||p.rent)?{title:`Typical in zip ${zip}`,value:p.value?dollars(p.value):'',rent:p.rent?dollars(p.rent)+'/mo':'',source:`Zillow Research, ${prices.month}`}:null;
  return{title,address,guess,match:!!note&&!guess&&note.includes('outside'),note,source,what:{...what,source:what.source==='sale'?from:what.source},rows,missing:missing.length?list(missing):'',typical,links:homeLinks(address,zip,guess)}}

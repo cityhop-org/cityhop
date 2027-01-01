@@ -55,6 +55,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/home-card.js   the card about a home and the light around it; openAt(x, y) opens it from anywhere
     web/src/tap.js         tells a tap from a drag
     web/src/project.js     links to the code and to donate
+    pipeline/towers.py     New York's measured heights, building years and stepped towers
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
     pipeline/sales.py      matches New York sales to buildings and floors

@@ -89,3 +89,6 @@ test('the address someone searched for wins over an estimate, and a record wins 
  const[q]=town([[1,square(100,100)]]),f=facts(q,{number:'24 Side St',asked:'3 Oak Ln',zip:'06830'});assert.equal(f.title,'About 3 Oak Ln');assert.equal(f.guess,true);assert.match(f.note,/you searched/);
  assert.equal(facts(town([[1,square(100,100)]],{sales:[[105,105,640,'2025-03',0,'1 Main St']]})[0],{asked:'3 Oak Ln'}).title,'1 Main St');
 });
+test('the year a city gives a building is on the card, with its source',()=>{
+ town([[0,square(100,100)],[0,square(200,100)]]);const t=tiles.get('0_0');t.years=[1931,0];t.picks=null;const[a,b]=buildings(t),year=q=>facts(q).rows.find(r=>r.label==='Year built');assert.equal(year(a).value,'1931');assert.match(year(a).source,/NYC Open Data/);assert.equal(year(b),undefined);
+});

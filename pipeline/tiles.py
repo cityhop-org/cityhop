@@ -169,6 +169,8 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
     }
     if shared:      # the homes the public site may show; publish.py puts them in place of v
         data["vp"] = encode_homes(shared, ox, oy)
+    if any(b.year for b in tile.buildings):
+        data["y"] = [b.year for b in tile.buildings]
     if sold:        # [building number, floors, [[unit, floor or 0, price in thousands, "2026-07"], ...]]
         data["s"] = [[n, sold[b.id][0], [[s.unit, s.floor, round(s.price / 1000), s.month] for s in sold[b.id][1]]]
                      for n, b in enumerate(tile.buildings) if b.id in sold]
