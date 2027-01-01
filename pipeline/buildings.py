@@ -1,4 +1,5 @@
 """What each building is: read from OpenStreetMap tags and the places inside it, then corrected by its roof and shape."""
+import collections
 import math
 from dataclasses import dataclass, field
 
@@ -153,6 +154,30 @@ def big_city(b):
 def looks_like_row(b, brightness, length, depth):
     return (not b.business and b.tag in ROW_TAGS and 400 < b.area < 1300 and 9 < depth < 19
             and length > max(32, 2.1 * depth) and brightness < 150 and b.area > .8 * length * depth)
+
+
+def join_rows(buildings, roads_near):
+    """Short blocks that stand in line with townhouses are townhouses too. Alone they look like one large house, because the map often
+    says only building=yes. Call it once every building has its kind. roads_near(b) gives the roads around a building."""
+    rows = collections.defaultdict(list)
+    for b in buildings:
+        if b.kind == TOWNHOUSES:
+            rows[int(b.centre[0] // 64), int(b.centre[1] // 64)].append(b.row)
+    changed = []
+    for b in buildings if rows else ():
+        if b.kind != HOUSE or b.business or b.tag not in ROW_TAGS or not 250 < b.area < 1300:
+            continue
+        u, length, depth, centre = smallest_rect(b.ring)
+        if not (9 < depth < 19 and length > 1.25 * depth and b.area > .85 * length * depth):
+            continue
+        i, j = int(centre[0] // 64), int(centre[1] // 64)
+        for v, _, other, at, _ in (r for di in (-1, 0, 1) for dj in (-1, 0, 1) for r in rows.get((i + di, j + dj), ())):
+            if math.dist(at, centre) < 60 and abs(other - depth) < 3 and abs(u[0] * v[1] - u[1] * v[0]) < .1:      # within 6 degrees
+                changed.append((b, (u, length, depth, centre, garage_side(u, depth, centre, roads_near(b)))))
+                break
+    for b, row in changed:      # afterwards, so that one guess does not lead to the next
+        b.kind, b.height, b.row, b.place, b.signs = TOWNHOUSES, 9, row, "", []
+    return len(changed)
 
 
 def garage_side(direction, depth, centre, roads, compass=None):

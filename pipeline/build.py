@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from . import homes, measured, minimap, places, relations, sales, sources, tiles as tile_files, towers
-from .buildings import big_city
+from .buildings import big_city, join_rows
 from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
 
@@ -85,6 +85,8 @@ def build(town, raw, out, overrides):
         if heights:
             known += measured.apply(tiles[i, j].buildings, heights, terrain.height)
     places.finish(tiles)
+    if not town.get("city"):
+        join_rows([b for t in tiles.values() for b in t.buildings], lambda b: [r for t in tile_files.neighbours(tiles, *tile_of(*b.centre)) for r in t.roads])
     walls, tagged, shared = {}, {}, {}
     if town.get("homes"):
         walls, found = homes.match([b for t in tiles.values() for b in t.buildings], homes.load(raw, elements, town["homes"], projection))

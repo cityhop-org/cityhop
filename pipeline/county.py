@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from . import places, relations, sources
 from . import tiles as tile_files
 from .borders import middle
-from .buildings import HOUSE, big_city, classify
+from .buildings import HOUSE, big_city, classify, join_rows
 from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
 
@@ -256,6 +256,7 @@ def add(code, path, projection, columns, pack, index, streets, search, starts):
             rng = b.id % 1009
             classify(b, ROOFS[rng % len(ROOFS)] if b.kind == HOUSE else FLAT[rng % len(FLAT)], roads)
     places.finish(squares)
+    join_rows([b for t in squares.values() for b in t.buildings], lambda b: [r for t in tile_files.neighbours(squares, *tile_of(*b.centre)) for r in t.roads])
     starts.append(start_point(squares, keys))
     for i, j in keys:
         tile, here = squares[i, j], painted.get((i, j), [])

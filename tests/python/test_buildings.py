@@ -1,6 +1,7 @@
 import pytest
+import math
 
-from pipeline.buildings import HOUSE, OFFICE, SHOP, TOWNHOUSES, add_place, classify, read_building
+from pipeline.buildings import HOUSE, OFFICE, SHOP, TOWNHOUSES, add_place, classify, join_rows, read_building
 from pipeline.tiles import Road, encode_building
 
 GREY, WHITE = (110, 105, 100), (235, 235, 230)
@@ -149,3 +150,18 @@ def test_big_city_trusts_heights_on_the_map():
 def test_nonsense_numbers_on_the_map_are_ignored():
     from pipeline.buildings import number
     assert [number(t, 1000) for t in ("12.5", "12.5 ", None, "", "nan", "inf", "-3", "tall", "99999")] == [12.5, 12.5, 0, 0, 0, 0, 0, 0, 0]
+
+
+def test_a_short_block_in_line_with_townhouses_is_one_too():
+    def block(x, y, length, depth, n, turn=0, **tags):
+        c, s = math.cos(turn), math.sin(turn)
+        ring = [(x + a * c - b * s, y + a * s + b * c) for a, b in ((0, 0), (length, 0), (length, depth), (0, depth), (0, 0))]
+        b = read_building({"id": n, "tags": {"building": "yes", **tags}}, ring)
+        classify(b, (110, 105, 100))
+        return b
+    row, short, turned, far, home = block(0, 0, 40, 15, 1), block(0, 25, 26, 16, 2), block(60, 0, 26, 16, 3, 1), block(0, 300, 26, 16, 4), block(44, 0, 15, 12, 5)
+    shop = block(0, 45, 26, 16, 6, shop="convenience")
+    assert row.kind == TOWNHOUSES and short.kind == HOUSE
+    assert join_rows([row, short, turned, far, home, shop], lambda b: []) == 1
+    assert (short.kind, short.height) == (TOWNHOUSES, 9) and round(short.row[1]) == 26
+    assert [b.kind for b in (turned, far, home)] == [HOUSE] * 3 and shop.kind != TOWNHOUSES

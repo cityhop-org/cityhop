@@ -23,7 +23,8 @@ API = "https://graph.mapillary.com/map_features"
 CREDIT = {"source": "Mapillary", "url": "https://www.mapillary.com", "licence": "CC BY-SA 4.0"}
 # Where to look: [south, west, north, east], and the folder of the town. A county reads its squares from us/.
 AREAS = {"nyc": ([40.7379, -73.9950, 40.7469, -73.9828], "public-data/nyc"),
-         "06073": ([32.978, -117.277, 33.008, -117.238], None)}
+         "06073": ([32.978, -117.277, 33.008, -117.238], None),
+         "13089": ([33.910, -84.365, 33.972, -84.270], None)}
 CELL, FULL = .005, 2000         # degrees asked for at once, and how many answers mean that there may be more
 
 # name: (how Mapillary calls it, years it is trusted after it was last seen, metres within which two are the same one)
@@ -184,7 +185,10 @@ def place(found, projection, ground, today=None):
         if not name:
             lost["a kind we do not draw"] += 1
             continue
-        seen = f["last_seen_at"][:10]
+        seen = (f.get("last_seen_at") or "")[:10]
+        if not seen:
+            lost["no date"] += 1
+            continue
         if (today - datetime.date.fromisoformat(seen)).days > rule(name)[0] * 365.25:
             lost["last seen too long ago"] += 1
             continue
@@ -240,7 +244,7 @@ def build(name, raw="raw/mapillary", us="us", out=None, today=None):
     south, west, north, east = box
     found = [f for f in features(name, box, raw) if west <= f["geometry"]["coordinates"][0] <= east and south <= f["geometry"]["coordinates"][1] <= north]
     things, lost = place(found, projection, Ground(squares), today)
-    updated = max((f["last_seen_at"][:10] for f in found), default="")
+    updated = max(((f.get("last_seen_at") or "")[:10] for f in found), default="")
     path = out or (f"{folder}/objects.json.gz" if folder else f"{us}/{name}.objects.json.gz")
     size = tiles.write_json(path, pack(things, updated, keys))
     print(f"{name}: {len(found)} found, {len(things)} kept, {size / 1e3:.1f} KB in {path}")
