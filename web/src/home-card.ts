@@ -21,6 +21,7 @@ import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
 import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
+import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
 import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
@@ -70,6 +71,7 @@ export function homeCard(
   go: Go = () => undefined,
 ) {
   let around: Node | null = null,
+    keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
@@ -92,6 +94,7 @@ export function homeCard(
       body,
     );
   box.setAttribute('aria-labelledby', 'homet');
+  showSaved();
   rideOn(box);
   document.getElementById('set')?.before(box);
   const label = homeLabel(document.getElementById('marks') ?? document.body, cam, box);
@@ -166,6 +169,7 @@ export function homeCard(
       ),
       el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
+      ...(keep ? [keep.root] : []),
       ...(around ? [around] : []),
       el(
         'nav',
@@ -179,6 +183,12 @@ export function homeCard(
     if (on === 'homet') document.getElementById('homet')?.focus();
     label.say(q, w.label);
   }
+  // All that is known, on the card and for the button that saves it.
+  function tell(q: Home, known: Parameters<typeof facts>[1]) {
+    const all = facts(q, known);
+    show(q, all);
+    keep?.know(all);
+  }
   async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
       close();
@@ -189,6 +199,7 @@ export function homeCard(
     known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
+    keep = saveButton(q);
     lit = outline(q);
     scene.add(lit.all);
     before();
@@ -210,7 +221,7 @@ export function homeCard(
     const same = standing(q);
     now = same;
     known = { ...about, sold, number };
-    show(same, facts(same, known));
+    tell(same, known);
     return true;
   }
   // Its square learned something after that: a sale on this home goes on the open card too.
@@ -219,7 +230,7 @@ export function homeCard(
     const same = standing(now),
       more = (same.sales?.length ?? 0) !== (now.sales?.length ?? 0);
     now = same;
-    if (more) show(same, facts(same, known));
+    if (more) tell(same, known);
   });
   const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);

@@ -4,6 +4,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
 
 A plan for one description of the world behind those files, with the source of each value: [world.md](world.md).
 
+A plan for how long it takes to get to work, school and groceries: [commute.md](commute.md).
+
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
     pipeline/sources.py    downloads, kept in raw/
@@ -70,6 +72,8 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
     pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
+    pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
+    web/src/ways-file.ts   what is in that file, and the check for it
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
@@ -101,6 +105,11 @@ A plan for one description of the world behind those files, with the source of e
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
+    web/src/saved.ts       homes someone saved, in their browser only: what is kept, how it is checked, and how many
+    web/src/saved-words.ts the rows that compare them, and the list as plain text
+    web/src/saved-home.ts  the button on the card, the count in the top bar, and going back to a saved home
+    web/src/saved-panel.ts the panel: the list, and two to four side by side
+    web/src/saved-look.ts  its styles, which come with the first use
     web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
@@ -127,6 +136,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
+    tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
     tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
