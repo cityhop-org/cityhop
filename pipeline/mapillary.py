@@ -17,7 +17,7 @@ import os
 import urllib.parse
 import urllib.request
 
-from . import sources, tiles
+from . import records, sources, tiles
 from .geo import TILE, Projection
 
 API = "https://graph.mapillary.com/map_features"
@@ -292,5 +292,6 @@ if __name__ == "__main__":
     parser.add_argument("--us", default="us")
     parser.add_argument("--out")
     a = parser.parse_args()
-    for name in a.names:
-        build(name, a.raw, a.us, a.out)
+    with records.job("objects", newest=lambda files: records.inside(files, lambda d: d["updated"]), real=not a.out):
+        for name in a.names:
+            build(name, a.raw, a.us, a.out)

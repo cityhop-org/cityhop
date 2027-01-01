@@ -1,9 +1,9 @@
-// The thin outline around the home whose card is open: a warm line on a dark edge, so it shows on a light house and on a dark one.
+// The thin outline around the home whose card is open, or around the one flat of a building: a warm line on a dark edge, so it shows on a light house and on a dark one.
 // WebGL draws lines one pixel wide, so each is a flat strip that a small shader turns to the eye. It is as wide near by as far away.
 import type { Home } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { S } from './tile-mesh.ts';
-import { edges } from './hover.ts';
+import { edges, flatEdges } from './hover.ts';
 const LINE = '#ffd166',
   EDGE = '#14110a',
   WIDE = 2.25,
@@ -67,7 +67,7 @@ const coats = [paint(LINE, WIDE, 0.22, false), paint(EDGE, CASE, 0.7, true), pai
 addEventListener('resize', fit);
 export function outline(home: Home) {
   fit();
-  const g = strips(edges(home)),
+  const g = strips(home.flat ? flatEdges(home.flat) : edges(home)),
     all = new T.Group();
   coats.forEach((m, i) => {
     const mesh = new T.Mesh(g, m);

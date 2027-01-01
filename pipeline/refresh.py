@@ -11,7 +11,7 @@ import shutil
 import statistics
 import sys
 
-from . import build, dates, fetch, layers, prices, publish
+from . import build, dates, fetch, layers, prices, publish, records
 
 NEW = "web/data/nyc"
 OLD = "public-data/nyc"
@@ -75,6 +75,11 @@ def summary(old, new, rows):
     )
 
 
+def newest_sale(_):
+    """New York's sales come out each month, so their date shows first that something stopped. The map is always of today."""
+    return next(r["date"] for r in read(f"{OLD}/dates.json.gz")["rows"] if "sales" in r["what"])
+
+
 def main(report):
     with open("pipeline/towns/nyc.json") as f:
         town = json.load(f)
@@ -90,7 +95,9 @@ def main(report):
         f.write(summary(old, new, rows) + "\n")
     print(summary(old, new, rows))
     if wrong:
-        sys.exit("This does not look right, so nothing was changed:\n" + "\n".join(wrong))
+        raise records.Refused(
+            records.LOOKS_WRONG, "This does not look right, so nothing was changed:\n" + "\n".join(wrong)
+        )
     for name in ("water", "near"):  # made on their own, from sources too large to fetch each month
         if os.path.exists(f"{OLD}/{name}.json.gz") and not os.path.exists(f"{NEW}/{name}.json.gz"):
             shutil.copy(f"{OLD}/{name}.json.gz", NEW)
@@ -100,4 +107,5 @@ def main(report):
 
 if __name__ == "__main__":
     os.makedirs("raw/nyc", exist_ok=True)
-    main(sys.argv[1] if len(sys.argv) > 1 else "raw/update.md")
+    with records.job("new-york", newest=newest_sale):
+        main(sys.argv[1] if len(sys.argv) > 1 else "raw/update.md")

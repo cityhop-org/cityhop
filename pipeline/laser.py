@@ -20,7 +20,7 @@ import urllib.request
 
 import numpy as np
 
-from . import tiles
+from . import records, tiles
 from .buildings import FIXED
 from .geo import TILE, Projection
 from .match import print_of
@@ -440,4 +440,5 @@ if __name__ == "__main__":
     parser.add_argument("squares", nargs="*")
     parser.add_argument("--us", default=US, help="folder with the county's pack")
     a = parser.parse_args()
-    main(a.code, set(a.squares), a.us)
+    with records.job("roofs", real=a.us == US):
+        main(a.code, set(a.squares), a.us)

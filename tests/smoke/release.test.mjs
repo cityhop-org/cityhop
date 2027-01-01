@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -28,7 +29,7 @@ let browser,
 before(async () => {
   out = mkdtempSync(join(tmpdir(), 'release-'));
   execFileSync('python3', ['-m', 'pipeline.site', '--out', join(out, 'dist')], { cwd: ROOT });
-  part = /src\/(chunk-[^"]+\.js)/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]; // a file the game cannot start without
+  part = /src\/(start-[^"]+\.js)/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]; // a file the game cannot start without
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       file = join(out, 'dist', path === '/' ? 'index.html' : path);
@@ -45,7 +46,7 @@ before(async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   url = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
