@@ -35,7 +35,7 @@ Each has an AGENTS.md of its own with its rules. Read it before changing somethi
     make smoke      # rides through the game in Chrome
     make golden     # has the look changed?
 
-- Branches are called `type/issue-short-name`, such as `fix/115-small-map`. Types: feat, fix, refactor, docs, test, chore. Write `Closes #115` in the pull request when it finishes the issue.
+- Branches are called `type/issue-short-name`, such as `fix/115-small-map`. Types: feat, fix, refactor, docs, test, chore. The pull request says `Closes #115`, or `Part of #115` when more is to come. GitHub refuses it without an issue, so make one first.
 - A bug fix comes with a test that fails without it, in a browser when that is where the bug shows.
 - One idea per pull request. Say what you ran, and what you could not run.
 - Changed what something looks like? Add a picture.
