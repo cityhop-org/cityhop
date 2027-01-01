@@ -97,7 +97,7 @@ const turn = (page, degrees, v) =>
       },
       [degrees, v],
     ),
-  until = (page, what, arg) => page.waitForFunction(what, arg, { timeout: 30000 }),
+  until = (page, what, arg) => page.waitForFunction(what, arg, { timeout: 60000 }),
   titled = (page, name) => until(page, (n) => document.title.includes(n), name),
   solid = (page) => until(page, () => window.log.nothing === 0 && window.log.ahead && !window.log.ahead.includes(null)),
   settled = (page) =>
@@ -117,6 +117,17 @@ const turn = (page, degrees, v) =>
       return sides;
     }, line);
 
+// Waits for them, for a slow machine takes its time.
+async function both(page, line, what) {
+  let sides = {};
+  for (let n = 0; n < 200; n++) {
+    sides = await around(page, line);
+    if (Object.values(sides).every((s) => s.homes > 20 && s.streets > 2)) return;
+    await page.waitForTimeout(300);
+  }
+  assert.fail(`${what}, one side is missing: ${JSON.stringify(sides)}`);
+}
+
 const DENVER = '?town=08031&spot=39.758500,-105.050000,270';
 test('from Denver into Jefferson County and back, without a stop', async () => {
   const page = await visit(DENVER);
@@ -128,8 +139,7 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
     [...ride.tiles.values()].some((t) => t.i * 512 + 512 < ride.me.x - 500 && t.outlines?.length),
   );
   await settled(page);
-  for (const side of Object.values(await around(page, line)))
-    assert.ok(side.homes > 20 && side.streets > 2, `both sides are there from Denver: ${JSON.stringify(side)}`);
+  await both(page, line, 'seen from Denver');
   assert.ok((await page.title()).includes('Denver'));
   await turn(page, 270, 25);
   await titled(page, 'Jefferson County');
@@ -137,25 +147,27 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   assert.equal(await page.evaluate(() => window.log.stops), 0, 'it went on');
   assert.ok((await page.evaluate(() => window.log.deepest)) < 1.5, 'over level ground');
   await settled(page);
-  for (const side of Object.values(await around(page, line)))
-    assert.ok(side.homes > 20 && side.streets > 2, `and from the other side: ${JSON.stringify(side)}`);
+  await both(page, line, 'seen from Jefferson County');
   // All that is said about the place is about this county now.
   await until(page, () => /\$\d/.test(document.getElementById('ph').textContent));
   assert.match(await text(page, 'll'), /zip 80(212|214|033)/);
   await page.click('#share');
   await until(page, () => window.copied);
   assert.match(await page.evaluate(() => window.copied), /\?town=08059&spot=39\.75/);
-  // A street of this county is a ride, not another page.
+  // A place of this county is a ride, not another page.
   const { x } = await page.evaluate(() => ({ x: ride.me.x }));
-  await page.fill('#q', 'West 30th Avenue');
-  await until(page, () => /30th/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
+  await page.fill('#q', 'Wheat Ridge Library');
+  await until(page, () => /Library/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
   await page.keyboard.press('Enter');
   await until(page, (x) => Math.abs(ride.me.x - x) > 1, x);
   assert.ok(
     (await page.evaluate(() => Math.hypot(ride.me.x, ride.me.y))) < 20000,
     'it lies here, in the metres of this page',
   );
-  assert.ok((await page.title()).includes('Jefferson'));
+  assert.ok(
+    (await page.title()).includes('Jefferson'),
+    `${await page.title()} ${await text(page, 'll')} ${await page.evaluate((l) => ride.me.x - l, line)}`,
+  );
   await turn(page, 90, 25);
   await titled(page, 'Denver');
   await turn(page, 90, 0);

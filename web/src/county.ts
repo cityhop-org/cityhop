@@ -23,8 +23,19 @@ export interface Beyond {
   forget: (k: string) => void;
   end: (x: number, y: number) => boolean; // the rider got to where no square is. True when one is still to come
 }
-// name: of that county, once the page has to say it.
-export const now: { county: string | null; name: string; beyond: Beyond | null } = { county, name: '', beyond: null };
+// name: of that county, once the page has to say it. ended: the rider got to where the map ends before lines.ts was here.
+export const now: { county: string | null; name: string; beyond: Beyond | null; ended: boolean } = {
+  county,
+  name: '',
+  beyond: null,
+  ended: false,
+};
+// The rider got to where no square is. Whether one is still to come, so that they need not stop.
+export function toCome(x: number, y: number) {
+  if (now.beyond) return now.beyond.end(x, y);
+  now.ended = true;
+  return false;
+}
 // '' in a town of its own.
 export const countyAt = (x: number, y: number) => now.beyond?.at(x, y) ?? now.county ?? '';
 // Their codes. '' is a town of its own, such as New York.
