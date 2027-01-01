@@ -65,8 +65,9 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
   await page.waitForFunction(() => [...ride.tiles.values()].filter((q) => q.g && q.sold?.length).length > 3, null, {
     timeout: 30000,
   });
-  // Stands in the air in front of two flats side by side on one wall, with nothing in between.
-  await page.evaluate(async () => {
+  // Places in the air in front of two flats side by side on one wall, with nothing in between. Which ones there are depends on the squares
+  // that came first.
+  const places = await page.evaluate(async () => {
     const { hit } = await import('/src/homes.ts'),
       flats = [...ride.tiles.values()].flatMap((t) =>
         (t.sold ?? []).flatMap((s) => s.pieces.filter((p) => p.kind === 'flat').map((p) => ({ t, s, p }))),
@@ -92,42 +93,55 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
         )?.flat === o.p
       );
     };
+    const { at } = await import('/src/world.ts'),
+      found = [];
     for (const a of straight)
       for (const b of straight) {
+        if (found.length > 15 || found.some((f) => f.s === a.s)) break; // one for each building
         if (a.s !== b.s || a.p === b.p || a.p.at.floor !== b.p.at.floor || a.p.low < 30) continue;
         const [n, m] = [way(a), way(b)],
           [u, v] = [spot(a), spot(b)];
         if (n[0] * m[0] + n[1] * m[1] < 0.99 || Math.hypot(u[0] - v[0], u[1] - v[1]) > 30) continue;
         const from = [0, 1].map((i) => (u[i] + v[i]) / 2 + n[i] * 45);
         if (!sees([...from, u[2] + 4], a) || !sees([...from, u[2] + 4], b)) continue;
-        window.two = [a.p, b.p];
-        const { at } = await import('/src/world.ts'),
-          [x, y] = from.map((c, i) => c - n[i] * 8);
-        Object.assign(ride.me, { x, y, a: Math.atan2(-n[0], -n[1]), v: 0, vz: 0, h: null, held: true });
-        ride.me.z = u[2] - (at(x, y) ?? 0);
-        return;
+        const [x, y] = from.map((c, i) => c - n[i] * 8);
+        found.push({ s: a.s, two: [a.p, b.p], x, y, a: Math.atan2(-n[0], -n[1]), z: u[2] - (at(x, y) ?? 0) });
       }
-    throw Error('no two flats to look at');
+    window.places = found;
+    return found.length;
   });
-  await page.waitForTimeout(1500);
+  assert.ok(places, 'two flats to look at');
   // Where on the screen each of the two is, every 8 pixels, as the click sees it.
-  const seen = await page.evaluate(async () => {
+  const look = async () => {
     const card = await ride.homes(),
       found = [[], []];
     for (let y = 60; y < innerHeight - 60; y += 8)
       for (let x = 0; x < innerWidth; x += 8) {
         if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') continue;
-        const k = window.two.indexOf(card.under(ride.sight(x, y))?.flat);
+        const q = card.under(ride.sight(x, y)),
+          k = window.two.findIndex((p) => q?.flat?.key === p.key && q.P === window.place.q.P);
         if (k >= 0) found[k].push([x, y]);
       }
     return { found, units: window.two.map((p) => p.flats[0].unit), floor: window.two[0].at.floor };
-  });
+  };
+  // The eye is some metres behind the rider, so something may still be in the way. Then the next place.
+  let seen = { found: [[], []] };
+  for (let n = 0; n < places && !seen.found.every((l) => l.length > 3); n++) {
+    await page.evaluate((n) => {
+      const { two, s, ...spot } = window.places[n];
+      window.two = two;
+      window.place = s;
+      Object.assign(ride.me, { v: 0, vz: 0, h: null, held: true, ...spot });
+    }, n);
+    await page.waitForTimeout(1200);
+    seen = await page.evaluate(look);
+  }
+  assert.ok(
+    seen.found.every((l) => l.length > 3),
+    'both are on the screen',
+  );
   const [left, right] = [...seen.found].sort((a, b) => a[0][0] - b[0][0]).map((l) => l.map(([x]) => x));
   await t.test('two flats on one floor lie side by side', () => {
-    assert.ok(
-      seen.found.every((l) => l.length > 3),
-      'both are on the screen',
-    );
     assert.ok(Math.max(...left) < Math.min(...right), `${Math.max(...left)} is left of ${Math.min(...right)}`);
   });
   for (const [k, unit] of seen.units.entries())
