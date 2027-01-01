@@ -146,6 +146,16 @@ def finished(folder):
     return out
 
 
+def missing(folder, code, live, parts, known):
+    """A file about single buildings that is online but not here, when the map here is another than the one online. Nobody
+    carried its values over to that map, see match.carried."""
+    if "map" not in parts or "map" not in live:
+        return None
+    gone = [p for p in match.KINDS if p in live and not all(os.path.exists(f"{folder}/{code}.{e}") for e in parts[p])]
+    changed = gone and fingerprint([f"{folder}/{code}.{e}" for e in parts["map"]], known) != live["map"]
+    return " and ".join(gone) if changed else None
+
+
 def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
     """Upload what changed. Returns (files sent, bytes sent)."""
     known = {} if known is None else known
@@ -156,6 +166,13 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
         live = json.loads(raw) if raw else {}
         new, jobs = {code: dict(parts) for code, parts in live.items()}, []
         for code in codes:
+            if gone := missing(folder, code, live.get(code, {}), parts, known):
+                print(
+                    f"{code}: not sent. {gone} is online and not in {folder}/, and may not fit the new map. Put it",
+                    end=" ",
+                )
+                print("there and build the county again, so that its values are carried over", flush=True)
+                continue
             for part, ends in parts.items():
                 paths = [f"{folder}/{code}.{e}" for e in ends]
                 if not all(map(os.path.exists, paths)):
