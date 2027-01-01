@@ -103,6 +103,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website
+    pipeline/keep.py       adds the code of earlier versions to a release, for pages that are still open. GitHub runs it before publishing
     pipeline/layers.py     checks and packs layers/<town>/*.json
     pipeline/schools.py    New York school results, as a layer
     web/src/layers.ts      draws layers and their switches
@@ -117,6 +118,7 @@ A plan for one description of the world behind those files, with the source of e
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
+    tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
     tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
     tools/need-node.mjs    says so when Node is too old

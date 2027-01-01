@@ -28,7 +28,7 @@ The first build downloads the original data into `raw/`. Later ones reuse it.
 
 ## Change something
 
-1. Make a branch and keep the change to one idea.
+1. Make a branch and keep the change to one idea. Call it `type/issue-short-name`, in small letters with dashes: `feat/135-county-lines`, `fix/115-small-map`. No issue? Leave the number out. The types are `feat` (something new), `fix` (a bug), `refactor` (same behaviour, better code), `docs`, `test` and `chore` (tools, versions, settings). On a fork any name is fine. In the pull request write `Closes #115`, or `Part of #115` when more is to come: a check asks for it, so make an issue first if there is none.
 2. Add or update a test when behaviour changes.
 3. Run `make test` and `make smoke`. CI also checks test coverage and how heavy the game is (`make perf`).
 4. Open a pull request that says what changed and why. Add a screenshot if it looks different.
@@ -37,7 +37,7 @@ Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-
 
 **Golden pictures.** GitHub compares eight pictures with the approved ones in `tests/golden/`. If the job `golden` fails, open the pictures in its artifact. Not what you meant? Fix it. Meant to change? Push your commit, wait for the job, run `make golden-accept`, and commit the new pictures. The pull request then shows before and after. More in [golden pictures](docs/golden.md).
 
-Once merged to `main`, it goes live by itself after the tests pass.
+Once merged to `main`, it goes live by itself after the tests pass. The code of earlier versions stays online for a day (at most 50 of them), so that people who are playing can go on.
 
 ## Add a city
 

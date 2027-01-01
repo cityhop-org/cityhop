@@ -99,6 +99,11 @@ jobs:
         with: {require-lockfile: true} # no cache: what goes online is fetched fresh
       - if: env.CLOUDFLARE_API_TOKEN != ''
         run: pnpm run build
+      # The files of the versions before, for people who are playing right now. Only reads the public site, and never stops a release.
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        run: python3 -m pipeline.keep https://cityhop.cityhop.workers.dev/
+        timeout-minutes: 2
+        continue-on-error: true
       - if: env.CLOUDFLARE_API_TOKEN != ''
         run: pnpm dlx wrangler@4.177.0 deploy
   live:
