@@ -26,7 +26,20 @@ import { colourOf } from './filter.ts';
 import { rideOn } from './keys.ts';
 import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
+import {
+  buildings,
+  facts,
+  hit,
+  homeAt,
+  homeOf,
+  nearest,
+  ahead,
+  flatNamed,
+  sameFlat,
+  whatIs,
+  withFlat,
+} from './homes.ts';
+import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
@@ -43,7 +56,8 @@ async function numberOf({ t, n, at: middle }: Home) {
 function standing(q: Home): Home {
   const t = tiles.get(`${q.t.i}_${q.t.j}`),
     close = (b: Home) => b.kind === q.kind && Math.hypot(b.at[0] - q.at[0], b.at[1] - q.at[1]) < 1;
-  return (t && buildings(t).find(close)) ?? q;
+  const now = t && buildings(t).find(close);
+  return now ? sameFlat(now, q.flat) : q;
 }
 interface Ray {
   from: Vec3;
@@ -318,8 +332,15 @@ export function homeCard(
     shown: () => now,
     under,
     tap: (ray: Ray) => open(under(ray)),
-    openOutline: (P: Point[]) => open(homeOf(P)),
-    openAt: (x: number, y: number) => open(homeAt(x, y)),
+    openOutline: (P: Point[], flat?: Piece) => {
+      const q = homeOf(P);
+      return open(q && withFlat(q, flat));
+    },
+    // flat: the key of one in that building. Without it, or when its sale is no longer on record, the card is about the building.
+    openAt: (x: number, y: number, flat = '') => {
+      const q = homeAt(x, y);
+      return open(q && flatNamed(q, flat));
+    },
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {

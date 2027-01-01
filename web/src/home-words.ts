@@ -119,6 +119,7 @@ export function words(f: Facts): Words {
     prices = pricesOf(f, own),
     facts = factsOf(f);
   if (f.title) facts.unshift(kind);
+  if (f.place) facts.unshift({ text: f.place.text, why: why(f.place.why) });
   if (f.note && !unsure) facts.push({ text: f.note });
   return {
     title,

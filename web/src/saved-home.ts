@@ -57,8 +57,9 @@ async function placeOfHome(q: Home) {
 }
 // Whether its map is part of this page now, so that going there is a ride.
 export const isHere = (h: SavedHome) => (/^\d/.test(h.town) ? counties().includes(h.town) : h.town === town);
-// Whether this is the building that was saved.
+// Whether this is the building that was saved, and the same flat in it.
 const isIt = (q: Home, h: SavedHome) => {
+  if ((q.flat?.key ?? '') !== h.flat) return false;
   const [x, y] = toLocal(...h.at);
   return Math.hypot(x - q.at[0], y - q.at[1]) < SAME || inside(q.P, x - q.t.i * S, y - q.t.j * S);
 };
@@ -111,6 +112,7 @@ export function saveButton(q: Home) {
       [a, b] = s ? toLatLon(s[0], s[1]) : [0, 0];
     const bad = add({
       at: [fixed(lat), fixed(lon)],
+      flat: q.flat?.key ?? '',
       stand: s && [fixed(a), fixed(b), Math.round(s[2] * DEG)],
       ...(await placeOfHome(q)),
       facts: await factsOf(q, f),
@@ -155,18 +157,22 @@ const until = async (ready: () => boolean) => {
   while (!ready() && performance.now() < end) await new Promise((r) => setTimeout(r, 100));
 };
 let trip = 0;
+interface Card {
+  openAt: (x: number, y: number, flat?: string) => Promise<boolean>;
+}
 // Opens the card of a saved home once its square, the prices and the sales are there. Says whether a home stands there.
-export async function openSaved(h: SavedHome, go: Go, card: { openAt: (x: number, y: number) => Promise<boolean> }) {
+export async function openSaved(h: SavedHome, go: Go, card: Card) {
   const mine = ++trip,
     [x, y] = toLocal(...h.at),
     k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;
   await until(() => !!tiles.get(k)?.g);
   await Promise.all([homesSold(countyAt(x, y)), loadPrices()]);
   if (sales(k)) await until(() => !!tiles.get(k)?.homes);
+  if (h.flat) await until(() => !!tiles.get(k)?.soldMesh);
   if (mine !== trip) return true;
   const street = h.stand ? null : onStreet(x, y);
   if (street) go(street);
-  return card.openAt(x, y);
+  return card.openAt(x, y, h.flat);
 }
 // On the small map: a small ribbon, like the button that saves a home. The prices there keep clear of it.
 function ribbons(g: CanvasRenderingContext2D, at: Point[], ink: (name: string) => string) {

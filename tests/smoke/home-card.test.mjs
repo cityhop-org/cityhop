@@ -7,6 +7,7 @@ import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -43,7 +44,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -357,6 +358,15 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(l.sheet >= l.height / 2 - 1, `the card starts at ${l.sheet} of ${l.height}`);
     assert.ok(l.seen && l.bottom < l.sheet && l.left >= 0 && l.right <= l.width);
     assert.ok(l.tip[1] < l.sheet, 'the roof is above the card too');
+    // However long the card gets, its last row stays in view.
+    await phone.tap('#home .fold');
+    const row = await phone.evaluate(() => {
+      const b = document.getElementById('home'),
+        { top, bottom } = b.querySelector('nav').getBoundingClientRect();
+      return { scrolls: b.scrollHeight > b.clientHeight, top, bottom, height: innerHeight };
+    });
+    assert.ok(row.scrolls && row.top > row.height / 2 && row.bottom <= row.height + 1, JSON.stringify(row));
+    await phone.evaluate(() => document.getElementById('home').scrollTo(0, 0));
     await phone.tap('#home .x');
     assert.ok(!(await phone.isVisible('#home')));
     await phone.close();
