@@ -51,7 +51,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/compass.ts     the direction strip under the search box
     web/src/street-objects.ts   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
-    web/src/addresses.ts   finds a house number
+    web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
@@ -86,7 +86,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/main.ts        wires it together
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
-    web/src/target.ts      the glow and pin on the house someone looked up
+    web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year: lights them up, and their pins
     web/src/flat-rules.ts  what the name of a flat says: 12C is line C on floor 12
     web/src/flat-walls.ts  which windows of a building belong to a line

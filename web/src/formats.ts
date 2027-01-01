@@ -439,6 +439,61 @@ const isPieces = (x: unknown): x is number[] => {
 const isStreetHouses: Check<Houses> = tuple(isString, isString, isPieces);
 export const isHouses: Check<Houses[]> = mending(list(isStreetHouses), sift(isStreetHouses));
 
+// Exact house numbers, where a county publishes them: whom to credit, and where each piece lies in the pack. See docs/tile-format.md.
+export interface PointsSource {
+  name: string;
+  url: string;
+  licence: string;
+  licence_url: string;
+  edited: string;
+}
+export type Slice = [at: number, bytes: number];
+export interface PointsFile {
+  source: PointsSource;
+  count: number;
+  pieces: Record<string, Slice>;
+}
+// These end up as links on the page.
+const isLink = (x: unknown): x is string => isString(x) && /^https?:\/\//.test(x),
+  isName = (x: unknown): x is string => isString(x) && x.trim() !== '';
+const isSlice = (x: unknown): x is Slice => tuple(isCount, isCount)(x) && x[1] > 0;
+// Without a source to credit the numbers may not be shown, so then the file is refused.
+export const isPointsFile: Check<PointsFile> = mending(
+  fields({
+    source: fields({ name: isName, url: isLink, licence: isName, licence_url: isLink, edited: isString }),
+    count: isCount,
+    pieces: table(isSlice),
+  }),
+  mendFields({ pieces: sift(isSlice) }),
+);
+// A street with its exact numbers. Each value is the step from the one before it, the first from 0. exactStreet in addresses.ts adds them up.
+export type Exact = [street: string, zip: string, numbers: number[], xs: number[], ys: number[]];
+const AFAR = 1e6, // metres from the county's origin. The largest county is half as wide
+  HIGHEST = 999999; // six digits, as many as can be typed
+const isSteps = (x: unknown, low: number, high: number): x is number[] => {
+  if (!Array.isArray(x)) return false;
+  let sum = 0;
+  return x.every((step: unknown) => {
+    if (!isNumber(step) || !Number.isInteger(step)) return false;
+    sum += step;
+    return sum >= low && sum <= high;
+  });
+};
+const isExact = (x: unknown): x is Exact => {
+  if (!Array.isArray(x)) return false;
+  const [name, zip, numbers, xs, ys] = x.map((v: unknown) => v);
+  return (
+    isName(name) &&
+    isString(zip) &&
+    isSteps(numbers, 1, HIGHEST) &&
+    isSteps(xs, -AFAR, AFAR) &&
+    isSteps(ys, -AFAR, AFAR) &&
+    numbers.length === xs.length &&
+    numbers.length === ys.length
+  );
+};
+export const isExactPiece: Check<Exact[]> = mending(list(isExact), sift(isExact));
+
 // Every US town, county and zip code. streets: the mark of the list of US streets.
 export type Town = [name: string, state: string, county: string, lat: number, lon: number];
 export type Zip = [county: string, lat: number, lon: number];

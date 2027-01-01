@@ -185,7 +185,11 @@ export function homeCard(
     before();
     const zip = zipAt(...q.at),
       found = lookedUp(),
-      about = { zip, prices: ui.prices ? prices : null, asked: found?.t === q.t && found.n === q.n ? found.title : '' };
+      about = {
+        zip,
+        prices: ui.prices ? prices : null,
+        ...(found?.t === q.t && found.n === q.n && { asked: found.title, by: found.by }),
+      };
     reveal(true);
     show(q, facts(q, about));
     if (focus) document.getElementById('homet')?.focus();
