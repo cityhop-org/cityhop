@@ -59,6 +59,8 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
+// What each source covers here, loaded when asked for.
+let covers=null;$('cover').onclick=$('cover2').onclick=async e=>{e.target.blur();if(covers&&!covers.failed())return covers.open();covers?.remove();covers=await import('./coverage.js').then(m=>m.coverage()).catch(()=>{say('A new version is out. Reload the page to go on.');return null})};
 settings($('cust'));await loadConfig();
 flight($('flight'));flight($('float'),BUNNY);
 addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});

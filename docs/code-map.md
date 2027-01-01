@@ -46,6 +46,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/searchbox.js   the search box and its list (search.js does the matching)
     web/src/links.js       buttons to Zillow and Redfin for the zip you are in
     web/src/quality.js     how good the data is at each spot, and the overlay for it
+    web/src/coverage.js    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.js       the light outline around the home under the mouse
     web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills

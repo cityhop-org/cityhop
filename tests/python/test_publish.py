@@ -12,7 +12,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     (web / "src").mkdir(parents=True)
     (web / "vendor").mkdir()
     (web / "data").mkdir()
-    for name in ("style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "robots.txt"):
+    for name in ("style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "coverage.json.gz", "robots.txt"):
         (web / name).write_text("x")
     (web / "index.html").write_text('<link href="style.css"><script src="src/main.js">')
     (web / "src/deep").mkdir()

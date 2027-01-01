@@ -60,7 +60,9 @@ const SCREENS = {
   how: async p => { await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); if (!await p.isVisible('#how')) await p.click('#menu'); await p.click('#how'); },
   layers: async p => { await p.click('#about [role=tab]:has-text("Data and layers")'); },
   next: async p => { await p.click('#about [role=tab]:has-text("next")'); await p.click('#about .goal li:nth-child(6) button'); },
-  customize: async p => { await p.click('#about header > button'); if (!await p.isVisible('#cust')) await p.click('#menu'); await p.click('#cust'); },
+  covers: async p => { await p.click('#about header > button'); if (!await p.isVisible('#cover')) await p.click('#menu'); await p.click('#cover'); await p.waitForSelector('#covers .usmap'); },
+  coversus: async p => { await p.click('#covers .cover.us tr:nth-child(7) button'); await p.evaluate(() => document.querySelector('#covers .usmap').scrollIntoView()); },
+  customize: async p => { await p.click('#covers header > button'); if (!await p.isVisible('#cust')) await p.click('#menu'); await p.click('#cust'); },
 };
 rmSync(OUT, {recursive: true, force: true}); mkdirSync(OUT);
 const browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), report = [];
