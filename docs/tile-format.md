@@ -72,6 +72,37 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
 
+## `gates.json.gz`, gates across streets, driveways and paths
+
+Not drawn yet. One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `updated` | date of the OpenStreetMap file |
+| `types` | `["gate", "swing", "sliding", "lift", "foot"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path |
+| `squares` | `{"i_j": [[type, x, y, heading, width], ...]}`: position in `types`, x and y in dm from the corner of the square, the direction of the way through the gate in whole degrees clockwise from north, and the opening in dm |
+
+A gate has no front, so the heading is 0 to 179. The gate itself stands across it. The width is the one on the map, else that of the street as the squares have it. Only gates on ways that are in the squares are in the file, or within 5 m of one.
+
+## `trees.pack` and `trees.json.gz`, trees from laser scans
+
+Not drawn yet. Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
+
+| Key in `trees.json.gz` | Value |
+|---|---|
+| `source`, `scan` | `USGS 3DEP` and the name of the scan |
+| `flown` | the year the plane flew. Trees planted or cut since are wrong |
+| `updated` | the day the file was made |
+| `squares` | `{"i_j": [first byte, bytes, trees]}` in the pack |
+
+A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [height, ...], [width, ...]]`: where the middle of the crown is, the top above the ground, and how wide the crown is. Trees are in the order of x. The first x is measured from the west side, each other one from the tree before it.
+
+- A square with 0 trees was scanned and has none. A square that is not listed was not scanned: keep the estimate there.
+- Trees are at least 4 m high and 2.6 m wide. In a wood these are the tops seen from above, not every trunk.
+- About 1 in 30 has the middle of its crown over a roadway. Its trunk stands beside it.
+- The trees do not depend on the order of the buildings, so there is no fingerprint (`pipeline/match.py`).
+
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.

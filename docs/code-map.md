@@ -57,6 +57,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     web/src/howaddress.ts  explains both in How it works
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
+    pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
+    pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
