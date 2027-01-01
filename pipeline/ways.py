@@ -15,7 +15,7 @@ import re
 import numpy as np
 import osmium
 
-from . import borders, tiles
+from . import borders, records, tiles
 from .gates import CREDIT, date_of
 from .geo import Projection
 
@@ -323,5 +323,6 @@ if __name__ == "__main__":
     parser.add_argument("--box", type=float, nargs=4, help="only the streets in here: south west north east")
     a = parser.parse_args()
     counties, updated = borders.read(a.borders, "NAMELSAD", a.codes), date_of(a.map)
-    for code in a.codes:
-        build(code, counties[code], updated, a.raw, a.out, a.box)
+    with records.job("ways", newest=lambda _: updated, real=a.out == "us" and not a.box):
+        for code in a.codes:
+            build(code, counties[code], updated, a.raw, a.out, a.box)

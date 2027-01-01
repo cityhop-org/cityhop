@@ -21,7 +21,7 @@ import sys
 
 import numpy as np
 
-from . import tiles
+from . import records, tiles
 
 OUT, PLACES = "us/streets", "web/us-places.json.gz"
 FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000  # letters, letters more each time, and rows in one file
@@ -129,4 +129,7 @@ def main(args=()):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    from .addresses import YEAR
+
+    with records.job("streets", newest=lambda _: str(YEAR), real="--out" not in sys.argv):
+        main(sys.argv[1:])

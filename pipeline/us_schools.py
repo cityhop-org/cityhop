@@ -20,7 +20,7 @@ import zipfile
 
 import numpy as np
 
-from . import nearby, tiles
+from . import nearby, records, tiles
 from .geo import Projection
 from .sources import download
 
@@ -310,4 +310,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--out", default=US)
-    main(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    with records.job("schools", newest=lambda _: YEARS["public"][:4], real=args.out == US):
+        main(**vars(args))
