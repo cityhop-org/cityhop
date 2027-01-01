@@ -77,7 +77,7 @@ if(uRich>0.&&diffuseColor.r<.22&&abs(diffuseColor.r-diffuseColor.b)<.04){float f
 // Cracks run where a noise crosses its middle. Divided by its slope, that is a distance in metres, so they are equally thin everywhere.
 float px=length(fwidth(vG))*.6,a=ns(vG*.34+ns(vG*1.9)*.35)-.5,b=ns(vG.yx*.95+17.+ns(vG*3.1)*.3)-.5,worn=smoothstep(.5,.72,ns(vG*.09+5.)),w=max(.012,px*.7),thin=min(1.,.03/px);
 float crack=max((1.-smoothstep(w*.5,w*1.5,abs(a)*px/max(fwidth(a),1e-5)))*smoothstep(.42,.6,ns(vG*.07+31.)),(1.-smoothstep(w*.4,w*1.2,abs(b)*px/max(fwidth(b),1e-5)))*worn)*thin*(1.-patch_)*f;
-diffuseColor.rgb*=1.+uRich*((ns(vG*.13)-.45)*.5+worn*.12);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.68,patch_*uRich);diffuseColor.rgb*=1.-.42*crack*uRich;}}`);
+diffuseColor.rgb*=1.+uRich*((ns(vG*.13)-.45)*.5+worn*.12);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.68,patch_*uRich);diffuseColor.rgb*=1.-.26*crack*uRich;}}`);
 };
 
 // 1 in a dense city: paved between the buildings, where a suburb has lawns.
