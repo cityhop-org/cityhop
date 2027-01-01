@@ -7,8 +7,9 @@ import * as parking from './parking.js';
 import * as civic from './civic.js';
 import * as rooms from './rooms.js';
 import * as tower from './tower.js';
+import * as offices from './offices.js';
 
-const FILE = {canopy, roof: canopy, store: shops, fast_food: shops, bank: shops, market: shops, church, worship: church, parking, school: civic, fire_station: civic, hotel: rooms, flats: rooms, tower};
+const FILE = {canopy, roof: canopy, store: shops, fast_food: shops, bank: shops, market: shops, church, worship: church, parking, school: civic, fire_station: civic, hotel: rooms, flats: rooms, tower, brick_office: offices};
 export const PLACE = 4;
 
 // entry: [height, 4, roof, outline, type, name, signs, drive-through]. P: the outline in tile metres. tile: see tile-mesh.js.

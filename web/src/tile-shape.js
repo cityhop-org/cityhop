@@ -11,6 +11,7 @@ import {grow} from './buildings/trees.js';
 import {farShape} from './buildings/detail.js';
 import {inside} from './buildings/footprint.js';
 import {hasSea,seaLevel} from './water.js';
+import {planted} from './planting.js';
 export const S=512;
 export function hgt(t,x,y){ // same triangle split as the ground mesh, so roads sit on it
  let gx=Math.min(31.999,Math.max(0,x/16)),gy=Math.min(31.999,Math.max(0,y/16)),i=gx|0,j=gy|0,u=gx-i,v=gy-j,H=t.H,a=H[j*33+i],b=H[j*33+i+1],c=H[j*33+33+i],d=H[j*33+34+i];
@@ -50,4 +51,4 @@ export function shape(o,wet=null){const H=new Float32Array(1089),t={H};let a=o.b
  for(const[a,b,w]of lawns)strip([a,b],w,new T.Color('#6a7547'),.07);for(const[P,w]of drives)strip(P,w,conc,.11);
  const busy=new Uint8Array(65536),stalls=lots(parked,ctx,(x,y,up,c)=>{road.v(x,hgt(t,x,y)+up,y,c);layers.push(up)},(x,y)=>{if(x>=0&&y>=0&&x<S&&y<S)busy[(y>>1)*256+(x>>1)]=1});road.paintOrder(layers);
  for(const[P,w]of drives)for(let i=0;i+1<P.length;i++){const[a,b]=[P[i],P[i+1]],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]))+1;for(let s=0;s<=n;s++)for(let e=-w/2-.7;e<w/2+2;e+=1.5){const l=n-1||1,x=a[0]+(b[0]-a[0])*s/n+(b[1]-a[1])/l*e,y=a[1]+(b[1]-a[1])*s/n-(b[0]-a[0])/l*e;if(x>=0&&y>=0&&x<S&&y<S)busy[(y>>1)*256+(x>>1)]=1}}
- return{H,sea,ground:pack(pg),far:pack(far.geometry),items:far.items,signs,doors,pool:pack(pool),stalls:pack(stalls),road:pack(road.geometry()),trees:grow(o.t,(x,y)=>hgt(t,x,y),(a,b)=>busy[b*256+a]||wet?.[b*256+a])}}
+ return{H,sea,ground:pack(pg),far:pack(far.geometry),items:far.items,signs,doors,pool:pack(pool),stalls:pack(stalls),road:pack(road.geometry()),planted:planted(ctx,list.map(q=>q.spec),o.r.filter(r=>r[2]===1).map(r=>[un(r[3]),r[0]/10]),o.r.filter(([w,n,path])=>!path&&w>=70&&(o.names[n]||w>=80)).map(r=>[un(r[3]),r[0]/10])),trees:grow(o.t,(x,y)=>hgt(t,x,y),(a,b)=>busy[b*256+a]||wet?.[b*256+a])}}

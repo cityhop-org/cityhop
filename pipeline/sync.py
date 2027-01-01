@@ -2,6 +2,7 @@
 
 python -m pipeline.sync              upload what changed, once
 python -m pipeline.sync watch        the same every two minutes, while counties are being built
+python -m pipeline.sync lists        only the lists for the search box: streets and places
 python -m pipeline.sync dates GA     which earlier versions of a state exist
 python -m pipeline.sync back GA <date>   make an earlier version live again
 
@@ -22,7 +23,8 @@ from . import match
 US, PLACES, MEMORY = "us", "web/us-places.json.gz", "raw/us/sync.json"
 PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",),
          "photo": ("photo.pack", "photo.json.gz"), "water": ("water.json.gz",),
-         "addr": ("addr.json.gz",), "objects": ("objects.json.gz",), "roofs": ("roofs.json.gz",)}      # what goes up together
+         "addr": ("addr.json.gz",), "objects": ("objects.json.gz",), "roofs": ("roofs.json.gz",),
+         "near": ("near.json.gz",)}      # what goes up together
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 MOST_GB = 40            # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
@@ -134,21 +136,22 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
     return tuple(sent)
 
 
-def streets(store, folder=US, places=PLACES):
-    """Upload the list of US streets the page asks for. Its folder is named after its content, so only missing files are sent."""
+def streets(store, folder=US, places=PLACES, what="streets"):
+    """Upload the list of US streets, or of places ("names"), that the page asks for. Its folder is named after its content, so only
+    missing files are sent."""
     with gzip.open(places) as f:
-        mark = json.load(f).get("streets")
-    if not mark or not os.path.isdir(f"{folder}/streets/{mark}"):
+        mark = json.load(f).get(what)
+    if not mark or not os.path.isdir(f"{folder}/{what}/{mark}"):
         return 0
-    there = set(store.names(f"streets/{mark}/"))
-    jobs = [n for n in sorted(os.listdir(f"{folder}/streets/{mark}")) if f"streets/{mark}/{n}" not in there]
-    size = sum(os.path.getsize(f"{folder}/streets/{mark}/{n}") for n in jobs)
+    there = set(store.names(f"{what}/{mark}/"))
+    jobs = [n for n in sorted(os.listdir(f"{folder}/{what}/{mark}")) if f"{what}/{mark}/{n}" not in there]
+    size = sum(os.path.getsize(f"{folder}/{what}/{mark}/{n}") for n in jobs)
     if jobs and store.size() + size > MOST_GB * 1e9:
-        raise RuntimeError(f"The list of streets would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent")
+        raise RuntimeError(f"The list of {what} would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent")
 
     def send(name):
-        with open(f"{folder}/streets/{mark}/{name}", "rb") as f:
-            store.put(f"streets/{mark}/{name}", f.read(), FOREVER)
+        with open(f"{folder}/{what}/{mark}/{name}", "rb") as f:
+            store.put(f"{what}/{mark}/{name}", f.read(), FOREVER)
 
     with ThreadPoolExecutor(16) as pool:
         list(pool.map(send, jobs))
@@ -175,7 +178,10 @@ def main(args):
     if args[:1] == ["back"]:
         print("live again:", back(store, args[1], args[2]))
         return
-    print(streets(store), "files of the street list sent", flush=True)
+    for what in ("streets", "names"):
+        print(streets(store, what=what), f"files of the list of {what} sent", flush=True)
+    if args[:1] == ["lists"]:
+        return
     known = {}
     if os.path.exists(MEMORY):
         with open(MEMORY) as f:

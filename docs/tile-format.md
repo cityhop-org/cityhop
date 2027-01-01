@@ -59,6 +59,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `canopy` | pump roof of a petrol station: `amenity=fuel` with `building=roof`, or crossed by a service road, or the roof next to a fuel point. Where no roof is mapped: over `covered=yes` pump lanes, else 18 x 9 m on the nearest open ground, which is a guess. Always 5 m high |
 | `store` | the station's shop: a `shop=convenience`, else the nearest small untagged building within 40 m |
 | `roof` | any other `building=roof`. Always 4 m high |
+| `brick_office` | Small brick offices in a row, found by size, neighbours and businesses close by, or by a measured height. See pipeline/kinds.py |
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
@@ -77,3 +78,14 @@ The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `shar
 - `listings.json`: homes to highlight, format in `web/src/listings.js`.
 
 The viewer works without either.
+
+## `near.json.gz`, everyday places
+
+One per county (`us/<code>.near.json.gz`) and one for New York, fetched when someone opens "What's nearby". Made by `pipeline/nearby.py`.
+
+| Key | Value |
+|---|---|
+| `updated` | date of the OpenStreetMap file |
+| `kinds` | `{kind: [[x, y, name], ...]}`, whole metres from the origin. The kinds are `grocery`, `pharmacy`, `cafe`, `restaurant`, `gym`, `park`, `playground`, `school`, `daycare`, `doctor`, `hospital`, `train`, `bus` |
+
+A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.

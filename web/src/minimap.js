@@ -7,7 +7,8 @@ import {TYPES,typeOf} from './markers.js';
 import {isSchool} from './place-types.js';
 import {S} from './tile-mesh.js';
 import {me} from './rider.js';
-import {prices,dollars} from './prices.js';
+import {prices,loadPrices,dollars} from './prices.js';
+import {on as source,onSource} from './sources.js';
 import {mapLabels} from './map-labels.js';
 import {AGES,passes,colourOf,record,records,version} from './filter.js';
 const VIEWS=['Near','City','County'],SOLD=AGES[0][1],NAMES={prices:'Prices',sold:'Sold',food:'Food',coffee:'Coffee',shop:'Shops',civic:'Schools'},CLOSE=['food','coffee','shop','civic'];
@@ -50,11 +51,11 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const data=county?(await around()).map:await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.style.display='none';return()=>{}}
  const path=(lines,closed)=>{const p=new Path2D;for(const l of lines){l.forEach(([x,y],i)=>i?p.lineTo(x,-y):p.moveTo(x,-y));if(closed)p.closePath()}return p},shape=([n,at,rings])=>{const l=rings.map(unpack);return{n,at,l,p:path(l,true),b:box(l)}};
  const counties=data.counties.map(shape),cities=data.cities.map(shape),home=data.whole?null:cities.find(q=>q.n===data.town),main=path(data.main.map(unpack)),side=path(data.side.map(unpack)),area=q=>(q.b[2]-q.b[0])*(q.b[3]-q.b[1]);
- m={counties,cities,home,main,side,areas:(prices?.areas||[]).filter(a=>a.value).map(a=>({value:a.value,p:path(a.rings,true)}))};if(!m.areas.length)chips[0].remove();m.whole=data.whole;m.scale=scaleOf(m.areas.map(a=>a.value));
+ m={counties,cities,home,main,side,areas:[]};const worth=()=>{const all=source('prices')&&prices?.areas||[];m.areas=all.filter(a=>a.value).map(a=>({value:a.value,p:path(a.rings,true)}));m.scale=scaleOf(m.areas.map(a=>a.value))};worth();onSource('prices',async yes=>{if(yes)await loadPrices();worth();paint()});m.whole=data.whole;
  const mapped=box([...data.main,...data.side].map(unpack)),part=home&&!data.whole&&area({b:mapped})<.4*area(home); // only a piece of this city is built: show that piece
  const big=cities.filter(q=>q!==home).sort((a,b)=>area(b)-area(a));
  // Homes sold, as dots. A county's are all known at once; in New York they come with the squares nearby.
- let dots=null;homes().then(d=>{if(!d.squares)return;dots=[];for(const[k,list]of Object.entries(d.squares)){records(list);const[i,j]=k.split('_').map(Number);for(const s of list)dots.push([i*S+s[0],j*S+s[1],record(s)])}sheet.key='';paint()});
+ let dots=null;const fill=()=>homes().then(d=>{if(!d.squares)return;dots=[];for(const[k,list]of Object.entries(d.squares)){records(list);const[i,j]=k.split('_').map(Number);for(const s of list)dots.push([i*S+s[0],j*S+s[1],record(s)])}sheet.key='';paint()});fill();onSource('sold',yes=>{dots=null;if(yes)fill();else paint()});
  // Oldest first, so the newest lie on top. What the filters leave of a county is kept until the next choice.
  const byAge=l=>l.sort((a,b)=>a[2].month<b[2].month?-1:a[2].month>b[2].month?1:0);let left=null,at=-1;
  const soldNow=()=>{if(!dots)return byAge([...tiles.values()].flatMap(t=>(t.sold||[]).flatMap(({q,records})=>{const r=records.find(r=>passes(r));return r?[[t.i*S+(q.x0+q.x1)/2,t.j*S+(q.y0+q.y1)/2,r]]:[]})));if(at!==version()||left?.from!==dots){left=byAge(dots.filter(d=>passes(d[2])));left.from=dots;at=version()}return left};
@@ -67,7 +68,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const areas=clip=>{g.save();if(clip)g.clip(clip);for(const a of m.areas){g.fillStyle=shade(a.value,m.scale);g.globalAlpha=view?.8:.45;g.fill(a.p);g.globalAlpha=1;g.strokeStyle=colors.panel;g.lineWidth=.8/v.k;g.stroke(a.p)}g.restore()};
  function paint(){
   if(root.hidden||!m)return;if(!colors.brand)readColors();if(!colors.brand)return; // the stylesheet may still be loading
-  fitCanvas();here();const on=k=>ui.over.includes(k);chips.forEach((b,i)=>{const far=view>0&&CLOSE.includes(OVER[i]);b.setAttribute('aria-pressed',on(OVER[i])&&!far);b.hidden=OVER[i]==='sold'&&m.whole&&!dots;b.title=far?'Shows what is near you':''});buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view));v=view2();const px=(x,y)=>[w/2+(x-v.x)*v.k,h/2-(y-v.y)*v.k],world_=()=>g.setTransform(r*v.k,0,0,r*v.k,r*(w/2-v.x*v.k),r*(h/2+v.y*v.k)),flat=()=>g.setTransform(r,0,0,r,0,0),stroke=(p,col,size)=>{g.strokeStyle=col;g.lineWidth=size/v.k;g.stroke(p)};
+  fitCanvas();here();const on=k=>ui.over.includes(k)&&(k!=='prices'||m.areas.length>0)&&(k!=='sold'||source('sold'));chips.forEach((b,i)=>{const far=view>0&&CLOSE.includes(OVER[i]);b.setAttribute('aria-pressed',on(OVER[i])&&!far);b.hidden=OVER[i]==='sold'&&(m.whole&&!dots||!source('sold'))||OVER[i]==='prices'&&!m.areas.length;b.title=far?'Shows what is near you':''});buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view));v=view2();const px=(x,y)=>[w/2+(x-v.x)*v.k,h/2-(y-v.y)*v.k],world_=()=>g.setTransform(r*v.k,0,0,r*v.k,r*(w/2-v.x*v.k),r*(h/2+v.y*v.k)),flat=()=>g.setTransform(r,0,0,r,0,0),stroke=(p,col,size)=>{g.strokeStyle=col;g.lineWidth=size/v.k;g.stroke(p)};
   flat();g.clearRect(0,0,w,h);world_();g.lineJoin='round';
   if(view===2){for(const q of m.counties.slice(1))stroke(q.p,colors['line-strong'],1);g.fillStyle=colors['line-strong'];g.globalAlpha=.3;g.fill(m.counties[0].p);g.globalAlpha=.55;for(const q of m.cities)if(q!==m.home)stroke(q.p,colors.muted,.7);g.globalAlpha=1;stroke(m.counties[0].p,colors.muted,1.2)}
   if(on('prices')&&view!==1)areas(view===2?m.counties[0].p:null);

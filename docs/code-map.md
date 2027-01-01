@@ -10,9 +10,13 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/net.js         fetching and the byte counter
+    web/src/sources.js     every source in one list: what loads it, what switches it off
+    web/src/sourcepanel.js the switches for them, in "What covers this place"
     web/src/world.js       which tiles are loaded, height and street lookups
     web/src/tile-mesh.js   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/planting.js    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
+    web/src/garden.js      draws the ones close by. P switches them off
     web/src/places/        those places, one file per family, and car parks (lots.js)
     web/src/materials.js   textures and shaders, all drawn in code
     web/src/rider.js       every ride in one list (RIDES), most of their models, controls, camera
@@ -39,6 +43,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
+    web/src/names.js       finds places, streets and states anywhere in the US, pipeline/names.py makes its list
+    tools/find-check.mjs   checks that about 70 known places are found
     web/src/howaddress.js  explains both in How it works
     web/src/buildings/region.js   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
@@ -90,6 +96,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/sync.py       uploads finished counties to R2
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.js        answers for county files, from R2
+    pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
+    web/src/nearby.js      the closest of each, in the home card or for the spot you are at (B)
     tools/serve.mjs        the site as it runs online, on your computer
 
 ## Where new things go in a square
@@ -103,3 +111,13 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 - **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `net.js`, `ctx` in `tile-shape.js`, and `part()` in `shapes.js`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.js` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.js`.
 - **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.js`.
+
+## Adding a source
+
+Add one line to `SOURCES` in `web/src/sources.js`. That gives it a switch, a place in "Only the bones" and "Everything", and a count of its bytes.
+
+- It has a file of its own: give `file` (a county's) or `town`, and ask `on(id)` before fetching it, as the loaders in `net.js` do. If its address is new, add it to `KIND` so its bytes are counted under its name.
+- It comes inside the squares: give `square:true` and `without`, which takes it out of a square's numbers. Nothing else is needed.
+- It is made up here, such as plants: give `extra:true`, so P switches it too, and ask `on(id)` where it is drawn. Add `square:true` if it is drawn while a square is built.
+
+Use `onSource(id, f)` to hear about a switch while riding. Switched off must mean no requests: `tests/smoke/sources.test.mjs` tries every source that has a file.
