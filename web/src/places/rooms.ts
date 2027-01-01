@@ -24,6 +24,7 @@ import {
   walls,
   windows,
 } from './common.ts';
+import { HOTEL, flatRoom } from '../buildings/bays.ts';
 import { roof } from '../buildings/kit.ts';
 
 interface Rooms extends Shell {
@@ -56,7 +57,7 @@ function hotelOf(rooms: Rooms, n: number, tile: PlaceSite): Hotel {
     w = Math.min(11, f.l * 0.7),
     S: Hotel = { ...rooms, hotel: true, porch: { s0: m - w / 2, s1: m + w / 2 } };
   // the band at the top carries the name
-  windows({ seed: S.seed, edges: S.edges, H: S.H - 1.5 }, S.floors, 3.9, {
+  windows({ seed: S.seed, edges: S.edges, H: S.H - 1.5 }, S.floors, HOTEL, {
     w: 2.1,
     tall: 1.75,
     sill: 0.75,
@@ -95,7 +96,7 @@ function flatsOf(rooms: Rooms): Flats {
   const { H, R, floors } = rooms,
     fh = H / floors,
     S: Flats = { ...rooms, hotel: false, balcony: [], pitched: H < 16 && R.fill > 0.9 && R.D < 23 };
-  windows(S, floors, H > 24 ? 4.4 : 3.3, {
+  windows(S, floors, flatRoom(H), {
     w: 1.35,
     tall: 1.45,
     sill: 0.85,
@@ -130,7 +131,7 @@ export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): 
   if (!base || !R) return null;
   const r = rng(Math.round((e[2] & 0xf0f0f0) / 7) + (base.H | 0)), // same roof and height: same complex, same look
     hotel = e[4] === 'hotel',
-    floors = Math.max(1, Math.round(base.H / (hotel ? 3.2 : 2.9))),
+    floors = tile.levels?.get(n) ?? Math.max(1, Math.round(base.H / (hotel ? 3.2 : 2.9))),
     rooms: Rooms = { ...base, R, floors, ...walling(hotel, base.H, r) };
   return hotel ? hotelOf(rooms, n, tile) : flatsOf(rooms);
 }

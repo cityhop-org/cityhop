@@ -13,7 +13,7 @@ const FEW = 2,
   MANY = 4;
 interface Game {
   go: Go; // moves the rider
-  card: () => Promise<{ openAt: (x: number, y: number) => Promise<boolean> }>;
+  card: () => Promise<{ openAt: (x: number, y: number, flat?: string) => Promise<boolean> }>;
 }
 // A small ~ or dot after a value. What it means is read aloud, and said once below the table.
 const sign = (kind: string, text: string, meaning: string) =>

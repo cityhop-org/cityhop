@@ -9,7 +9,7 @@ import { ui, onConfig } from './config.ts';
 import { fall, lift, onHill } from './physics.ts';
 import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
-import { ownCar } from './traffic.ts';
+import { ownCar } from './cars.ts';
 import { typing } from './keys.ts';
 import { press as presses } from './tap.ts';
 interface Base {

@@ -78,7 +78,7 @@ export function totals(data: CoverageFile) {
   });
 }
 // In how many counties a source is, in words.
-function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
+export function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
   if (counties) return `${count(counties)} of ${count(of)}`;
   if (towns.length) return 'Only ' + towns.join(', ');
   return planned ? 'Planned' : 'None yet';
@@ -446,6 +446,21 @@ export async function coverage(
         us,
         el('p', { className: 'per', textContent: `Counted on ${date(data.made)} from the files that are online.` }),
         el('p', {}, away('Know a source? Tell us', SUGGEST)),
+        el('button', {
+          type: 'button',
+          className: 'live',
+          textContent: 'Live numbers: jobs, storage, version',
+          onclick: () => {
+            void import('./numbers.ts')
+              .then((m) => {
+                d.close();
+                return m.numbers();
+              })
+              .catch((e: unknown) => {
+                console.error(e);
+              });
+          },
+        }),
       ),
     );
     pick(-1);
