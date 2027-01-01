@@ -16,7 +16,7 @@ def node(id, x, y, **tags):
 
 def town(*elements, wall=None):
     """{building id: building} after every step. wall: measured height for all of them, in metres."""
-    tiles, _ = sort_into_tiles(elements, projection)
+    tiles, *_ = sort_into_tiles(elements, projection)
     found = [b for t in tiles.values() for b in t.buildings]
     for b in found:
         classify(b, GREY)

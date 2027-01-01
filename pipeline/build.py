@@ -56,7 +56,8 @@ def build(town, raw, out, overrides):
         south, west, north, east = town["box"]
         listed = sources.new_york(raw, "buildings", towers.TABLE, f"within_box(the_geom,{north + .003},{west - .003},{south - .003},{east + .003})", towers.COLUMNS)
         print("city heights: %d added, %d raised, years for %d buildings" % towers.heights(elements, listed))
-    tiles, streets = tile_files.sort_into_tiles(elements, projection)
+    tiles, streets, lanes = tile_files.sort_into_tiles(elements, projection)
+    streets.update(lanes)
     heights = measured.Heights(sources.county_buildings(raw, elements, town["heights"]["layer"]), projection) if town.get("heights") else None
     known = 0
     keys = sorted(key for key, t in tiles.items() if t.buildings or t.roads)

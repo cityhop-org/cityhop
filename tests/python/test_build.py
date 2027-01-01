@@ -52,7 +52,7 @@ def test_place_inside_a_building_decides_its_kind(x, tags, kind, rest):
     p = made_up_town.projection
     lat, lon = p.to_latlon(x, 105)
     node = {"type": "node", "id": 2, "lat": lat, "lon": lon, "tags": {"name": "Test Place", **tags}}
-    tiles, _ = sort_into_tiles([node, made_up_town.way(1, made_up_town.rect(500, 100, 22, 12), building="yes")], p)
+    tiles, *_ = sort_into_tiles([node, made_up_town.way(1, made_up_town.rect(500, 100, 22, 12), building="yes")], p)
     tile = tiles[0, 0] if tiles[0, 0].buildings else tiles[1, 0]
     where = (0, 0) if tile is tiles[0, 0] else (1, 0)
     classify_tile(tiles, *where, np.full((512, 512, 3), 100.0), {})
@@ -77,7 +77,7 @@ def test_parking_aisle_is_marked():
     ways = [made_up_town.way(1, [(20, 20), (60, 20)], highway="service", service="parking_aisle"),
             made_up_town.way(2, [(20, 60), (60, 60)], highway="service"),
             made_up_town.way(3, [(20, 80), (60, 80)], highway="footway")]
-    tiles, _ = sort_into_tiles(ways, p)
+    tiles, *_ = sort_into_tiles(ways, p)
     tile = encode_tile(tiles[0, 0], 0, 0, lambda x, y: 300, [])
     assert [(r[0], r[2]) for r in tile["r"]] == [(45, 2), (45, 0), (18, 1)]
 

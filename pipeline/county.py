@@ -218,36 +218,37 @@ def build(code, county, most=AT_ONCE):
     path = f"{RAW}/counties/{code}.osm.pbf"
     projection = Projection(*middle(county))
     count = math.ceil(os.path.getsize(path) / most)
-    index, streets, search, starts, features = {}, {}, [], [], 0
+    index, streets, lanes, search, starts, features = {}, {}, {}, [], [], 0
     os.makedirs(OUT, exist_ok=True)
     with open(f"{OUT}/{code}.part", "wb") as pack, tempfile.TemporaryDirectory(dir=RAW) as folder:
         if count == 1:
-            features = add(code, path, projection, None, pack, index, streets, search, starts)
+            features = add(code, path, projection, None, pack, index, streets, lanes, search, starts)
         else:
             for n, (first, after) in enumerate(strips(county, projection, count)):
                 cut_strip(path, projection, first, after, f"{folder}/strip.osm.pbf")
-                features += add(code, f"{folder}/strip.osm.pbf", projection, range(first, after), pack, index, streets, search, starts)
+                features += add(code, f"{folder}/strip.osm.pbf", projection, range(first, after), pack, index, streets, lanes, search, starts)
                 print(f"{code}: strip {n + 1} of {count}, {len(index)} squares, {time.time() - start:.0f} s", file=sys.stderr, flush=True)
         at = pack.tell()
     os.replace(f"{OUT}/{code}.part", f"{OUT}/{code}.pack")
     buildings = sum(n for *_, n in index.values())
-    tile_files.write_json(f"{OUT}/{code}.find.json.gz", {"streets": streets, "places": destinations(search)})
+    tile_files.write_json(f"{OUT}/{code}.find.json.gz", {"streets": {**lanes, **streets}, "places": destinations(search)})
     size = tile_files.write_json(f"{OUT}/{code}.json.gz", {"name": county["name"], "state": county["state"], "origin": projection.origin,
                                                            "start": max(starts, key=lambda s: s[0])[1], "bytes": at, "buildings": buildings,
                                                            "squares": {k: v[:3] for k, v in index.items()}})
     return {"code": code, "name": f"{county['name']}, {county['state']}", "squares": len(index), "buildings": buildings, "bytes": at + size, "features": features, "seconds": round(time.time() - start, 1)}
 
 
-def add(code, path, projection, columns, pack, index, streets, search, starts):
+def add(code, path, projection, columns, pack, index, streets, lanes, search, starts):
     """Read one map file and append its squares to the pack, only those in these columns if any are given."""
     elements = read(path)
     elements += relations.of(code, elements)
-    squares, named = tile_files.sort_into_tiles(elements, projection)
+    squares, *named = tile_files.sort_into_tiles(elements, projection)
     painted, known = land(elements, projection)
     features = len(elements)
     del elements
     keys = [k for k in worth_keeping(squares) if columns is None or k[0] in columns]
-    streets.update((n, at) for n, at in named.items() if columns is None or at[0] // TILE in columns)
+    for kept, found in zip((streets, lanes), named):
+        kept.update((n, at) for n, at in found.items() if columns is None or at[0] // TILE in columns)
     terrain = Terrain(f"{RAW}/terrain", projection)
     terrain.fetch_for(keys)
     for i, j in keys if columns is None else list(squares):     # a strip also needs the types of its neighbours' buildings

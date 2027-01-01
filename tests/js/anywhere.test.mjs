@@ -17,7 +17,7 @@ test('an address is found, with the way there and the name of the house',async()
 });
 test('a zip that crosses the border is followed into the next county',async()=>{const{found}=await lookFor('51 Border Rd, Smallville, GA 00501',us,numbers);assert.match(found.href,/town=01003&at=5000%2C/)});
 test('a number that is not known offers the street and the zip, and never a street elsewhere',async()=>{
- const{found,missing}=await lookFor('5000 Main St, Smallville, GA 00501',us,numbers);assert.equal(found,undefined);assert.deepEqual(missing.map(r=>r.title),['Main St','00501']);assert.match(missing[0].href,/town=01001&at=0%2C100%2C0/);
+ const{found,missing}=await lookFor('5000 Main St, Smallville, GA 00501',us,numbers);assert.equal(found,undefined);assert.deepEqual(missing.map(r=>r.title),['Main St','00501']);assert.match(missing[0].href,/town=01001&at=0%2C200%2C0/,"the end with the closest number");assert.match(missing[0].sub,/5000 is not on record, 99 is the closest/);
  assert.deepEqual((await lookFor('5 Lost Ln, Smallville, GA 00501',us,numbers)).missing.map(r=>r.title),['00501']);assert.equal(await lookFor('hello',us,numbers),null);
 });
 test('the same address one zip over is offered, not chosen',async()=>{

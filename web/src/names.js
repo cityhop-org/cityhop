@@ -1,7 +1,7 @@
 // Finding a place, a street or a state anywhere in the US by its name: "Coors Field", "La Jolla", "Peachtree Street", "Texas".
 // The lists are cut up by first letters (pipeline/names.py and pipeline/streets.py), so typing brings one small piece of each.
 // Loaded with the first use of the search box. No drawing here.
-import {streetKey} from './addresses.js';
+import {streetKey,plain} from './addresses.js';
 import {link} from './cities.js';
 import {normalize} from './search.js';
 import {start,pieceFor,fits} from './streets.js';
@@ -27,8 +27,6 @@ export async function places(q,us,get,here=''){const far=distances(us,here);for(
   if(out.length)return out.sort((a,b)=>b.score-a.score).slice(0,16).map(({name,r,...o})=>{const[word,icon]=KINDS[r[4]||0],point=r.slice(1,4);return{...o,name,title:name,sub:`${word} in ${us.counties[r[0]]}`,kind:icon,county:r[0],point,href:link(town(r[0]),point)}})}
  return[]}
 const proper=s=>s.replace(/(^|\s)[a-z]/g,c=>c.toUpperCase());
-// A street's name without the part of town it is in: Peachtree Street Northeast is Peachtree Street to most people.
-const plain=k=>k.replace(/ (north|south|east|west|northeast|northwest|southeast|southwest)$/,'');
 // Streets without a house number, one row for each county that has it. The county you are in is left to the search box's own list.
 export async function streets(q,us,get,here=''){const far=distances(us,here),[head,...tail]=q.split(','),words=streetKey(head).split(' '),after=normalize(tail.join(' '));
  for(let cut=0;cut<Math.min(4,words.length)&&(!cut||!after);cut++){const key=words.slice(0,words.length-cut).join(' ');if(key.length<FIRST+!!cut*2)break;const ok=fits([words.slice(words.length-cut).join(' '),after].filter(Boolean).join(' '),us),{names}=await pieceFor(key,get),by=new Map;

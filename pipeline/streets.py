@@ -1,6 +1,8 @@
-"""Every street with house numbers in the US, by how its name starts: python -m pipeline.streets
+"""Every street in the US, by how its name starts: python -m pipeline.streets [--find <folder>] [--out <folder>] [--places <file>]
 
-Lets the search box suggest an address in another state while it is being typed. Made from the finished us/<code>.addr.json.gz.
+Lets the search box suggest an address in another state while it is being typed. Made from the finished us/<code>.addr.json.gz, and for
+streets without any house number there from us/<code>.find.json.gz: those have 0 as lowest and highest number.
+--find names a folder with newer find files, --out and --places write elsewhere than us/streets and web/us-places.json.gz.
 Writes us/streets/<print>/<start>.json.gz, where start is the first three letters of the name as the search box spells it, with _ for
 anything that is not a letter or a digit: {name: [[county, zip, lowest number, highest number], ...]}. When that would be too much for
 one download the file holds only {"": n}: look again with the first n letters. <print> changes with the content and is also written
@@ -15,6 +17,8 @@ import re
 import shutil
 import subprocess
 import sys
+
+import numpy as np
 
 from . import tiles
 
@@ -42,6 +46,21 @@ def rows(streets):
             yield name, zip_code, min(ends), max(ends)
 
 
+def unnumbered(find, numbered, zips, keys):
+    """[name, zip, 0, 0] for the streets on the map that the Census has no number for. zips: {code: [flat ring, ...]}, as in around.json.gz."""
+    from .around import inside
+    known = {keys[n] for n in numbered}
+    left = [n for n in find if keys[n] not in known]
+    points, where = np.array([find[n][:2] for n in left], float).reshape(-1, 2), [""] * len(left)
+    for code, flat in zips.items():
+        rings = [np.array(r, float).reshape(-1, 2) for r in flat]
+        corners = np.concatenate(rings)
+        near = np.flatnonzero(((points >= corners.min(0)) & (points <= corners.max(0))).all(1))
+        for n in near[inside(points[near], rings)] if len(near) else ():
+            where[n] = code
+    return [(name, code, 0, 0) for name, code in zip(left, where) if code]
+
+
 def split(names, keys, letters=FIRST):
     """{start: content} for {name: rows}, cut finer where there is too much."""
     groups, out = collections.defaultdict(dict), {}
@@ -56,29 +75,42 @@ def split(names, keys, letters=FIRST):
     return out
 
 
-def main():
-    names = collections.defaultdict(list)
+def load(path):
+    if not os.path.exists(path):
+        return {}
+    with gzip.open(path) as f:
+        return json.load(f)
+
+
+def main(args=()):
+    options = dict(zip(args[::2], args[1::2]))
+    newer, target, places_to = options.get("--find", "us"), options.get("--out", OUT), options.get("--places", PLACES)
+    names, counties = collections.defaultdict(list), {}
     files = sorted(glob.glob("us/*.addr.json.gz"))
     for path in files:
         code = os.path.basename(path)[:5]
-        with gzip.open(path) as f:
-            for name, zip_code, low, high in rows(json.load(f)):
-                names[name].append([code, zip_code, low, high])
+        counties[code] = list(rows(load(path)))
+    finds = {c: (load(f"{newer}/{c}.find.json.gz") or load(f"us/{c}.find.json.gz")).get("streets", {}) for c in counties}
+    keys = spelled(list({n for r in counties.values() for n, *_ in r} | {n for f in finds.values() for n in f}))
+    without = 0
+    for code, numbered in counties.items():
+        more = unnumbered(finds[code], [r[0] for r in numbered], load(f"us/{code}.around.json.gz").get("zips", {}), keys)
+        without += len(more)
+        for name, *row in numbered + more:
+            names[name].append([code, *row])
     if not names:
         sys.exit("No house numbers in us/. Run: make addresses")
-    out = split(names, spelled(list(names)))
+    out = split(names, keys)
     mark = hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:10]
-    building = f"{OUT}/{mark}.part"
+    building = f"{target}/{mark}.part"
     shutil.rmtree(building, ignore_errors=True)
     os.makedirs(building)
     sizes = [tiles.write_json(f"{building}/{s}.json.gz", content) for s, content in out.items()]
-    shutil.rmtree(f"{OUT}/{mark}", ignore_errors=True)
-    os.rename(building, f"{OUT}/{mark}")
-    with gzip.open(PLACES) as f:
-        places = json.load(f)
-    tiles.write_json(PLACES, {**places, "streets": mark})
-    print(f"{mark}: {len(names)} street names in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB")
+    shutil.rmtree(f"{target}/{mark}", ignore_errors=True)
+    os.rename(building, f"{target}/{mark}")
+    tiles.write_json(places_to, {**load(PLACES), "streets": mark})
+    print(f"{mark}: {len(names)} street names, {without} streets without numbers, in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
