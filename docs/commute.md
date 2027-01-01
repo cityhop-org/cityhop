@@ -112,7 +112,7 @@ So we can show a range, times 1.12 to 1.50 in Buffalo, and say that it is a gues
 Timetables are open files, called GTFS. The [Mobility Database](https://github.com/MobilityData/mobility-database-catalogs) lists 896 active ones in the US. Together they are about 1.5 GB zipped, half of them under 0.25 MB each (*measured*).
 
 - **Small enough for a browser.** One weekday of all of Buffalo's buses and its train is 86 KB: 2,244 trips, 3,626 stops (*measured*). Together with the walking file that is enough to plan a trip.
-- **Licences are the work.** Only 97 of the 896 name their terms in the list. Since 2023 agencies must give their timetable to the government, and [as proposed](https://www.interline.io/blog/us-ntd-reporting-gtfs/) it then enters the public domain. Check each one before use, as with homes sold. [Transitland](https://www.transit.land/terms) also leaves that check to us.
+- **Licences are the work.** Only 97 of the 896 name their terms in the list. Since 2023 agencies must give their timetable to the government, and [as proposed](https://www.interline.io/blog/us-ntd-reporting-gtfs/) it then enters the public domain. Check each one before use, as with homes sold. [Transitland](https://www.transit.land/terms) also leaves that check to us, going by a search result: its page refused us (*not checked*).
 - **They go stale.** Buffalo's file covers about ten weeks. This needs a weekly job that notices when a file is old (issue 79).
 
 ## Recommendation
