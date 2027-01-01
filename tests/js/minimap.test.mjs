@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-const { fit, toMetres, unpack } = await import('../../web/src/minimap.ts');
+const { fit, toMetres } = await import('../../web/src/minimap.ts'),
+  { unpack } = await import('../../web/src/county.ts');
 test('fit centres the box and keeps it inside', () => {
   const v = fit([0, 0, 1000, 500], 300, 200, 10);
   assert.equal(v.x, 500);

@@ -143,4 +143,4 @@ a.mk{color:inherit;text-decoration:none}a.mk i,a.mk span{pointer-events:auto;cur
 #layered section>:is(p,.pick,ul){margin:0;padding:0 16px 12px}#layered section>p{color:var(--muted);font-size:12px;line-height:1.5}#layered .pick{display:flex;gap:8px}#layered .pick button{flex:1;min-height:38px}#layered .sources{padding-bottom:6px}
 @media(min-width:1091px){#layered{left:auto;right:16px;top:70px;transform:none;width:320px}#layered:not([hidden])~#help{display:none}}
 @media(min-width:1091px){body:has(#layered:not([hidden])) #home{right:352px}}@media(max-width:1090px){body:has(#layered:not([hidden])) #home{display:none}}
-#layered section>h3{margin:0;padding:10px 16px 0;font-size:13px}.missing li{min-height:0;color:var(--muted)}.missing .fixed{min-height:36px}
+#layered section h3{margin:0;padding:10px 16px 0;font-size:13px}.missing li{min-height:0;color:var(--muted)}.missing .fixed{min-height:36px}

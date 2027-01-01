@@ -116,9 +116,9 @@ for (const [name, spot] of Object.entries({
         if (!sea.length) continue;
         const ground = t.g.children.find((m) => m.renderOrder === -2).geometry.attributes.position.array,
           h = (i, j) => ground[(j * 33 + i) * 3 + 1];
-        // Each cell of the ground that has sea in it. Those on the edge of the square are left out: see web/src/level.ts.
-        for (let j = 1; j < 31; j++)
-          for (let i = 1; i < 31; i++) {
+        // Each cell of the ground that has sea in it.
+        for (let j = 0; j < 32; j++)
+          for (let i = 0; i < 32; i++) {
             if (!sea.some(([, ...rings]) => inside(rings, i * 16 + 8, j * 16 + 8))) continue;
             const top = Math.max(h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)),
               low = Math.min(h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1));

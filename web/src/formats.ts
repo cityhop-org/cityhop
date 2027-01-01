@@ -90,9 +90,11 @@ export interface SquareFile {
 export interface Square extends SquareFile {
   photo?: boolean;
   water?: Water[];
+  beside?: Water[]; // the sea in the squares around it, in metres of this one. Not in the file: see besides() in level.ts
   roofs?: unknown[];
   homes?: { sales: Sale[]; newest: string };
   used?: string; // which sources are in it, see square.ts
+  county?: string; // when it is another one than the page was opened with
 }
 // A sale as filter.ts and everything that draws sales sees it. null: this record does not say. Left out: its source never says.
 export interface SaleRecord {
@@ -318,6 +320,8 @@ export interface Index extends IndexFile {
   dates?: DateRow[];
 }
 
+// Which counties lie around each county, in the order of its small map. See pipeline/beside.py.
+export const isBeside: Check<Record<string, string[] | undefined>> = table(list(isString));
 // Which files each county has, by kind, and the mark in their names.
 export const isVersions: Check<Record<string, Record<string, string>>> = table(table(isString));
 // A shape of a kind we don't know is left out. Drawing it as water could flood a street.

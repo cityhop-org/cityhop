@@ -1,26 +1,32 @@
 // Water lies flat. The ground heights under it do not: they come from surveys of different years, which hold the floor of the sea, bridges,
 // ships and mistakes, up to 50 m high in the middle of a river. Here the ground of a square is made level where the water is.
 //   the sea      0, for every corner of the ground within reach of it: what is between two corners slopes, and water must not
+//   its shore    rises to what the survey says within REACH. Otherwise high ground would stand up like a spike beside the water
 //   lakes        the height most of the lake has, when it has one. A river may run downhill, and stays as it is
-// Two squares share the corners on their edge. Each only knows its own water, so there only what lies on the edge itself counts.
+// Two squares share the corners on their edge. So each also knows the sea in the squares around it, and looks for it in the same spots.
 import type { Water } from './formats.ts';
+// Metres from the water to where the ground is as the survey says. The first cell beside the water is level with it.
+export const REACH = 80;
 const SEA = 2,
   LAKE = 0,
   CELL = 16,
   N = 33, // corners of the ground along one side
   SIZE = (N - 1) * CELL,
   STEP = 4, // metres between the spots where we look for water
-  M = SIZE / STEP + 1,
   PER = CELL / STEP,
+  FAR = REACH / CELL - 1,
+  LOW = 3, // metres: a quay is this high right beside the water
+  OUT = REACH / STEP, // spots on each side of the square
+  M = (N - 1) * PER + 1 + 2 * OUT,
   SHARE = 0.5, // of a lake that has to be at one height
   STILL = 0.5, // metres
   EDGE = 1;
-// Where a spot is, in metres. Those on the edge of the square count as just inside it.
-const at = (i: number) => Math.min(511.5, Math.max(0.5, i * STEP));
-// Marks the spots inside an odd number of the rings.
+const at = (i: number) => (i - OUT) * STEP;
+// Marks the spots inside an odd number of the rings. What lies on a border counts for one side of it only, so pieces of one river that were
+// cut apart join without a gap.
 function fill(rings: number[][], wet: Uint8Array) {
   const cross: number[] = [];
-  for (let j = 1; j < M - 1; j++) {
+  for (let j = 0; j < M; j++) {
     const y = at(j);
     cross.length = 0;
     for (const r of rings)
@@ -31,44 +37,35 @@ function fill(rings: number[][], wet: Uint8Array) {
       }
     cross.sort((a, b) => a - b);
     for (let c = 0; c + 1 < cross.length; c += 2)
-      for (let i = Math.max(1, Math.ceil(cross[c] / STEP)); i < M - 1 && at(i) < cross[c + 1]; i++) wet[j * M + i] = 1;
+      for (let i = Math.max(0, Math.ceil(cross[c] / STEP) + OUT); i < M && at(i) < cross[c + 1]; i++)
+        wet[j * M + i] = 1;
   }
-  // The pipeline cuts water at the edge of a square, so there a ring runs along the edge, from and to the same metre on both sides of it.
-  for (const line of [0, SIZE])
-    for (const axis of [0, 1]) {
-      const from = line ? M - 1 : 0;
-      for (let i = 0; i < M; i++) if (along(rings, axis, line, at(i))) wet[axis ? from * M + i : i * M + from] = 1;
-    }
 }
-// Whether an edge of the square is in the water at v. axis: 0 for the edges where x is the same all along, 1 for y.
-function along(rings: number[][], axis: number, line: number, v: number) {
-  let yes = false;
-  for (const r of rings)
-    for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) {
-      if (r[i + axis] !== line || r[k + axis] !== line) continue;
-      if (r[i + 1 - axis] > v !== r[k + 1 - axis] > v) yes = !yes;
+const spot = (i: number, j: number) => (j * PER + OUT) * M + i * PER + OUT;
+// How many cells it is from a corner to the closest one on a cell with water in it, 0 for one of those. FAR when that is farther.
+function distance(wet: Uint8Array, i: number, j: number) {
+  const from = spot(i, j);
+  if (wet[from]) return 0;
+  let least = FAR * PER;
+  for (let v = -OUT; v <= OUT; v++)
+    for (let u = -OUT; u <= OUT; u++) {
+      if (!wet[from + v * M + u]) continue;
+      const d = Math.hypot(Math.max(0, Math.abs(u) - PER), Math.max(0, Math.abs(v) - PER));
+      if (d < least) least = d;
     }
-  return yes;
-}
-const inner = (i: number) => i > 0 && i < N - 1;
-// Whether there is water on one of the four cells around a corner.
-function near(wet: Uint8Array, i: number, j: number) {
-  const a = inner(i) ? PER : 0,
-    b = inner(j) ? PER : 0;
-  for (let v = j * PER - b; v <= j * PER + b; v++)
-    for (let u = i * PER - a; u <= i * PER + a; u++) if (wet[v * M + u]) return true;
-  return false;
+  return least / PER;
 }
 function corners(f: (n: number, i: number, j: number) => void) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) f(j * N + i, i, j);
 }
+const inner = (i: number) => i > 0 && i < N - 1;
 function still(H: Float32Array, rings: number[][]) {
   const wet = new Uint8Array(M * M),
     own: number[] = [],
     edge: number[] = [];
   fill(rings, wet);
   corners((n, i, j) => {
-    if (wet[j * PER * M + i * PER]) (inner(i) && inner(j) ? own : edge).push(n);
+    if (wet[spot(i, j)]) (inner(i) && inner(j) ? own : edge).push(n);
   });
   const all = [...own, ...edge].map((n) => H[n]).sort((a, b) => a - b),
     high = all[all.length >> 1];
@@ -77,13 +74,43 @@ function still(H: Float32Array, rings: number[][]) {
   if (edge.some((n) => Math.abs(H[n] - high) > EDGE)) return;
   for (const n of own) H[n] = high;
 }
-export function level(H: Float32Array, water: Water[]) {
-  const sea = water.flatMap(([kind, ...rings]) => (kind === SEA ? [rings] : []));
+export const seaNear = (water: Water[] | undefined) => (water ?? []).filter(([kind]) => kind === SEA);
+// Whether a shape is close enough to the square to matter for its shore.
+export const reachesIn = ([, ...rings]: Water) =>
+  [0, 1].every((axis) => {
+    let low = Infinity,
+      high = -Infinity;
+    for (const r of rings)
+      for (let i = axis; i < r.length; i += 2) {
+        if (r[i] < low) low = r[i];
+        if (r[i] > high) high = r[i];
+      }
+    return low < SIZE + REACH && high > -REACH;
+  });
+// The sea in the eight squares around one, in metres of that one. all: every square of the town or county.
+export function besides(all: Record<string, Water[] | undefined>, k: string): Water[] {
+  const [i, j] = k.split('_').map(Number),
+    out: Water[] = [];
+  for (let b = -1; b <= 1; b++)
+    for (let a = -1; a <= 1; a++) {
+      if (!a && !b) continue;
+      for (const [kind, ...rings] of seaNear(all[`${i + a}_${j + b}`])) {
+        const moved: Water = [kind, ...rings.map((r) => r.map((v, n) => v + (n % 2 ? b : a) * SIZE))];
+        if (reachesIn(moved)) out.push(moved);
+      }
+    }
+  return out;
+}
+export function level(H: Float32Array, water: Water[], beside: Water[] = []) {
   for (const [kind, ...rings] of water) if (kind === LAKE) still(H, rings);
+  const sea = [...seaNear(water), ...beside];
   if (!sea.length) return;
   const wet = new Uint8Array(M * M);
-  for (const rings of sea) fill(rings, wet);
+  for (const [, ...rings] of sea) fill(rings, wet);
   corners((n, i, j) => {
-    if (near(wet, i, j)) H[n] = 0;
+    const d = distance(wet, i, j);
+    if (!d) H[n] = 0;
+    else if (d < FAR && H[n] > LOW) H[n] = Math.max(LOW, (H[n] * d) / FAR);
+    else if (d < FAR && H[n] < 0) H[n] *= d / FAR; // the floor of water that is not marked as sea
   });
 }

@@ -40,14 +40,18 @@ export function mask(shapes: Water[]) {
       for (let a = 0; a < N; a++) spots[b * N + a] = px[((N - 1 - b) * N + a) * 4] > 127 ? 1 : 0;
   return { texture: t, spots };
 }
+// The spots of a mask, one in eight each way: enough to know how a square ends.
+export const coarse = (wet: { spots: Uint8Array } | null) =>
+  wet
+    ? Uint8Array.from(
+        { length: (N * N) / 64 },
+        (_, n) => wet.spots[(Math.floor(n / 32) * 8 + 4) * N + (n % 32) * 8 + 4],
+      )
+    : undefined;
 export const none = new T.DataTexture(new Uint8Array(4), 1, 1);
 none.needsUpdate = true;
 export const time = { value: 0 };
 export const hasSea = (shapes?: Water[]) => !!shapes?.some((s) => s[0] === SEA);
-// Heights in the sea files go down to the sea floor. The water is at zero.
-export const seaLevel = (H: Float32Array | number[]) => {
-  for (let i = 0; i < H.length; i++) if (H[i] < 0) H[i] = 0;
-};
 let sheet: T.Mesh | null = null;
 export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: number) {
   time.value = (now / 1000) % 1000;

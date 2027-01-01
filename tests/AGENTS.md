@@ -2,9 +2,9 @@
 
     python/       the builder, with a small made-up town (made_up_town.py)
     js/           the game's code without a browser, and the Worker
-    smoke/        the game in Chrome: a ride, the start in five places, looking up an address, and a page opened while a new version goes online
+    smoke/        the game in Chrome: a ride, the start in five places, looking up an address, riding over county lines, and a page opened while a new version goes online
     one-plane.mjs finds walls of two buildings in one place, in Node and in the page
-    fixtures/     pieces of four real counties, cut by tools/cut_places.py, and lint/, mistakes that make lint must notice
+    fixtures/     pieces of real counties, cut by tools/cut_places.py, those in lines/ for riding from one into the next, and lint/, mistakes that make lint must notice
     golden/       the approved pictures, see docs/golden.md
 
 ## Rules

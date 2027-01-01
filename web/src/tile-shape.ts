@@ -15,10 +15,11 @@ import * as block from './buildings/block.ts';
 import * as place from './places/index.ts';
 import { lots } from './places/lots.ts';
 import { grow } from './buildings/trees.ts';
+import { shapeIn } from './buildings/region.ts';
 import { farShape } from './buildings/detail.ts';
 import { inside } from './buildings/footprint.ts';
 import { overlap, withSigns } from './buildings/overlap.ts';
-import { hasSea, seaLevel } from './water.ts';
+import { hasSea } from './water.ts';
 import { level } from './level.ts';
 import { planted } from './planting.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
@@ -223,6 +224,7 @@ export function plans(t: Heights, o: Sent) {
   const { buried, outline, signs } = overlap(o.b, outlines, ctx.ground);
   // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
   const plan = (n: number): Built | null => {
+    shapeIn(o.county);
     if (buried.has(n)) return null;
     const other = signs.get(n),
       b = other ? withSigns(o.b[n], other) : o.b[n],
@@ -240,7 +242,7 @@ export function plans(t: Heights, o: Sent) {
   };
   return { ctx, plan, parked, drives, lawns, outlines };
 }
-const heights = (o: Sent) => {
+export const heights = (o: Pick<Square, 'base' | 'h'>) => {
   const H = new Float32Array(1089);
   let a = o.base;
   for (let i = 0; i < 1089; i++) {
@@ -349,11 +351,11 @@ function keepClear([ax, ay]: Point, [bx, by]: Point, w: number, busy: (x: number
 }
 // wet says for each of 256 x 256 spots whether it is water, see water.ts.
 export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
+  shapeIn(o.county);
   const H = heights(o),
     t = { H },
     sea = hasSea(o.water);
-  if (sea) seaLevel(H);
-  if (o.water) level(H, o.water);
+  if (o.water ?? o.beside) level(H, o.water ?? [], o.beside);
   const { ctx, plan, parked, drives, lawns } = plans(t, o),
     doors: Point[] = [],
     list: (Built & { n: number })[] = [];
