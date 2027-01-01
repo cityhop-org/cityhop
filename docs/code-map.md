@@ -25,6 +25,13 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
+    web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
+    web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/border-looks.ts  solid, dashed or dotted, and the colours
+    web/src/border-paint.ts  the same on the ground, and the curtain
+    web/src/border-signs.ts  the names of both sides
+    web/src/border-map.ts  the same lines on the small map
+    web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
     web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch

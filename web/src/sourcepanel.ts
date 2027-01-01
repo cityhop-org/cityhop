@@ -8,6 +8,8 @@ import { onConfig } from './config.ts';
 import { on, turn, bones, everything } from './sources.ts';
 import type { Source } from './sources.ts';
 import { onJoin } from './county.ts';
+import { KINDS } from './areas.ts';
+import { sample } from './border-looks.ts';
 const el = <K extends keyof HTMLElementTagNameMap>(
   t: K,
   p: Partial<HTMLElementTagNameMap[K]> = {},
@@ -43,7 +45,9 @@ export async function switches(open: () => boolean, name = 'src-') {
             turn(s.id, i.checked);
           },
         }),
-        n = el('output');
+        n = el('output'),
+        kind = KINDS.find((k) => k === s.id);
+      if (kind) n.append(sample(kind)); // how that line looks
       return {
         s,
         i,
@@ -60,7 +64,14 @@ export async function switches(open: () => boolean, name = 'src-') {
       };
     };
   let rows = (await sourcesHere()).map(rowOf);
-  const all = el('ul', { className: 'sources' }, ...rows.map((r) => r.li));
+  // The lines have a part of their own, first: they are about the whole picture.
+  const all = el('ul', { className: 'sources' }),
+    lines = el('ul', { className: 'sources' });
+  const fill = () => {
+    all.replaceChildren(...rows.filter((r) => !r.s.line).map((r) => r.li));
+    lines.replaceChildren(...rows.filter((r) => r.s.line).map((r) => r.li));
+  };
+  fill();
   let street: ObjectsFile | null = null,
     asked = false;
   const update = () => {
@@ -72,7 +83,7 @@ export async function switches(open: () => boolean, name = 'src-') {
     note.textContent = `${own.filter((r) => on(r.s.id)).length} of ${own.length} on. What is off is not downloaded. P switches all small street details at once.`;
     for (const r of rows) {
       r.i.checked = on(r.s.id);
-      r.n.textContent = size(net.by[r.s.id]);
+      if (!r.s.line) r.n.textContent = size(net.by[r.s.id]);
       if (r.s.id === 'objects' && on('objects') && street) {
         const by = r.li.querySelector('small');
         if (by) by.textContent = r.s.by + whereabouts(closest(street, me.x, me.y));
@@ -84,7 +95,7 @@ export async function switches(open: () => boolean, name = 'src-') {
   onJoin(() => {
     void sourcesHere().then((list) => {
       rows = list.map(rowOf);
-      all.replaceChildren(...rows.map((r) => r.li));
+      fill();
       asked = false;
       update();
     });
@@ -105,6 +116,9 @@ export async function switches(open: () => boolean, name = 'src-') {
         el('button', { type: 'button', textContent: 'Only the bones', onclick: bones }),
         el('button', { type: 'button', textContent: 'Everything', onclick: everything }),
       ),
+      el('h3', { textContent: 'Lines where areas end' }),
+      lines,
+      el('h3', { textContent: 'What the city is made of' }),
       all,
     ),
   };

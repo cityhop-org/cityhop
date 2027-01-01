@@ -4,6 +4,7 @@ import type { Border, MapFile, SaleRecord } from './formats.ts';
 import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
+import type { borderMap } from './border-map.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
 import { homes, smallMap } from './files.ts';
 import { now, onEnter, unpack } from './county.ts';
@@ -147,7 +148,12 @@ function byMonth([, , { month: a }]: Dot, [, , { month: b }]: Dot) {
   return a < b ? -1 : 1;
 }
 const overlap = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-export async function minimap(root: HTMLElement, sales: { x: number; y: number; text?: string }[] = []) {
+// borders: draws them over the streets, once they are here. See border-map.ts.
+export async function minimap(
+  root: HTMLElement,
+  sales: { x: number; y: number; text?: string }[] = [],
+  borders: () => Pick<ReturnType<typeof borderMap>, 'draw'> | undefined = () => undefined,
+) {
   const c = root.querySelector('canvas'),
     seg = root.querySelector('.seg'),
     name = root.querySelector('span'),
@@ -410,10 +416,12 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       g.fill(p);
       g.globalAlpha = 1;
     };
+  // Whether the borders of cities come from there, with their dashes.
+  const drawn = () => source('cities') && !!borders();
   const drawCounty = () => {
     for (const q of m.counties.slice(1)) stroke(q.p, ink('line-strong'), 1);
     fill_(m.counties[0].p, ink('line-strong'), 0.3);
-    for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.55);
+    if (!drawn()) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.55);
     stroke(m.counties[0].p, ink('muted'), 1.2);
     if (on('prices')) areas(m.counties[0].p);
     else if (m.home) fill_(m.home.p, ink('brand'), m.whole ? 0.35 : 0.75);
@@ -433,6 +441,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       stroke(m.side, ink('muted'), 1.8, 0.6);
       stroke(m.main, ink('text'), 3.2, 0.95);
     }
+    if (drawn()) return;
     if (town) stroke(home.p, ink('text'), 1.4, 0.8);
     else if (m.whole) stroke(home.p, ink('text'), 1, 0.45);
   };
@@ -587,7 +596,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       return;
     }
     if (!view && on('prices')) areas(null);
-    if (view && m.whole) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
+    if (view && m.whole && !drawn()) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
     if (m.home) drawTown(m.home);
     // No town is known here, or there is none: then the county has to do.
     else if (view) stroke(m.counties[0].p, ink('text'), 1.4, 0.8);
@@ -612,6 +621,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     g.clearRect(0, 0, w, h);
     drawGround();
     flat();
+    borders()?.draw(g, { w, h, r, v });
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);
     words.draw(g, {

@@ -180,6 +180,44 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('the county line is drawn, says once that it was crossed, and has a switch', async () => {
+  const page = await visit(DENVER),
+    lines = () => page.evaluate(() => ride.borders?.() ?? null),
+    sign = () => page.evaluate(() => [...document.querySelectorAll('#marks .end')].map((e) => e.textContent).join());
+  await until(page, () => ride.borders?.()?.counties > 0);
+  assert.deepEqual(Object.keys(await lines()), ['counties'], 'only that one is on at the start');
+  // Up to the line: both names hang there.
+  await page.evaluate(() => Object.assign(ride.me, { x: ride.me.x - 200, v: 0, h: null }));
+  await until(page, () => /Jefferson County.*Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
+  await page.evaluate(() => {
+    window.heard = [];
+    new MutationObserver(() => {
+      const t = document.getElementById('said').textContent;
+      if (t) window.heard.push(t);
+    }).observe(document.getElementById('said'), { childList: true });
+  });
+  await turn(page, 270, 25);
+  await until(page, () => window.heard.length > 0);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => window.heard), ['Now in Jefferson County']);
+  // Off: nothing is left of it, and the choice is kept.
+  await page.click('#lay');
+  await page.click('#lay-counties');
+  await until(page, () => !Object.keys(ride.borders()).length);
+  assert.equal(await sign(), '');
+  const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'zips']);
+  for (const id of ['cities', 'zips']) {
+    await page.click(`#lay-${id}`);
+    await until(page, (id) => Object.keys(ride.borders()).join() === id, id);
+    await page.click(`#lay-${id}`);
+    await until(page, () => !Object.keys(ride.borders()).length);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('the card of a home, its label and what is nearby are those of the county it is in', async () => {
   // Each county has a store of its own, and one street with a number for every house, all in its own metres.
   for (const code of ['08031', '08059']) {

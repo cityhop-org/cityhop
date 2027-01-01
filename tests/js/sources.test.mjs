@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  LINES,
   SOURCES,
   on,
   turn,
@@ -100,4 +101,22 @@ test('what a place does not have is named, so each source is in one of the two l
     [null, null, false],
   ])
     assert.deepEqual(ids([...here(...a), ...notHere(...a)]).sort(), ids(SOURCES).sort());
+});
+test('of the lines only that of the county is on at first, also for who was here before there were any', async () => {
+  const { FALLBACK } = await import('../../web/src/config.ts');
+  assert.deepEqual(
+    LINES.filter((id) => !FALLBACK.off.includes(id)),
+    ['counties'],
+  );
+  for (const [saved, off] of [
+    [{ v: 3, off: ['water'] }, ['water', 'cities', 'zips']],
+    [{ v: 4, off: ['water'] }, ['water']],
+    [{ v: 4, off: [] }, []],
+    [{}, ['cities', 'zips']],
+  ]) {
+    globalThis.localStorage = { getItem: () => JSON.stringify(saved), setItem() {}, removeItem() {} };
+    const { ui } = await import(`../../web/src/config.ts?${JSON.stringify(saved)}`);
+    assert.deepEqual(ui.off, off);
+  }
+  delete globalThis.localStorage;
 });

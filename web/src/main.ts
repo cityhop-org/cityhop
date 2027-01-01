@@ -1,5 +1,6 @@
 // Wires the parts together and runs the frame loop.
 import type { about } from './about.ts';
+import type { borderLines } from './border-lines.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
 import type { filterPanel } from './filterpanel.ts';
@@ -35,10 +36,10 @@ import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { showLinks } from './links.ts';
-import { on, onSource, quick } from './sources.ts';
+import { LINES, on, onSource, quick } from './sources.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { rich } from './materials.ts';
-import { ui, setConfig, loadConfig, onConfig } from './config.ts';
+import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { markers } from './markers.ts';
 import { settings } from './settings.ts';
 import { active } from './filter.ts';
@@ -355,7 +356,7 @@ $('lay').onclick = () => {
 };
 onConfig(offCount);
 function offCount() {
-  const n = ui.off.length,
+  const n = ui.off.filter((id) => !FALLBACK.off.includes(id)).length,
     b = must($('lay').querySelector('b'), HTMLElement, 'count of layers that are off');
   b.hidden = !n;
   b.textContent = String(n);
@@ -744,6 +745,19 @@ function lookFar() {
       setTimeout(() => (looking = false), 5000);
     });
 }
+// Where counties, cities and zip codes end, see border-lines.ts. Fetched once a switch for one of them is on.
+let borders: ReturnType<typeof borderLines> | null = null,
+  marking = false;
+const mark = () => {
+  if (marking || !world.firstMs || performance.now() < world.firstMs + LATER || !LINES.some(on)) return;
+  marking = true;
+  import('./border-lines.ts')
+    .then((m) => (borders = m.borderLines(scene, cam, tiles, say)))
+    .catch((e: unknown) => {
+      console.warn('No lines for now', e);
+      setTimeout(() => (marking = false), 5000);
+    });
+};
 let drawMap = () => {};
 const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
 // Frames a second, worked out once a second.
@@ -759,6 +773,7 @@ function lookAround() {
   stream(me);
   border(me);
   lookFar();
+  mark();
   settle(me);
   timed('traffic for new streets', () => {
     cars.sync();
@@ -810,6 +825,7 @@ function frame(now: number) {
   places.move();
   prices3d.move();
   opened?.move();
+  borders?.frame(me);
   light.follow(me);
   openGates(me);
   timed('detail on nearby houses', () => {
@@ -836,6 +852,7 @@ try {
   // storage may be switched off
 }
 window.ride = {
+  borders: () => borders?.count(),
   get planted() {
     return !!plant;
   },
@@ -873,5 +890,5 @@ onSource('layers', (yes) => {
   else $('layers').hidden = true;
 });
 void loadPrices()
-  .then(() => minimap($('map'), saleMarkers()))
+  .then(() => minimap($('map'), saleMarkers(), () => borders?.map))
   .then((f) => (drawMap = f)); // after the first frame, so it never delays the start
