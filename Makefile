@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -12,7 +12,7 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs" eslint.config.mjs
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	npx prettier --log-level warn --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
@@ -21,8 +21,8 @@ format-check:   ## the same question CI asks: is everything laid out that way?
 	npx prettier --check $(CODE)
 	uv run ruff format --check pipeline tests .claude/hooks
 
-serve:
-	python3 -m http.server $(PORT) --bind 127.0.0.1 -d web
+serve: node_modules     ## the game on this computer, New York first. Change the code and load the page again
+	node tools/serve.mjs $(PORT) --plain
 
 nyc:            ## Manhattan, the city that opens first
 	mkdir -p raw/nyc web/data/nyc
@@ -86,10 +86,11 @@ public-data: layers dates ## copy the map files anyone may see into public-data/
 public:         ## assemble the public website in dist/, as GitHub does on every push
 	npm run build
 
-share:          ## let other devices on this Wi-Fi play; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
+share: node_modules     ## let other devices on this Wi-Fi play the code as it is now; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
+	@node tools/share.mjs local/share
 	@IP=$$(ipconfig getifaddr en0 || ipconfig getifaddr en1) || { echo "Not on a network"; exit 1; }; \
 	echo "On another device on this Wi-Fi, open:  http://$$IP:$(PORT)"; echo "Ctrl+C to stop"; \
-	exec caffeinate -i /usr/bin/python3 -m http.server $(PORT) --bind $$IP -d web
+	exec caffeinate -i /usr/bin/python3 -m http.server $(PORT) --bind $$IP -d local/share
 
 look: node_modules      ## screenshots of every screen at several sizes, and a list of layout problems, in look/
 	node tools/look.mjs $(LOOK)
@@ -112,13 +113,17 @@ hooks:          ## check every commit and every push for keys and passwords; nee
 	git config core.hooksPath .githooks
 
 test:           ## fast: no network, no browser
-	@$(MAKE) --no-print-directory -j2 test-py test-js
+	@$(MAKE) --no-print-directory -j3 lint test-py test-js
 
-test-py:
+lint: node_modules      ## types and rules: tsc, then ESLint. What old code may still do is in eslint-suppressions.json
+	npx tsc
+	npx eslint . --max-warnings 0
+
+test-py: node_modules
 	uv run pytest -q
 
-test-js:
-	node --test --test-reporter=dot tests/js/*.test.mjs
+test-js: node_modules
+	node --import ./tools/run-ts.mjs --test --test-reporter=dot tests/js/*.test.mjs
 
 smoke: node_modules     ## needs Google Chrome
 	node --test --test-reporter=spec tests/smoke/*.test.mjs
