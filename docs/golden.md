@@ -22,7 +22,7 @@ The clock of the scene stands still, chance is switched off, and there is no tra
 - **Dots:** pixels that are clearly another colour, over 40 of 255. Limit: 0.05% of the picture.
 - **Patches:** squares of 16 pixels whose average colour moved by more than 4 of 255. This finds a wall in a slightly different shade. Limit: 0.1%.
 
-NOISE
+Runs with nothing changed differ by 0.000% in both, so this leaves room without hiding much.
 
 Tried on purpose: walls 5% darker changed 12.9% of the patches in `suburb`, red bins 0.2% in `street`, map buttons 2 pixels further apart 2.3% in `map`. All three failed the check.
 
