@@ -26,7 +26,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     (web / "index.html").write_text('<link href="style.css"><script src="src/main.js">')
     (web / "src/deep").mkdir()
     (web / "src/deep/a.js").write_text("import '../../vendor/three.js'")
-    (web / "src/project.js").write_text("export const VERSION={day:'',commit:''};")
+    (web / "src/project.js").write_text("export const VERSION = { day: '', commit: '' };")
     tile = {
         "r": [[80, 0, 0, [0, 0, 1000, 0]]],
         "names": ["Main Street"],
