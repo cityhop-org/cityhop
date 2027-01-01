@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { world } = await import('../../web/src/world.js'),
-  { toLatLon, toLocal } = await import('../../web/src/geo.js');
-const { spotLink, sharedSpot, send } = await import('../../web/src/share.js');
+const { world } = await import('../../web/src/world.ts'),
+  { toLatLon, toLocal } = await import('../../web/src/geo.ts');
+const { spotLink, sharedSpot, send } = await import('../../web/src/share.ts');
 const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
 test('a link brings back the same spot, direction and height', () => {
   world.idx = { origin: [40, -100] };

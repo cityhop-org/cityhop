@@ -1,6 +1,6 @@
 # Making buildings look like the real ones
 
-The plan, not what runs today. The game shows it under Menu, How it works, What's next (`web/src/goal.js`).
+The plan, not what runs today. The game shows it under Menu, How it works, What's next (`web/src/goal.ts`).
 
 **The idea:** send facts, not pictures. A building is a few numbers, and the browser draws the brick and the windows. Better facts cost a few bytes. Pictures cost thousands.
 

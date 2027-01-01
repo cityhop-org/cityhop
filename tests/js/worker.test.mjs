@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { wanted } from '../../worker/index.js';
+import worker, { wanted } from '../../worker/index.ts';
 const pack = 'map/13089/0123456789.pack',
   env = {
     MAPS: {

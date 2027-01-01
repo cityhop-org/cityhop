@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fall, lift, onHill, CEILING } from '../../web/src/physics.js';
+import { fall, lift, onHill, CEILING } from '../../web/src/physics.ts';
 const run = (s, t, o) => {
   for (let i = 0; i < t * 60; i++) fall(s, 1 / 60, o);
   return s;

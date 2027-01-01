@@ -1,8 +1,8 @@
 import './fake-canvas.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { world } = await import('../../web/src/world.js');
-const { toLatLon, toLocal, zipAt } = await import('../../web/src/geo.js');
+const { world } = await import('../../web/src/world.ts');
+const { toLatLon, toLocal, zipAt } = await import('../../web/src/geo.ts');
 
 const near = (a, b, tolerance) =>
   a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < tolerance, `${a} is not near ${b}`));

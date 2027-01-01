@@ -1,5 +1,5 @@
 import './fake-canvas.mjs';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AGES,
@@ -14,12 +14,13 @@ import {
   passes,
   records,
   version,
-} from '../../web/src/filter.js';
-import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.js';
-import { legend, tally } from '../../web/src/filterpanel.js';
-import { soldFloors, soldNear, recolour } from '../../web/src/sold.js';
-import { soldHomes } from '../../web/src/sold-homes.js';
-import { tiles } from '../../web/src/world.js';
+} from '../../web/src/filter.ts';
+import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.ts';
+import { legend, tally } from '../../web/src/filterpanel.ts';
+import { soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
+import { soldHomes } from '../../web/src/sold-homes.ts';
+import { tiles } from '../../web/src/world.ts';
+mock.method(performance, 'now', () => 0); // squares get their colours for at most 2 ms at a time, and a busy computer would stop too early
 const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home }),
   set = (filter) => setConfig({ filter }),
   square = (x, y, s) => [
@@ -124,7 +125,7 @@ test('the legend names real months, as far back as the records go', () => {
   assert.equal(tally(1200, 3154, 'here'), '1,200 of 3,154 sales here');
 });
 const alpha = (m, part) => {
-  const { from, count } = m.userData.parts[part],
+  const { from, count } = lit.get(m).parts[part],
     c = m.geometry.attributes.color;
   return Math.max(...Array.from({ length: count }, (_, i) => c.getW(from + i)));
 };

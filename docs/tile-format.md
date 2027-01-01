@@ -75,7 +75,7 @@ The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `shar
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
-- `listings.json`: homes to highlight, format in `web/src/listings.js`.
+- `listings.json`: homes to highlight, format in `web/src/listings.ts`.
 
 The viewer works without either.
 

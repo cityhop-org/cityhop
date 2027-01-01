@@ -13,6 +13,7 @@ import glob
 import gzip
 import hashlib
 import json
+import pathlib
 import os
 import re
 import shutil
@@ -24,17 +25,18 @@ import numpy as np
 from . import tiles
 
 OUT, PLACES = "us/streets", "web/us-places.json.gz"
+RUN_TS = str(pathlib.Path(__file__).parent.parent / "tools/run-ts.mjs")  # lets an older Node run our TypeScript
 FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000  # letters, letters more each time, and rows in one file
 
 
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
     script = (
-        "import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
+        "import {streetKey} from './web/src/addresses.ts';let s='';for await(const c of process.stdin)s+=c;"
         "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))"
     )
     done = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--import", RUN_TS, "--input-type=module", "-e", script],
         input=json.dumps(names),
         capture_output=True,
         text=True,

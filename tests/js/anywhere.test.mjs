@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { fullAddress, candidates, lookFor } from '../../web/src/anywhere.js';
+import { fullAddress, candidates, lookFor } from '../../web/src/anywhere.ts';
 const us = {
   zips: {
     '00501': ['01001', 30, -90],

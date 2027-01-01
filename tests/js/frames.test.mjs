@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { begin, end, timed, frames, health } from '../../web/src/frames.js';
-import { nearest } from '../../web/src/buildings/footprint.js';
+import { begin, end, timed, frames, health } from '../../web/src/frames.ts';
+import { nearest } from '../../web/src/buildings/footprint.ts';
 test('a pause is noticed and blamed on the work that caused it', () => {
   let t = 1000;
   for (let i = 0; i < 20; i++) begin((t += 16));

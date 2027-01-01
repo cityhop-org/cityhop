@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attention, edges, REST, FADE } from '../../web/src/hover.js';
+import { attention, edges, REST, FADE } from '../../web/src/hover.ts';
 test('it looks when the mouse moves, and not when only the ride does', () => {
   const a = attention();
   assert.equal(a.ask(0), null);

@@ -87,7 +87,6 @@ async function measure(site, place) {
     if (opens) return open;
     const flight = await page.evaluate(async (ms) => {
       const files = new Set(ride.stats().log),
-        before = files.size,
         jobs = ride.frames.jobs && structuredClone(ride.frames.jobs),
         gaps = [],
         waits = [];

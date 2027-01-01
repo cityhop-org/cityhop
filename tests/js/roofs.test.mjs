@@ -1,11 +1,11 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../../worker/index.js';
+import worker from '../../worker/index.ts';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { measured, printOf, recolour } from '../../web/src/square.js';
-import { plan, scanned } from '../../web/src/buildings/house.js';
+import { measured, printOf, recolour } from '../../web/src/square.ts';
+import { plan, scanned } from '../../web/src/buildings/house.ts';
 test('measured heights go into the buildings, and not sure keeps the estimate', () => {
   const o = {
     b: [

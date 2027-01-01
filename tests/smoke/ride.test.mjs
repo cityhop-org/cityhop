@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { read } from '../../tools/ts.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'),
   WEB = join(ROOT, 'web');
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.ts': 'text/javascript',
   '.json': 'application/json',
   '.css': 'text/css',
   '.webp': 'image/webp',
@@ -44,7 +46,7 @@ async function serve(data) {
     if (path.endsWith('/spawn.json') || !existsSync(file)) return res.writeHead(404).end();
     const type = TYPES[extname(file)] ?? 'application/octet-stream',
       text = /html|javascript|css/.test(type);
-    const body = text ? gzipSync(readFileSync(file)) : readFileSync(file);
+    const body = text ? gzipSync(read(file)) : readFileSync(file);
     sent.bytes += body.length;
     res.writeHead(200, { 'content-type': type, ...(text && { 'content-encoding': 'gzip' }) }).end(body);
   });
@@ -114,8 +116,8 @@ async function ride(t, data) {
     assert.equal(await page.isVisible('#share'), false),
   );
   const known = await page.evaluate(async () => {
-    const { world } = await import('/src/world.js'),
-      { zipAt } = await import('/src/geo.js'),
+    const { world } = await import('/src/world.ts'),
+      { zipAt } = await import('/src/geo.ts'),
       streets = Object.entries(world.idx.streets);
     return {
       street: streets.at(-1)[0],
@@ -125,7 +127,7 @@ async function ride(t, data) {
   });
   await t.test('search by street', async () => {
     assert.equal(await search(known.street.toLowerCase()), '');
-    const [x, y] = await page.evaluate(async (n) => (await import('/src/world.js')).world.idx.streets[n], known.street),
+    const [x, y] = await page.evaluate(async (n) => (await import('/src/world.ts')).world.idx.streets[n], known.street),
       me = await at();
     assert.ok(Math.hypot(me.x - x, me.y - y) < 5);
   });
@@ -147,7 +149,7 @@ async function ride(t, data) {
   await t.test('a click on a home opens its card, a drag steers instead', async () => {
     // Stand in front of the nearest house, looking at it.
     const known = await page.evaluate(async () => {
-      const { nearest } = await import('/src/homes.js'),
+      const { nearest } = await import('/src/homes.ts'),
         me = ride.me,
         q = nearest(me);
       if (!q) return false;

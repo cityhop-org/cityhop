@@ -1,12 +1,12 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, planted, row } from '../../web/src/planting.js';
-import { shade, model, KINDS } from '../../web/src/garden.js';
-import { sedan, suv } from '../../web/src/traffic.js';
-import { lots } from '../../web/src/places/lots.js';
-import * as office from '../../web/src/places/index.js';
-import { inside } from '../../web/src/buildings/footprint.js';
+import { plan, planted, row } from '../../web/src/planting.ts';
+import { shade, model, KINDS } from '../../web/src/garden.ts';
+import { sedan, suv } from '../../web/src/traffic.ts';
+import { lots } from '../../web/src/places/lots.ts';
+import * as office from '../../web/src/places/index.ts';
+import { inside } from '../../web/src/buildings/footprint.ts';
 const seg = (x, y, dx, dy, w) => ({ x, y, dx, dy, l2: dx * dx + dy * dy, w }),
   box = (x, y, l, d) => [
     [x, y],
