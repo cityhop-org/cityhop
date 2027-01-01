@@ -1,0 +1,70 @@
+{
+ "name": "Homes sold around Minneapolis and St. Paul",
+ "source": "Metropolitan Council and the seven metro counties, regional parcel dataset",
+ "url": "https://gisdata.mn.gov/dataset/us-mn-state-metrogis-plan-regional-parcels",
+ "license": "Public domain under the Minnesota Government Data Practices Act",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/9c1267487c5e48c287262c21665d0389?f=json",
+   "says": "This dataset is public domain"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcel_Points_Aggregate/FeatureServer/0",
+ "where": "SALE_VALUE >= 20000",
+ "since": "SALE_DATE > DATE '{first}'",
+ "months": 24,
+ "late": 6,
+ "counties": [
+  "27003",
+  "27019",
+  "27037",
+  "27053",
+  "27123",
+  "27139",
+  "27163"
+ ],
+ "columns": {
+  "point": "",
+  "address": [
+   "ANUMBERPRE",
+   "ANUMBER",
+   "ANUMBERSUF",
+   "ST_PRE_MOD",
+   "ST_PRE_DIR",
+   "ST_PRE_TYP",
+   "ST_NAME",
+   "ST_POS_TYP",
+   "ST_POS_DIR",
+   "ST_POS_MOD",
+   "SUB_TYPE1",
+   "SUB_ID1"
+  ],
+  "price": "SALE_VALUE",
+  "date": "SALE_DATE"
+ },
+ "types": [
+  [
+   "{DWELL_TYPE} {USECLASS1}",
+   ".*(garage|storage|vacant|unimproved|misc|commercial|ind|ofc|office|detached structures|parks?\\b|lot\\b).*",
+   null
+  ],
+  [
+   "{DWELL_TYPE} {USECLASS1}",
+   ".*condo.*",
+   "condo"
+  ],
+  [
+   "{DWELL_TYPE} {USECLASS1}",
+   ".*(bungalow|duplex|triplex|two.family|three.family|1 to 3 units|1-3 units).*",
+   "multi"
+  ],
+  [
+   "{DWELL_TYPE} {USECLASS1}",
+   ".*(single.family|single unit|townho[mu]|s\\.fam|twin home|residential).*",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

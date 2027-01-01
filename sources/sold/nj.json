@@ -1,0 +1,71 @@
+{
+ "name": "Homes sold in New Jersey",
+ "source": "NJ Office of Information Technology, Office of GIS (NJOGIS), and Division of Taxation",
+ "url": "https://njogis-newjersey.opendata.arcgis.com/documents/newjersey::parcels-and-mod-iv-composite-of-nj-web-mercator-3857/about",
+ "license": "Anyone may view, copy or distribute, State of New Jersey conditions of use",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.nj.gov/nj/legal.shtml",
+   "says": "anyone may view, copy or distribute State information found here without obligation to the State"
+  },
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/533599bbfbaa4748bf39faf1375a8a9c?f=json",
+   "says": "subject to the Conditions of Use for State of New Jersey"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/FeatureServer/0",
+ "where": "PROP_CLASS = '2' AND SALE_PRICE >= 20000",
+ "date_format": "%y%m%d",
+ "since": "DEED_DATE > '{first:%y%m%d}' AND DEED_DATE < '500000'",
+ "months": 24,
+ "late": 18,
+ "counties": [
+  "34001",
+  "34003",
+  "34005",
+  "34007",
+  "34009",
+  "34011",
+  "34013",
+  "34015",
+  "34017",
+  "34019",
+  "34021",
+  "34023",
+  "34025",
+  "34027",
+  "34029",
+  "34031",
+  "34033",
+  "34035",
+  "34037",
+  "34039",
+  "34041"
+ ],
+ "columns": {
+  "point": "",
+  "address": "PROP_LOC",
+  "price": "SALE_PRICE",
+  "date": "DEED_DATE"
+ },
+ "types": [
+  [
+   "PCLQCODE",
+   "C.*",
+   "condo"
+  ],
+  [
+   "DWELL",
+   "[234]",
+   "multi"
+  ],
+  [
+   "DWELL",
+   "[01]?",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

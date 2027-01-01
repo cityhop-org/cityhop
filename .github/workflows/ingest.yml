@@ -13,10 +13,12 @@ concurrency: ingestion
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180     # some servers take a minute for each page, and we ask for one at a time
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version-file: .nvmrc}     # the search box's own code spells the street names
       - run: pip install uv && uv run --locked python -m pipeline.sold
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: sold, path: sold/, retention-days: 90, if-no-files-found: error}

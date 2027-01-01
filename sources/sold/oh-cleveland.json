@@ -1,0 +1,52 @@
+{
+ "name": "Homes sold in Cleveland",
+ "source": "City of Cleveland, Property Insights, from Cuyahoga County records",
+ "url": "https://data.clevelandohio.gov/datasets/44bd466d14ce4d90bc0671c524bf16c2",
+ "license": "ODbL",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/44bd466d14ce4d90bc0671c524bf16c2?f=json",
+   "says": "Open Data Commons Open Database License (ODbL)"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://services3.arcgis.com/dty2kHktVXHrqO8i/arcgis/rest/services/Parcel_Analytics_(PUBLIC_DRAFT_)/FeatureServer/0",
+ "where": "last_sales_amount >= 20000",
+ "since": "last_transfer_date > DATE '{first}'",
+ "months": 24,
+ "late": 2,
+ "counties": [
+  "39035"
+ ],
+ "columns": {
+  "point": "",
+  "address": [
+   "parcel_addr",
+   "parcel_predir",
+   "parcel_street",
+   "parcel_suffix",
+   "parcel_unit"
+  ],
+  "price": "last_sales_amount",
+  "date": "last_transfer_date"
+ },
+ "types": [
+  [
+   "tax_luc_description",
+   "(1-FAMILY PLATTED LOT|ONE FAMILY LIHTC)",
+   "house"
+  ],
+  [
+   "tax_luc_description",
+   "[23]-FAMILY PLATTED LOT",
+   "multi"
+  ],
+  [
+   "tax_luc_description",
+   "RESIDENTIAL CONDO",
+   "condo"
+  ]
+ ],
+ "added_by": "claude"
+}

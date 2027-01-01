@@ -1,0 +1,109 @@
+{
+ "name": "Homes sold in Washington, DC",
+ "source": "District of Columbia, Office of Tax and Revenue",
+ "credit": "District of Columbia, Office of Tax and Revenue, CC BY 4.0, placed with the National Address Database",
+ "url": "https://opendata.dc.gov/datasets/DCGIS::tax-system-property-sales-cama",
+ "license": "CC BY 4.0",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/ee35b5aa5ca643679fb37c141c532a92?f=json",
+   "says": "creativecommons.org:443/licenses/by/4.0"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/FeatureServer/57",
+ "where": "QUALIFIED = 'Q' AND SALE_PRICE >= 20000",
+ "since": "SALE_DATE > DATE '{first}'",
+ "months": 24,
+ "late": 2,
+ "counties": [
+  "11001"
+ ],
+ "columns": {
+  "parcel": "SSL",
+  "price": "SALE_PRICE",
+  "date": "SALE_DATE"
+ },
+ "types": [],
+ "look_up": [
+  {
+   "source": "District of Columbia, Office of Tax and Revenue, ITSPE",
+   "url": "https://opendata.dc.gov",
+   "license": "CC BY 4.0",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://www.arcgis.com/sharing/rest/content/items/7d5e6cabd2304e779c719a4d5515af77?f=json",
+     "says": "creativecommons.org"
+    }
+   ],
+   "kind": "arcgis",
+   "address": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/FeatureServer/53",
+   "where": "PROPTYPE LIKE 'Residential%' OR PROPTYPE LIKE 'Condominium%'",
+   "by": "parcel",
+   "columns": {
+    "parcel": "SSL",
+    "address": [
+     "LOWNUMBER",
+     "STREETNAME",
+     "QDRNTNAME",
+     "UNITNUMBER"
+    ],
+    "street": [
+     "LOWNUMBER",
+     "STREETNAME",
+     "QDRNTNAME"
+    ]
+   },
+   "types": [
+    [
+     "PROPTYPE",
+     ".*Garag.*",
+     null
+    ],
+    [
+     "PROPTYPE",
+     ".*Condominium.*",
+     "condo"
+    ],
+    [
+     "PROPTYPE",
+     "Residential-Single Family.*",
+     "house"
+    ],
+    [
+     "PROPTYPE",
+     "Residential-(Conversion|Flats|Multi-Family \\(3 to).*",
+     "multi"
+    ]
+   ]
+  },
+  {
+   "source": "US Department of Transportation, National Address Database",
+   "url": "https://www.transportation.gov/gis/national-address-database",
+   "license": "Work of the US government, reuse without limitation or restriction",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://www.arcgis.com/sharing/rest/content/items/6350fad7a91b4874a2f2ff8150fd7ecf?f=json",
+     "says": "available for re-use without limitation or restriction"
+    }
+   ],
+   "kind": "arcgis",
+   "address": "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/Address_Points_from_National_Address_Database_view/FeatureServer/0",
+   "pages_at_once": 5,
+   "near": true,
+   "by": "street",
+   "columns": {
+    "point": [
+     "Latitude",
+     "Longitude"
+    ],
+    "street": "{AddNo_Full} {StNam_Full}",
+    "zip": "Zip_Code"
+   }
+  }
+ ],
+ "added_by": "claude"
+}

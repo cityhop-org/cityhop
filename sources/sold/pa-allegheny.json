@@ -1,0 +1,82 @@
+{
+ "name": "Homes sold in Allegheny County, Pennsylvania",
+ "source": "Allegheny County, by way of the Western Pennsylvania Regional Data Center",
+ "url": "https://data.wprdc.org/dataset/real-estate-sales",
+ "license": "CC0",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://data.wprdc.org/dataset/real-estate-sales",
+   "says": "Creative Commons CCZero"
+  }
+ ],
+ "kind": "ckan",
+ "address": "https://data.wprdc.org/5bbe6c55-bce6-4edb-9d04-68edeb6bf7b1",
+ "where": "\"SALECODE\" = '0'",
+ "since": "\"{column}\" > '{first}'",
+ "months": 24,
+ "late": 3,
+ "counties": [
+  "42003"
+ ],
+ "columns": {
+  "address": "FULL_ADDRESS",
+  "parcel": "PARID",
+  "price": "PRICE",
+  "date": "SALEDATE"
+ },
+ "types": [],
+ "look_up": [
+  {
+   "source": "Allegheny County property assessments",
+   "url": "https://data.wprdc.org/dataset/property-assessments",
+   "license": "CC0",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://data.wprdc.org/dataset/property-assessments",
+     "says": "Creative Commons CCZero"
+    }
+   ],
+   "kind": "ckan",
+   "address": "https://data.wprdc.org/65855e14-549e-4992-b5be-d629afc676fa",
+   "by": "parcel",
+   "columns": {
+    "parcel": "PARID",
+    "type": "USEDESC"
+   },
+   "types": {
+    "SINGLE FAMILY": "house",
+    "TOWNHOUSE": "house",
+    "ROWHOUSE": "house",
+    "CONDOMINIUM": "condo",
+    "TWO FAMILY": "multi",
+    "THREE FAMILY": "multi",
+    "FOUR FAMILY": "multi"
+   }
+  },
+  {
+   "source": "Allegheny County parcel centroids",
+   "url": "https://data.wprdc.org/dataset/parcel-centroids-in-allegheny-county-with-geographic-identifiers",
+   "license": "CC0",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://data.wprdc.org/dataset/parcel-centroids-in-allegheny-county-with-geographic-identifiers",
+     "says": "Creative Commons CCZero"
+    }
+   ],
+   "kind": "ckan",
+   "address": "https://data.wprdc.org/3fab7152-3f11-4788-8372-4c33f86ea813",
+   "by": "parcel",
+   "columns": {
+    "parcel": "PIN",
+    "point": [
+     "LAT",
+     "LONG"
+    ]
+   }
+  }
+ ],
+ "added_by": "claude"
+}

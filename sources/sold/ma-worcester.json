@@ -1,0 +1,47 @@
+{
+ "name": "Homes sold in Worcester, Massachusetts",
+ "source": "City of Worcester GIS",
+ "url": "https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de",
+ "license": "May be freely distributed, with credit to the City of Worcester",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/14aa69447036464ab7301d57616a32de?f=json",
+   "says": "The data can be freely distributed as long as the metadata entry is not modified or deleted"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services/Property_Layers_Update/FeatureServer/21",
+ "where": "Last_Sale_Price >= 20000",
+ "since": "Last_Sale_Date LIKE '%/202_'",
+ "date_format": "%m/%d/%Y",
+ "months": 24,
+ "late": 12,
+ "counties": [
+  "25027"
+ ],
+ "columns": {
+  "point": "",
+  "address": "Full_Site_Address",
+  "price": "Last_Sale_Price",
+  "date": "Last_Sale_Date"
+ },
+ "types": [
+  [
+   "Use_Code",
+   "1010",
+   "house"
+  ],
+  [
+   "Use_Code",
+   "1020",
+   "condo"
+  ],
+  [
+   "Use_Code",
+   "10[45]0",
+   "multi"
+  ]
+ ],
+ "added_by": "claude"
+}

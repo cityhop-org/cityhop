@@ -42,7 +42,7 @@ LETTERS = 3  # pieces of the pack go by this many first letters, as in the list 
 # What a licence may look like, the strict ones first: a text with any of REFUSED is never used.
 REFUSED = re.compile(
     r"\bnc\b|by-nc|non-?commercial|not for commercial|\bnd\b|no-?deriv|resale|no person shall|"
-    r"(not|without|prior)[^.]{0,40}(redistribut|resell|written (permission|consent))",
+    r"\b(not|without|prior)\b[^.]{0,40}(redistribut|resell|written (permission|consent))",
     re.I,
 )
 KNOWN = [
