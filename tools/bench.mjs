@@ -33,9 +33,13 @@ if (!live && arg('against')) sites.before = await serve(resolve(arg('against')))
 // Different kinds of place: dense, suburb, two skylines and open country.
 const PLACES = {'New York': 'nyc', ...Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(here, 'tools/places.json')))).map(([n, [code, lat, lon]]) => [n, `${code}&near=${lat},${lon}`]))};
 
+// Chrome sometimes hangs as it starts on a fresh machine. That says nothing about the game, so try again.
+async function launch(tries = 3) {
+  try { return await chromium.launch({channel: 'chrome', headless: true, timeout: 45000, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []}); } catch (e) { if (tries < 2) throw e; console.log('Chrome did not start, trying again'); return launch(tries - 1); }
+}
 // One new browser a time, so nothing is left over from the run before.
 async function measure(site, place) {
-  const browser = await chromium.launch({channel: 'chrome', headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []});
+  const browser = await launch();
   try {
     const page = await browser.newPage({viewport: {width: 1280, height: 720}}), t0 = Date.now();
     await page.goto(`${site}?town=${place}`);
