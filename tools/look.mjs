@@ -51,7 +51,8 @@ function inspect(phone) {
 const SCREENS = {
   start: async () => {},
   settled: async p => { await p.evaluate(() => { document.getElementById('help').classList.add('gone'); document.getElementById('by').open = false; }); },
-  home: async p => { await p.keyboard.press('n'); await p.waitForSelector('#home:not([hidden])', {timeout: 10000}); },
+  graph: async p => { await p.keyboard.press('g'); await p.waitForTimeout(700); },
+  home: async p => { await p.keyboard.press('g'); await p.keyboard.press('n'); await p.waitForSelector('#home:not([hidden])', {timeout: 10000}); },
   // The clipboard says no, so the largest message shows. Nothing reaches the real clipboard or share menu.
   share: async p => { await p.evaluate(() => { for (const k of ['clipboard', 'share']) Object.defineProperty(navigator, k, {value: undefined, configurable: true}); }); if (await p.isVisible('#share')) await p.click('#share'); },
   menu: async p => { if (await p.isVisible('#said button')) await p.click('#said button'); if (await p.isVisible('#home')) await p.keyboard.press('Escape'); await p.click('#menu'); },

@@ -1,7 +1,7 @@
 // What is shown over the 3D view. Defaults come from ui.json, which anyone running their own copy can edit;
 // each person's own choices are kept in their browser and win over the defaults.
 const KEY='city-ride-ui',listeners=[];
-export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,minimap:true,compass:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1,layers:[],over:['sold']};
+export const FALLBACK={theme:'simple',hud:'full',prices:true,bigMap:false,graph:false,minimap:true,compass:true,build:1,climb:25,air:268,gravity:2.5,hover:false,turn:1,photos:false,markers:'near',distance:250,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:false},listings:true,links:true,traffic:true,pedestrians:true,position:true,speed:true,data:true,units:'mph',scale:1,layers:[],over:['sold']};
 // What can be laid over the small map.
 export const OVER=['prices','sold','food','coffee','shop','civic'];
 export const PRESETS={Everything:{hud:'full',markers:'names',distance:400,types:{food:true,coffee:true,shop:true,fuel:true,bank:true,health:true,civic:true,home:true,building:true},listings:true,links:true,traffic:true,pedestrians:true,minimap:true,compass:true,position:true,speed:true,data:true},

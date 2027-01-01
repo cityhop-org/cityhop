@@ -12,6 +12,7 @@ import {searchBox} from './searchbox.js';
 import {landing,nearSpot,closest} from './cities.js';
 import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
+import {frameStrip,chipClock} from './framestrip.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
@@ -54,7 +55,7 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 settings($('cust'));await loadConfig();
 flight($('flight'));
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
 await open(scene).catch(e=>{notReady();throw e});const homes=await loadListings(scene);
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
@@ -83,10 +84,10 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 // Typical prices: the zip's from Zillow, the immediate area's from the Census.
 function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
-let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
- turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
- timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
+const chip=chipClock(R.getContext()),drawPace=frameStrip($('pace'),!!chip);onConfig(u=>$('pace').hidden=!u.graph);let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now,net.files);const from=performance.now();step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
+ turnCompass(me.a);if(tick%8===0)drawMap();if(ui.graph&&tick%6===3)drawPace();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
+ if(ui.graph)chip?.start(frames.at);timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 try{sessionStorage.removeItem('city-ride-retry')}catch{}
 window.ride={homes:homes3d,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};

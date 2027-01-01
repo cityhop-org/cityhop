@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: brand sold water addresses photos upload around sync sources dates us look perf perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: brand sold water addresses photos upload around sync sources dates us look perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -72,6 +72,8 @@ brand: node_modules     ## the share card, phone icon and profile picture, all d
 
 perf: node_modules      ## how heavy the game is, against the limits in tools/perf-limits.json
 	node tools/perf.mjs
+bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1 for the real site, AGAINST=<another checkout> to compare
+	node tools/bench.mjs $(if $(LIVE),--live) $(if $(AGAINST),--against=$(AGAINST))
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
 
