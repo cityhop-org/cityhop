@@ -4,6 +4,7 @@ import type { Sign } from '../formats.ts';
 import type { Point, Site, Vec3 } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K, paved } from '../materials.ts';
+import { officeBays } from './bays.ts';
 import { counterclockwise, footing, inside, nearest } from './footprint.ts';
 import { here } from './region.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
@@ -30,7 +31,6 @@ const SHOPWALL = [
 ];
 const BAND = ['#e4ddcd', '#d5c8ae', '#efece4'].map(rgb),
   AWNING = ['#5a2b28', '#25402f', '#26384d', '#3a3d40'].map(rgb),
-  NARROW = 2, // metres: an office wall too short for windows
   INK = ['#b3231f', '#1d4f91', '#1f6b3a', '#22262a', '#8a3b12', '#5b2a6e', '#0f6470'];
 const hash = (s: string) => {
   let h = 7;
@@ -71,9 +71,10 @@ export interface Block {
   kind: number;
   glassTop: number;
   plant: number;
+  floors: number;
 }
 // What it looks at around it. letters: plain letters for signs, no boards.
-export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'lanes'> {
+export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'lanes' | 'levels'> {
   letters?: boolean;
 }
 
@@ -246,6 +247,7 @@ export function plan(
     color,
     kind: skin,
     glassTop: H > 4.4 ? 3 : Math.max(2.2, H - 1.5),
+    floors: tile.levels?.get(n) ?? Math.max(1, Math.floor(H / 3.8 + 0.3)),
     // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
     plant: H > 16 && CORNERS_AND_MIDDLE.every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7)) ? a : 0,
   };
@@ -295,12 +297,12 @@ function drawBands(k: Kit, S: Block, { W, l }: Edge, floors: number, cols: numbe
 function drawOfficeWall(k: Kit, S: Block, e: Edge, near: boolean) {
   const { W, l } = e,
     { H } = S,
-    n = Math.max(1, Math.floor(H / 3.8 + 0.3)),
+    n = S.floors,
     fh = H / n,
-    cols = Math.max(1, Math.round(l / 3.6));
+    cols = officeBays(l);
   k.ink(S.color, K.STUCCO);
   wallQuad(k, W, 0, l, S.low, 0, 0);
-  if (l < NARROW) {
+  if (!cols) {
     wallQuad(k, W, 0, l, 0, H, 0);
     return;
   }
@@ -321,7 +323,7 @@ export function draw(k: Kit, S: Block, near: boolean) {
   for (const e of S.edges) {
     if (S.shop) drawShopWall(k, S, e, near);
     else drawOfficeWall(k, S, e, near);
-    if (near && (S.shop ? e.front : e.l >= NARROW)) {
+    if (near && (S.shop ? e.front : officeBays(e.l))) {
       k.ink(COPING);
       board(k, e.W, -0.05, e.l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
     }

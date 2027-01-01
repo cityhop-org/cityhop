@@ -159,6 +159,11 @@ const onLine = (P: Point[], x: number, y: number) =>
       f = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(a + dx * f - x, b + dy * f - y) < OFF;
   });
+// Water of a county's square i_j, in metres from X, Y on this page.
+export function waterAt(water: Water[], by: Shift, i: number, j: number, X: number, Y: number) {
+  const m: Shift = { s: by.s, x: by.x + by.s * i * S - X, y: by.y + by.s * j * S - Y };
+  return water.map(([kind, ...rings]): Water => [kind, ...rings.map((r) => pairs(m, r))]);
+}
 // Fills the lists of a square from one side after another. The first one is taken as it is.
 class Seam {
   declare X: number;
@@ -304,9 +309,7 @@ class Seam {
     }
   }
   water(o: Square, by: Shift, { i, j }: Part) {
-    if (!o.water) return;
-    const m: Shift = { s: by.s, x: by.x + by.s * i * S - this.X, y: by.y + by.s * j * S - this.Y };
-    (this.o.water ??= []).push(...o.water.map(([kind, ...rings]): Water => [kind, ...rings.map((r) => pairs(m, r))]));
+    if (o.water) (this.o.water ??= []).push(...waterAt(o.water, by, i, j, this.X, this.Y));
   }
   done(): Square {
     const { o, walls, tops } = this;

@@ -9,7 +9,7 @@ Nothing: no packages, nothing from `web/`. It declares the little it needs of th
 ## Easy to break
 
 - **Only map files go out.** The list of allowed addresses at the top of `index.ts` is what keeps other files in the bucket private. A new kind of file needs a line there and a test that its neighbours are still refused.
-- **Files with a mark in their name never change**, so they may be kept for a year. The lists under `versions/` do change. Mixing those up shows people old maps.
+- **Files with a mark in their name never change**, so they may be kept for a year. The lists under `versions/` and `status/` do change. Mixing those up shows people old maps.
 - A whole pack is refused on purpose: one can be tens of megabytes.
 - No casts, see [web/AGENTS.md](../web/AGENTS.md).
 

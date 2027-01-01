@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { fileOf, photos, roofs, scans, water } from './files.ts';
 import { isSquare, isTreeLists } from './formats.ts';
 import type { Building, Measured, Scan, Shot, Square, TreeLists, Where } from './formats.ts';
+import { besides } from './level.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -42,6 +43,8 @@ export async function square(k: string, where?: Where, code = county ?? ''): Pro
     o.water = sea;
     used.push('water');
   } else if (!on('water')) floor(o);
+  const beside = besides(wet, k);
+  if (beside.length) o.beside = beside;
   for (const s of SOURCES) if (s.without && !on(s.id)) s.without(o);
   used.push(...within(o));
   if (scan) {

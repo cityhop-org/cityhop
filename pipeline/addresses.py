@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import shapefile
 
-from . import sources, tiles
+from . import records, sources, tiles
 from .geo import Projection
 
 RAW, OUT = "raw/us/addr", "us"
@@ -78,7 +78,9 @@ def main(codes):
                 total += size
             if n % 100 == 0 or n == len(codes):
                 print(f"{n} of {len(codes)} counties, {total / 1e6:.1f} MB, {failed} failed", flush=True)
+    return failed
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    with records.job("addr", newest=lambda _: str(YEAR)) as done:
+        done.missed(main(sys.argv[1:]))

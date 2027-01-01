@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
@@ -206,7 +207,7 @@ const SCREENS = {
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
