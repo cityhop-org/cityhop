@@ -1,11 +1,11 @@
 // The schools closest to a home: one for the youngest, one in the middle and a high school, in the words of the card. Which of them serves
 // the home nobody here knows, so none is ever called that.
 import type { School, SchoolsFile } from './formats.ts';
-import { isOnline } from './map-schools.ts';
 // Letters in the marks of a school, see docs/tile-format.md. Those in OTHER are not what someone means by "the nearest school": pupils are
 // sent there, or go for a part of the day.
 const PRIVATE = 'p',
   CHARTER = 'c',
+  ONLINE = 'v', // its position is an office
   OTHER = ['s', 'a', 't'];
 const has = (s: School, mark: string) => s[7].includes(mark);
 // A level, and the grades that show a school has it. One from kindergarten to 12 has all three.
@@ -55,7 +55,7 @@ function levelOf([, , , , grades]: School, levels: string[]) {
 }
 // The closest of each level. A private one only where no public one is known. One school that is the closest for two levels is there once.
 export function closestSchools(d: SchoolsFile, x: number, y: number): Close[] {
-  const usual = d.schools.filter((s) => !isOnline(s) && !OTHER.some((m) => has(s, m))),
+  const usual = d.schools.filter((s) => !has(s, ONLINE) && !OTHER.some((m) => has(s, m))),
     far = (s: School) => Math.hypot(s[0] - x, s[1] - y),
     first = (all: School[]) => all.reduce<School | null>((best, s) => (best && far(best) <= far(s) ? best : s), null);
   const found = new Map<School, string[]>();

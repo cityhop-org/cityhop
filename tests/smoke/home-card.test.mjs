@@ -229,7 +229,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
         const { mapSchools, inList } = await import('/src/map-schools.ts');
         if (!mapSchools().length) return false;
         const old = [...ride.tiles.values()].flatMap((t) => t.places ?? []).filter((p) => p.cat === 'school');
-        return { names: mapSchools().map((s) => s.text), old: old.length, left: old.filter((p) => !inList(p)).length };
+        return { names: mapSchools().map((s) => s.name), old: old.length, left: old.filter((p) => !inList(p)).length };
       },
       null,
       { timeout: 10000 },

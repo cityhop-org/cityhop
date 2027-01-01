@@ -6,8 +6,8 @@ import { homes } from './files.ts';
 import { onSource } from './sources.ts';
 import { S } from './tile-mesh.ts';
 import { money, when, alike, MANY } from './sold.ts';
-import { typeOf, isSchool, shorten } from './place-types.ts';
-export { shorten };
+import { typeOf, isSchool } from './place-types.ts';
+import type * as SchoolDots from './map-schools.ts';
 import { passes, record, version } from './filter.ts';
 export const MOST = 12,
   FEW = 4,
@@ -16,7 +16,8 @@ export const MOST = 12,
 // Two corners, in pixels.
 export type Box = [x0: number, y0: number, x1: number, y1: number];
 const OVER_KEY = ['sold', 'food', 'coffee', 'shop', 'civic'];
-const HIGH = 15,
+const LONG = 18,
+  HIGH = 15,
   GAP = 5,
   SIDES: Point[] = [
     [1, 0],
@@ -28,6 +29,14 @@ const HIGH = 15,
     [1, 1],
     [-1, 1],
   ];
+// A name cut at a word where that leaves enough of it.
+export function shorten(name: string, most = LONG) {
+  const s = name.trim();
+  if (s.length <= most) return s;
+  const cut = s.slice(0, most - 1),
+    at = cut.lastIndexOf(' ');
+  return (at > most * 0.55 ? cut.slice(0, at) : cut).replace(/[\s,&-]+$/, '') + '\u2026';
+}
 // A building in New York with its sales of the last year. middle is 0 when one price on many homes may be one deal.
 // With a filter on, only the sales it leaves count; null when it leaves none.
 interface Sold {
@@ -142,7 +151,7 @@ export const closest = <P extends { x: number; y: number }>(points: P[], x: numb
 // The layer on a map: draw() once per paint. Only the squares on view are looked at, and the nearest dots are sorted again only after a move.
 // What a paint of the map says about itself. view: 0 near, 1 the town, 2 the county.
 interface Paint {
-  taught?: Pick<typeof import('./map-schools.ts'), 'inList' | 'mapSchools'> | null; // the list of schools, when it is here
+  taught?: Pick<typeof SchoolDots, 'inList' | 'mapSchools'> | null; // the list of schools, when it is here
   view: number;
   w: number;
   h: number;
@@ -153,6 +162,13 @@ interface Paint {
   ink: (name: string) => string;
 }
 type Canvas = Pick<HTMLCanvasElement, 'getBoundingClientRect'> & Partial<Pick<HTMLCanvasElement, 'addEventListener'>>;
+const schoolLabel = ({ x, y, name, grades }: SchoolDots.Dot): Label => ({
+  kind: 'civic',
+  x,
+  y,
+  text: shorten(name),
+  full: shorten(name, 40) + (grades && `, ${grades}`),
+});
 export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   let squares: Record<string, Sale[] | undefined> = {},
     mouse: Point | null = null,
@@ -214,7 +230,10 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
         if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) out.push(q);
       };
     if (on('sold')) addCounty(add, x0, y0, x1, y1);
-    if (!far && on('civic')) taught?.mapSchools().forEach(add);
+    if (!far && on('civic'))
+      taught?.mapSchools().forEach((s) => {
+        if (s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1) add(schoolLabel(s));
+      });
     for (const t of tiles.values()) {
       const X = t.i * S,
         Y = t.j * S;

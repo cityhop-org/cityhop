@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { isSchools } from '../../web/src/formats.ts';
 import { ASK, closestSchools, yearOf } from '../../web/src/schools.ts';
-import { askSchools, inList, labelsOf, mapSchools } from '../../web/src/map-schools.ts';
+import { askSchools, inList, mapSchools, shownOf } from '../../web/src/map-schools.ts';
 import { putSchools } from '../../web/src/shift.ts';
+import { schools } from '../../web/src/files.ts';
+import { counties, countyAt } from '../../web/src/county.ts';
 import worker from '../../worker/index.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url))));
 const LEVELS = ['', 'prekindergarten', 'elementary', 'middle', 'high', 'secondary', 'other'],
@@ -162,22 +164,23 @@ test('the small map takes them for those of OpenStreetMap, each once', async () 
     at(700, 'Next Door', 'high', '9-12', { county: '00003' }),
   );
   assert.deepEqual(
-    labelsOf(d).map((q) => q.full),
-    ['Hill High, 9-12'],
+    shownOf(d).map((q) => [q.name, q.grades]),
+    [['Hill High', '9-12']],
   );
   const place = (cat, x) => ({ cat, x, y: 0, z: 0, name: 'On the map' }),
     school = place('school', 20);
   assert.equal(inList(school), false, 'nothing is here yet');
   const was = globalThis.fetch,
-    asked = [];
+    asked = [],
+    needs = { schools, counties, countyAt };
   globalThis.fetch = async (u) => {
     asked.push(String(u));
     return new Response(gzipSync(JSON.stringify(d)));
   };
   try {
     await new Promise((done) => {
-      askSchools(done);
-      askSchools(done);
+      askSchools(done, needs);
+      askSchools(done, needs);
     });
   } finally {
     globalThis.fetch = was;

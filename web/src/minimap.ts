@@ -5,8 +5,8 @@ import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
-import { homes, smallMap } from './files.ts';
-import { now, onEnter, unpack } from './county.ts';
+import { homes, schools, smallMap } from './files.ts';
+import { counties, countyAt, now, onEnter, unpack } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
 import { S } from './tile-mesh.ts';
@@ -14,6 +14,7 @@ import { me } from './rider.ts';
 import { prices, loadPrices, dollars } from './prices.ts';
 import { on as source, onSource } from './sources.ts';
 import { mapLabels } from './map-labels.ts';
+import type * as SchoolDots from './map-schools.ts';
 import { AGES, passes, colourOf, record, records, version } from './filter.ts';
 // Colours for home values, low to high.
 const HUES = ['#2b4a6b', '#2f7f8f', '#4fae7b', '#c9b84a', '#e07b39'];
@@ -170,7 +171,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     v: View = { k: 0, x: 0, y: 0 }; // no paint yet: a click then leads nowhere
   let paint = () => {}; // until the map is here
   // The list of schools, loaded once they are to be shown.
-  let taught: typeof import('./map-schools.ts') | null = null,
+  let taught: typeof SchoolDots | null = null,
     coming: Promise<void> | null = null;
   const colors: Record<string, string | undefined> = {};
   const buttons = VIEWS.map((t, i) => {
@@ -485,7 +486,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   };
   const drawSchools = () => {
     if (taught) {
-      taught.askSchools(paint);
+      taught.askSchools(paint, { schools, counties, countyAt });
       for (const q of taught.mapSchools()) drawPlace('civic', q.x, q.y);
       return;
     }
