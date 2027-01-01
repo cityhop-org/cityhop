@@ -68,12 +68,13 @@ export class Kit {
     for (let j = 0; j < R; j++) for (let i = 0; i < S; i++) { this.grow(); const a = n0 + j * (S + 1) + i, I = this.idx; I[this.m++] = a; I[this.m++] = a + 1; I[this.m++] = a + S + 2; I[this.m++] = a; I[this.m++] = a + S + 2; I[this.m++] = a + S + 1; }
     this.shade(1);
   }
-  mesh() {
+  mesh() { const g = this.geometry(); return g && new T.Mesh(g, mBuild); }
+  geometry() {
     if (!this.m) return null;
     const g = new T.BufferGeometry(), n = this.n, add = (k, a, s, norm) => g.setAttribute(k, new T.BufferAttribute(a.slice(0, n * s), s, norm));
     add('position', this.pos, 3); add('normal', this.nor, 4, true); add('color', this.col, 4, true); add('uv', this.uv, 2); add('aS', this.srf, 4);
     g.setIndex(new T.BufferAttribute(this.idx.slice(0, this.m), 1)); g.computeBoundingSphere();
-    return new T.Mesh(g, mBuild);
+    return g;
   }
 }
 

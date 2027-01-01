@@ -1,6 +1,6 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import {objects,homes as homesSold,numbers,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
+import {ask,objects,homes as homesSold,numbers,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
 import {open,stream,where,openGates,tiles,world} from './world.js';
 import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from './rider.js';
 import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
@@ -59,7 +59,7 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 // Opened, the credits are long: on a screen of usual height they would push the map over the readout. The name of OpenStreetMap always shows.
 if(innerHeight<1050)$('by').open=false;setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
-const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
+const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),listed=soon(loadListings(scene)),spawn=soon(ask(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
 // What each source covers here, loaded when asked for.
 let covers=null;$('cover').onclick=$('cover2').onclick=async e=>{e.target.blur();if(covers&&!covers.failed())return covers.open();covers?.remove();covers=await import('./coverage.js').then(m=>m.coverage()).catch(()=>{say('A new version is out. Reload the page to go on.');return null})};
 // The filter panel, see filter.js and filterpanel.js. Its button says how many filters are on.
@@ -68,7 +68,7 @@ onConfig(u=>{const n=active(u.filter).length,b=$('filt').lastElementChild;b.hidd
 settings($('cust'));await loadConfig();
 flight($('flight'));flight($('float'),BUNNY);
 addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
-await opening.catch(e=>{notReady();throw e});const homes=await loadListings(scene);
+await opening.catch(e=>{notReady();throw e});const homes=await listed;
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
 expand('hudx','the readout',u=>u.hud==='full',()=>setConfig({hud:ui.hud==='full'?'compact':'full'}));expand('mapx','the map',u=>u.bigMap,()=>setConfig({bigMap:!ui.bigMap}));
