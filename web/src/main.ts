@@ -222,12 +222,10 @@ $('menu').onclick = () => {
   menu();
   $('menu').blur();
 };
-// A short hint and the full credits show at first, then get out of the way.
-// Opened, the credits are long: on a screen of usual height they would push the map over the readout. The name of OpenStreetMap always shows.
-if (innerHeight < 1050) credits.open = false;
+// A short hint shows at first, then gets out of the way. The credits are closed from the start: opened they are long, and closing them would
+// move the map. The name of OpenStreetMap always shows.
 setTimeout(() => {
   $('help').classList.add('gone');
-  credits.open = false;
 }, 9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const isSpawn = fields({ x: isNumber, y: isNumber, a: maybe(isNumber) });
