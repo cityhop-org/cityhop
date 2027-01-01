@@ -195,7 +195,8 @@ async function take(name) {
   if (errors.length) throw Error(`${name}: ${errors[0]}`);
   return picture;
 }
-// Until every square and the planting are there and nothing has been added for a second. Where there are street lights they come last, some seconds after the start.
+// Until every square and the planting are there and nothing has been added for a second and 30 frames: on a slow machine a second can pass
+// without one new frame, and then the last things are still to come. Where there are street lights they come last, some seconds after the start.
 const settle = (page, lights) =>
   page
     .waitForFunction(
@@ -204,6 +205,15 @@ const settle = (page, lights) =>
           all = [...ride.tiles.values()],
           key = [s.tris, s.calls, s.files, all.length, document.querySelectorAll('#marks *').length].join(),
           w = (window.still ??= {});
+        if (!w.counting) {
+          w.counting = true;
+          w.frames = 0;
+          const count = () => {
+            w.frames++;
+            requestAnimationFrame(count);
+          };
+          requestAnimationFrame(count);
+        }
         if (
           w.key !== key ||
           !all.every((t) => t.g) ||
@@ -211,8 +221,8 @@ const settle = (page, lights) =>
           !ride.planted ||
           (lights && !document.getElementById('credit').textContent.includes('Street lights'))
         )
-          Object.assign(w, { key, at: performance.now() });
-        return performance.now() - w.at > 1000;
+          Object.assign(w, { key, at: performance.now(), since: w.frames });
+        return performance.now() - w.at > 1000 && w.frames - w.since >= 30;
       },
       lights,
       { timeout: 45000, polling: 50 },
