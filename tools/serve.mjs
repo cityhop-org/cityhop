@@ -4,14 +4,14 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import './run-ts.mjs';
+import './need-node.mjs';
 import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
   US = join(ROOT, 'us'),
   port = +process.argv[2] || 8933,
   open = process.argv.includes('--plain'),
-  worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: run-ts.mjs has to come first
+  worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: need-node.mjs has to come first
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',

@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: node lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -55,20 +55,20 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
-addresses:      ## house numbers for every finished county, from the Census
+addresses: node ## house numbers for every finished county, from the Census
 	uv run python -m pipeline.addresses
 	uv run python -m pipeline.streets
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
 
-names:          ## every place in the US for the search box, from raw/bulk/osm/us.osm.pbf and the finished counties. About ten minutes
+names: node     ## every place in the US for the search box, from raw/bulk/osm/us.osm.pbf and the finished counties. About ten minutes
 	uv run python -m pipeline.names
 
-find-check:     ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
+find-check: node ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
 	node tools/find-check.mjs
 
-live:           ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
+live: node      ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
 	node tools/live-addresses.mjs $(ARGS)
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
@@ -83,7 +83,7 @@ upload:         ## the same again and again while counties are built, with the k
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 
-public:         ## assemble the public website in dist/, as GitHub does on every push
+public: node    ## assemble the public website in dist/, as GitHub does on every push
 	npm run build
 
 share: node_modules     ## let other devices on this Wi-Fi play the code as it is now; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
@@ -123,11 +123,14 @@ test-py: node_modules
 	uv run pytest -q
 
 test-js: node_modules
-	node --import ./tools/run-ts.mjs --test --test-reporter=dot tests/js/*.test.mjs
+	node --test --test-reporter=dot tests/js/*.test.mjs
 
 smoke: node_modules     ## needs Google Chrome
 	node --test --test-reporter=spec tests/smoke/*.test.mjs
 
-node_modules: package.json package-lock.json
+node_modules: package.json package-lock.json | node
 	npm ci --no-audit --no-fund
 	@touch node_modules
+
+node:           # a clear message when Node is too old
+	@node tools/need-node.mjs

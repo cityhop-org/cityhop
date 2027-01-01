@@ -108,7 +108,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
-    tools/ts.mjs           takes the types out of a file, for browsers and for Node before 22.18 (run-ts.mjs)
+    tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
+    tools/need-node.mjs    says so when Node is too old
     tools/share.mjs        the packed game in a folder, for make share
 
 ## TypeScript

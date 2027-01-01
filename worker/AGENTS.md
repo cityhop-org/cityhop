@@ -16,7 +16,7 @@ Nothing: no packages, nothing from `web/`. It declares the little it needs of th
 ## Check it
 
     make lint
-    node --import ./tools/run-ts.mjs --test tests/js/worker.test.mjs
+    node --test tests/js/worker.test.mjs
     node tools/serve.mjs    # the same Worker on http://127.0.0.1:8933, with files from us/, which `make us` builds
 
 A merge to `main` publishes it. Do not deploy by hand.

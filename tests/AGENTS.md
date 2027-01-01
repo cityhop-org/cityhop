@@ -9,7 +9,7 @@
 ## Rules
 
 - No network in `python/` and `js/`, and no wait for a real clock where a fake one will do.
-- Import the real code. `.ts` files need `--import ./tools/run-ts.mjs` on Node before 22.18; the make targets do that.
+- Import the real code. Node runs `.ts` files by itself.
 - The code checks what it loads. A made-up file must be a whole one: a sale is `[x, y, price, month, kind, address]`, not `[x, y]`.
 - Count things rather than time them. Counts are the same on every machine.
 - Made-up names and addresses only.
@@ -20,5 +20,5 @@
 
     make test       # lint, Python and JavaScript
     make smoke      # needs Google Chrome
-    node --import ./tools/run-ts.mjs --test tests/js/geo.test.mjs    # one file
+    node --test tests/js/geo.test.mjs    # one file
     uv run pytest -q tests/python/test_geo.py
