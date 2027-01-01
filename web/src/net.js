@@ -58,8 +58,10 @@ export async function findable(id){if(TOWNS[id].county)return gz((await place())
 const houses=new Map();export const numbersOf=code=>{if(!houses.has(code))houses.set(code,placeOf(code).then(f=>f('addr','addr.json.gz')).then(u=>u?gz(u):[]).catch(()=>[]));return houses.get(code)};
 // The [lat, lon] another county's metres are counted from. null when it cannot be had.
 export const originOf=code=>placeOf(code).then(f=>gz(f('map','json.gz'))).then(i=>i.origin).catch(()=>null);
+// On your own computer the lists are where they were built. Online there is one place, so a missing piece is asked for once.
+const AT_HOME=!globalThis.location||/^(localhost|127\.|\[::1\]|$)/.test(location.hostname||'');
 // One piece of the list of US streets, {} when no street starts that way. Kept, so typing on asks for nothing twice.
-const pieces=new Map();export const streetPiece=(mark,start,folder='streets')=>{const k=`${folder}/${mark}/${start}.json.gz`;if(!pieces.has(k))pieces.set(k,gz('us/'+k).catch(()=>gz(COUNTIES+k)).catch(e=>{if(/ 404$/.test(e.message))return{};pieces.delete(k);throw e}));return pieces.get(k)};
+const pieces=new Map();export const streetPiece=(mark,start,folder='streets')=>{const k=`${folder}/${mark}/${start}.json.gz`;if(!pieces.has(k))pieces.set(k,gz('us/'+k).catch(e=>{if(AT_HOME&&/ 404$/.test(e.message))return gz(COUNTIES+k);throw e}).catch(e=>{if(/ 404$/.test(e.message))return{};pieces.delete(k);throw e}));return pieces.get(k)};
 export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
 // Things on the street, see street-objects.js: {types, squares, source, url, licence}. null where nobody made the file, which is nearly everywhere.
 export const objects=()=>(county?place().then(f=>f('objects','objects.json.gz')):Promise.resolve(town==='local'?null:DATA+'objects.json.gz')).then(u=>u?gz(u):null).catch(()=>null);

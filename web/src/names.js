@@ -7,7 +7,7 @@ import {normalize} from './search.js';
 import {start,pieceFor,fits} from './streets.js';
 const FIRST=3,NYC='36061';
 // How a name is spelled in the list: as the search box does, without accents, apostrophes and a "the" in front.
-export const nameKey=s=>normalize(s.normalize('NFD').replace(/[\u0300-\u036f'\u2019`]/g,'')).replace(/^the (?=.)/,'');
+export const nameKey=s=>normalize(s.normalize('NFD').replace(/[\u0300-\u036f'\u2019`"\u201c\u201d\p{Extended_Pictographic}\ufe0f]/gu,'')).replace(/^the (?=.)/,'');
 // The kinds of pipeline/names.py, in its order: what to call them and which icon.
 const KINDS=[['Place','place'],['Neighbourhood','area'],['City','city'],['Park','area'],['Stadium','place'],['Sight','place'],['Museum','place'],['Nature','area'],['School','school'],['Airport','place'],['Station','place'],['Bridge','place'],['Building','place'],['Island','area'],['Street','street']];
 // Names that may fit a key. Where a list was cut finer than what was typed, the best known names of it come with the cut.
@@ -38,8 +38,8 @@ export async function streets(q,us,get,here=''){const far=distances(us,here),[he
  return[]}
 // A state by its name, arriving in its largest city.
 export function states(q,{states={}}){const k=normalize(q);return k.length<4?[]:Object.values(states).filter(([n])=>normalize(n).startsWith(k)).map(([name,county,lat,lon])=>({name,title:name,sub:'State',kind:'area',whole:normalize(name)===k,href:`?town=${county}&near=${lat},${lon}`}))}
-// Everything above for one question, each list on its own: one that cannot be had leaves the other. book(folder, mark) gives a list's pieces.
-export async function everywhere(q,us,book,here){const none=()=>[],[a,b]=await Promise.all([us.names?places(q,us,book('names',us.names),here).catch(none):[],us.streets?streets(q,us,book('streets',us.streets),here).catch(none):[]]);return{states:states(q,us),places:a,streets:b,big:us.big||[]}}
+// Everything above for one question, each list on its own: one that cannot be had leaves the other, and failed says so. book(folder, mark) gives a list's pieces.
+export async function everywhere(q,us,book,here){let failed=false;const none=()=>{failed=true;return[]},[a,b]=await Promise.all([us.names?places(q,us,book('names',us.names),here).catch(none):[],us.streets?streets(q,us,book('streets',us.streets),here).catch(none):[]]);return{states:states(q,us),places:a,streets:b,big:us.big||[],failed}}
 // One list from the search box's own results and those above. own: rows of this county, best first. towns: whole US. Famous names go before a
 // shop here that carries the same one, and large cities before both; otherwise this county comes first.
 const KNOWN=2,GREAT=5;
