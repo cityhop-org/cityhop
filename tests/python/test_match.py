@@ -89,6 +89,23 @@ def test_the_uploader_leaves_out_what_does_not_fit(tmp_path, capsys):
     assert "roofs" in live()
 
 
+def test_a_new_map_waits_when_measured_heights_are_only_online(tmp_path, capsys):
+    store, live = Fake(), lambda: json.loads(store["versions/06.json"])["06073"]
+    county(tmp_path, {"0_0": [A, B]})
+    extra(tmp_path, "roofs", {"0_0": [2, [31, 0], [0, 0], match.print_of([A, B])]})
+    sync.sync(store, str(tmp_path), {}, "t1")
+    before, path = live(), tmp_path / "06073.roofs.json.gz"
+    roofs = path.read_bytes()
+    path.unlink()
+    capsys.readouterr()
+    assert sync.sync(store, str(tmp_path), {}, "t2") == (0, 0) and capsys.readouterr().out == "", "the same map is fine"
+    county(tmp_path, {"0_0": [A, [31, *B[1:]]]})
+    assert sync.sync(store, str(tmp_path), {}, "t3") == (0, 0) and live() == before
+    assert "roofs is online and not in" in capsys.readouterr().out
+    path.write_bytes(roofs)
+    assert sync.sync(store, str(tmp_path), {}, "t4")[0] == 2 and live()["roofs"] == before["roofs"]
+
+
 def line(*corners):
     """Corners in decimetres as the tile format has them."""
     return [v for (a, b), (c, d) in zip(((0, 0), *corners), corners) for v in (c - a, d - b)]
