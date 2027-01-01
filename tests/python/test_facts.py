@@ -277,3 +277,9 @@ def test_without_a_word_for_the_type_every_record_is_a_house():
     columns = {k: v for k, v in SETTINGS["columns"].items() if k != "type"}
     homes, _ = facts.records([row(0, 0)], {**SETTINGS, "types": None, "columns": columns}, PROJECTION)
     assert homes[0].kind == "house"
+
+
+def test_whole_numbers_are_written_without_a_point():
+    assert json.dumps(facts.read({"BUILT": "1950", "FULL": "2.0", "STYLE": "2 Story"}, SETTINGS)) == (
+        '{"year": 1950, "baths": 2, "storeys": 2}'
+    )

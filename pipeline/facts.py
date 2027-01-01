@@ -264,7 +264,7 @@ def read(row, s):
         "year": number(has("year"), 1620, datetime.date.today().year, True),
         "area": number(has("area"), 200, 40_000, True),
         "beds": number(has("beds"), 1, 30, True),
-        "baths": full + half / 2 if full else None,
+        "baths": number(full + half / 2, 0.5, 30) if full else None,  # 2, not 2.0
         "storeys": number(storeys(has("storeys"), s.get("storeys")), 1, 110),
         "wall": WALLS.index(s["walls"][has("wall")]) if has("wall") in s.get("walls", {}) else None,
     }
