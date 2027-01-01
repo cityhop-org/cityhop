@@ -1,7 +1,7 @@
 // Finding a place, a street or a state anywhere in the US by its name: "Coors Field", "La Jolla", "Peachtree Street", "Texas".
 // The lists are cut up by first letters (pipeline/names.py and pipeline/streets.py), so typing brings one small piece of each.
 // Loaded with the first use of the search box. No drawing here.
-import type { NamePiece, NameRow, UsPlaces, Zip } from './formats.ts';
+import type { NamePiece, NameRow, StreetPiece, UsPlaces, Zip } from './formats.ts';
 import type { Found } from './search.ts';
 import type { Get as GetStreets } from './streets.ts';
 import type { Point, Spot } from './types.ts';
@@ -111,16 +111,12 @@ function readings(q: string) {
     ]);
   return out.filter(([k], n) => k.length >= (n ? FIRST + 2 : FIRST));
 }
-const how = (name: string, key: string) =>
-  name === key
-    ? 40
-    : name.startsWith(key + ' ')
-      ? 20
-      : name.startsWith(key)
-        ? 15
-        : (' ' + name).includes(' ' + key)
-          ? 8
-          : 0;
+function how(name: string, key: string) {
+  if (name === key) return 40;
+  if (name.startsWith(key + ' ')) return 20;
+  if (name.startsWith(key)) return 15;
+  return (' ' + name).includes(' ' + key) ? 8 : 0;
+}
 // Places, best first: {name, title, sub, kind, county, point, href, whole, fame, score}.
 export async function places(q: string, us: UsPlaces, get: Get, here = ''): Promise<Named[]> {
   const far = distances(us, here),
@@ -179,9 +175,46 @@ interface Road {
   span: number;
   most: number;
 }
+// The roads in a piece of the list that fit key, in the counties where ok says yes, each with all its zip codes.
+function roadsIn(names: StreetPiece, key: string, zips: Record<string, Zip | undefined>, ok: (c: string) => boolean) {
+  const by = new Map<string, Road>();
+  for (const [name, list] of Object.entries(names)) {
+    if (typeof list === 'number') continue;
+    const k = streetKey(name),
+      fit = plain(k) === key ? 40 : how(k, key);
+    if (fit < 15) continue;
+    for (const [c, zip, low, high] of list) {
+      const at = zips[zip];
+      if (!at || !ok(c)) continue;
+      const id = k + c,
+        o: Road = by.get(id) ?? { name, k, c, at, fit, zips: new Set(), span: 0, most: 0 };
+      o.zips.add(zip);
+      o.span += high - low;
+      if (high - low >= o.most) {
+        o.most = high - low;
+        o.at = at;
+      }
+      by.set(id, o);
+    }
+  }
+  return [...by.values()];
+}
+function roadRow({ k, c, at: [, lat, lon], fit }: Road, score: number, county: string | undefined): Named {
+  const title = proper(k);
+  return {
+    name: k + c,
+    title,
+    sub: `Street in ${county}`,
+    kind: 'street',
+    county: c,
+    whole: fit >= 20,
+    fame: 0,
+    score,
+    href: `?town=${c}&near=${lat},${lon}&on=${encodeURIComponent(title)}`,
+  };
+}
 export async function streets(q: string, us: UsPlaces, get: GetStreets, here = ''): Promise<Named[]> {
   const far = distances(us, here),
-    known: Record<string, Zip | undefined> = us.zips ?? {},
     counties: Record<string, string | undefined> = us.counties ?? {},
     [head, ...tail] = q.split(','),
     words = streetKey(head).split(' '),
@@ -191,49 +224,15 @@ export async function streets(q: string, us: UsPlaces, get: GetStreets, here = '
     if (key.length < FIRST + (cut ? 2 : 0)) break;
     const ok = fits([words.slice(words.length - cut).join(' '), after].filter(Boolean).join(' '), us),
       { names } = await pieceFor(key, get),
-      by = new Map<string, Road>();
-    for (const [name, list] of Object.entries(names)) {
-      if (typeof list === 'number') continue;
-      const k = streetKey(name),
-        fit = plain(k) === key ? 40 : how(k, key);
-      if (fit < 15) continue;
-      for (const [c, zip, low, high] of list) {
-        const at = known[zip];
-        if (c === here || !at || !ok(c)) continue;
-        const id = k + c,
-          o: Road = by.get(id) ?? { name, k, c, at, fit, zips: new Set(), span: 0, most: 0 };
-        o.zips.add(zip);
-        o.span += high - low;
-        if (high - low >= o.most) {
-          o.most = high - low;
-          o.at = at;
-        }
-        by.set(id, o);
-      }
-    }
-    const out = [...by.values()].map((o) => ({
-      ...o,
-      score: o.fit * 0.7 + 2.5 * Math.log2(1 + o.zips.size) + Math.log10(1 + o.span) + nearer(far(o.c)),
-    }));
+      out = roadsIn(names, key, us.zips ?? {}, (c) => c !== here && ok(c)).map((o) => ({
+        o,
+        score: o.fit * 0.7 + 2.5 * Math.log2(1 + o.zips.size) + Math.log10(1 + o.span) + nearer(far(o.c)),
+      }));
     if (out.length)
       return out
         .sort((a, b) => b.score - a.score)
         .slice(0, 5)
-        .map((o) => {
-          const [, lat, lon] = o.at,
-            title = proper(o.k);
-          return {
-            name: o.k + o.c,
-            title,
-            sub: `Street in ${counties[o.c]}`,
-            kind: 'street',
-            county: o.c,
-            whole: o.fit >= 20,
-            fame: 0,
-            score: o.score,
-            href: `?town=${o.c}&near=${lat},${lon}&on=${encodeURIComponent(title)}`,
-          };
-        });
+        .map(({ o, score }) => roadRow(o, score, counties[o.c]));
   }
   return [];
 }
