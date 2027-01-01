@@ -44,6 +44,13 @@ test('street objects are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('street networks are map files too, and nothing beside them', async () => {
+  const env = { MAPS: { get: async () => ({ body: 'x' }) } },
+    code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
+  assert.equal(await code('ways/36029/0123456789.ways.json.gz'), 200);
+  for (const p of ['ways/36029/0123456789.ways.json', 'ways/36029/', 'ways/3602/0123456789.ways.json.gz'])
+    assert.equal(await code(p), 404);
+});
 test('exact house numbers come in pieces, and nothing beside them is open', async () => {
   const mark = 'points/13089/0123456789.',
     env = { MAPS: { get: async (_, o) => ({ body: 'x'.repeat(o?.range.length ?? 1), size: 1000 }) } },

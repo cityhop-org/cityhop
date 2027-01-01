@@ -286,6 +286,13 @@ function versionPart(got: Got<Of<typeof isVersions>>) {
     ),
   );
 }
+// What only this window needs, so that it does not come with every start. The rest is that of "What covers this place", in style.css.
+const CSS = `
+#numbers .bad .state{color:var(--warn)}
+#numbers .cover.us tbody th{width:30%}
+#numbers summary{min-height:28px;padding:4px 0;cursor:pointer;font-size:13px;color:var(--muted)}
+#numbers ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
+`;
 // Opens the window with numbers fetched at this moment.
 export async function numbers() {
   document.getElementById('numbers')?.remove();
@@ -294,6 +301,7 @@ export async function numbers() {
     body = el('div', { className: 'in' }, text('Loading'));
   d.setAttribute('aria-labelledby', 'nut');
   d.append(
+    el('style', { textContent: CSS }),
     el(
       'header',
       {},
