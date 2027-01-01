@@ -48,7 +48,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
     day, commit = site.version()
     home = f"v/{commit[:10]}"
-    assert len(commit) == 40 and f"day:'{day}',commit:'{commit}'" in (out / home / "src/project.js").read_text()
+    assert len(commit) == 40 and f"day: '{day}', commit: '{commit}'" in (out / home / "src/project.js").read_text()
     assert (out / "index.html").read_text() == f'<link href="{home}/style.css"><script src="{home}/src/main.js">'
     assert (
         "'../../../../vendor/three.js'" in (out / home / "src/deep/a.js").read_text()

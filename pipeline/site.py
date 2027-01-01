@@ -134,7 +134,7 @@ def assemble(web, data, out, packed=True):
     for name in CODE:
         (shutil.copytree if os.path.isdir(f"{web}/{name}") else shutil.copyfile)(f"{web}/{name}", f"{out}/{name}")
     day, commit = version()
-    stamp = {"src/project.js": [("{day:'',commit:''}", f"{{day:'{day}',commit:'{commit}'}}")]}
+    stamp = {"src/project.js": [("{ day: '', commit: '' }", f"{{ day: '{day}', commit: '{commit}' }}")]}
     for name, changes in stamp.items():
         with open(f"{out}/{name}") as f:
             text = f.read()
