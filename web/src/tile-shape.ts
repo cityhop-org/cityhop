@@ -168,22 +168,21 @@ export function plans(t: Heights, o: Sent) {
     aisles: Segment[] = [],
     parked: Point[][] = [];
   // path: 1 is for feet, 2 is a parking aisle
-  for (const [w, n, path, d] of o.r)
-    if (path !== 1) {
-      const P = un(d);
-      if (path === 2) parked.push(P);
-      for (let i = 0; i + 1 < P.length; i++) {
-        const [x, y] = P[i],
-          dx = P[i + 1][0] - x,
-          dy = P[i + 1][1] - y,
-          l2 = dx * dx + dy * dy;
-        if (l2 > 0.01) {
-          const s = { x, y, dx, dy, l2, w: w / 10 };
-          (w >= 70 && (o.names[n] || w >= 80) ? streets : lanes).push(s);
-          if (path === 2) aisles.push(s);
-        }
-      }
+  for (const [w, n, path, d] of o.r) {
+    if (path === 1) continue;
+    const P = un(d);
+    if (path === 2) parked.push(P);
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [x, y] = P[i],
+        dx = P[i + 1][0] - x,
+        dy = P[i + 1][1] - y,
+        l2 = dx * dx + dy * dy;
+      if (l2 <= 0.01) continue;
+      const s = { x, y, dx, dy, l2, w: w / 10 };
+      (w >= 70 && (o.names[n] || w >= 80) ? streets : lanes).push(s);
+      if (path === 2) aisles.push(s);
     }
+  }
   const boxes = outlines.map(
     (P) =>
       P &&
@@ -236,18 +235,18 @@ export function plans(t: Heights, o: Sent) {
   };
   return { ctx, plan, parked, drives, lawns, outlines };
 }
-// wet says for each of 256 x 256 spots whether it is water, see water.ts.
-export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
-  const H = new Float32Array(1089),
-    t = { H };
+const heights = (o: Sent) => {
+  const H = new Float32Array(1089);
   let a = o.base;
   for (let i = 0; i < 1089; i++) {
     a += o.h[i];
     H[i] = a / 10;
   }
-  const sea = hasSea(o.water);
-  if (sea) seaLevel(H);
-  const pg = new T.BufferGeometry(),
+  return H;
+};
+// The land as a sheet of 32 x 32 cells.
+function land(H: Float32Array) {
+  const g = new T.BufferGeometry(),
     p: number[] = [],
     uv: number[] = [],
     ix: number[] = [];
@@ -260,14 +259,96 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
         ix.push(n, n + 1, n + 33, n + 34, n + 33, n + 1);
       }
     }
-  pg.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  pg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  pg.setIndex(ix);
-  pg.computeVertexNormals();
-  pg.computeBoundingSphere();
-  const road = new Geo(),
-    layers: number[] = [],
-    { ctx, plan, parked, drives, lawns } = plans(t, o),
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+const ASPHALT = new T.Color('#55585b'),
+  CONCRETE = new T.Color('#b9b4a8'),
+  YELLOW = new T.Color('#d9ac2e'),
+  WHITE = new T.Color('#e8e8e4'),
+  GRASS = new T.Color('#6a7547');
+// What is painted on the ground, layer over layer. up: how high a layer lies, which is also the order they are drawn in.
+class Paint {
+  declare road: Geo;
+  declare layers: number[];
+  declare t: Heights;
+  constructor(t: Heights) {
+    this.road = new Geo();
+    this.layers = [];
+    this.t = t;
+  }
+  corner(x: number, y: number, up: number, c: T.Color) {
+    this.road.v(x, hgt(this.t, x, y) + up, y, c);
+    this.layers.push(up);
+  }
+  // A strip w metres wide along P, in pieces small enough to follow the ground.
+  strip(P: Point[], w: number, c: T.Color, up: number) {
+    for (let i = 0; i + 1 < P.length; i++) this.piece(P[i], P[i + 1], w, c, up);
+  }
+  piece(q: Point, r: Point, w: number, c: T.Color, up: number) {
+    const l = Math.hypot(r[0] - q[0], r[1] - q[1]);
+    if (l < 0.05) return;
+    const nx = ((-(r[1] - q[1]) / l) * w) / 2,
+      ny = (((r[0] - q[0]) / l) * w) / 2,
+      m = Math.ceil(l / 4),
+      cr = Math.ceil(w / 3.5),
+      X = w > 4 ? (w * 0.25) / l : 0,
+      e = (z: number, sd: number) => {
+        this.corner(q[0] + (r[0] - q[0]) * z + nx * sd, q[1] + (r[1] - q[1]) * z + ny * sd, up, c);
+      };
+    for (let s = 0; s < m; s++) {
+      const a = s ? s / m : -X,
+        b = s === m - 1 ? 1 + X : (s + 1) / m;
+      for (let c0 = 0; c0 < cr; c0++) {
+        const L = -1 + (2 * c0) / cr,
+          U = L + 2 / cr;
+        e(a, L);
+        e(b, L);
+        e(b, U);
+        e(a, L);
+        e(b, U);
+        e(a, U);
+      }
+    }
+  }
+  geometry() {
+    this.road.paintOrder(this.layers);
+    return this.road.geometry();
+  }
+}
+// A line beside P, where the edge of a road w decimetres wide is. s: -1 or 1, the side.
+const edgeLine = (P: Point[], w: number, s: number) =>
+  P.map((q, i): Point => {
+    const r = P[i + 1] || q,
+      z = P[i + 1] ? q : P[i - 1] || q,
+      l = Math.hypot(r[0] - z[0], r[1] - z[1]) || 1;
+    return [q[0] - (((r[1] - z[1]) / l) * s * w) / 40, q[1] + (((r[0] - z[0]) / l) * s * w) / 40];
+  });
+function paintRoad(paint: Paint, P: Point[], w: number) {
+  if (w >= 80) paint.strip(P, w / 10 + 0.5, CONCRETE, 0.12);
+  paint.strip(P, w / 10, ASPHALT, 0.16);
+  if (w >= 80 && w < 150) paint.strip(P, 0.16, YELLOW, 0.2);
+  if (w >= 130) for (const s of [-1, 1]) paint.strip(edgeLine(P, w, s), 0.12, WHITE, 0.2);
+}
+// Keeps trees off a drive w metres wide from a to b.
+function keepClear([ax, ay]: Point, [bx, by]: Point, w: number, busy: (x: number, y: number) => void) {
+  const n = Math.ceil(Math.hypot(bx - ax, by - ay)) + 1,
+    l = n - 1 || 1;
+  for (let s = 0; s <= n; s++)
+    for (let e = -w / 2 - 0.7; e < w / 2 + 2; e += 1.5)
+      busy(ax + ((bx - ax) * s) / n + ((by - ay) / l) * e, ay + ((by - ay) * s) / n - ((bx - ax) / l) * e);
+}
+// wet says for each of 256 x 256 spots whether it is water, see water.ts.
+export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
+  const H = heights(o),
+    t = { H },
+    sea = hasSea(o.water);
+  if (sea) seaLevel(H);
+  const { ctx, plan, parked, drives, lawns } = plans(t, o),
     doors: Point[] = [],
     list: (Built & { n: number })[] = [];
   o.b.forEach((b, n) => {
@@ -277,113 +358,43 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     if (q.door) doors[n] = q.door;
   });
   const far = farShape(list),
-    signs = list.flatMap((q) => q.spec.signs ?? []),
-    pool = place.pools(
-      list.map((q) => q.spec),
-      ctx.ground,
-    );
-  const asph = new T.Color('#55585b'),
-    conc = new T.Color('#b9b4a8'),
-    yel = new T.Color('#d9ac2e'),
-    wht = new T.Color('#e8e8e4');
-  const strip = (P: Point[], w: number, c: T.Color, up: number) => {
-    for (let i = 0; i + 1 < P.length; i++) {
-      const q = P[i],
-        r = P[i + 1],
-        l = Math.hypot(r[0] - q[0], r[1] - q[1]);
-      if (l < 0.05) continue;
-      const nx = ((-(r[1] - q[1]) / l) * w) / 2,
-        ny = (((r[0] - q[0]) / l) * w) / 2,
-        m = Math.ceil(l / 4),
-        cr = Math.ceil(w / 3.5),
-        X = w > 4 ? (w * 0.25) / l : 0;
-      for (let s = 0; s < m; s++) {
-        const e = (z: number, sd: number) => {
-          const x = q[0] + (r[0] - q[0]) * z + nx * sd,
-            y = q[1] + (r[1] - q[1]) * z + ny * sd;
-          road.v(x, hgt(t, x, y) + up, y, c);
-          layers.push(up);
-        };
-        const a = s ? s / m : -X,
-          b = s === m - 1 ? 1 + X : (s + 1) / m;
-        for (let c0 = 0; c0 < cr; c0++) {
-          const L = -1 + (2 * c0) / cr,
-            U = L + 2 / cr;
-          e(a, L);
-          e(b, L);
-          e(b, U);
-          e(a, L);
-          e(b, U);
-          e(a, U);
-        }
-      }
-    }
-  };
+    specs = list.map((q) => q.spec),
+    signs = specs.flatMap((q) => q.signs ?? []),
+    pool = place.pools(specs, ctx.ground),
+    paint = new Paint(t);
   for (const [w, , path, d] of o.r) {
-    const P = un(d);
-    if (path === 1) strip(P, w / 10, conc, 0.1);
-    else {
-      if (w >= 80) strip(P, w / 10 + 0.5, conc, 0.12);
-      strip(P, w / 10, asph, 0.16);
-      if (w >= 80 && w < 150) {
-        strip(P, 0.16, yel, 0.2);
-      }
-      if (w >= 130)
-        for (const s of [-1, 1])
-          strip(
-            P.map((q, i): Point => {
-              const r = P[i + 1] || q,
-                z = P[i + 1] ? q : P[i - 1] || q,
-                l = Math.hypot(r[0] - z[0], r[1] - z[1]) || 1;
-              return [q[0] - (((r[1] - z[1]) / l) * s * w) / 40, q[1] + (((r[0] - z[0]) / l) * s * w) / 40];
-            }),
-            0.12,
-            wht,
-            0.2,
-          );
-    }
+    if (path === 1) paint.strip(un(d), w / 10, CONCRETE, 0.1);
+    else paintRoad(paint, un(d), w);
   }
-  for (const [a, b, w] of lawns) strip([a, b], w, new T.Color('#6a7547'), 0.07);
-  for (const [P, w] of drives) strip(P, w, conc, 0.11);
-  const busy = new Uint8Array(65536),
+  for (const [a, b, w] of lawns) paint.strip([a, b], w, GRASS, 0.07);
+  for (const [P, w] of drives) paint.strip(P, w, CONCRETE, 0.11);
+  const spots = new Uint8Array(65536),
+    busy = (x: number, y: number) => {
+      if (x >= 0 && y >= 0 && x < S && y < S) spots[(y >> 1) * 256 + (x >> 1)] = 1;
+    },
     stalls = lots(
       parked,
       ctx,
       (x, y, up, c) => {
-        road.v(x, hgt(t, x, y) + up, y, c);
-        layers.push(up);
+        paint.corner(x, y, up, c);
       },
-      (x, y) => {
-        if (x >= 0 && y >= 0 && x < S && y < S) busy[(y >> 1) * 256 + (x >> 1)] = 1;
-      },
+      busy,
     );
-  road.paintOrder(layers);
-  for (const [P, w] of drives)
-    for (let i = 0; i + 1 < P.length; i++) {
-      const [a, b] = [P[i], P[i + 1]],
-        n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) + 1;
-      for (let s = 0; s <= n; s++)
-        for (let e = -w / 2 - 0.7; e < w / 2 + 2; e += 1.5) {
-          const l = n - 1 || 1,
-            x = a[0] + ((b[0] - a[0]) * s) / n + ((b[1] - a[1]) / l) * e,
-            y = a[1] + ((b[1] - a[1]) * s) / n - ((b[0] - a[0]) / l) * e;
-          if (x >= 0 && y >= 0 && x < S && y < S) busy[(y >> 1) * 256 + (x >> 1)] = 1;
-        }
-    }
+  for (const [P, w] of drives) for (let i = 0; i + 1 < P.length; i++) keepClear(P[i], P[i + 1], w, busy);
   return {
     H,
     sea,
-    ground: pack(pg),
+    ground: pack(land(H)),
     far: pack(far.geometry),
     items: far.items,
     signs,
     doors,
     pool: pack(pool),
     stalls: pack(stalls),
-    road: pack(road.geometry()),
+    road: pack(paint.geometry()),
     planted: planted(
       ctx,
-      list.map((q) => q.spec),
+      specs,
       o.r.filter((r) => r[2] === 1).map((r): [Point[], number] => [un(r[3]), r[0] / 10]),
       o.r
         .filter(([w, n, path]) => !path && w >= 70 && (o.names[n] || w >= 80))
@@ -392,7 +403,7 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     trees: grow(
       o.t,
       (x, y) => hgt(t, x, y),
-      (a, b) => busy[b * 256 + a] === 1 || wet?.[b * 256 + a] === 1,
+      (a, b) => spots[b * 256 + a] === 1 || wet?.[b * 256 + a] === 1,
     ),
   };
 }
