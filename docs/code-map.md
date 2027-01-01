@@ -4,6 +4,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
 
 A plan for one description of the world behind those files, with the source of each value: [world.md](world.md).
 
+A plan for how long it takes to get to work, school and groceries: [commute.md](commute.md).
+
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
     pipeline/sources.py    downloads, kept in raw/
@@ -23,6 +25,13 @@ A plan for one description of the world behind those files, with the source of e
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
+    web/src/county.ts      the county the rider is in, and who wants to know when that changes
+    web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
+    web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
+    web/src/lines.ts       riding over it: which counties are here, and what the squares of this page are made of
+    web/src/seam.ts        one square from the squares of several counties
+    web/src/shift.ts       from one county's metres to another's
+    web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
@@ -51,7 +60,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/compass.ts     the direction strip under the search box
     web/src/street-objects.ts   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
-    web/src/addresses.ts   finds a house number
+    web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
@@ -66,7 +75,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
-    tools/cut_places.py    cuts the pieces of four counties that the tests use, from tools/places.json
+    tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/bundle.mjs       packs the code for the website, pipeline/site.py runs it. tools/published.mjs serves the result to measure it
     tools/bench.mjs        times opening a place and flying through it: make bench
     web/src/prices.ts      typical home values and rents by area
@@ -86,11 +95,15 @@ A plan for one description of the world behind those files, with the source of e
     web/src/main.ts        wires it together
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
-    web/src/target.ts      the glow and pin on the house someone looked up
+    web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year, on their floor
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
-    web/src/home-card.ts   the card about a home and the light around it; openAt(x, y) opens it from anywhere
+    web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-label.ts  the label over the roof of that home
+    web/src/home-outline.ts  the thin line around it
+    web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
     pipeline/towers.py     New York's measured heights, building years and stepped towers
@@ -109,11 +122,13 @@ A plan for one description of the world behind those files, with the source of e
     web/src/share.ts       a link to exactly where you are, and landing on one
     web/src/hop.ts         melts one city into the next while it loads
     pipeline/around.py     zip borders, prices and small maps for every county
+    pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
+    pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
@@ -131,6 +146,15 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 - No casts: no `as` but `as const`, no `any`, no `!`. Give the thing its real type, or check it. `make lint` refuses them.
 - What comes from outside (map files, the address bar, saved settings) is `unknown` until a check in `web/src/formats.ts` has looked at it. `web/src/read.ts` has the small checks to build one from.
 - A function too long or nested too deep? Cut it into small ones with names, as the rest is. There is no list of exceptions: code that breaks a rule is fixed, and the rule stays.
+
+## Over a county line
+
+Every county is a map of its own, with its own middle and its own grid of squares, and its file holds all that touches the county. The page counts its metres from the county it was opened with, and goes on doing so. When another county is close, `lines.ts` fetches its lists, and a square of this page that it reaches into is made from both: `seam.ts` puts the other county's buildings, streets, trees, water and heights into it, and leaves out what came twice. The rest of the code sees ordinary squares.
+
+- **A loader in `files.ts`** takes a county's code, and without one means the county the rider is in. What it gives is in the metres of this page. Only what becomes a link stays in the county's own metres: `numbersOf()`.
+- **Something that is about the place the rider is in** asks `now.county` or `placeNow()` from `county.ts` each time it needs it, and uses `onEnter()` to hear about a new one. `county` in `town.ts` is only where the page was opened.
+- **A new fact in a square** also needs a line in `seam.ts`, or it stops at the line.
+- New York's own map takes part in the same way. Its code is `''`.
 
 ## Where new things go in a square
 

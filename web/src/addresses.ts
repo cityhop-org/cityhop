@@ -1,6 +1,6 @@
 // Finding a house number. Census data gives the numbers at both ends of each piece of street (see pipeline/addresses.py),
 // and the house is taken to be the same share of the way along.
-import type { Houses } from './formats.ts';
+import type { Exact, Houses } from './formats.ts';
 import type { Spot } from './types.ts';
 import { normalize } from './search.ts';
 const DIRECTION: Record<string, string | undefined> = {
@@ -58,6 +58,14 @@ const parts = (key: string) => {
   else if (w.length > 2 && SIDE.test(w[w.length - 1])) side = w.pop() ?? '';
   return [w.join(' '), side];
 };
+// How a name starts, as files that hold many streets are called: 'oak street' is in 'oak'.
+export const start = (key: string, letters: number) =>
+  key
+    .slice(0, letters)
+    .padEnd(letters, '_')
+    .replace(/[^a-z0-9]/g, '_');
+// The piece of a county's exact house numbers that has this street. N Main St and Main St S are both in 'mai'.
+export const pieceKey = (street: string) => start(parts(street)[0], 3);
 export function fit(typed: string, key: string) {
   if (typed === key) return 2;
   if (typed.startsWith(key + ' ')) return 1;
@@ -186,6 +194,8 @@ export interface Address {
   title: string;
   zip: string;
   point: Spot;
+  exact?: boolean; // the point is the house itself and not a spot on the street
+  twin?: string; // the same number stands twice on this street: which of the two
 }
 // Whether a piece of street with numbers from a to a + step has this one: an even step has only odd or only even numbers.
 const numbered = (a: number, step: number, number: number) =>
@@ -226,4 +236,65 @@ export function addressIndex(streets: Houses[]) {
     } // turned towards the house
     return [...best.values()].sort((a, b) => a.d - b.d).slice(0, most);
   };
+}
+// A street with exact numbers, its steps added up: {name, zip, key, spots: [[number, x, y], ...]}.
+export interface ExactStreet {
+  name: string;
+  zip: string;
+  key: string;
+  spots: [number: number, x: number, y: number][];
+}
+export function exactStreet([name, zip, numbers, xs, ys]: Exact): ExactStreet {
+  let n = 0,
+    x = 0,
+    y = 0;
+  return {
+    name,
+    zip,
+    key: streetKey(name),
+    spots: numbers.map((step, i) => [(n += step), (x += xs[i]), (y += ys[i])]),
+  };
+}
+// Two houses with one address, such as on two roads with one name: which is which.
+function which([, x, y]: ExactStreet['spots'][number], [, u, v]: ExactStreet['spots'][number]) {
+  if (Math.abs(y - v) >= Math.abs(x - u)) return y > v ? 'the northern one' : 'the southern one';
+  return x > u ? 'the eastern one' : 'the western one';
+}
+// The same question as addressIndex answers, asked of exact numbers, in every zip code: a county and the Census do not always agree on
+// that. A number that stands twice on a street is two rows.
+export function exactHits(streets: ExactStreet[], query: string, me: { x: number; y: number }): Address[] {
+  const q = parse(query);
+  if (!q) return [];
+  const out: Address[] = [];
+  for (const { name, zip, key, spots } of streets) {
+    const good = fit(q.street, key);
+    if (!good && !key.startsWith(q.street)) continue;
+    const same = spots.filter(([n]) => n === q.number);
+    same.forEach((p, i) => {
+      out.push({
+        d: Math.hypot(p[1] - me.x, p[2] - me.y) + (2 - good) * 1e7,
+        fit: good,
+        title: `${q.number} ${spellOut(name)}`,
+        zip,
+        point: [p[1], p[2]],
+        exact: true,
+        ...(same.length > 1 && { twin: which(p, same[i ? 0 : 1]) }),
+      });
+    });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+// Exact hits first, then the ranges. One that is about the same house as an exact hit, the same street in the same zip code or close
+// by, gives way to it. ok: whether a zip code is the one that was asked for.
+const SAME = 300; // metres
+export function exactFirst(exact: Address[], ranges: Address[], ok: (zip: string) => boolean, most = 5): Address[] {
+  const street = (a: Address) => parse(a.title)?.street ?? '',
+    better = (r: Address) =>
+      exact.find(
+        (e) =>
+          fit(street(e), street(r)) > 0 &&
+          (e.zip === r.zip || Math.hypot(e.point[0] - r.point[0], e.point[1] - r.point[1]) < SAME),
+      ) ?? r,
+    all = new Set([...exact.filter((e) => ok(e.zip)), ...ranges.map(better)]);
+  return [...all].sort((a, b) => b.fit - a.fit || Number(!!b.exact) - Number(!!a.exact) || a.d - b.d).slice(0, most);
 }

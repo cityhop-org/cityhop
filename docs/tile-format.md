@@ -121,6 +121,36 @@ One per county (`us/<code>.near.json.gz`) and one for New York, fetched when som
 
 A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.
 
+## `schools.json.gz`, public and private schools
+
+One per county (`us/<code>.schools.json.gz`), made by `pipeline/us_schools.py`. Fetch it only when someone opens a card with schools or asks for them. Half of the counties are under 3 KB, Los Angeles is the largest with 80 KB. It is a file of its own, apart from `near.json.gz`, because it comes from another source, changes once a year, and would otherwise be sent to everyone who opens "What's nearby".
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `years` | `{"public": "2025-26", "private": "2023-24"}`, the school year of every number. Show it beside the numbers |
+| `levels` | the names that the fourth value of a school points to. The first is `""`, not known |
+| `districts` | `[[code, name], ...]`, seven-digit NCES codes |
+| `schools` | `[[x, y, name, level, grades, pupils, ratio, marks, district, id], ...]`, whole metres from the origin |
+
+| Value of a school | Meaning |
+|---|---|
+| `level` | position in `levels` |
+| `grades` | `"PK-5"`, `"9-12"`, one grade such as `"PK"`, or `""`. PK is before kindergarten, K is kindergarten |
+| `pupils` | `null` when not known. Also when the school reported none: shared career centres are open, but their pupils are counted at the school they come from |
+| `ratio` | pupils for each full-time teacher, `null` when not known. That is not the size of a class. Below 1 and above 60 it is left out, because then the teachers are counted elsewhere. New Mexico and Tennessee have none for 2025-26: the source withheld them |
+| `marks` | letters, often none: `p` private, `c` charter, `v` all or mostly online, `s` special education, `t` career and technical, `a` alternative |
+| `district` | position in `districts`, `null` for a private school. A charter school is often a district of its own |
+| `id` | the last five digits of the NCES number of a public school, after the code of its district. For a private school the whole number |
+
+An eleventh value is the code of the county the school is in, when that is another one. Of those only the nearest few elementary, middle, high and private schools to some spot in this county are there, so never count them as schools of this county.
+
+- **The nearest school is not the assigned one.** Nothing here says which school serves an address. `district` is the district that runs the school, not the one that a home next to it is in.
+- The position of an online school (`v`) is an office. Do not offer it as a school nearby.
+- Private schools are those that answered a survey, about three in four, so the list has gaps. Left out: schools in somebody's home, and day care that ends at kindergarten.
+- Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
+- **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -141,6 +171,12 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 - No names, flats or remarks are in it.
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
+
+The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
+
+## `beside.json.gz`, which counties are next door
+
+One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
 
 ## What the viewer checks
 
@@ -171,6 +207,9 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
+| exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |
+| | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
+| exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |

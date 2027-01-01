@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points node lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: points node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -52,6 +52,9 @@ around:         ## zip borders, typical prices and the small map for every US co
 nearby:         ## everyday places for "What's nearby", for New York and every county, from raw/bulk/osm/us.osm.pbf
 	uv run python -m pipeline.nearby
 
+schools:        ## public and private schools of every finished county, once a year, from raw/us/schools/. See docs/tile-format.md
+	uv run python -m pipeline.us_schools
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
@@ -71,7 +74,7 @@ names: node     ## every place in the US for the search box, from raw/bulk/osm/u
 find-check: node ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
 	node tools/find-check.mjs
 
-live: node      ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
+live: node      ## does the live site find 81 real public addresses? After a release or an upload. ARGS="--local us" for the files here
 	node tools/live-addresses.mjs $(ARGS)
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start

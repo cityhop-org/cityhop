@@ -3,11 +3,12 @@ import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
 import type { filterPanel } from './filterpanel.ts';
-import type { ZipPrice } from './formats.ts';
+import type { PointsSource, ZipPrice } from './formats.ts';
 import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { Found } from './search.ts';
 import type { garden } from './garden.ts';
+import type { horizon } from './horizon.ts';
 import type { layerPanel } from './sourcepanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
@@ -15,9 +16,11 @@ import { fields, isNumber, maybe } from './read.ts';
 import * as T from '../vendor/three.module.min.js';
 import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
-import { objects, homes as homesSold, numbers, findable } from './files.ts';
+import { objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
-import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { now, onEnter, onJoin, placeNow } from './county.ts';
+import { border } from './border.ts';
+import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -45,8 +48,8 @@ import { compass } from './compass.ts';
 import { sea } from './water.ts';
 import { prices, loadPrices, areaAt, dollars } from './prices.ts';
 import { sky } from './sky.ts';
-import { recheck } from './sold-homes.ts';
-import { aim } from './target.ts';
+import { recheck, forget as forgetSides } from './sold-homes.ts';
+import { aim, settle, vouch } from './target.ts';
 import { pedestrians } from './pedestrians.ts';
 import { traffic, sedan, suv, PAINT } from './traffic.ts';
 // Lights, poles and signs on the street, once they are there. See street-objects.ts.
@@ -64,18 +67,21 @@ const must = <E extends Element>(e: Element | null, kind: new () => E, name: str
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
-let card: Promise<ReturnType<typeof homeCard>> | null = null;
+let card: Promise<ReturnType<typeof homeCard>> | null = null,
+  opened: ReturnType<typeof homeCard> | null = null;
 const homes3d = () =>
   (card ??= import('./home-card.ts')
-    .then((m) =>
-      m.homeCard(
-        scene,
-        me,
-        () => {
-          menu(false);
-        },
-        arrive,
-      ),
+    .then(
+      (m) =>
+        (opened = m.homeCard(
+          scene,
+          cam,
+          me,
+          () => {
+            menu(false);
+          },
+          arrive,
+        )),
     )
     .catch((e: unknown) => {
       card = null;
@@ -481,6 +487,14 @@ $('spot').onclick = () => {
 };
 // Cities to switch between, and which credits apply.
 document.title = 'Cityhop: ' + TOWNS[town].name;
+onEnter(() => {
+  document.title = 'Cityhop: ' + now.name;
+  void loadPrices();
+  if (!document.querySelector('dialog[open]')) {
+    covers?.remove();
+    covers = null;
+  }
+});
 for (const [k, t] of Object.entries(TOWNS)) {
   const a = document.createElement('a');
   a.href = k === FIRST ? './' : '?town=' + k;
@@ -505,16 +519,18 @@ arriveIn(() => {
 projectLinks($('links2'));
 cornerLinks($('corner'));
 // A town of your own is only on this computer, so there is no link to it.
-if (!TOWNS[town].local) shareButton($('share'), () => spotLink(town, toLatLon(me.x, me.y), me.a, me.z));
+if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
     ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.'
     : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';
   $('tagnote').hidden = true;
+  const named = new Set<string>();
   const credit = () => {
     void homesSold().then((h) => {
       if (!h.source) return;
-      $('credit').textContent += ` Homes sold: ${h.source}.`;
+      if (!named.has(h.source)) $('credit').append(` Homes sold: ${h.source}.`);
+      named.add(h.source);
       const later = () => {
         if (world.firstMs) void recheck(tiles, numbers);
         else setTimeout(later, 500);
@@ -523,26 +539,47 @@ if (county) {
     });
   };
   if (on('sold')) credit();
-  else {
-    let once = 0;
-    onSource('sold', (yes) => {
-      if (yes && !once++) credit();
-    });
-  }
+  onSource('sold', (yes) => {
+    if (yes) credit();
+  });
+  // Another county has sales, and house numbers, of its own.
+  onEnter(() => {
+    forgetSides();
+    if (on('sold')) credit();
+  });
 } else if (town !== 'local') {
   $('credit').textContent =
     'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
   $('tagnote').hidden = true;
 }
+// Exact house numbers may be shown when their publisher is named, with the licence and that we changed them.
+const thanked = new Set<string>(),
+  exactFrom = (s: PointsSource) => {
+    vouch(s.name);
+    if (thanked.has(s.name)) return;
+    thanked.add(s.name);
+    const out = (href: string, textContent: string) =>
+      Object.assign(document.createElement('a'), { href, textContent, target: '_blank', rel: 'noopener noreferrer' });
+    $('credit').append(
+      ' Exact house numbers: ',
+      out(s.url, s.name),
+      ' (',
+      out(s.licence_url, s.licence),
+      '), rounded to whole metres.',
+    );
+  };
 searchBox(must($('go'), HTMLFormElement, 'go'), {
   streets: index().streets,
   extra,
   me,
   special,
-  go: (p, home) => {
+  go: (p, home, from) => {
     const bad = arrive(p);
-    if (!bad && home) aim(home, p);
-    return bad;
+    if (bad || !home) return bad;
+    aim(home, p, !!from);
+    if (from) exactFrom(from);
+    settle(me);
+    return undefined;
   },
   metric: () => ui.units !== 'mph',
 });
@@ -553,7 +590,18 @@ const asked = new URLSearchParams(location.search).has('spot'),
 let spot: Spot | null = shared ? [...toLocal(shared.lat, shared.lon), shared.a] : landing(location.search);
 const onStreet = wishedStreet(location.search),
   looked = !shared && new URLSearchParams(location.search).get('home');
-if (spot && looked) aim(looked, spot);
+if (spot && looked) {
+  const exact = county && new URLSearchParams(location.search).get('exact') === '1' ? county : null;
+  aim(looked, spot, !!exact);
+  // Whom to credit is in the county's own file, and the start does not wait for it.
+  if (exact)
+    void started
+      .then(() => pointsOf(exact))
+      .then((p) => {
+        if (p) exactFrom(p.source);
+        else vouch(null);
+      });
+}
 const wish = !shared && county && nearSpot(location.search);
 if (wish && wishing)
   spot = await wishing
@@ -629,6 +677,10 @@ const bring = async () => {
     const made = await import('./street-objects.ts').catch(() => null);
     if (!made) return;
     told = made;
+    if (furnish) {
+      furnish.show(d);
+      return;
+    }
     furnish = made.streetObjects(scene, d);
     $('credit').append(
       ' Street lights, signs and bins: ',
@@ -653,6 +705,10 @@ onSource('objects', (yes) => {
   if (yes) things(0);
   else furnish?.clear();
 });
+// A county next door has things of its own.
+onJoin(() => {
+  if (on('objects') && !thinging) void bring();
+});
 // What we estimate close by, see garden.ts. It comes as late, and not at all while both are off.
 let plant: ReturnType<typeof garden> | null = null,
   sowing = false;
@@ -675,6 +731,19 @@ for (const id of ['plants', 'surfaces'])
     if (yes) planting(0);
   });
 onConfig(() => (rich.value = on('surfaces') ? 1 : 0));
+// The land where the map has no square, see horizon.ts. Fetched once such a place is in view.
+let beyond: ReturnType<typeof horizon> | null = null,
+  looking = false;
+function lookFar() {
+  if (looking || !world.firstMs || !ends(me)) return;
+  looking = true;
+  import('./beyond.ts')
+    .then((m) => (beyond = m.horizon(scene, tiles)))
+    .catch((e: unknown) => {
+      console.warn('The land ends where the map does', e);
+      setTimeout(() => (looking = false), 5000);
+    });
+}
 let drawMap = () => {};
 const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
 // Frames a second, worked out once a second.
@@ -688,6 +757,9 @@ function count(now: number) {
 // What only needs doing a few times a second: squares to load, labels and pins, and the readout.
 function lookAround() {
   stream(me);
+  border(me);
+  lookFar();
+  settle(me);
   timed('traffic for new streets', () => {
     cars.sync();
   });
@@ -734,8 +806,10 @@ function frame(now: number) {
   if (ui.traffic) cars.step(dt, me);
   walkers.step(dt, me, +time.value, ui.pedestrians);
   sea(scene, tiles, me, now);
+  beyond?.(me);
   places.move();
   prices3d.move();
+  opened?.move();
   light.follow(me);
   openGates(me);
   timed('detail on nearby houses', () => {
@@ -776,6 +850,11 @@ window.ride = {
   health,
   frames,
   cars: cars.sim,
+  // What is at a spot: a square that stands, the plain land beyond, or nothing.
+  ground: (x: number, y: number) => {
+    if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';
+    return beyond?.at(x, y) ? 'plain' : null;
+  },
 };
 requestAnimationFrame(frame);
 let listing = false;

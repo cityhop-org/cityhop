@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { tiles } from '../../web/src/world.ts';
-import { aim, targetNear, lookedUp } from '../../web/src/target.ts';
+import { aim, settle, targetNear, lookedUp, vouch } from '../../web/src/target.ts';
 const square = (x, y, s) => [
     [x, y],
     [x + s, y],
@@ -64,5 +64,106 @@ test('it waits for the square, copes without a building, and can be taken away',
   assert.equal(lookedUp(), null, 'no building there');
   aim('');
   assert.deepEqual(targetNear(me), []);
+  tiles.clear();
+});
+const rider = (x, y) => ({ x, y, a: 0, v: 3, h: 1 });
+const roads = (t) => {
+  t.roads = [
+    [
+      'Main Street',
+      [
+        [0, 90],
+        [512, 90],
+      ],
+    ],
+    [
+      'Back Lane',
+      [
+        [0, 130],
+        [512, 130],
+      ],
+    ],
+  ];
+  t.lines = [
+    [
+      [
+        [0, 118],
+        [512, 118],
+      ],
+      false,
+    ],
+  ];
+  return t;
+};
+test('an exact spot lights the building it is in, and the rider stands on its street, looking at it', () => {
+  const t = roads(tile()),
+    me = rider(103, 118);
+  aim('12 Main St', [103, 118, 0], true);
+  settle(me);
+  assert.deepEqual([me.x, me.y, me.a, me.v, me.h], [103, 90, 0, 0, null], 'not on the closer lane behind it');
+  const [{ o }] = targetNear(me);
+  assert.equal(lookedUp().n, 0);
+  assert.equal(o.more, 'exact');
+  vouch('Made-up County');
+  assert.match(targetNear(me)[0].o.d.text, /The exact spot, from Made-up County/);
+  assert.equal(lookedUp().by, 'Made-up County');
+  assert.equal(t.added.length, 1, 'still one light');
+  vouch(null);
+  assert.equal(targetNear(me)[0].o.more, 'about here', 'nobody to credit');
+});
+test('where its own street is far or has no name on the map, it is the nearest one with a name', () => {
+  roads(tile());
+  let me = rider(103, 118);
+  aim('12 Unknown Rd', [103, 118, 0], true);
+  settle(me);
+  assert.deepEqual([me.y, Math.abs(me.a)], [130, Math.PI]);
+  me = rider(103, 300);
+  aim('12 Main St', [103, 300, 0], true);
+  settle(me);
+  assert.equal(me.y, 130);
+  tiles.get('0_0').roads = [];
+  me = rider(103, 110);
+  aim('12 Main St', [103, 110, 0], true);
+  settle(me);
+  assert.equal(me.y, 118, 'and any road when none has a name');
+});
+test('the rider is moved once, when the squares are there, and not after riding on', () => {
+  tiles.clear();
+  const me = rider(103, 118);
+  aim('12 Main St', [103, 118, 0], true);
+  settle(me);
+  assert.equal(me.y, 118, 'nothing to stand on yet');
+  roads(tile());
+  tiles.set('-1_0', { i: -1, j: 0 });
+  settle(me);
+  assert.equal(me.y, 118, 'the next square may have a closer street');
+  tiles.delete('-1_0');
+  settle(me);
+  assert.equal(me.y, 90);
+  me.y = 110;
+  settle(me);
+  assert.equal(me.y, 110);
+  aim('12 Main St', [103, 118, 0], true);
+  me.x = 200;
+  settle(me);
+  me.x = 103;
+  settle(me);
+  assert.equal(me.y, 110);
+});
+test('a building over the edge of its square is found from the next one', () => {
+  const t = tile();
+  t.outlines = [square(500, 110, 30)];
+  const next = {
+    i: 1,
+    j: 0,
+    g: { add() {} },
+    H: new Float32Array(1089),
+    outlines: [square(20, 110, 10)],
+    entries: [[80]],
+  };
+  tiles.set('1_0', next);
+  aim('12 Main St', [520, 120, 0], true);
+  targetNear(me);
+  assert.ok(lookedUp().t === t);
   tiles.clear();
 });
