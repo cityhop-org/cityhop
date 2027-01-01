@@ -3,12 +3,13 @@
 import {ui,setConfig,onConfig} from './config.js';
 import {homes,county,TOWNS,town} from './net.js';
 import {tiles} from './world.js';
+import {onSource} from './sources.js';
 import {TYPES} from './place-types.js';
 import {AGES,active,choose,colourOf,newestSale,offered,onFilter,passes,records} from './filter.js';
 import {when} from './sold.js';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(k=>k!=null&&k!==false));return e};
 // Every sale known here. A county's come in one file; New York's come with the squares around the rider.
-let all=null;if(county)homes().then(d=>{all=Object.values(d.squares||{}).flatMap(l=>records(l));tell()});
+let all=null;const fill=()=>homes().then(d=>{all=Object.values(d.squares||{}).flatMap(l=>records(l));tell()});if(county){fill();onSource('sold',fill)}
 const known=()=>county?all||[]:[...tiles.values()].flatMap(t=>(t.sold||[]).flatMap(b=>b.records));
 let tell=()=>{};
 export const tally=(n,of,where)=>!of?'':`${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
