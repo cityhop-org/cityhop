@@ -37,6 +37,7 @@ CODE = (
     "icon.png",
     "preview.jpg",
     "us-places.json.gz",
+    "beside.json.gz",
     "coverage.json.gz",
     "robots.txt",
     "src",
