@@ -1,5 +1,6 @@
 // One switch for each source this place has, and what it really downloaded. In "What covers this place", and in the small panel that stays open while riding.
-import { net, sourcesHere } from './net.js';
+import { net, objects, sourcesHere } from './net.js';
+import { me } from './rider.js';
 import { onConfig } from './config.js';
 import { on, turn, bones, everything } from './sources.js';
 const el = (t, p = {}, ...k) => {
@@ -9,6 +10,17 @@ const el = (t, p = {}, ...k) => {
 };
 export const size = (n) =>
   !n ? '' : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+// How far the closest thing on the street is, in metres: {squares} as in street-objects.js. Infinity when there is none.
+export const closest = ({ squares }, x, y, side = 512) =>
+  Object.entries(squares).reduce((best, [key, list]) => {
+    const [i, j] = key.split('_').map(Number);
+    return list.reduce((d, [, a, b]) => Math.min(d, Math.hypot(i * side + a / 10 - x, j * side + b / 10 - y)), best);
+  }, Infinity);
+// Few streets have them, so a switch that changes nothing in view says where the closest one is.
+export const whereabouts = (far) =>
+  far < 120 || far === Infinity
+    ? ''
+    : `. None close by: the nearest is ${far < 800 ? `${Math.round((far * 3.281) / 50) * 50} ft` : `${(far / 1609).toFixed(1)} mi`} away`;
 // open() says whether anyone can see it: only then are the bytes counted again.
 export async function switches(open, name = 'src-') {
   const list = await sourcesHere(),
@@ -17,7 +29,6 @@ export async function switches(open, name = 'src-') {
       const i = el('input', {
           type: 'checkbox',
           id: name + s.id,
-          disabled: !!s.base,
           onchange: () => turn(s.id, i.checked),
         }),
         n = el('output');
@@ -25,24 +36,31 @@ export async function switches(open, name = 'src-') {
         s,
         i,
         n,
-        li: el(
-          'li',
-          {},
-          el(
-            'label',
-            {},
-            i,
-            el('span', {}, s.name, el('small', { textContent: s.by + (s.base ? '. Always on.' : '') })),
-            n,
-          ),
-        ),
+        // The map itself has no switch: without streets and buildings there is no city.
+        li: s.base
+          ? el(
+              'li',
+              { className: 'fixed' },
+              el('span', {}, s.name, el('small', { textContent: s.by + '. The city itself, always there.' })),
+              n,
+            )
+          : el('li', {}, el('label', {}, i, el('span', {}, s.name, el('small', { textContent: s.by })), n)),
       };
     });
+  let street = null,
+    asked = false;
   const update = () => {
-    note.textContent = `${rows.filter((r) => on(r.s.id)).length} of ${rows.length} on. What is off is not downloaded. Where we can, the city shows an estimate instead. P switches street details and everything estimated close by. The sizes are what this visit has downloaded.`;
+    if (!asked && on('objects') && open() && rows.some((r) => r.s.id === 'objects')) {
+      asked = true;
+      objects().then((d) => (street = d));
+    }
+    const own = rows.filter((r) => !r.s.base);
+    note.textContent = `${own.filter((r) => on(r.s.id)).length} of ${own.length} on. What is off is not downloaded. P switches all small street details at once.`;
     for (const r of rows) {
       r.i.checked = on(r.s.id);
       r.n.textContent = size(net.by[r.s.id]);
+      if (r.s.id === 'objects' && on('objects') && street)
+        r.li.querySelector('small').textContent = r.s.by + whereabouts(closest(street, me.x, me.y));
     }
   };
   onConfig(update);

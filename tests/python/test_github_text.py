@@ -73,3 +73,15 @@ def test_what_cannot_be_checked_is_not_posted(tmp_path):
         'gh issue comment 3 --body "$(op read op://a/b/c)"',
     ):
         assert run(command, tmp_path).returncode == 2, command
+
+
+@needs_gitleaks
+def test_text_that_is_only_written_down_is_not_a_post(tmp_path):
+    about = "cat > notes.py <<'E'\ngh pr edit 3 --body-file nowhere.md\nE\necho done"
+    assert run(about, tmp_path).returncode == 0
+    assert run(f"bash <<'E'\ngh issue comment 3 --body '{key()}'\nE", tmp_path).returncode == 2
+    written = (
+        "git commit -m \"By <a@example.com>\" 2>/dev/null; cat > two.md <<'E'\nfine\nE\ngh pr edit 3 --body-file two.md"
+    )
+    assert run(written, tmp_path).returncode == 0
+    assert run(written.replace("fine", key()), tmp_path).returncode == 2
