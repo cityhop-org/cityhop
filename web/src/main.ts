@@ -16,7 +16,7 @@ import * as T from '../vendor/three.module.min.js';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
-import { open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -67,9 +67,16 @@ const homes3d = () =>
     )
     .catch((e: unknown) => {
       card = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
       throw e;
     }));
+// A window that is fetched on its first click did not open. Mostly its file is gone, because a new version is out. Anything else is a fault of
+// ours, so the real reason always goes to the console, where the tests look.
+function late(e: unknown) {
+  console.error(e);
+  const gone = e instanceof TypeError && /import|module/i.test(e.message);
+  say(gone ? 'A new version is out. Reload the page to go on.' : 'That did not open. Reload the page and try again.');
+}
 const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     const p = cam.position,
       v = new T.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(cam).sub(p).normalize();
@@ -242,6 +249,7 @@ const stats = () => ({
   pictures: R.info.memory.textures,
   dist: me.dist,
   loaded: tiles.size,
+  missing: missing(),
 });
 let fps = 0;
 let explain: Promise<ReturnType<typeof about>> | undefined;
@@ -299,8 +307,8 @@ const showCovers = async () => {
   covers?.remove();
   covers = await import('./coverage.ts')
     .then((m) => m.coverage())
-    .catch(() => {
-      say('A new version is out. Reload the page to go on.');
+    .catch((e: unknown) => {
+      late(e);
       return null;
     });
 };
@@ -319,9 +327,9 @@ $('filt').onclick = () => {
       });
       p.toggle();
     })
-    .catch(() => {
+    .catch((e: unknown) => {
       filters = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
     });
 };
 // Map layers: every source on or off while riding, see sourcepanel.ts. Its button says how many are off.
@@ -333,9 +341,9 @@ $('lay').onclick = () => {
       });
       p.toggle();
     })
-    .catch(() => {
+    .catch((e: unknown) => {
       layered = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
     });
 };
 onConfig(offCount);

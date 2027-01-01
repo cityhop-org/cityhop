@@ -6,9 +6,9 @@ import { createServer } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import '../../tools/run-ts.mjs';
 import { read } from '../../tools/ts.mjs';
-const { SOURCES, sourceOf } = await import('../../web/src/sources.ts'); // not at the top: run-ts.mjs has to come first
+import { SOURCES, sourceOf } from '../../web/src/sources.ts';
+
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
     '.html': 'text/html',

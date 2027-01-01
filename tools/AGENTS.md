@@ -4,7 +4,7 @@ Nothing here reaches the browser. What each file does is in [docs/code-map.md](.
 
 ## May depend on
 
-The packages in `package.json`, all pinned. It may read everything, and writes only to folders git ignores, except `make brand`, `make golden-accept` and `make perf-limits`, which change files on purpose.
+The packages in `package.json`, all pinned. Add one with `pnpm add -D <name>`: it takes no version younger than a day, and `pnpm-workspace.yaml` says why. It may read everything, and writes only to folders git ignores, except `make brand`, `make golden-accept` and `make perf-limits`, which change files on purpose.
 
 ## Easy to break
 
@@ -12,10 +12,10 @@ The packages in `package.json`, all pinned. It may read everything, and writes o
 - **The address of the Web Worker.** esbuild does not see it, so `bundle.mjs` changes it by hand. Get that wrong and the game still runs, but stutters. `tests/smoke/release.test.mjs` counts the workers.
 - `bench.mjs` and `perf.mjs` measure the packed site. `golden.mjs` and `look.mjs` run the code as it is.
 - Times depend on the machine: compare runs made together, `make bench AGAINST=<another checkout>`.
-- `run-ts.mjs` is only for Node before 22.18, and can go when nobody uses one.
+- **Node's version** is in `.nvmrc`, which GitHub reads too, and in `engines` in `package.json`. Raise them together.
 
 ## Check it
 
     make lint
     make golden && make perf
-    npm run build && node tools/share.mjs local/share
+    pnpm run build && node tools/share.mjs local/share

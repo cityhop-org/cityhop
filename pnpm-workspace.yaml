@@ -1,0 +1,8 @@
+# How pnpm behaves here. This is one package, not a workspace; pnpm keeps its settings in a file of this name.
+minimumReleaseAge: 1440 # minutes. A new version has to be a day old: most bad ones are found and taken down within hours
+trustPolicy: no-downgrade # stop when a version was published in a less safe way than those before it
+saveExact: true # pnpm add writes 1.2.3, not ^1.2.3
+verifyDepsBeforeRun: warn # only make and `pnpm install` change node_modules
+# Packages may not run a script of their own when they are installed, unless it says true here.
+allowBuilds:
+  esbuild: false

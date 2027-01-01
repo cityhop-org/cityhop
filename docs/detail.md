@@ -32,6 +32,12 @@ slopes. 2,759 of 2,961 buildings got a height, in 7 KB. Checked in four squares 
 within 1.7 m for buildings of 10 to 20 m. Towers over 50 m are worse, half within 3 m, because a tower with steps has more than one height.
 A building the scan does not show clearly, or that is newer than the scan, keeps its estimate. New York itself does not use this.
 
+Trees come from the same scans: `pipeline/trees.py`, in two test areas, not drawn yet. Checked against New York's own list of street and park trees,
+in three squares that were not used for choosing its limits: it finds 77 of 100 trees with a trunk of 20 cm or more, and 39 of 100 thinner ones. More than a
+third of the thin ones it misses were planted after that scan of spring 2014. Half are within 1.9 m of the listed spot, 9 of 10 within 3.8 m. Of the trees it finds along streets, 83 of 100
+are on the list. The others are a second top of one tree, trees in front yards, or mistakes. That scan was flown before the leaves came, so places scanned in leaf should do better,
+but nobody has checked that. The list has no heights, so those are not checked either.
+
 ## Three kinds of building
 
 | | For | What is sent |

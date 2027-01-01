@@ -1,7 +1,7 @@
 // Does the search box find what people look for? Runs its own code on the finished lists, without a browser: node tools/find-check.mjs
 // [--misses]. Needs us/ with the lists of pipeline/names.py and pipeline/streets.py. Asked from New York and from Kansas. A find is the
 // right thing among the first three rows; "first" is the very first. "before" is the search box without the lists of the whole US.
-import './run-ts.mjs';
+import './need-node.mjs';
 import '../tests/js/fake-canvas.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';

@@ -58,6 +58,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     web/src/howaddress.ts  explains both in How it works
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
+    pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
+    pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
@@ -109,7 +111,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
-    tools/ts.mjs           takes the types out of a file, for browsers and for Node before 22.18 (run-ts.mjs)
+    tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
+    tools/need-node.mjs    says so when Node is too old
     tools/share.mjs        the packed game in a folder, for make share
 
 ## TypeScript
@@ -121,7 +124,7 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 - In a class write `declare n: number;`. Without `declare` the field is made again, empty, and the code behaves differently.
 - No casts: no `as` but `as const`, no `any`, no `!`. Give the thing its real type, or check it. `make lint` refuses them.
 - What comes from outside (map files, the address bar, saved settings) is `unknown` until a check in `web/src/formats.ts` has looked at it. `web/src/read.ts` has the small checks to build one from.
-- Old code may still break some rules about shape, such as how long a function is. `eslint-suppressions.json` counts where. When you fix one: `npx eslint . --prune-suppressions`.
+- Old code may still break some rules about shape, such as how long a function is. `eslint-suppressions.json` counts where. When you fix one: `pnpm exec eslint . --prune-suppressions`.
 
 ## Where new things go in a square
 

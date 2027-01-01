@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: points node lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -14,11 +14,11 @@ prices:         ## free typical home values and rents, updated monthly
 
 CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs" eslint.config.mjs
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
-	npx prettier --log-level warn --write $(CODE)
+	pnpm exec prettier --log-level warn --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
 
 format-check:   ## the same question CI asks: is everything laid out that way?
-	npx prettier --check $(CODE)
+	pnpm exec prettier --check $(CODE)
 	uv run ruff format --check pipeline tests .claude/hooks
 
 serve: node_modules     ## the game on this computer, New York first. Change the code and load the page again
@@ -55,7 +55,7 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
-addresses:      ## house numbers for every finished county, from the Census
+addresses: node ## house numbers for every finished county, from the Census
 	uv run python -m pipeline.addresses
 	uv run python -m pipeline.streets
 
@@ -65,13 +65,13 @@ points:         ## exact house numbers of one county from an OpenAddresses sourc
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
 
-names:          ## every place in the US for the search box, from raw/bulk/osm/us.osm.pbf and the finished counties. About ten minutes
+names: node     ## every place in the US for the search box, from raw/bulk/osm/us.osm.pbf and the finished counties. About ten minutes
 	uv run python -m pipeline.names
 
-find-check:     ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
+find-check: node ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
 	node tools/find-check.mjs
 
-live:           ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
+live: node      ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
 	node tools/live-addresses.mjs $(ARGS)
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
@@ -86,8 +86,8 @@ upload:         ## the same again and again while counties are built, with the k
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 
-public:         ## assemble the public website in dist/, as GitHub does on every push
-	npm run build
+public: node_modules ## assemble the public website in dist/, as GitHub does on every push
+	pnpm run build
 
 share: node_modules     ## let other devices on this Wi-Fi play the code as it is now; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
 	@node tools/share.mjs local/share
@@ -119,18 +119,23 @@ test:           ## fast: no network, no browser
 	@$(MAKE) --no-print-directory -j3 lint test-py test-js
 
 lint: node_modules      ## types and rules: tsc, then ESLint. What old code may still do is in eslint-suppressions.json
-	npx tsc
-	npx eslint . --max-warnings 0
+	pnpm exec tsc
+	pnpm exec eslint . --max-warnings 0
 
 test-py: node_modules
 	uv run pytest -q
 
 test-js: node_modules
-	node --import ./tools/run-ts.mjs --test --test-reporter=dot tests/js/*.test.mjs
+	node --test --test-reporter=dot tests/js/*.test.mjs
 
 smoke: node_modules     ## needs Google Chrome
 	node --test --test-reporter=spec tests/smoke/*.test.mjs
 
-node_modules: package.json package-lock.json
-	npm ci --no-audit --no-fund
+node_modules: package.json pnpm-lock.yaml | node
+	@test ! -L node_modules || { echo "node_modules is a link to another checkout, and installing would change that one. Run: rm node_modules"; exit 1; }
+	pnpm install --frozen-lockfile
 	@touch node_modules
+
+node:           # a clear message when Node is too old or pnpm is missing
+	@node tools/need-node.mjs
+	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm"; exit 1; }
