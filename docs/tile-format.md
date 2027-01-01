@@ -248,7 +248,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
-| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | the search for a way, next in issue 21 | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
 | jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |

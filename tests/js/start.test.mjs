@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { files, pack } from '../../tools/bundle.mjs';
+import { files, pack, packRoute } from '../../tools/bundle.mjs';
 const SRC = join(import.meta.dirname, '../../web/src');
 // A file's own imports, without those of types.
 const imports = (file) =>
@@ -35,6 +35,7 @@ const LATER = [
     'about.ts',
   ],
   ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'testride.ts'],
+  ...['route.ts', 'route-graph.ts', 'ways-file.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];
 test('the start needs nothing that can come later', () => {
@@ -56,4 +57,18 @@ test('packed, the start is three files of ours, and the rest comes as one', asyn
     plain = (list) => list.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort();
   assert.deepEqual(plain(files(output, 'main.js')), ['shape', 'start']);
   assert.deepEqual(plain(files(output, 'worker.js')), ['shape']);
+});
+test('packed, the worker that finds the way is one file, and only its own', async () => {
+  const output = (await packRoute(SRC)).filter((f) => f.type === 'chunk');
+  assert.deepEqual(
+    output.map((f) => f.fileName),
+    ['route-worker.js'],
+  );
+  assert.deepEqual(output[0].moduleIds.map((m) => basename(m)).sort(), [
+    'read.ts',
+    'route-graph.ts',
+    'route-worker.ts',
+    'ways-file.ts',
+  ]);
+  assert.ok(output[0].code.length < 12e3, `${output[0].code.length} bytes`);
 });
