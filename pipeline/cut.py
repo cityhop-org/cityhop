@@ -61,8 +61,10 @@ def main():
             for s in need:
                 os.replace(f"{RAW}/states/{s}.part.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
             say("states out:", *(states[s]["state"] for s in need))
-        for s in group:  # small numbers instead of the map's own ids keep the lists of points short
-            run("renumber", "-o", f"{RAW}/states/compact.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
+        for s in group:
+            # Small numbers for the points keep osmium's lists of them short. Ways and relations keep the map's own ids, so that
+            # a building has the same id each time the map is cut. See docs/world.md.
+            run("renumber", "-t", "node", "-o", f"{RAW}/states/compact.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
             mine = {f"{c}.osm.pbf": counties[c]["polygons"] for c in counties if c.startswith(s)}
             extract(f"{RAW}/states/compact.osm.pbf", mine, f"{RAW}/counties", "cut_counties")
             open(f"{RAW}/states/{s}.done", "w").close()

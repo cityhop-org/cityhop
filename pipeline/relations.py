@@ -3,7 +3,9 @@
 OpenStreetMap stores these as relations: a list of lines that together make one outline. The county files hold simple outlines
 only, so these come from the original US file once, a few minutes, and are kept per county in raw/us/relations/<code>.jsonl in
 the form county.py reads. A tile's outline is one line, so a courtyard is reached by a cut from the outer wall: in along it, round
-the courtyard and back out the same way. The viewer draws no wall on the cut."""
+the courtyard and back out the same way. The viewer draws no wall on the cut.
+
+Such a building has the id r123, and r123/2 for the second part of the relation, so it is never taken for the simple outline 123."""
 
 import collections
 import json
@@ -137,7 +139,7 @@ def ways(feature):
     return [
         {
             "type": "way",
-            "id": number // 2 + n,
+            "id": f"r{number // 2}/{n + 1}" if n else f"r{number // 2}",
             "tags": rest if n else tags,
             "geometry": [{"lat": y, "lon": x} for x, y in with_holes(p[0], p[1:])],
         }
@@ -169,7 +171,10 @@ def of(code, elements):
     if not os.path.exists(path):
         return []
     with open(path) as f:
-        return new([json.loads(line) for line in f], elements)
+        found = [json.loads(line) for line in f]
+    if any(isinstance(w["id"], int) for w in found):  # one number for two buildings: r123/2 was 124 then
+        raise RuntimeError(f"{path} is from before ids that last. Run python -m pipeline.relations, a few minutes")
+    return new(found, elements)
 
 
 def main():

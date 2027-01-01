@@ -54,7 +54,9 @@ STOREY = {"parking": 3.1, "hotel": 3.3, "flats": 3}
 
 @dataclass
 class Building:
-    id: int
+    id: (
+        int | str
+    )  # the map's own: a number for a simple outline, "r123" or "r123/2" for a part of a relation. 0: not on the map
     ring: list  # counter-clockwise, first point not repeated
     area: float
     centre: tuple  # average of the corners
@@ -152,10 +154,12 @@ def default_height(place, levels):
     return HEIGHT[place] if place in FIXED or not levels else levels * STOREY.get(place, 3.8)
 
 
-def classify(b, roof, roads=(), override={}):
-    """Set roof, and correct kind, height and row. override is this building's entry in overrides.json."""
+def classify(b, roof, roads=(), override={}, brightness=None):
+    """Set roof, and correct kind, height and row. override is this building's entry in overrides.json. Give a brightness when
+    roof is made up: then the colour must not decide what the building is."""
     b.roof = roof
-    brightness = sum(roof) / 3
+    if brightness is None:
+        brightness = sum(roof) / 3
     direction, length, depth, centre = smallest_rect(b.ring)
     forced = override.get("town")
     if forced or (b.place in ("", "flats") and looks_like_row(b, brightness, length, depth)):

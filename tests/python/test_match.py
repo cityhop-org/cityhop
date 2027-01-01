@@ -89,27 +89,57 @@ def test_the_uploader_leaves_out_what_does_not_fit(tmp_path, capsys):
     assert "roofs" in live()
 
 
+def line(*corners):
+    """Corners in decimetres as the tile format has them."""
+    return [v for (a, b), (c, d) in zip(((0, 0), *corners), corners) for v in (c - a, d - b)]
+
+
 def test_a_new_type_keeps_the_same_building_and_a_moved_or_swapped_one_does_not():
-    house, row = [56, 1, 0, [100, 100, 100, 0, 0, 80, -100, 0]], [90, 2, 0, [1500, 1040, 400, 120, 0, 1]]
-    assert match.spot(house) == (15, 14)
-    assert match.same([house, row], [(15.2, 14), (150, 104)])
-    assert not match.same([house, row], [(150, 104), (15, 14)])
-    assert not match.same([house, row], [(15, 14)])
+    house = [56, 1, 0, line((100, 100), (200, 100), (200, 180), (100, 180))]
+    block = [70, 0, 0, line((1300, 980), (1700, 980), (1700, 1100), (1300, 1100))]
+    row = [90, 2, 0, [1500, 1040, 400, 120, 0, 1]]
+    assert match.spot(house) == (15, 14) and match.middle(block) == (150, 104)
+    assert match.same([house, row], [[50, 4, 7, house[3], "bank", "", []], block])
+    assert not match.same([house, row], [block, house])
+    assert not match.same([house, row], [house])
 
 
-def test_a_rebuilt_county_gets_new_fingerprints_only_for_checked_squares(tmp_path):
-    from pipeline import tiles
-    import gzip
-    import json
+def test_a_long_bent_row_is_the_same_building_in_both_directions():
+    """Its corners are close together at one end, so their average is 20 m from the middle."""
+    bend = [(0, 120), (20, 126), (40, 130), (60, 132), (80, 133), (100, 133)]
+    block = [70, 0, 0, line((0, 0), (900, 0), (900, 120), *reversed(bend))]
+    x, y = match.middle(block)
+    row = [90, 2, 0, [round(x * 10), round(y * 10), 900, 133, 0, 1]]
+    assert match.spot(block)[0] < x - 15
+    assert match.same([block], [row]) and match.same([row], [block]) and match.same([row], [row])
 
-    data = [gzip.compress(json.dumps({"b": [[56, 1, 0, [100, 100, 100, 0, 0, 80]]]}).encode())] * 2
-    (tmp_path / "1.pack").write_bytes(b"".join(data))
-    tiles.write_json(
-        f"{tmp_path}/1.json.gz", {"squares": {"0_0": [0, len(data[0]), 0], "0_1": [len(data[0]), len(data[1]), 0]}}
+
+def test_a_rebuilt_county_keeps_heights_and_photos_of_squares_with_the_same_buildings(tmp_path):
+    """The block becomes a row, which changes the fingerprint and not the building. In 1_0 a building came first."""
+    block = [70, 0, 5, line((270, 42), (530, 42), (530, 58), (270, 58))]
+    row = [90, 2, 9, [400, 50, 260, 16, 0, 1]]
+    before = {"0_0": [A, block], "1_0": [A, B], "2_0": [A]}
+    county(tmp_path, before)
+    roof = lambda b: [len(b), [31] * len(b), [1] * len(b), match.print_of(b)]
+    extra(tmp_path, "roofs", {**{k: roof(b) for k, b in before.items()}, "9_9": roof([A])})
+    extra(tmp_path, "photo", {k: [7, 3 * len(b), 99, match.print_of(b)] for k, b in before.items()})
+    (tmp_path / "new").mkdir()
+    after = {"0_0": [A, row], "1_0": [B, A, B], "2_0": [A]}
+    county(tmp_path / "new", after)
+    (tmp_path / "new/06073.pack").rename(tmp_path / "06073.part")
+    index = match.read(tmp_path / "new/06073.json.gz")["squares"]
+    kept = match.carried(str(tmp_path), "06073", index)
+    assert kept["roofs"]["squares"] == {"0_0": roof([A, row]), "2_0": roof([A])}
+    assert kept["photo"]["squares"] == {
+        "0_0": [7, 6, 99, match.print_of([A, row])],
+        "2_0": [7, 3, 99, match.print_of([A])],
+    }
+    for part, data in kept.items():
+        extra(tmp_path, part, data["squares"])
+    county(tmp_path, after)
+    (tmp_path / "06073.part").write_bytes((tmp_path / "06073.pack").read_bytes())
+    assert match.unfit(str(tmp_path), "06073", "roofs") == match.unfit(str(tmp_path), "06073", "photo") == []
+    assert match.carried(str(tmp_path), "06073", match.read(tmp_path / "06073.json.gz")["squares"]) == {}, (
+        "nothing changed, so nothing is written and nothing is uploaded"
     )
-    tiles.write_json(
-        f"{tmp_path}/1.roofs.json.gz", {"source": "x", "squares": {k: [1, [60], [1], 5] for k in ("0_0", "0_1", "9_9")}}
-    )
-    assert match.refit(str(tmp_path), "1", {"0_0"}) == 1
-    assert list(match.read(f"{tmp_path}/1.roofs.json.gz")["squares"]) == ["0_0"]
-    assert match.unfit(str(tmp_path), "1", "roofs") == []
+    assert match.carried(str(tmp_path), "99999", {}) == {}
