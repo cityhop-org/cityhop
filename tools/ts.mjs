@@ -2,7 +2,6 @@
 // tsc checks the types (make lint). For the website tools/bundle.mjs does this while it packs.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
 
 // Said here and not left to tsconfig.json, which esbuild looks for beside the code: the packed copy may lie in another folder.
@@ -20,9 +19,3 @@ export const plain = (file, map = false) =>
   }).code;
 // For a web server: any file, ready to send.
 export const read = (file, map) => (file.endsWith('.ts') ? Buffer.from(plain(file, map)) : readFileSync(file));
-
-// For Node before 22.18, see run-ts.mjs.
-export const load = (url, context, next) =>
-  url.startsWith('file:') && url.endsWith('.ts')
-    ? { format: 'module', shortCircuit: true, source: plain(fileURLToPath(url), true) }
-    : next(url, context);

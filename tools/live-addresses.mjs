@@ -7,7 +7,7 @@
 //   --accept             write what each address gets now into the list. Look at the change before you commit it
 // "right" is a house number placed within 150 m of the building. Where the building is comes from OpenStreetMap, the house numbers from
 // the Census, so neither can hide a mistake in the other. A large building or a coarse range can be further off: the list says how far.
-import './run-ts.mjs';
+import './need-node.mjs';
 import '../tests/js/fake-canvas.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';

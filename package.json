@@ -5,10 +5,10 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
-    "test": "node --import ./tools/run-ts.mjs --test tests/js/*.test.mjs",
+    "test": "node tools/need-node.mjs && node --test tests/js/*.test.mjs",
     "build": "npm test && python3 -m pipeline.site"
   },
   "devDependencies": {
