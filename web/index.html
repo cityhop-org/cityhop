@@ -6,7 +6,7 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
 <script>
 // Asks for the files every start needs while the code is still on its way. net.ts and config.ts pick the answers up.
 {let off=[];try{off=[].concat(JSON.parse(localStorage.getItem('city-ride-ui')).off||[])}catch{}const early=window.early={},ask=u=>{const p=early[u]=fetch(u);p.catch(()=>{});return p},q=new URLSearchParams(location.search),c=q.get('town')||'nyc',us=/^\d{5}$/.test(c);ask('ui.json');
- if(us||c==='nyc')for(const f of['listings','spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
+ if(us||c==='nyc')for(const f of['spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
  if(c==='nyc')for(const f of['index','water'])if(!off.includes(f))ask(`data/nyc/${f}.json.gz`);
  if(us)window.earlyList=ask(`us/versions/${c.slice(0,2)}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['roofs','roofs.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(v[c]?.[k]&&!off.includes(k))ask(`us/${k}/${c}/${v[c][k]}.${end}`)}).catch(()=>{})}
 </script><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="stylesheet" href="style.css"></head><body>
@@ -14,7 +14,7 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
 <div id="marks"></div>
 <div id="hud" class="p"><button id="hudx" class="x" type="button"></button><div id="where"><div id="st">Loading</div><div id="ll"></div></div>
 <div id="sp"><div id="fast"><small>Speed</small><b id="v">0</b><em id="vu"></em><span id="bar"><i></i></span></div><div><small>Altitude</small><b id="alt">0</b><em id="altu"></em></div><div><small>Trip</small><b id="trip">0</b><em id="tripu"></em></div><div><small>Heading</small><b id="dir">0</b><em id="diru"></em></div></div>
-<div id="cost"><div><small>Zip home</small><b id="ph"></b></div><div><small>Zip rent</small><b id="pr"></b></div><div><small>This area</small><b id="pa"></b></div></div>
+<div id="cost"><div><small>Zip home</small><b id="ph">–</b></div><div><small>Zip rent</small><b id="pr">–</b></div><div><small>This area</small><b id="pa">–</b></div></div>
 <button id="data" type="button" title="Network details"><span id="ql"></span><span id="net"></span></button><div id="pace" hidden></div></div>
 <form id="go" class="p"><input id="q" name="destination-search" type="search" placeholder="Where to? Address, place, ZIP" aria-label="Search for a destination" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"><button aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button id="lay" type="button" aria-expanded="false" title="Map layers (L)" aria-label="Map layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM4 12.500l8 4.500 8-4.500M4 17l8 4.500 8-4.500"/></svg><b hidden></b></button><button id="filt" type="button" aria-expanded="false" title="Filter homes" aria-label="Filter homes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg><b hidden></b></button></form>
 <div id="compass"><canvas role="img" aria-label="Compass"></canvas></div>

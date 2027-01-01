@@ -34,6 +34,9 @@ sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/rest
 sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
 	uv run python -m pipeline.sold $(ONLY)
 
+three: node_modules ## our copy of three.js, with only the parts the code uses. After using a new one, or a new version of it
+	node tools/three.mjs
+
 layers:         ## pack layers/<town>/*.json for the viewer
 	uv run python -m pipeline.layers
 

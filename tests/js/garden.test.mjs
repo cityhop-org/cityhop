@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plan, planted, row } from '../../web/src/planting.ts';
 import { shade, model, KINDS } from '../../web/src/garden.ts';
-import { sedan, suv } from '../../web/src/traffic.ts';
+import { sedan, suv } from '../../web/src/cars.ts';
 import { lots } from '../../web/src/places/lots.ts';
 import * as office from '../../web/src/places/index.ts';
 import { inside } from '../../web/src/buildings/footprint.ts';
