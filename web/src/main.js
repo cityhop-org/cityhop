@@ -56,7 +56,8 @@ function special(q){const ll=q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+
 LEVELS.forEach(l=>{const d=document.createElement('div'),i=document.createElement('i');i.style.background=l.color;d.append(i,l.name);$('dk').append(d)});
 const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,calls:R.info.render.calls,tris:R.info.render.triangles,dist:me.dist,loaded:tiles.size});let fps=0;let explain;const details=i=>(explain??=import('./about.js').then(m=>m.about($('how'),stats,()=>world.idx?.tiles.length||0,scene))).then(show=>show(i));$('how').onclick=()=>details(0);$('data').onclick=()=>{$('data').blur();details(5)};const menu=(open=!$('set').classList.contains('open'))=>{$('set').classList.toggle('open',open);$('menu').setAttribute('aria-expanded',open);$('menu').textContent=open?'Close':'Menu'};$('menu').onclick=()=>{menu();$('menu').blur()};
 // A short hint and the full credits show at first, then get out of the way.
-setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
+// Opened, the credits are long: on a screen of usual height they would push the map over the readout. The name of OpenStreetMap always shows.
+if(innerHeight<1050)$('by').open=false;setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
 // What each source covers here, loaded when asked for.
