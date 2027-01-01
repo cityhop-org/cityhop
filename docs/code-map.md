@@ -27,6 +27,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/markers.js     icons and names over places
     web/src/datatab.js     the live Data tab: disk, network, graphics memory
     web/src/stack.js       "Build a street": the sources piling up, one by one
+    web/src/goal.js        "What's next": a building that gets closer to the real one (docs/detail.md)
     web/src/frames.js      frame times, pauses and what caused them
     web/src/compass.js     the direction strip under the search box
     web/src/water.js       sea, lakes, rivers and beaches on the ground
