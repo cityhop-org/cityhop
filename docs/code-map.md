@@ -98,7 +98,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
-    web/src/sold.ts        New York flats sold in the last year: lights them up, and their pins
+    web/src/sold.ts        New York flats sold in the last year: whose they are and their colours, and the pins to show of all homes sold
+    web/src/flat-mesh.ts   lights those flats up and makes their pins. Fetched after the first picture
     web/src/flat-rules.ts  what the name of a flat says: 12C is line C on floor 12
     web/src/flat-walls.ts  which windows of a building belong to a line
     web/src/lit-flats.ts   the pieces of wall to light, one for each flat, or a line around the floor

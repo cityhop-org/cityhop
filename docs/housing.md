@@ -66,7 +66,8 @@ A sale names the flat, such as 12C. That gives the floor and the line, not the s
 - **The wall** (`flat-walls.ts`): an outer wall with windows, not one that a neighbour of at least a third of the height touches, and never a courtyard. A flat starts and ends between two windows and may go round a corner.
 - **How many on a floor:** one for each 90 m² of the outline, with at least two windows each. Measured: in buildings whose sales show six lines or more it is 99 m² in the middle. If the letters that sold go further than that, they decide the width. The number of homes in a building is not in our New York files.
 - **The same place, always:** it follows from the building and the letter alone. A is at the street and the others follow around the building. A letter beyond the expected number takes the far part of someone's place, so a new month of sales can make a flat narrower but moves none.
-- **When it is not clear,** a thin line marks the floor. So does the second of two names that lead to the same place, such as `9B` and `902`. Without a floor nothing lights up.
+- **The wall that is drawn:** where a building stands 40 cm behind its outline (`buildings/overlap.ts`), its flats do too.
+- **When it is not clear,** or the walls are drawn without windows, a thin line marks the floor. So does the second of two names that lead to the same place, such as `9B` and `902`. Without a floor nothing lights up.
 
 Buildings with such sales are drawn with the city's number of floors, so that a lit flat covers a row of windows.
 
