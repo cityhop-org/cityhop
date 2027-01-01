@@ -1,9 +1,10 @@
 // The rider: bikes, controls, movement and the chase camera.
 import * as T from '../vendor/three.module.min.js';
-import {at,world} from './world.js';
+import {tiles,at,world} from './world.js';
 import {S} from './tile-mesh.js';
 import {ui,onConfig} from './config.js';
 import {fall,lift,onHill} from './physics.js';
+import {around,slide,roofUnder} from './walls.js';
 import {ownCar} from './traffic.js';
 import {press as presses} from './tap.js';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
@@ -12,11 +13,12 @@ export const RIDES=[{name:'Run',mph:12,top:5.4,run:2,kind:'feet',hill:1.5,cam:[3
  {name:'Bunny',mph:1000,top:45,run:2,kind:'bunny',hill:0,cam:[5.6,2.9,1.5]}];
 export const DEFAULT=RIDES.findIndex(r=>r.kind==='bunny');let ride=RIDES[DEFAULT];
 export const pick=i=>{ride=RIDES[i]||RIDES[0];pedal.visible=ride.kind==='wheels';rocket.visible=ride.kind==='rocket';person.visible=ride.kind==='feet';auto.g.visible=ride.kind==='car';bunny.visible=ride.kind==='bunny'};
-const top=()=>me.z>8?({rocket:ui.air,bunny:ui.fast})[ride.kind]??ride.top:ride.top;
+const top=()=>me.z-me.floor>8?({rocket:ui.air,bunny:ui.fast})[ride.kind]??ride.top:ride.top;
 export const topSpeed=()=>top()*(keys.x?ride.run:1);
 // z is height above the ground, vz the true vertical speed. See physics.js.
+// floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
-export const me={x:0,y:0,a:0,v:0,h:null,dist:0,z:0,vz:0,held:false},keys={},touch={};
+export const me={x:0,y:0,a:0,v:0,h:null,dist:0,z:0,vz:0,floor:0,held:false},keys={},touch={};
 export const bike=new T.Group();{const blk=new T.MeshLambertMaterial({color:'#1c1f22'}),red=new T.MeshLambertMaterial({color:'#c22f2b'}),blu=new T.MeshLambertMaterial({color:'#2b5f93'}),skin=new T.MeshLambertMaterial({color:'#c99474'});
  const add=(g,m,x,y,z,rx=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.rotation.x=rx;bike.add(o);return o};for(const z of[-.55,.55])add(new T.TorusGeometry(.34,.035,6,24),blk,0,.36,z).rotation.y=Math.PI/2;
  add(new T.BoxGeometry(.05,.05,.8),red,0,.78,0);add(new T.BoxGeometry(.05,.6,.05),red,0,.6,.22,.3);add(new T.BoxGeometry(.05,.7,.05),red,0,.65,-.46,-.25);add(new T.BoxGeometry(.5,.04,.04),blk,0,1.02,-.38);
@@ -40,14 +42,14 @@ const person=new T.Group(),limbs=[];let stride=0;bike.add(person);
  const torso=add(person,new T.CapsuleGeometry(.17,.36,6,14),shirt,0,1.18,0);torso.scale.set(1.15,1,.8);add(person,new T.CapsuleGeometry(.15,.08,4,12),jeans,0,.93,0);add(person,new T.CylinderGeometry(.055,.06,.1,10),skin,0,1.5,0);add(person,new T.SphereGeometry(.12,16,12),skin,0,1.64,0);add(person,new T.SphereGeometry(.13,16,10,0,7,0,1.75),hair,0,1.665,.015);
  for(const s of[-1,1]){const leg=new T.Group();leg.position.set(s*.09,.9,0);add(leg,new T.CapsuleGeometry(.075,.62,4,10),jeans,0,-.4,0);add(leg,new T.BoxGeometry(.1,.08,.25),shoe,0,-.84,-.05);const arm=new T.Group();arm.position.set(s*.24,1.38,0);add(arm,new T.CapsuleGeometry(.05,.24,4,8),shirt,0,-.15,0);add(arm,new T.CapsuleGeometry(.042,.24,4,8),skin,0,-.42,-.02);person.add(leg,arm);limbs.push([leg,s],[arm,-s*.8])}}
 onConfig(({build})=>{person.scale.set(build,1,build);for(const part of person.children.slice(2,5))part.scale.set(1/build,1,1/build)});
-const swing=dt=>{const v=Math.abs(me.v);stride+=me.v*dt*Math.PI*2/(1.35+v*.28);const w=me.z>.05?.5:Math.min(.95,v*.34);for(const[l,s]of limbs)l.rotation.x=Math.sin(stride)*w*s;person.position.y=-.02+Math.abs(Math.cos(stride))*Math.min(.06,v*.02);person.rotation.x=-Math.min(.16,v*.03)};
+const swing=dt=>{const v=Math.abs(me.v);stride+=me.v*dt*Math.PI*2/(1.35+v*.28);const w=me.z-me.floor>.05?.5:Math.min(.95,v*.34);for(const[l,s]of limbs)l.rotation.x=Math.sin(stride)*w*s;person.position.y=-.02+Math.abs(Math.cos(stride))*Math.min(.06,v*.02);person.rotation.x=-Math.min(.16,v*.03)};
 // The bunny of the logo: square, white, one ear shorter than the other. It hops on the ground and stretches out in the air.
 const bunny=new T.Group(),hop=new T.Group(),ears=[],feet4=[];let beat=0;bunny.add(hop);bike.add(bunny);
 {const lam=(c,e)=>new T.MeshLambertMaterial({color:c,emissive:e||'#000'}),white=lam('#f4f4f1','#2c2c2a'),soft=lam('#d9d8d2','#1c1c1b'),ink=lam('#0a0a0a'),box=(to,m,w,h,d,x,y,z)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);to.add(o);return o};
  box(hop,white,.8,.72,1.05,0,.66,.2);box(hop,white,.88,.74,.66,0,1.22,-.5);box(hop,soft,.34,.34,.26,0,.72,.82);for(const s of[-1,1]){box(hop,ink,.2,.24,.04,s*.22,1.26,-.84);
   const ear=new T.Group(),l=s<0?.82:.6;ear.position.set(s*.26,1.56,-.42);box(ear,white,.28,l,.2,0,l/2,0);hop.add(ear);ears.push(ear);
   for(const[z,w]of[[-.18,.24],[.5,.3]]){const f=new T.Group();f.position.set(s*.27,.34,z);box(f,soft,w,.34,z>0?.5:.3,0,-.17,-.05);hop.add(f);feet4.push([f,z>0?1:-1])}}}
-const bounce=dt=>{const fast=Math.min(1,Math.abs(me.v)/120),air=me.z>.3;beat+=dt*(air?3:Math.min(14,4+Math.abs(me.v)*.5));const going=Math.abs(me.v)>.4,up=air?0:going?Math.abs(Math.sin(beat)):0;hop.position.y=up*.45;hop.rotation.x=air?0:going?Math.cos(beat*2)*.12:0;hop.scale.set(1-.1*fast,1-.06*fast,1+.3*fast);
+const bounce=dt=>{const fast=Math.min(1,Math.abs(me.v)/120),air=me.z-me.floor>.3;beat+=dt*(air?3:Math.min(14,4+Math.abs(me.v)*.5));const going=Math.abs(me.v)>.4,up=air?0:going?Math.abs(Math.sin(beat)):0;hop.position.y=up*.45;hop.rotation.x=air?0:going?Math.cos(beat*2)*.12:0;hop.scale.set(1-.1*fast,1-.06*fast,1+.3*fast);
  for(const e of ears)e.rotation.x=(air?.25:0)+fast*1.05+Math.sin(beat*2)*.06;for(const[f,s]of feet4)f.rotation.x=air?-s*(.5+fast*.7):going?Math.sin(beat*2)*.5*s:0};
 const flicker=()=>{const p=Math.min(1,Math.abs(me.v)/60+Math.max(0,me.vz)/30);for(const f of flames){const w=.7+.5*p;f.scale.set(w,w,.35+2.6*p+Math.random()*(.12+.4*p))}};
 pick(DEFAULT);
@@ -61,15 +63,18 @@ export function controls(canvas,aim,tapped){let under;canvas.onpointerdown=e=>{d
 }
 export function jump(n){const s=world.idx.streets[n];if(!s)return false;[me.x,me.y,me.a]=s;me.v=me.vz=me.z=0;me.h=null;return true}
 const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let slope=0;
-export function step(dt,cam){const drag=finger.drives(performance.now());if(me.held&&(drag||keys.f||keys.b||keys.u||keys.n))me.held=false;const air=me.z>.3,f=(keys.f||drag?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
+export function step(dt,cam){const drag=finger.drives(performance.now());if(me.held&&(drag||keys.f||keys.b||keys.u||keys.n))me.held=false;const air=me.z-me.floor>.3,f=(keys.f||drag?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
  me.v+=((f>0?max:f<0?-Math.min(6,ride.top*1.2):0)-me.v)*Math.min(1,dt*(ride.kind==='bunny'?2.5:feet?6:f<0?3:f?Math.max(.45,1.1-ride.top/90):air?.25:.8));
  const tr=((keys.r?1:0)-(keys.l?1:0)+(touch.d||0))*ui.turn;const steer=ride.kind==='car'?Math.max(-1,Math.min(1,me.v/6))*.6:1;me.a+=tr*steer*dt*(2.8-1.2*Math.min(1,Math.abs(me.v)/50)); // radians per second: quick when slow, steadier when fast
- const nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
+ let nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
+ // Buildings are solid, except for the bunny while nothing pulls on it. A wall takes the speed that went into it.
+ const solid=ui.walls&&!me.held&&!(ride.kind==='bunny'&&ui.float)&&me.h!==null,list=solid?around(tiles,me.x,me.y,nx,ny):[];
+ if(list.length){const want=Math.hypot(nx-me.x,ny-me.y);[nx,ny]=slide([me.x,me.y],[nx,ny],list,me.h+me.z);if(want>1e-6)me.v+=(me.v*Math.min(1,Math.hypot(nx-me.x,ny-me.y)/want)-me.v)*Math.min(1,dt*8)}
  if(at(nx,ny)!==null){me.dist+=Math.hypot(nx-me.x,ny-me.y);me.x=nx;me.y=ny}else if(world.idx.set.has(Math.floor(nx/S)+'_'+Math.floor(ny/S))===false)me.v=0;
  const h=at(me.x,me.y),old=me.h;if(h!==null)me.h=old===null?h:old+(h-old)*Math.min(1,dt*10);const H=me.h??300,rise=old===null||h===null||!dt?0:Math.min(30,Math.max(-30,(H-old)/dt));
- slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);fall(me,dt,{rise,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:(ride.kind==='bunny'?ui.float:ui.hover)||me.held,pull:ui.gravity});
+ slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);const roof=list.length?roofUnder(me.x,me.y,list,H+me.z):null;me.floor=roof===null?0:Math.max(0,roof-H);fall(me,dt,{rise,floor:me.floor,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:(ride.kind==='bunny'?ui.float:ui.hover)||me.held,pull:ui.gravity});
  if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);if(bunny.visible)bounce(dt);
- const tilt=feet?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
+ const tilt=feet?0:me.floor?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
  bike.position.set(me.x,H+.16+me.z,-me.y);bike.rotation.set(bike.rotation.x+(tilt-bike.rotation.x)*Math.min(1,dt*8),-me.a,feet||ride.kind==='car'?0:-tr*.18*Math.min(1,me.v/6),'YXZ');
  const raise=me.z<30?lift(bike.position.y,bike.rotation.x,d=>at(me.x+Math.sin(me.a)*d,me.y+Math.cos(me.a)*d)):0,base=H+raise;bike.position.y+=raise;
  const[d,hi,look]=ride.cam,bx=me.x-Math.sin(me.a)*d,by=me.y-Math.cos(me.a)*d;cam.position.set(bx,Math.max(base+me.z,at(bx,by)??H)+hi+me.z*.012,-by);cam.lookAt(me.x+Math.sin(me.a)*8,base+look+me.z-Math.min(2.2,me.z*.03),-(me.y+Math.cos(me.a)*8));

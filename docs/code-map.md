@@ -45,6 +45,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/searchbox.js   the search box and its list (search.js does the matching)
     web/src/links.js       buttons to Zillow and Redfin for the zip you are in
     web/src/quality.js     how good the data is at each spot, and the overlay for it
+    web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel
     web/src/minimap.js     the small map: near, city, county
