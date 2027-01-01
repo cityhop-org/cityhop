@@ -7,6 +7,7 @@ import { onSource } from './sources.ts';
 import { S } from './tile-mesh.ts';
 import { money, when, alike, MANY } from './sold.ts';
 import { typeOf, isSchool } from './place-types.ts';
+import type * as SchoolDots from './map-schools.ts';
 import { passes, record, version } from './filter.ts';
 export const MOST = 12,
   FEW = 4,
@@ -150,6 +151,7 @@ export const closest = <P extends { x: number; y: number }>(points: P[], x: numb
 // The layer on a map: draw() once per paint. Only the squares on view are looked at, and the nearest dots are sorted again only after a move.
 // What a paint of the map says about itself. view: 0 near, 1 the town, 2 the county.
 interface Paint {
+  taught?: Pick<typeof SchoolDots, 'inList' | 'mapSchools'> | null; // the list of schools, when it is here
   view: number;
   w: number;
   h: number;
@@ -161,9 +163,17 @@ interface Paint {
   busy?: Box[]; // in pixels, where no label may go
 }
 type Canvas = Pick<HTMLCanvasElement, 'getBoundingClientRect'> & Partial<Pick<HTMLCanvasElement, 'addEventListener'>>;
+const schoolLabel = ({ x, y, name, grades }: SchoolDots.Dot): Label => ({
+  kind: 'civic',
+  x,
+  y,
+  text: shorten(name),
+  full: shorten(name, 40) + (grades && `, ${grades}`),
+});
 export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   let squares: Record<string, Sale[] | undefined> = {},
     mouse: Point | null = null,
+    taught: Paint['taught'] = null,
     near: Label[] = [],
     spot: { key: string; x: number; y: number; at: number } | null = null;
   const made = new Map<string, ReturnType<typeof rows>>();
@@ -210,7 +220,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   const addPlaces = (add: Add, t: Tile, on: (layer: string) => boolean) => {
     for (const p of t.places || []) {
       const k = p.cat && typeOf(p.cat);
-      if (k && p.name && on(k) && (k !== 'civic' || isSchool(p.cat)))
+      if (k && p.name && on(k) && (k !== 'civic' || (isSchool(p.cat) && !taught?.inList(p))))
         add((p.label ??= { kind: k, x: p.x, y: p.y, text: shorten(p.name), full: shorten(p.name, 40) }));
     }
   };
@@ -221,6 +231,10 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
         if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) out.push(q);
       };
     if (on('sold')) addCounty(add, x0, y0, x1, y1);
+    if (!far && on('civic'))
+      taught?.mapSchools().forEach((s) => {
+        if (s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1) add(schoolLabel(s));
+      });
     for (const t of tiles.values()) {
       const X = t.i * S,
         Y = t.j * S;
@@ -259,6 +273,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   return {
     draw(g: CanvasRenderingContext2D, now: Paint) {
       const { view, w, h, v, colour, ink } = now;
+      taught = now.taught;
       if (view > 1) return;
       const px = (q: Label) => ({ x: w / 2 + (q.x - v.x) * v.k, y: h / 2 - (q.y - v.y) * v.k, text: q.text, q });
       g.font = '600 11px ' + ink('--ui');

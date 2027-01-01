@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
@@ -40,7 +41,7 @@ const server = createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 mkdirSync(LOOK, { recursive: true });
 const browser = await chromium.launch({
-  channel: 'chrome',
+  channel: CHANNEL,
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 

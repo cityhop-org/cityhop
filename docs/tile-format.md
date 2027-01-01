@@ -169,7 +169,7 @@ An eleventh value is the code of the county the school is in, when that is anoth
 
 - **The nearest school is not the assigned one.** Nothing here says which school serves an address. `district` is the district that runs the school, not the one that a home next to it is in.
 - The position of an online school (`v`) is an office. Do not offer it as a school nearby.
-- Private schools are those that answered a survey, about three in four, so the list has gaps. Left out: schools in somebody's home, and day care that ends at kindergarten.
+- Private schools are those that answered a survey, about three in four, so the list has gaps. The small map shows this list in place of the schools of OpenStreetMap, so a private school that did not answer is not on it. Left out: schools in somebody's home, and day care that ends at kindergarten.
 - Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
 - **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
 
@@ -208,6 +208,10 @@ One for the whole site, in storage only, made by `pipeline/records.py`. Plain JS
 
 A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
 
+## status/storage.json
+
+`{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -242,8 +246,10 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
+| schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
-| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | the search for a way, next in issue 21 | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
+| jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |
