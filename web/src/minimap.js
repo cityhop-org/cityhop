@@ -8,6 +8,7 @@ import {isSchool} from './place-types.js';
 import {S} from './tile-mesh.js';
 import {me} from './rider.js';
 import {prices,dollars} from './prices.js';
+import {mapLabels} from './map-labels.js';
 const VIEWS=['Near','City','County'],SOLD='#25e8ad',NAMES={prices:'Prices',sold:'Sold',food:'Food',coffee:'Coffee',shop:'Shops',civic:'Schools'},CLOSE=['food','coffee','shop','civic'];
 // Whether a point lies in a town's outline: inside an odd number of its rings, so holes work.
 export const within=(rings,x,y)=>rings.reduce((hit,P)=>{for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,d]=P[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit}return hit},false);
@@ -55,6 +56,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  let dots=null;homes().then(d=>{if(!d.squares)return;dots=[];for(const[k,list]of Object.entries(d.squares)){const[i,j]=k.split('_').map(Number);for(const s of list)dots.push([i*S+s[0],j*S+s[1]])}sheet.key='';paint()});
  const soldNow=()=>dots||[...tiles.values()].flatMap(t=>(t.sold||[]).map(({q})=>[t.i*S+(q.x0+q.x1)/2,t.j*S+(q.y0+q.y1)/2]));
  // Thousands of dots do not move on the screen while the view stands still, so they are drawn once on a sheet of their own.
+ const words=mapLabels(c,tiles),css=getComputedStyle(document.documentElement);
  const sheet={c:document.createElement('canvas'),key:''},dotted=(list,col,size)=>{const key=[view,w,h,v.x,v.y,v.k,list.length].join();if(key!==sheet.key){sheet.key=key;sheet.c.width=w*r;sheet.c.height=h*r;const s=sheet.c.getContext('2d');s.fillStyle=col;for(const[x,y]of list)s.fillRect(r*(w/2+(x-v.x)*v.k-size/2),r*(h/2-(y-v.y)*v.k-size/2),r*size,r*size)}g.drawImage(sheet.c,0,0,w,h)};
  const lines=t=>t.plan??=[true,false].map(wide=>path((t.lines||[]).filter(l=>l[1]===wide).map(([P])=>P.map(([x,y])=>[x+t.i*S,y+t.j*S]))));
  let last=null;const here=()=>{if(!m.whole)return;if(last&&Math.hypot(last[0]-me.x,last[1]-me.y)<40)return;last=[me.x,me.y];m.home=townAt(cities,me.x,me.y)||null};
@@ -90,6 +92,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
   }
   if(view===2||m.whole&&view===1){g.font='600 11px '+getComputedStyle(root).fontFamily;g.textAlign='center';g.textBaseline='middle';const used=[[X-30,Y-12,X+30,Y+12]],put=(t,x,y,col)=>{const n=g.measureText(t).width/2,b=[x-n-3,y-8,x+n+3,y+8];if(b[0]<2||b[2]>w-2||b[1]<2||b[3]>h-2||used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]))return;used.push(b);g.lineWidth=3;g.strokeStyle=colors.panel;g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
    for(const q of big.slice(0,w>300?40:9))put(q.n,...px(...q.at),colors.text)}
+  words.draw(g,{view,w,h,v,me,on,colour:k=>k==='sold'?SOLD:TYPES[k][1],ink:n=>css.getPropertyValue(n).trim()});
   g.save();g.translate(X,Y);g.rotate(me.a);const cone=g.createLinearGradient(0,0,0,-24);cone.addColorStop(0,colors.brand);cone.addColorStop(1,'transparent');g.globalAlpha=.7;g.fillStyle=cone;g.beginPath();g.moveTo(0,0);g.lineTo(-10,-24);g.lineTo(10,-24);g.closePath();g.fill();g.globalAlpha=1;g.beginPath();g.arc(0,0,4.5,0,7);g.fillStyle=colors.brand;g.strokeStyle=colors.panel;g.lineWidth=2.5;g.stroke();g.fill();g.restore();
   const county_=m.whole?data.town:m.counties[0].n+' County',legend=on('prices')&&m.areas.length>0,tag=legend?'':view===0?'500 m':view===1&&!m.whole?data.town:view===1&&m.home?m.home.n:county_;if(name.dataset.t!==view+tag){name.dataset.t=view+tag;name.replaceChildren(tag);if(legend)m.scale.forEach(([top,c],i)=>{const e=document.createElement('em');e.style.background=c;e.title=i&&m.scale.length>1?(top===Infinity?'over ':'under ')+dollars(top===Infinity?m.scale[i-1][0]:top):'under '+dollars(top);name.append(e)});if(legend){if(m.scale.length>1){name.prepend('<'+dollars(m.scale[0][0]));name.append(dollars(m.scale.at(-2)[0])+'+')}}}
   if(view===0&&!legend){g.fillStyle=colors.text;g.globalAlpha=.7;g.fillRect(12,h-4,500*v.k,1.5);g.globalAlpha=1}}
