@@ -105,6 +105,11 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
+    web/src/saved.ts       homes someone saved, in their browser only: what is kept, how it is checked, and how many
+    web/src/saved-words.ts the rows that compare them, and the list as plain text
+    web/src/saved-home.ts  the button on the card, the count in the top bar, and going back to a saved home
+    web/src/saved-panel.ts the panel: the list, and two to four side by side
+    web/src/saved-look.ts  its styles, which come with the first use
     web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
