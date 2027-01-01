@@ -19,12 +19,14 @@ const facts: [title: string, list: string[]][] = [
       'Hills (AWS terrain tiles)',
       'Roof and ground colours (USGS aerials)',
       'Shop names (OpenStreetMap)',
+      'House numbers marked \u201cexact\u201d, in the few counties that publish them. The search names which county',
       'Street lights, signals and bins around Madison Square in New York (Mapillary)',
     ],
   ],
   [
     'Estimated',
     [
+      'House numbers marked \u201cabout here\u201d, from the first and last number of each block (US Census)',
       'Windows, doors and walls. They follow what is usual in each part of the country',
       'Building types, from shape and roof',
       'Tree positions, from green spots in the aerials',
