@@ -1,0 +1,232 @@
+// A click on a house: the label over it, the card, its marks and sources, riding on with the card open, and Escape. In a county, with a sale,
+// prices and a house number that are made up, and on a phone. The list of what is nearby may only be fetched once a card is open.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { existsSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { chromium } from 'playwright-core';
+import { read } from '../../tools/ts.mjs';
+const ROOT = join(import.meta.dirname, '../..'),
+  TYPES = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.ts': 'text/javascript',
+    '.json': 'application/json',
+    '.svg': 'image/svg+xml',
+    '.css': 'text/css',
+  };
+test('a click on a house shows a label over it and a card', async (t) => {
+  const made = {},
+    asked = [];
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname,
+      kind = /^\/data\/us\/06073\.(\w+)\.json\.gz$/.exec(path)?.[1];
+    asked.push(path);
+    if (kind && made[kind]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[kind])));
+    const file =
+      path === '/'
+        ? join(ROOT, 'web/index.html')
+        : path.startsWith('/data/us/')
+          ? join(ROOT, 'tests/fixtures/counties', path.slice(9))
+          : join(ROOT, 'web', path);
+    if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+    const all = read(file),
+      part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    res
+      .writeHead(part ? 206 : 200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+      .end(part ? all.subarray(+part[1], +part[2] + 1) : all);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args:
+      process.platform === 'darwin'
+        ? ['--use-angle=metal']
+        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const errors = [];
+  const visit = async (phone) => {
+    const page = await browser.newPage(
+      phone
+        ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1280, height: 720 } },
+    );
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/?town=06073&near=32.9935,-117.2600`);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+    return page;
+  };
+  // Stands in front of a house that can be seen from there, and gives the spot on the screen to click.
+  const stand = async (page) => {
+    await page.waitForFunction(() => [...ride.tiles.values()].filter((q) => q.g).length > 3, null, { timeout: 30000 });
+    await page.evaluate(async () => {
+      const { buildings, hit } = await import('/src/homes.ts'),
+        { at } = await import('/src/world.ts');
+      const all = [...ride.tiles.values()]
+        .flatMap((q) => buildings(q))
+        .filter((q) => q.kind === 1 && q.x1 - q.x0 > 9 && q.x1 - q.x0 < 20)
+        .sort((a, b) => (a.id < b.id ? -1 : 1));
+      for (const q of all) {
+        const [x, y] = [q.at[0], q.at[1] - 26],
+          from = [x, y - 9, (at(x, y) ?? 0) + 9],
+          v = [0, q.at[1] - from[1], q.lo + (q.top - q.lo) / 2 - from[2]],
+          l = Math.hypot(...v);
+        if (
+          hit(
+            from,
+            v.map((c) => c / l),
+          )?.id !== q.id
+        )
+          continue;
+        Object.assign(ride.me, { x, y, a: 0, v: 0, vz: 0, z: 5, h: null, held: true });
+        window.house = q;
+        return;
+      }
+      throw Error('no house to look at');
+    });
+    await page.waitForTimeout(500);
+    return page.evaluate(async () => {
+      const card = await ride.homes();
+      for (let r = 0; r < 300; r += 12)
+        for (let k = 0; k < 12; k++) {
+          const x = innerWidth / 2 + r * Math.cos(k),
+            y = innerHeight * 0.45 + r * Math.sin(k);
+          if (
+            document.elementFromPoint(x, y)?.tagName === 'CANVAS' &&
+            card.under(ride.sight(x, y))?.id === window.house.id
+          )
+            return [x, y];
+        }
+      throw Error('the house is not on the screen');
+    });
+  };
+  // Where the label and the roof are.
+  const label = (page) =>
+    page.evaluate(() => {
+      const b = document.querySelector('#homelabel .back').getBoundingClientRect(),
+        line = document.querySelector('#homelabel .down'),
+        seen = getComputedStyle(document.getElementById('homelabel')).visibility === 'visible';
+      return {
+        seen,
+        text: [...document.querySelectorAll('#homelabel text')].map((e) => e.textContent),
+        left: b.left,
+        right: b.right,
+        top: b.top,
+        bottom: b.bottom,
+        tip: [line.x2.baseVal.value, line.y2.baseVal.value],
+        width: innerWidth,
+        height: innerHeight,
+        sheet: document.getElementById('home').getBoundingClientRect().top,
+      };
+    });
+  // First a look at which house it will be, then the same with facts about it.
+  const scout = await visit();
+  await stand(scout);
+  assert.ok(!asked.some((p) => p.includes('.near.')), 'what is nearby was fetched before a card was open');
+  const q = await scout.evaluate(() => {
+    const q = window.house;
+    return { at: q.at, square: `${q.t.i}_${q.t.j}`, x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 };
+  });
+  await scout.close();
+  const [x, y] = q.at,
+    ring = [x - 900, y - 900, x + 900, y - 900, x + 900, y + 900, x - 900, y + 900];
+  made.sold = {
+    source: 'Made-up records',
+    newest: '2025-09',
+    squares: { [q.square]: [[q.x, q.y, 412, '2025-09', 0, '12 Maple St']] },
+  };
+  made.around = {
+    zips: { '00000': [ring] },
+    prices: { zips: { '00000': { value: 416000, rent: 2100 } }, month: '2026-11', years: '', areas: [] },
+  };
+  const page = await visit();
+  const before = await page.evaluate(() => document.getElementById('hud').offsetHeight);
+  // Its sale has to be there, or this would be a home that was not sold.
+  await page.waitForFunction(() => [...ride.tiles.values()].some((t) => t.homes?.length), null, { timeout: 20000 });
+  await page.mouse.click(...(await stand(page)));
+  await page.waitForSelector('#home .quick li');
+  await page.waitForTimeout(300);
+  await t.test('the label is above the house and says the same as the card', async () => {
+    const l = await label(page);
+    assert.ok(l.seen);
+    assert.deepEqual(l.text, ['12 Maple St', 'Sold $412K, Sep 2025']);
+    assert.ok(l.bottom < l.tip[1], 'above the roof');
+    assert.ok(l.left >= 0 && l.top >= 0 && l.right <= l.width, 'inside the window');
+    assert.equal(await page.textContent('#homet'), '12 Maple St');
+    assert.match(await page.textContent('#home .cost'), /\$412Ksold Sep 2025Typical home in this zip: \$416K/);
+    assert.match(await page.textContent('#home .quick'), /Groceriesabout \d+ min (walk|drive)/);
+  });
+  await t.test('the readout shows less', async () => {
+    assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
+    assert.ok(await page.isVisible('#st'));
+    assert.ok(!(await page.isVisible('#v')));
+  });
+  await t.test('a mark says why, by mouse and by keyboard, and sources open', async () => {
+    const mark = page.locator('#home .near .est');
+    assert.match(await mark.getAttribute('aria-label'), /estimate/);
+    await mark.click();
+    assert.match(await page.textContent('#home .near .why'), /Not a route.*OpenStreetMap/);
+    assert.ok(await page.isVisible('#home .near .why'));
+    await mark.press('Enter');
+    assert.ok(!(await page.isVisible('#home .near .why')));
+    await page.click('#home nav button');
+    assert.ok(await page.isVisible('#home .src a[href*="openstreetmap.org/copyright"]'));
+  });
+  await t.test('the ride goes on while the card is open, also after a click in it', async () => {
+    for (const spot of ['#home nav button', '#homet', '#home .cost']) {
+      await page.click(spot);
+      const d = await page.evaluate(() => ride.me.dist);
+      await page.keyboard.down('s');
+      await page.waitForFunction((d) => ride.me.dist > d + 0.5, d, { timeout: 5000 });
+      await page.keyboard.up('s');
+      await page.evaluate(() => Object.assign(ride.me, { v: 0 }));
+    }
+    assert.ok(await page.isVisible('#home'));
+  });
+  await t.test('the label hides while the house is behind the rider, and stays in the window beside it', async () => {
+    await page.evaluate(() => {
+      ride.me.a = Math.PI;
+    });
+    await page.waitForFunction(
+      () => getComputedStyle(document.getElementById('homelabel')).visibility === 'hidden',
+      null,
+      { timeout: 5000 },
+    );
+    await page.evaluate(() => {
+      ride.me.a = 1;
+    });
+    await page.waitForTimeout(400);
+    const l = await label(page);
+    assert.ok(!l.seen || (l.left >= 0 && l.right <= l.width));
+  });
+  await t.test('Escape closes both, and the readout comes back', async () => {
+    await page.keyboard.press('Escape');
+    assert.ok(!(await page.isVisible('#home')));
+    await page.waitForTimeout(100);
+    assert.equal((await label(page)).seen, false);
+    assert.equal(await page.evaluate(() => document.getElementById('hud').offsetHeight), before);
+  });
+  await page.close();
+  await t.test('on a phone the card covers at most half, with the label above it', async () => {
+    const phone = await visit(true);
+    await phone.touchscreen.tap(...(await stand(phone)));
+    await phone.waitForSelector('#home .quick li');
+    await phone.waitForTimeout(1200);
+    const l = await label(phone);
+    assert.equal(l.width, 390, 'nothing makes the page wider than the phone');
+    assert.ok(l.sheet >= l.height / 2 - 1, `the card starts at ${l.sheet} of ${l.height}`);
+    assert.ok(l.seen && l.bottom < l.sheet && l.left >= 0 && l.right <= l.width);
+    assert.ok(l.tip[1] < l.sheet, 'the roof is above the card too');
+    await phone.tap('#home .x');
+    assert.ok(!(await phone.isVisible('#home')));
+    await phone.close();
+  });
+  assert.deepEqual(errors, []);
+});

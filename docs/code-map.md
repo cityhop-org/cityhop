@@ -25,6 +25,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
+    web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
     web/src/lines.ts       riding over it: which counties are here, and what the squares of this page are made of
     web/src/seam.ts        one square from the squares of several counties
     web/src/shift.ts       from one county's metres to another's
@@ -96,7 +97,11 @@ A plan for one description of the world behind those files, with the source of e
     web/src/sold.ts        New York flats sold in the last year, on their floor
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
-    web/src/home-card.ts   the card about a home and the light around it; openAt(x, y) opens it from anywhere
+    web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-label.ts  the label over the roof of that home
+    web/src/home-outline.ts  the thin line around it
+    web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
     pipeline/towers.py     New York's measured heights, building years and stepped towers

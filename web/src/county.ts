@@ -77,3 +77,23 @@ function offLine(a: number, b: number, dx: number, dy: number, x: number, y: num
   const f = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(a + dx * f - x, b + dy * f - y);
 }
+// A first point and then steps, in whole metres, as the points themselves.
+export const unpack = (a: number[]) => {
+  const p: Point[] = [];
+  let x = 0,
+    y = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    x += a[i];
+    y += a[i + 1];
+    p.push([x, y]);
+  }
+  return p;
+};
+export const R = 6378137,
+  rad = Math.PI / 180;
+// Where a map counts its metres from, on the one map all of them are cut from, and how much that one stretches there.
+export const sums = ([la, lo]: Point) => ({
+  k: Math.cos(la * rad),
+  x: R * lo * rad,
+  y: R * Math.asinh(Math.tan(la * rad)),
+});

@@ -1,18 +1,13 @@
 // Local metres to latitude/longitude and back, and which zip code a point is in.
 import type { Point } from './types.ts';
+import { R, rad, sums } from './county.ts';
 import { index } from './world.ts';
-const R = 6378137,
-  rad = Math.PI / 180;
-// Where a map counts its metres from, on the one map all of them are cut from, and how much that one stretches there.
-export const sums = ([la, lo]: Point = index().origin) => {
-  return { k: Math.cos(la * rad), x: R * lo * rad, y: R * Math.asinh(Math.tan(la * rad)) };
-};
 export function toLatLon(x: number, y: number): Point {
-  const c = sums();
+  const c = sums(index().origin);
   return [Math.atan(Math.sinh((y / c.k + c.y) / R)) / rad, (x / c.k + c.x) / R / rad];
 }
 // origin: of another map, when the answer is meant for that one.
-export function toLocal(lat: number, lon: number, origin?: Point): Point {
+export function toLocal(lat: number, lon: number, origin = index().origin): Point {
   const c = sums(origin);
   return [(R * lon * rad - c.x) * c.k, (R * Math.asinh(Math.tan(lat * rad)) - c.y) * c.k];
 }

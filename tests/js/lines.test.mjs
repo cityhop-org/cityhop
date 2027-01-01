@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toLocal } from '../../web/src/geo.ts';
-import { awayFrom } from '../../web/src/county.ts';
+import { awayFrom, unpack } from '../../web/src/county.ts';
 import { over, sortOut, under } from '../../web/src/lines.ts';
 import { inBox, merge, reaches } from '../../web/src/seam.ts';
 import {
@@ -23,7 +23,6 @@ import {
 } from '../../web/src/shift.ts';
 import { absent, goOn } from '../../web/src/horizon.ts';
 import { joinedObjects } from '../../web/src/files.ts';
-import { unpack } from '../../web/src/minimap.ts';
 import { heights, shape, un } from '../../web/src/tile-shape.ts';
 import { isSquare } from '../../web/src/formats.ts';
 

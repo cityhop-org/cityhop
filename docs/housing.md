@@ -41,7 +41,9 @@ One request at a time, a second apart, up to 50,000 rows each: Connecticut takes
 
 `sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.ts` gives each sale the nearest building within 45 m. Once the county's house numbers are loaded, after the first view, it prefers the side of the street with such numbers, odd or even. It is still sometimes the house next door; the address on the pin is the one from the records.
 
-Clicking a building opens a card with its sale (`web/src/homes.ts`). A sale that lies outside the building it was given is marked "best match" there, and never makes an office a home. One whose number belongs across the street does not name the home. When three or more homes in a building have the same price and month, the card and the pin give no price: it may be one deal, written down for each.
+Clicking a building opens a card with its sale (`web/src/homes.ts`), and a label over its roof with the same address and price (`web/src/home-words.ts`). Without a sale both give the typical price of the zip code and say so. A `~` marks an estimate, and a click on it says why. A sale that lies outside the building it was given is marked that way, and never makes an office a home. One whose number belongs across the street does not name the home. When three or more homes in a building have the same price and month, the card and the pin give no price: it may be one deal, written down for each.
+
+![A building in New York with a thin outline, a label over its roof and the card beside it](images/home-card.jpg)
 
 It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
 

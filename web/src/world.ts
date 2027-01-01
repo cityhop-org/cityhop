@@ -199,6 +199,11 @@ export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
     for (let j = Math.floor((y - far) / S); j <= Math.floor((y + far) / S); j++) if (!set.has(`${i}_${j}`)) return true;
   return false;
 }
+// A county this close is worth getting ready for, in metres: farther than anyone sees from the ground. From the air they see more. And some
+// seconds of the way ahead.
+export const CLOSE = 1500,
+  AHEAD = 6;
+export const reachOf = (me: Pick<Rider, 'v' | 'z'>) => CLOSE + reach(me.z) + Math.abs(me.v) * AHEAD;
 // The squares that have to be there and are not, nearest first, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
   const ahead = Math.max(-300, Math.min(650, me.v * 4)),

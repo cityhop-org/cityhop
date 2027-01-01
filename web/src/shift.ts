@@ -3,7 +3,7 @@
 // the line lands on itself. Loaded with lines.ts.
 import type { AroundFile, Border, FindFile, Houses, NearFile, ObjectsFile, Sale, SoldFile } from './formats.ts';
 import type { Point, Spot } from './types.ts';
-import { sums } from './geo.ts';
+import { sums } from './county.ts';
 import { S } from './tile-shape.ts';
 // A metre there is s metres here, and what it counts from lies at x, y.
 export interface Shift {

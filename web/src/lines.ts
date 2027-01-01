@@ -2,7 +2,7 @@
 // from the county it was opened with. When another one comes near, its lists are fetched, and the squares of this page that it reaches into
 // are made from both (seam.ts). Everything else, from the walls to the traffic, sees ordinary squares and knows nothing of counties.
 // Loaded by border.ts when a line comes near. A county that is far away again is forgotten.
-import type { Square, Where } from './formats.ts';
+import type { AroundFile, Square, Where } from './formats.ts';
 import type { Box, Part, Side } from './seam.ts';
 import type { Shift } from './shift.ts';
 import type { Point, Rider } from './types.ts';
@@ -11,14 +11,11 @@ import type * as T from '../vendor/three.module.min.js';
 import { gz } from './net.ts';
 import { TOWNS, town } from './town.ts';
 import { around, homes, listOf, release, smallMap } from './files.ts';
-import { awayFrom, enter, join, now } from './county.ts';
-import { reachOf } from './border.ts';
-import { AGAIN, index, tiles } from './world.ts';
+import { awayFrom, enter, join, now, unpack } from './county.ts';
+import { AGAIN, index, reachOf, tiles } from './world.ts';
 import { forget as forgetPacked, square as load } from './square.ts';
 import { SOURCES, on, onSource } from './sources.ts';
 import { isBeside } from './formats.ts';
-import { unpack } from './minimap.ts';
-import { learnAround } from './prices.ts';
 import { ground, merge, reaches } from './seam.ts';
 import { S } from './tile-shape.ts';
 import {
@@ -34,7 +31,6 @@ import {
   putSpot,
   shiftOf,
 } from './shift.ts';
-import { say } from './share.ts';
 // Metres. A county is forgotten once it is this much farther away than where it is fetched, so that one who rides to and fro asks once.
 const GONE = 3000,
   // What the rider may need of a county they are about to enter: zip codes, prices, the small map, and who lies behind it.
@@ -114,7 +110,12 @@ const [COAST, STUCK] = [
   'The next county did not load. We will try again in a moment.',
 ];
 
-export async function lines() {
+// What main.ts has anyway. Handed over, or the files it needs at the start would be cut into more of them.
+interface Tools {
+  say: (text: string) => void;
+  learnAround: (a: AroundFile) => void;
+}
+export async function lines({ say, learnAround }: Tools) {
   // '' is New York, whose map is not that of a county. It lies in the same way among the counties around it.
   const first = now.county ?? '',
     firstZips = first ? {} : { ...index().zips };

@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
@@ -21,6 +22,8 @@ const places = (path) => {
   if (path.startsWith('/data/us/')) return 'tests/fixtures/lines/' + path.slice(9);
   return path.startsWith('/data/') ? 'public-data/' + path.slice(6) : 'web' + path;
 };
+// Files that are made up here, by their address.
+const made = {};
 let asked = [],
   broken = () => false;
 const server = createServer((req, res) => {
@@ -28,6 +31,7 @@ const server = createServer((req, res) => {
       file = join(ROOT, places(path));
     asked.push(path);
     if (broken(path)) return res.writeHead(503).end();
+    if (made[path]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[path])));
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
     const type = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' };
     if (extname(file) === '.ts') return res.writeHead(200, type).end(read(file));
@@ -173,6 +177,62 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await turn(page, 90, 0);
   assert.equal(await page.evaluate(() => window.log.stops), 0);
   await solid(page);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('the card of a home, its label and what is nearby are those of the county it is in', async () => {
+  // Each county has a store of its own, and one street with a number for every house, all in its own metres.
+  for (const code of ['08031', '08059']) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`)))),
+      [x, y] = start;
+    made[`/data/us/${code}.near.json.gz`] = {
+      updated: '2026-01-01',
+      kinds: { grocery: [[x, y + 100, `Store of ${code}`]] },
+    };
+    made[`/data/us/${code}.addr.json.gz`] = [
+      [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
+    ];
+  }
+  const page = await visit(DENVER);
+  await settled(page);
+  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  await both(page, line, 'seen from Denver');
+  const card = async (side) => {
+    const found = await page.evaluate(
+      async ([line, side]) => {
+        const { buildings } = await import('/src/homes.ts'),
+          all = [...ride.tiles.values()].flatMap((t) => buildings(t)).filter((q) => q.kind === 1),
+          far = (q) => Math.hypot(q.at[0] - line - side * 60, q.at[1] - ride.me.y),
+          home = all.filter((q) => side * (q.at[0] - line) > 30).sort((a, b) => far(a) - far(b))[0];
+        await (await ride.homes()).openAt(...home.at);
+        return home.at;
+      },
+      [line, side],
+    );
+    await until(page, () => /Store of/.test(document.getElementById('home').textContent));
+    await until(page, () => /\d+ Street of/.test(document.getElementById('homelabel').textContent));
+    return { text: await text(page, 'home'), label: await text(page, 'homelabel'), found };
+  };
+  // Standing in Denver: a house here, and one over there.
+  let c = await card(1);
+  assert.match(c.text, /Store of 08031/);
+  assert.match(c.label, /Street of 08031/);
+  c = await card(-1);
+  assert.match(c.text, /Store of 08059/);
+  assert.match(c.label, /Street of 08059/);
+  // And once over the line, with the card open, and what is around the rider.
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  c = await card(-1);
+  assert.match(c.text, /Store of 08059/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('b');
+  await until(page, () => /Store of 08059/.test(document.getElementById('home').textContent));
+  // The store is a ride away, and it is where the county says it is.
+  await page.click('#home button[title*="Store of 08059"]');
+  await until(page, (line) => Math.abs(ride.me.x - line) < 150, line);
+  for (const k of Object.keys(made)) delete made[k];
   assert.deepEqual(errors, []);
   await page.close();
 });

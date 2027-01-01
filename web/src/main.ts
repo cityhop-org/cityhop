@@ -67,18 +67,21 @@ const must = <E extends Element>(e: Element | null, kind: new () => E, name: str
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
-let card: Promise<ReturnType<typeof homeCard>> | null = null;
+let card: Promise<ReturnType<typeof homeCard>> | null = null,
+  opened: ReturnType<typeof homeCard> | null = null;
 const homes3d = () =>
   (card ??= import('./home-card.ts')
-    .then((m) =>
-      m.homeCard(
-        scene,
-        me,
-        () => {
-          menu(false);
-        },
-        arrive,
-      ),
+    .then(
+      (m) =>
+        (opened = m.homeCard(
+          scene,
+          cam,
+          me,
+          () => {
+            menu(false);
+          },
+          arrive,
+        )),
     )
     .catch((e: unknown) => {
       card = null;
@@ -704,7 +707,7 @@ let beyond: ReturnType<typeof horizon> | null = null,
 function lookFar() {
   if (looking || !world.firstMs || !ends(me)) return;
   looking = true;
-  import('./horizon.ts')
+  import('./beyond.ts')
     .then((m) => (beyond = m.horizon(scene, tiles)))
     .catch((e: unknown) => {
       console.warn('The land ends where the map does', e);
@@ -775,6 +778,7 @@ function frame(now: number) {
   beyond?.(me);
   places.move();
   prices3d.move();
+  opened?.move();
   light.follow(me);
   openGates(me);
   timed('detail on nearby houses', () => {

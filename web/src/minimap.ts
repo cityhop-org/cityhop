@@ -6,7 +6,7 @@ import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
 import { homes, smallMap } from './files.ts';
-import { now, onEnter } from './county.ts';
+import { now, onEnter, unpack } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
 import { S } from './tile-mesh.ts';
@@ -122,17 +122,6 @@ export const toMetres = (v: View, px: number, py: number, w: number, h: number):
   v.x + (px - w / 2) / v.k,
   v.y - (py - h / 2) / v.k,
 ];
-export const unpack = (a: number[]) => {
-  const p: Point[] = [];
-  let x = 0,
-    y = 0;
-  for (let i = 0; i < a.length; i += 2) {
-    x += a[i];
-    y += a[i + 1];
-    p.push([x, y]);
-  }
-  return p;
-};
 const box = (lines: Point[][]) => {
   const b: Box = [1e9, 1e9, -1e9, -1e9];
   for (const l of lines)

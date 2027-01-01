@@ -3,7 +3,7 @@
 // A pin of a home sold opens its card.
 // Each home gets a soft glow in the 3D scene and a price pin: HTML over the view, on a thin stem down to its roof.
 import type { Config } from './config.ts';
-import type { Point, Rider } from './types.ts';
+import type { Home, Point, Rider } from './types.ts';
 import { fields, isNumber, isString, maybe } from './read.ts';
 import type { Of } from './read.ts';
 import { ask } from './net.ts';
@@ -13,7 +13,7 @@ import { at } from './world.ts';
 import { lookUp } from './links.ts';
 import { zipAt } from './geo.ts';
 import { soldNear } from './sold.ts';
-import { targetNear } from './target.ts';
+import { lookedUp, targetNear } from './target.ts';
 const COL: Record<string, string | undefined> = { rent: '#12a150', sale: '#1f6feb', sold: '#8b93a1' },
   WORD: Record<string, string | undefined> = {
     rent: 'For rent',
@@ -95,20 +95,6 @@ export function saleMarkers() {
   return all.map(({ d }) => d).filter((d) => d.kind === 'sale');
 }
 type Box = [x0: number, y0: number, x1: number, y1: number];
-// Nearest first. A pin that would cover a nearer one stands on a taller stem; if that is taken too, it shrinks to a dot.
-export function pinLayout<I extends { x: number; y: number; w: number }>(items: I[], size = 1) {
-  const taken: Box[] = [],
-    out: { m: I; stem: number; dot: boolean }[] = [],
-    clash = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
-  for (const m of items) {
-    const w = ((m.w + 20) * size) / 2,
-      box = (s: number): Box => [m.x - w - 3, m.y - s - HIGH * size - 3, m.x + w + 3, m.y - s + 3],
-      stem = STEMS.find((s) => !clash(box(s)));
-    if (stem !== undefined) taken.push(box(stem));
-    out.push({ m, stem: stem ?? 0, dot: stem === undefined });
-  }
-  return { out, taken };
-}
 // A home from the list, or a pin from sold.ts or target.ts. Listed homes stand on `ground`, the others say their height themselves.
 interface Shown {
   d: { kind?: string; text?: string; x?: number; y?: number; address?: string };
@@ -119,6 +105,30 @@ interface Shown {
   colour?: string;
   ink?: string;
   outline?: Point[];
+}
+// The home whose card is open, and where its label is on the screen, see home-label.ts. The label takes the place of that home's own pin,
+// and the others keep clear of it.
+export const chosen: { home: Home | null; box: Box } = { home: null, box: [0, 0, 0, 0] };
+const isChosen = (o: Shown) => {
+  const q = chosen.home;
+  if (!q) return false;
+  if (o.d.kind !== 'here') return o.outline === q.P;
+  const l = lookedUp();
+  return l?.t === q.t && l.n === q.n;
+};
+// Nearest first. A pin that would cover a nearer one stands on a taller stem; if that is taken too, it shrinks to a dot.
+export function pinLayout<I extends { x: number; y: number; w: number }>(items: I[], size = 1, busy: Box[] = []) {
+  const taken = [...busy],
+    out: { m: I; stem: number; dot: boolean }[] = [],
+    clash = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+  for (const m of items) {
+    const w = ((m.w + 20) * size) / 2,
+      box = (s: number): Box => [m.x - w - 3, m.y - s - HIGH * size - 3, m.x + w + 3, m.y - s + 3],
+      stem = STEMS.find((s) => !clash(box(s)));
+    if (stem !== undefined) taken.push(box(stem));
+    out.push({ m, stem: stem ?? 0, dot: stem === undefined });
+  }
+  return { out, taken };
 }
 interface Near {
   o: Shown;
@@ -170,7 +180,7 @@ export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] 
     return p && p[0] > -60 && p[0] < innerWidth + 60 && p[1] > -20 && p[1] < innerHeight + 120 ? p : null;
   };
   const add = (near: Near[], o: Shown, far: number, close: boolean) => {
-    const p = inView(o);
+    const p = isChosen(o) ? null : inView(o);
     if (p) near.push({ o, far, close, x: p[0], y: p[1], w: wide(o.price) + (close ? wide(o.more) + 8 : 0) });
   };
   // Takes away the pins that are not wanted now.
@@ -198,7 +208,7 @@ export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] 
       // the house looked up goes before all others
       for (const { o, far } of targetNear(me)) add(near, o, Math.min(far, 1) - 2, true);
       near.sort((a, b) => a.far - b.far);
-      const { out, taken } = pinLayout(near, ui.scale);
+      const { out, taken } = pinLayout(near, ui.scale, chosen.home ? [chosen.box] : []);
       clear(near);
       out.forEach(({ m, stem, dot }, i) => {
         let e = live.get(m.o);
