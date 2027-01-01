@@ -134,6 +134,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
+    pipeline/records.py    what each job did, for anyone to read, and the issue when one fails or its data gets old
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
