@@ -104,9 +104,9 @@ def test_a_piece_can_be_cut_out_of_the_pack():
     streets = {
         ("Oak Trace", "00501"): [(3, 5, -7), (12, 9, 1)],
         ("Oak Ct", "00501"): [(1, 0, 0)],
-        ("Elm St", "00501"): [(1, 2, 3)],
+        ("N Elm St", "00501"): [(1, 2, 3)],
     }
-    data, index = oa.pack(streets, {"Oak Trace": "oak trace", "Oak Ct": "oak court", "Elm St": "elm street"})
+    data, index = oa.pack(streets, {"Oak Trace": "oak trace", "Oak Ct": "oak court", "N Elm St": "north elm street"})
     assert sorted(index) == ["elm", "oak"] and sum(n for _, n in index.values()) == len(data)
     start, length = index["oak"]
     assert json.loads(oa.gzip.decompress(data[start : start + length])) == [

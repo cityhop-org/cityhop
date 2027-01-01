@@ -100,7 +100,7 @@ Only for counties that publish their address points under a licence that allows 
 |---|---|
 | `source` | `name`, `url`, `licence`, `licence_url` and `edited` ("2025-06-02" or `""`). Show the name wherever an address from it is shown |
 | `count` | addresses in the pack |
-| `pieces` | `{"oak": [where, length]}`, in bytes. The key is the first three letters of the street as the search box spells it, with `_` for anything that is not a letter or a digit: `start(streetKey(name), 3)`, as for the list of US streets |
+| `pieces` | `{"oak": [where, length]}`, in bytes. The key is the first three letters of the street as the search box spells it, without a part of town at either end, and with `_` for anything that is not a letter or a digit. So `N Main St` and `Main St SE` are both under `mai`: `start(parts(streetKey(name))[0], 3)` with the functions of the search box |
 
 Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, ys]`. The three lists are equally long and hold steps: each value is measured from the one before it, the first from 0. Numbers go up. x and y are whole metres from the county's origin.
 

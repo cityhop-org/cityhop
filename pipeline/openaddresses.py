@@ -309,12 +309,15 @@ def steps(values):
 
 
 def pack(streets, keys):
-    """(bytes, {first letters: [where, how long]}): the streets in gzipped pieces, one after another."""
+    """(bytes, {first letters: [where, how long]}): the streets in gzipped pieces, one after another. N Main St and Main St S are both
+    under "mai", because people leave out the part of town."""
     from .streets import start
 
     groups, out, index = collections.defaultdict(list), b"", {}
     for (name, code), points in sorted(streets.items()):
-        groups[start(keys[name], LETTERS)].append([name, code, *(steps([p[k] for p in points]) for k in range(3))])
+        groups[start(parts(keys[name])[0], LETTERS)].append(
+            [name, code, *(steps([p[k] for p in points]) for k in range(3))]
+        )
     for letters, group in sorted(groups.items()):
         piece = gzip.compress(json.dumps(group, separators=(",", ":"), ensure_ascii=False).encode(), 9, mtime=0)
         index[letters] = [len(out), len(piece)]
