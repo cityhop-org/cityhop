@@ -175,7 +175,24 @@ test('side by side: the lowest and the closest are marked, a gap says so', () =>
     r.Built.map((c) => c.text),
     ['', '1987', ''],
   );
-  assert.deepEqual(Object.keys(r), Object.keys(side({}, {})), 'the same rows, whatever is known');
+  assert.deepEqual([r.Type[2].text, r.Park[2].text], ['House', '']);
+});
+test('side by side: what is known of none of them has no row, what is known of one has', () => {
+  const labels = (...list) => Object.keys(side(...list));
+  assert.deepEqual(labels({}, {}), ['Type', 'County']);
+  assert.deepEqual(labels({}, { built: '1987' }), ['Type', 'Built', 'County']);
+  assert.deepEqual(labels({ size: '900 sq ft' }, { beds: '2' }), ['Type', 'Size', 'Bedrooms', 'County']);
+  // The line above a group is drawn by the first row that is left of it.
+  side({ rent: '$950/mo', kind: '', beds: '3' }, { kind: '', near: { school: 200 } });
+  assert.deepEqual(
+    compare(saved.savedHomes()).map((r) => [r.label, r.first]),
+    [
+      ['Zip rent', true],
+      ['Bedrooms', true],
+      ['School', true],
+      ['County', true],
+    ],
+  );
 });
 test('side by side: an unsure price is no lowest price, and neither is one that is alike', () => {
   const doubt = side({ sale: sale('$300K', { doubt: true }) }, { sale: sale('$400K') });
@@ -194,7 +211,8 @@ test('the list in short, and as text', () => {
   saved.write(saved.savedHomes()[0].id, 'Ask about the roof');
   const text = asText(saved.savedHomes());
   assert.match(text, /^Saved homes.*\n\n12 Maple St \(estimated address\)\nLast sale: \$412K \(Sep 2025\)\n/);
-  assert.match(text, /Size: Unknown\n/);
+  assert.match(text, /\nLast sale: Unknown\n/);
+  assert.doesNotMatch(text, /Size/, 'nobody knows it');
   assert.match(
     text,
     /County: Ness County, KS \(zip 00000\)\nNote: Ask about the roof\nFacts from Jan 1, 2027\n\nHouse without an address\n/,

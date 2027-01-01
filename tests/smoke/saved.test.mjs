@@ -136,7 +136,7 @@ test('homes in two counties are saved, compared, visited, and removed by mistake
       ),
     );
     assert.deepEqual(rows['Last sale'], ['$655KMar 2026', '$412K (lowest)Mar 2026']);
-    assert.deepEqual(rows.Size, ['Unknown', 'Unknown']);
+    assert.ok(!('Size' in rows), 'known of neither, so it has no row');
     assert.match(rows.County.join(), /Denver County, CO.*San Diego County, CA/);
     assert.match(rows.Groceries.join(), /min (walk|drive)/);
     assert.deepEqual(rows['Your note'], ['', 'was sad']);

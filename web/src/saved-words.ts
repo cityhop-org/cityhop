@@ -1,5 +1,5 @@
 // Saved homes in words: the rows that compare them, and the whole list as plain text. Only words, so it can be tested without a browser.
-// No score and no winner. What is not known says so, because next to another home a gap matters.
+// No score and no winner. What is not known says so, because next to another home a gap matters. What is known of none of them has no row.
 import type { SavedFacts, SavedHome } from './saved.ts';
 import { QUICK, timeTo } from './nearby.ts';
 export const UNKNOWN = 'Unknown';
@@ -37,16 +37,16 @@ const sale = ({ sale: s }: SavedFacts) => {
   return s.price ? cell(s.price, when, s.doubt) : cell('Not clear', `sold ${when}`, true);
 };
 const NEAR: [kind: string, label: string][] = [...QUICK, ['train', 'Train']];
-// The same rows in the same order for every home.
+// The same rows in the same order for every home. Each group is a line of its own, and its first row that is left begins it.
 export function compare(homes: readonly SavedHome[]): Line[] {
-  const row = (label: string, of: (f: SavedFacts) => Cell, first = false): Line => ({
+  const row = (label: string, of: (f: SavedFacts) => Cell): Line => ({
       label,
       best: '',
-      first,
+      first: false,
       cells: homes.map((h) => of(h.facts)),
     }),
-    price = (label: string, of: (f: SavedFacts) => Cell, first = false): Line => {
-      const r = row(label, of, first);
+    price = (label: string, of: (f: SavedFacts) => Cell): Line => {
+      const r = row(label, of);
       return {
         ...r,
         best: 'lowest',
@@ -56,27 +56,32 @@ export function compare(homes: readonly SavedHome[]): Line[] {
         ),
       };
     },
-    near = ([kind, label]: [string, string], i: number): Line => {
+    near = ([kind, label]: [string, string]): Line => {
       const far = homes.map(({ facts: { near: n } }) => (n && Object.hasOwn(n, kind) ? n[kind] : null));
       const cells = far.map((m) => cell(m === null ? '' : timeTo(m)));
-      return { label, best: 'closest', first: !i, cells: mark(cells, far) };
+      return { label, best: 'closest', first: false, cells: mark(cells, far) };
     };
-  return [
-    price('Last sale', sale, true),
-    price('Zip typical', (f) => cell(f.typical)),
-    price('Zip rent', (f) => cell(f.rent)),
-    row('Type', (f) => cell(f.kind, '', !!f.kind && f.guess), true),
-    row('Built', (f) => cell(f.built)),
-    row('Size', (f) => cell(f.size)),
-    row('Bedrooms', (f) => cell(f.beds)),
-    ...NEAR.map(near),
-    {
-      label: 'County',
-      best: '',
-      first: true,
-      cells: homes.map((h) => cell(h.county, h.facts.zip && `zip ${h.facts.zip}`)),
-    },
+  const groups: Line[][] = [
+    [price('Last sale', sale), price('Zip typical', (f) => cell(f.typical)), price('Zip rent', (f) => cell(f.rent))],
+    [
+      row('Type', (f) => cell(f.kind, '', !!f.kind && f.guess)),
+      row('Built', (f) => cell(f.built)),
+      row('Size', (f) => cell(f.size)),
+      row('Bedrooms', (f) => cell(f.beds)),
+    ],
+    NEAR.map(near),
+    [
+      {
+        label: 'County',
+        best: '',
+        first: false,
+        cells: homes.map((h) => cell(h.county, h.facts.zip && `zip ${h.facts.zip}`)),
+      },
+    ],
   ];
+  return groups.flatMap((g) =>
+    g.filter(({ cells }) => cells.some((c) => c.text)).map((line, i) => ({ ...line, first: !i })),
+  );
 }
 // The one line under a home in the list.
 export function glance({ sale: s, typical }: SavedFacts) {
