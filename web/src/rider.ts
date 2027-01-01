@@ -39,36 +39,23 @@ export const RIDES: Ride[] = [
 ];
 export const DEFAULT = RIDES.findIndex((r) => r.kind === 'bunny');
 let ride = RIDES[DEFAULT];
-export const pick = (i: number) => {
-  ride = i in RIDES ? RIDES[i] : RIDES[0];
-  pedal.visible = ride.kind === 'wheels';
-  rocket.visible = ride.kind === 'rocket';
-  person.visible = ride.kind === 'feet';
-  auto.g.visible = ride.kind === 'car';
-  bunny.visible = ride.kind === 'bunny';
-  bird.g.visible = ride.kind === 'bird';
-};
-const top = () =>
-  ride.kind === 'bird'
-    ? me.z - me.floor < 0.5
-      ? ride.top
-      : keys.n
-        ? ride.dive
-        : ride.cruise
-    : me.z - me.floor > 8
-      ? ride.kind === 'rocket'
-        ? ui.air
-        : ride.kind === 'bunny'
-          ? ui.fast
-          : ride.top
-      : ride.top;
-export const topSpeed = () => top() * (keys.x ? ride.run : 1);
 // z is height above the ground, vz the true vertical speed. See physics.ts.
 // floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
 export const me: Rider = { x: 0, y: 0, a: 0, v: 0, h: null, dist: 0, z: 0, vz: 0, floor: 0, held: false },
   keys: Record<string, boolean | undefined> = {},
   touch = { x: 0, d: 0 };
+function top() {
+  const up = me.z - me.floor;
+  if (ride.kind === 'bird') {
+    if (up < 0.5) return ride.top;
+    return keys.n ? ride.dive : ride.cruise;
+  }
+  if (up <= 8) return ride.top;
+  if (ride.kind === 'rocket') return ui.air;
+  return ride.kind === 'bunny' ? ui.fast : ride.top;
+}
+export const topSpeed = () => top() * (keys.x ? ride.run : 1);
 export const bike = new T.Group();
 {
   const blk = new T.MeshLambertMaterial({ color: '#1c1f22' }),
@@ -275,13 +262,15 @@ const bounce = (dt: number) => {
   const fast = Math.min(1, Math.abs(me.v) / 120),
     air = me.z - me.floor > 0.3;
   beat += dt * (air ? 3 : Math.min(14, 4 + Math.abs(me.v) * 0.5));
-  const going = Math.abs(me.v) > 0.4,
-    up = air ? 0 : going ? Math.abs(Math.sin(beat)) : 0;
-  hop.position.y = up * 0.45;
-  hop.rotation.x = air ? 0 : going ? Math.cos(beat * 2) * 0.12 : 0;
+  const hopping = !air && Math.abs(me.v) > 0.4;
+  hop.position.y = hopping ? Math.abs(Math.sin(beat)) * 0.45 : 0;
+  hop.rotation.x = hopping ? Math.cos(beat * 2) * 0.12 : 0;
   hop.scale.set(1 - 0.1 * fast, 1 - 0.06 * fast, 1 + 0.3 * fast);
   for (const e of ears) e.rotation.x = (air ? 0.25 : 0) + fast * 1.05 + Math.sin(beat * 2) * 0.06;
-  for (const [f, s] of feet4) f.rotation.x = air ? -s * (0.5 + fast * 0.7) : going ? Math.sin(beat * 2) * 0.5 * s : 0;
+  for (const [f, s] of feet4) {
+    const step = hopping ? Math.sin(beat * 2) * 0.5 * s : 0;
+    f.rotation.x = air ? -s * (0.5 + fast * 0.7) : step;
+  }
 };
 const bird = falcon();
 bike.add(bird.g);
@@ -291,6 +280,15 @@ const flicker = () => {
     const w = 0.7 + 0.5 * p;
     f.scale.set(w, w, 0.35 + 2.6 * p + Math.random() * (0.12 + 0.4 * p));
   }
+};
+export const pick = (i: number) => {
+  ride = i in RIDES ? RIDES[i] : RIDES[0];
+  pedal.visible = ride.kind === 'wheels';
+  rocket.visible = ride.kind === 'rocket';
+  person.visible = ride.kind === 'feet';
+  auto.g.visible = ride.kind === 'car';
+  bunny.visible = ride.kind === 'bunny';
+  bird.g.visible = ride.kind === 'bird';
 };
 pick(DEFAULT);
 const map: Record<string, string | undefined> = {
@@ -370,35 +368,32 @@ export function jump(n: string) {
 }
 const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: reduce)') : null; // Node has none
 let slope = 0;
-export function step(dt: number, cam: T.PerspectiveCamera) {
-  const drag = finger.drives(performance.now());
-  if (me.held && (drag || keys.f || keys.b || keys.u || keys.n)) me.held = false;
-  const air = me.z - me.floor > 0.3,
-    f = (keys.f || drag ? 1 : 0) - (keys.b ? 1 : 0),
-    max = topSpeed() * (air ? 1 : onHill(slope, ride.hill)),
-    feet = ride.kind === 'feet';
-  me.v +=
-    ((f > 0 ? max : f < 0 ? -Math.min(6, ride.top * 1.2) : 0) - me.v) *
-    Math.min(
-      1,
-      dt *
-        (ride.kind === 'bunny'
-          ? 2.5
-          : ride.kind === 'bird'
-            ? 1.6
-            : feet
-              ? 6
-              : f < 0
-                ? 3
-                : f
-                  ? Math.max(0.45, 1.1 - ride.top / 90)
-                  : air
-                    ? 0.25
-                    : 0.8),
-    );
-  const tr = ((keys.r ? 1 : 0) - (keys.l ? 1 : 0) + (touch.d || 0)) * ui.turn;
-  const steer = ride.kind === 'car' ? Math.max(-1, Math.min(1, me.v / 6)) * 0.6 : 1;
-  me.a += tr * steer * dt * (2.8 - 1.2 * Math.min(1, Math.abs(me.v) / 50)); // radians per second: quick when slow, steadier when fast
+const inAir = () => me.z - me.floor > 0.3,
+  toOne = (v: number) => Math.max(-1, Math.min(1, v));
+// How quickly a ride gets to the speed asked for, as a share of the difference each second. f: 1 to go, -1 to brake, 0 to roll.
+function quickness(f: number) {
+  if (ride.kind === 'bunny') return 2.5;
+  if (ride.kind === 'bird') return 1.6;
+  if (ride.kind === 'feet') return 6;
+  if (f < 0) return 3;
+  if (f) return Math.max(0.45, 1.1 - ride.top / 90);
+  return inAir() ? 0.25 : 0.8;
+}
+function speedUp(dt: number, drag: boolean) {
+  const f = (keys.f || drag ? 1 : 0) - (keys.b ? 1 : 0),
+    back = f < 0 ? -Math.min(6, ride.top * 1.2) : 0,
+    aim = f > 0 ? topSpeed() * (inAir() ? 1 : onHill(slope, ride.hill)) : back;
+  me.v += (aim - me.v) * Math.min(1, dt * quickness(f));
+}
+// How hard they steer, and turns the rider by it.
+function steer(dt: number) {
+  const tr = ((keys.r ? 1 : 0) - (keys.l ? 1 : 0) + (touch.d || 0)) * ui.turn,
+    grip = ride.kind === 'car' ? toOne(me.v / 6) * 0.6 : 1;
+  me.a += tr * grip * dt * (2.8 - 1.2 * Math.min(1, Math.abs(me.v) / 50)); // radians per second: quick when slow, steadier when fast
+  return tr;
+}
+// Moves the rider over the ground. Returns the buildings close by, none when nothing is solid.
+function advance(dt: number) {
   let nx = me.x + Math.sin(me.a) * me.v * dt,
     ny = me.y + Math.cos(me.a) * me.v * dt;
   // Buildings are solid, except for the bunny while nothing pulls on it. A wall takes the speed that went into it.
@@ -414,16 +409,20 @@ export function step(dt: number, cam: T.PerspectiveCamera) {
     me.x = nx;
     me.y = ny;
   } else if (!index().set.has(`${Math.floor(nx / S)}_${Math.floor(ny / S)}`)) me.v = 0;
+  return list;
+}
+// Follows the ground, and then goes up or down. Returns the height of the ground.
+function rise(dt: number, list: ReturnType<typeof around>) {
   const h = at(me.x, me.y),
     old = me.h;
   if (h !== null) me.h = old === null ? h : old + (h - old) * Math.min(1, dt * 10);
   const H = me.h ?? 300,
-    rise = old === null || h === null || !dt ? 0 : Math.min(30, Math.max(-30, (H - old) / dt));
-  slope += ((Math.abs(me.v) > 0.5 ? rise / me.v : 0) - slope) * Math.min(1, dt * 4);
+    up = old === null || h === null || !dt ? 0 : Math.min(30, Math.max(-30, (H - old) / dt));
+  slope += ((Math.abs(me.v) > 0.5 ? up / me.v : 0) - slope) * Math.min(1, dt * 4);
   const roof = list.length ? roofUnder(me.x, me.y, list, H + me.z) : null;
   me.floor = roof === null ? 0 : Math.max(0, roof - H);
   fall(me, dt, {
-    rise,
+    rise: up,
     floor: me.floor,
     up: keys.u,
     down: keys.n,
@@ -432,31 +431,39 @@ export function step(dt: number, cam: T.PerspectiveCamera) {
     hover: (ride.kind === 'bunny' ? ui.float : ui.hover) || me.held,
     pull: ui.gravity,
   });
+  return H;
+}
+// Wheels, legs, wings and flames. turn: how hard they steer.
+function animate(dt: number, turn: number) {
   if (rocket.visible) flicker();
   if (ride.kind === 'car') auto.brake(!!keys.b);
-  if (feet) swing(dt);
+  if (ride.kind === 'feet') swing(dt);
   if (bunny.visible) bounce(dt);
-  if (bird.g.visible) bird.move(dt, { v: me.v, vz: me.vz, air: me.z - me.floor > 0.3, dive: !!keys.n, turn: tr });
-  const tilt = feet
-    ? 0
-    : me.floor
-      ? 0
-      : me.z > 0.3
-        ? Math.max(-0.5, Math.min(0.5, me.vz * 0.012))
-        : Math.max(-0.35, Math.min(0.35, Math.atan(slope)));
+  if (bird.g.visible) bird.move(dt, { v: me.v, vz: me.vz, air: inAir(), dive: !!keys.n, turn });
+}
+// How far the front points up: along the hill, or with the fall in the air. On foot and on a roof it stays level.
+function tiltNow() {
+  if (ride.kind === 'feet' || me.floor) return 0;
+  return me.z > 0.3 ? Math.max(-0.5, Math.min(0.5, me.vz * 0.012)) : Math.max(-0.35, Math.min(0.35, Math.atan(slope)));
+}
+// Puts the ride on the ground at H. Returns how much higher it has to be so that no part sinks into a hill.
+function stand(dt: number, H: number, turn: number) {
   bike.position.set(me.x, H + 0.16 + me.z, -me.y);
   bike.rotation.set(
-    bike.rotation.x + (tilt - bike.rotation.x) * Math.min(1, dt * 8),
+    bike.rotation.x + (tiltNow() - bike.rotation.x) * Math.min(1, dt * 8),
     -me.a,
-    feet || ride.kind === 'car' ? 0 : -tr * 0.18 * Math.min(1, me.v / 6),
+    ride.kind === 'feet' || ride.kind === 'car' ? 0 : -turn * 0.18 * Math.min(1, me.v / 6),
     'YXZ',
   );
   const raise =
-      me.z < 30
-        ? lift(bike.position.y, bike.rotation.x, (d) => at(me.x + Math.sin(me.a) * d, me.y + Math.cos(me.a) * d))
-        : 0,
-    base = H + raise;
+    me.z < 30
+      ? lift(bike.position.y, bike.rotation.x, (d) => at(me.x + Math.sin(me.a) * d, me.y + Math.cos(me.a) * d))
+      : 0;
   bike.position.y += raise;
+  return raise;
+}
+// The camera behind the rider. H: the ground, base: what the ride stands on.
+function chase(cam: T.PerspectiveCamera, H: number, base: number) {
   const [d, hi, look] = ride.cam,
     bx = me.x - Math.sin(me.a) * d,
     by = me.y - Math.cos(me.a) * d;
@@ -470,4 +477,13 @@ export function step(dt: number, cam: T.PerspectiveCamera) {
     cam.fov = fov;
     cam.updateProjectionMatrix();
   }
+}
+export function step(dt: number, cam: T.PerspectiveCamera) {
+  const drag = finger.drives(performance.now());
+  if (me.held && (drag || keys.f || keys.b || keys.u || keys.n)) me.held = false;
+  speedUp(dt, drag);
+  const turn = steer(dt),
+    H = rise(dt, advance(dt));
+  animate(dt, turn);
+  chase(cam, H, H + stand(dt, H, turn));
 }

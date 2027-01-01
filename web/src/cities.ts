@@ -59,6 +59,46 @@ export function landing(search: string): [x: number, y: number, heading: number]
   const v = (new URLSearchParams(search).get('at') ?? '').split(',').map(Number);
   return v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : null;
 }
+const go = (code: string, lat?: number, lon?: number) => `?town=${code}` + (lat == null ? '' : `&near=${lat},${lon}`);
+// The name and the state of "Springfield, IL". Both are empty when it does not end in a state.
+function townAndState(raw: string, counties: Record<string, string>) {
+  const m = /^(.*?)[,\s]+([a-z]{2})$/i.exec(raw),
+    states = new Set(Object.values(counties).map((c) => c.slice(-2))),
+    state = m?.[2].toUpperCase() ?? '';
+  return m && states.has(state) ? { name: normalize(m[1]), state } : { name: '', state: '' };
+}
+// How well a town's name fits what was typed, the best first. k: the name, t: what was typed.
+const FITS: ((k: string, t: string) => boolean)[] = [
+  (k, t) => k === t || k === 'urban ' + t,
+  (k, t) => k !== t && k.startsWith(t),
+  (k, t) => t.length > 3 && k.includes(' ' + t) && k !== 'urban ' + t,
+];
+// At most `most` towns with this name, without the known ones. short: the name and state, when both were typed.
+function townRows(
+  towns: NonNullable<UsPlaces['towns']>,
+  counties: Record<string, string>,
+  q: string,
+  short: ReturnType<typeof townAndState>,
+  most: number,
+  known: string[],
+) {
+  const out: Found[] = [];
+  for (const fits of FITS)
+    for (const [name, st, code, lat, lon] of towns) {
+      if (out.length >= most) break;
+      const k = normalize(name),
+        full = `${name}, ${st}`;
+      if ((fits(k, q) || (short.name && st === short.state && fits(k, short.name))) && !known.includes(full))
+        out.push({
+          name: full,
+          title: full.replace(/^Urban /, ''),
+          sub: 'Town in ' + counties[code].replace(/, ..$/, ''),
+          kind: 'city',
+          href: go(code, lat, lon),
+        });
+    }
+  return out;
+}
 // Every US town, county and zip code, from us-places.json.gz.
 export function nationwide(
   { towns = [], zips = {}, counties = {} }: UsPlaces,
@@ -69,7 +109,6 @@ export function nationwide(
   const raw = query.trim(),
     found: Record<string, Zip | undefined> = zips,
     z = /^\d{5}$/.test(raw) ? found[raw] : undefined;
-  const go = (code: string, lat?: number, lon?: number) => `?town=${code}` + (lat == null ? '' : `&near=${lat},${lon}`);
   if (z)
     return [
       {
@@ -80,34 +119,9 @@ export function nationwide(
         href: go(...z),
       },
     ];
-  const m = /^(.*?)[,\s]+([a-z]{2})$/i.exec(raw),
-    states = new Set(Object.values(counties).map((c) => c.slice(-2))),
-    state = m && states.has(m[2].toUpperCase()) ? m[2].toUpperCase() : '',
-    q = normalize(raw),
-    short = m && state ? normalize(m[1]) : '';
+  const q = normalize(raw);
   if (q.length < 3) return [];
-  const out: Found[] = [],
-    kinds: ((k: string, t: string) => boolean)[] = [
-      (k, t) => k === t || k === 'urban ' + t,
-      (k, t) => k !== t && k.startsWith(t),
-      (k, t) => t.length > 3 && k.includes(' ' + t) && k !== 'urban ' + t,
-    ];
-  for (const same of kinds) {
-    for (const [name, st, code, lat, lon] of towns) {
-      if (out.length >= most) break;
-      const k = normalize(name),
-        full = `${name}, ${st}`,
-        hit = (t: string) => same(k, t);
-      if ((hit(q) || (short && st === state && hit(short))) && !known.includes(full))
-        out.push({
-          name: full,
-          title: full.replace(/^Urban /, ''),
-          sub: 'Town in ' + counties[code].replace(/, ..$/, ''),
-          kind: 'city',
-          href: go(code, lat, lon),
-        });
-    }
-  }
+  const out = townRows(towns, counties, q, townAndState(raw, counties), most, known);
   if (/county|parish|borough/i.test(raw))
     for (const [code, name] of Object.entries(counties)) {
       if (out.length >= most) break;

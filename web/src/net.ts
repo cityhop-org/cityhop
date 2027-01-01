@@ -1,5 +1,6 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
+import { saved } from './read.ts';
 import type { Check } from './read.ts';
 import { sourceOf } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -43,8 +44,11 @@ export const unzip = async <D>(b: ArrayBuffer, is: Check<D>, name: string): Prom
   const x: unknown = JSON.parse(
     await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),
   );
-  if (!is(x)) throw Error(name + ' is not in the format we know');
-  return x;
+  if (is(x)) return x;
+  const y = saved(is, x);
+  if (y === undefined) throw Error(name + ' is not in the format we know');
+  console.warn(`${name}: some parts are not in the format we know and are left out`);
+  return y;
 };
 export async function raw(u: string): Promise<ArrayBuffer> {
   const t0 = performance.now(),
@@ -94,19 +98,6 @@ interface Wanted extends Piece {
 }
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
-// Online it always does, so there nothing waits.
-let first: Promise<void> | null = null;
-const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
-  if (u.startsWith('us/')) return fetchPiece(u, at, n);
-  if (first) await first;
-  let done: (() => void) | undefined;
-  first ??= new Promise((ok) => (done = ok));
-  try {
-    return await fetchPiece(u, at, n);
-  } finally {
-    done?.();
-  }
-}; // the first answer shows whether this server sends pieces
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
 const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
   const all = whole.get(u);
@@ -125,6 +116,19 @@ const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer
   const b = await pack;
   note(`${county} whole pack`, b.byteLength, t0);
   return b.slice(at, at + n);
+};
+// The first answer shows whether this server sends pieces, so the rest wait for it. Online it always does, so there nothing waits.
+let first: Promise<void> | null = null;
+const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
+  if (u.startsWith('us/')) return fetchPiece(u, at, n);
+  if (first) await first;
+  let done: (() => void) | undefined;
+  first ??= new Promise((ok) => (done = ok));
+  try {
+    return await fetchPiece(u, at, n);
+  } finally {
+    done?.();
+  }
 };
 export const part = (u: string, at: number, n: number) =>
   new Promise<ArrayBuffer>((ok, no) => {

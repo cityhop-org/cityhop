@@ -3,6 +3,8 @@ import type { Houses } from './formats.ts';
 import { isUsPlaces } from './formats.ts';
 import { figure, part } from './howdata.ts';
 import { addressIndex, parse, streetKey } from './addresses.ts';
+import type { Asked } from './addresses.ts';
+import type { Found } from './search.ts';
 import { suggest, start } from './streets.ts';
 import { gz, net } from './net.ts';
 import { numbersOf, streetPiece } from './files.ts';
@@ -52,6 +54,44 @@ function live() {
       return [r, `${kb(net.bytes - b)}, ${Math.max(1, Math.round(performance.now() - t))} ms`];
     };
   let turn = 0;
+  // The last two steps: the block in the list of the county, and the spot along it.
+  const showBlock = (list: Houses[], number: number, r: Found, ask: string) => {
+    const b = blockOf(list, number, r.title.replace(/^\d+ /, ''), r.sub.slice(0, 5));
+    if (!b || !addressIndex(list)(ask, { x: 0, y: 0 })[0]) {
+      step('That number falls in a gap.', 'The street is there, but none of its blocks has this number.');
+      return;
+    }
+    step(
+      `Find the block, ${b.low} to ${b.high}.`,
+      `${number} is ${Math.round(b.share * 100)}% of the way along, on the ${b.right ? 'right' : 'left'}. That is where you land.`,
+    );
+  };
+  // Every step for one question. current() says whether it is still the last one asked.
+  const look = async (q: string, a: Asked, current: () => boolean) => {
+    const us = await gz('us-places.json.gz', isUsPlaces),
+      mark = us.streets ?? '',
+      [found, c1] = await cost(() => suggest(q, us, (s) => streetPiece(mark, s)));
+    if (!current()) return;
+    const r = found?.rows[0];
+    step(
+      `Open the piece \u201c${start(a.street, 3)}\u201d.`,
+      `The first letters of the street name say which file to get, out of tens of thousands. ${c1}.`,
+    );
+    if (!r?.county || !r.ask) {
+      step(
+        found?.more ? 'Type a little more of the street.' : 'Nothing fits.',
+        'No street with that name has this number.',
+      );
+      return;
+    }
+    const { county, ask } = r;
+    step(`Keep the streets that have a number ${a.number}.`, `Best match: ${r.title}, ${r.sub}.`);
+    const [list, c2] = await cost(() => numbersOf(county));
+    if (!current()) return;
+    if (!us.counties) throw Error('No names of counties');
+    step(`Open the house numbers of ${us.counties[county]}.`, `${list.length.toLocaleString('en')} streets. ${c2}.`);
+    showBlock(list, a.number, r, ask);
+  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const mine = ++turn,
@@ -64,39 +104,7 @@ function live() {
       return;
     }
     try {
-      const us = await gz('us-places.json.gz', isUsPlaces),
-        mark = us.streets ?? '',
-        [found, c1] = await cost(() => suggest(q, us, (s) => streetPiece(mark, s)));
-      if (mine !== turn) return;
-      const r = found?.rows[0];
-      step(
-        `Open the piece \u201c${start(a.street, 3)}\u201d.`,
-        `The first letters of the street name say which file to get, out of tens of thousands. ${c1}.`,
-      );
-      if (!r?.county || !r.ask) {
-        step(
-          found?.more ? 'Type a little more of the street.' : 'Nothing fits.',
-          'No street with that name has this number.',
-        );
-        return;
-      }
-      const { county, ask } = r;
-      step(`Keep the streets that have a number ${a.number}.`, `Best match: ${r.title}, ${r.sub}.`);
-      const [list, c2] = await cost(() => numbersOf(county));
-      if (mine !== turn) return;
-      if (!us.counties) throw Error('No names of counties');
-      step(`Open the house numbers of ${us.counties[county]}.`, `${list.length.toLocaleString('en')} streets. ${c2}.`);
-      const zip = r.sub.slice(0, 5),
-        street = r.title.replace(/^\d+ /, ''),
-        b = blockOf(list, a.number, street, zip);
-      if (!b || !addressIndex(list)(ask, { x: 0, y: 0 })[0]) {
-        step('That number falls in a gap.', 'The street is there, but none of its blocks has this number.');
-        return;
-      }
-      step(
-        `Find the block, ${b.low} to ${b.high}.`,
-        `${a.number} is ${Math.round(b.share * 100)}% of the way along, on the ${b.right ? 'right' : 'left'}. That is where you land.`,
-      );
+      await look(q, a, () => mine === turn);
     } catch {
       step('Could not load the list.', 'Check your connection and try again.');
     }

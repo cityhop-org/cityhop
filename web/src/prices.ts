@@ -15,14 +15,11 @@ export const inRing = (p: Point[], x: number, y: number) => {
       c = !c;
   return c;
 };
-export const dollars = (n: number | null | undefined) =>
-  n == null
-    ? '\u2013'
-    : n >= 1e6
-      ? `$${(n / 1e6).toFixed(2)}M`
-      : n >= 1e4
-        ? `$${Math.round(n / 1e3)}K`
-        : `$${n.toLocaleString('en-US')}`;
+export function dollars(n: number | null | undefined) {
+  if (n == null) return '\u2013';
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+  return n >= 1e4 ? `$${Math.round(n / 1e3)}K` : `$${n.toLocaleString('en-US')}`;
+}
 export interface Area {
   value: number | null;
   rent: number | null;

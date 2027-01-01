@@ -77,6 +77,8 @@ export function position(path: Path, travel: number): Vec3 | null {
   const u = d - s.start;
   return [s.x + s.dx * u, s.y + s.dy * u, Math.atan2(s.dx, s.dy) + (reverse ? Math.PI : 0)];
 }
+const shirts = [0x237ab1, 0xffa434, 0x419377, 0xcc4e66, 0xe7dfcf, 0x7755aa],
+  skins = [0x874e34, 0xe6ab82, 0xb8754d, 0x613821];
 function populate(tile: Land, walks: Point[][]) {
   const people: Walker[] = [];
   let seed = (Math.imul(tile.i, 73856093) ^ Math.imul(tile.j, 19349663) ^ 7141) >>> 0;
@@ -100,8 +102,6 @@ function populate(tile: Land, walks: Point[][]) {
   }
   return people;
 }
-const shirts = [0x237ab1, 0xffa434, 0x419377, 0xcc4e66, 0xe7dfcf, 0x7755aa],
-  skins = [0x874e34, 0xe6ab82, 0xb8754d, 0x613821];
 const limit = 64;
 export function pedestrians(scene: T.Scene, tiles: Map<string, Tile>) {
   const mesh = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), limit * 11);

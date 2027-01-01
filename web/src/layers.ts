@@ -8,12 +8,12 @@ import { DATA } from './town.ts';
 import { at } from './world.ts';
 import { on } from './sources.ts';
 import { ui, setConfig } from './config.ts';
-export interface Layer extends LayerFile {
-  places: LayerPlace[];
-}
 // One of its records as a label in the view. z is 0 until the ground below it is known.
 export interface LayerPlace extends Place {
-  layer: Layer;
+  layer: LayerFile;
+}
+export interface Layer extends LayerFile {
+  places: LayerPlace[];
 }
 export const layers: Layer[] = [];
 export const shown = (l: { id: string; on: boolean }, choices = ui.layers) =>
@@ -42,19 +42,17 @@ export async function loadLayers() {
 // Places of the layers that are on, near the rider. Heights are only known where squares are loaded.
 export function layerPlaces(me: { x: number; y: number }, far: number) {
   const out: { p: LayerPlace; d: number }[] = [];
-  if (on('layers'))
-    for (const l of layers)
-      if (shown(l))
-        for (const p of l.places) {
-          const d = Math.hypot(p.x - me.x, p.y - me.y);
-          if (d < far) {
-            const h = at(p.x, p.y);
-            if (h != null) {
-              p.z = h + 14;
-              out.push({ p, d });
-            }
-          }
-        }
+  if (!on('layers')) return out;
+  for (const l of layers) {
+    if (!shown(l)) continue;
+    for (const p of l.places) {
+      const d = Math.hypot(p.x - me.x, p.y - me.y),
+        h = d < far ? at(p.x, p.y) : null;
+      if (h == null) continue;
+      p.z = h + 14;
+      out.push({ p, d });
+    }
+  }
   return out;
 }
 const el = <K extends keyof HTMLElementTagNameMap>(

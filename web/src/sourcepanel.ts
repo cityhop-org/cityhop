@@ -14,8 +14,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   e.append(...k);
   return e;
 };
-export const size = (n: number | undefined) =>
-  !n ? '' : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+export function size(n: number | undefined) {
+  if (!n) return '';
+  return n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+}
 // How far the closest thing on the street is, in metres: {squares} as in street-objects.ts. Infinity when there is none.
 export const closest = ({ squares }: Pick<ObjectsFile, 'squares'>, x: number, y: number, side = 512) =>
   Object.entries(squares).reduce((best, [key, list]) => {
@@ -96,7 +98,9 @@ export async function switches(open: () => boolean, name = 'src-') {
 }
 // The panel beside the search box: the same switches, with the city in view.
 export async function layerPanel(button: HTMLElement) {
-  const shown = await switches(() => !box.hidden, 'lay-'),
+  // switches() asks this at once, before there is a box.
+  let visible = false;
+  const shown = await switches(() => visible, 'lay-'),
     title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 });
   shown.root.querySelector('h3')?.replaceWith(title);
   const box = el(
@@ -124,7 +128,8 @@ export async function layerPanel(button: HTMLElement) {
     }
     e.stopPropagation();
   };
-  function toggle(open = box.hidden) {
+  function toggle(open = !visible) {
+    visible = open;
     box.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     if (open) {

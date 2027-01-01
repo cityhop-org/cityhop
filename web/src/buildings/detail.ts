@@ -35,39 +35,51 @@ function show(t: Tile, it: Item, on: boolean) {
   ix.needsUpdate = true;
 }
 
+// Takes the detailed version of a building away again.
+function drop(t: Tile, it: Item, mesh: NonNullable<Item['mesh']>) {
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  it.mesh = null;
+  t.close = (t.close ?? 0) - 1;
+  show(t, it, true);
+}
+// Builds the detailed version of a building. False when there is nothing to build.
+function raise(t: Tile, it: Item) {
+  const k = new Kit(4096),
+    built = t.design?.(it.n);
+  if (!built) return false;
+  built.draw(k, true);
+  it.mesh = k.mesh();
+  if (!it.mesh) return false;
+  t.g?.add(it.mesh);
+  t.close = (t.close ?? 0) + 1;
+  show(t, it, false);
+  return true;
+}
+
+type Wanted = [far: number, t: Tile, it: Item];
+// Drops what is now far from x, y in this square, and lists what came near.
+function sift(t: Tile, items: Item[], x: number, y: number, want: Wanted[]) {
+  if (Math.hypot(Math.max(0, -x, x - SIZE), Math.max(0, -y, y - SIZE)) > DROP + 60 && !t.close) return;
+  for (const it of items) {
+    const d = Math.hypot(it.x - x, it.y - y) - it.reach;
+    if (it.mesh && d > DROP) drop(t, it, it.mesh);
+    else if (!it.mesh && d < NEAR) want.push([d, t, it]);
+  }
+}
+
 export function refine(tiles: Map<string, Tile>, me: Pick<Rider, 'x' | 'y'>, budget = 3) {
-  const want: [far: number, t: Tile, it: Item][] = [];
+  const want: Wanted[] = [];
   let trees = false;
   for (const t of tiles.values()) {
     if (!t.g || !t.items) continue;
     const x = me.x - t.i * SIZE,
       y = me.y - t.j * SIZE;
     if (!trees && t.trees) trees = t.trees.update(x, y); // one tile's trees per frame
-    if (Math.hypot(Math.max(0, -x, x - SIZE), Math.max(0, -y, y - SIZE)) > DROP + 60 && !t.close) continue;
-    for (const it of t.items) {
-      const d = Math.hypot(it.x - x, it.y - y) - it.reach;
-      if (it.mesh && d > DROP) {
-        it.mesh.removeFromParent();
-        it.mesh.geometry.dispose();
-        it.mesh = null;
-        t.close = (t.close ?? 0) - 1;
-        show(t, it, true);
-      } else if (!it.mesh && d < NEAR) want.push([d, t, it]);
-    }
+    sift(t, t.items, x, y, want);
   }
   if (!want.length) return;
   want.sort((a, b) => a[0] - b[0]);
   const end = performance.now() + budget;
-  for (const [, t, it] of want) {
-    const k = new Kit(4096),
-      built = t.design?.(it.n);
-    if (!built) continue;
-    built.draw(k, true);
-    it.mesh = k.mesh();
-    if (!it.mesh) continue;
-    t.g?.add(it.mesh);
-    t.close = (t.close ?? 0) + 1;
-    show(t, it, false);
-    if (performance.now() > end) break;
-  }
+  for (const [, t, it] of want) if (raise(t, it) && performance.now() > end) break;
 }

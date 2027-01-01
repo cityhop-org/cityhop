@@ -458,6 +458,40 @@ export function streetObjects(scene: T.Scene, data: Objects) {
     }
     return sets.get(type);
   };
+  const drawWires = (w: number[]) => {
+    lines.visible = w.length > 0;
+    if (!w.length) return;
+    lines.geometry.dispose();
+    lines.geometry = new T.BufferGeometry();
+    lines.geometry.setAttribute('position', new T.Float32BufferAttribute(w, 3));
+  };
+  // Wood goes grey with age.
+  const woodColour = ({ grey, shade }: ReturnType<typeof looks>) =>
+    grey
+      ? tint.setRGB(1.15 * shade + 0.25, 1.25 * shade + 0.3, 1.4 * shade + 0.35)
+      : tint.setRGB(shade + 0.25, shade + 0.22, shade + 0.2);
+  // Puts all things of one type in their places. False when the ground under one of them is not there yet.
+  const stand = (m: T.InstancedMesh, type: string, spots: NonNullable<Near[string]>) => {
+    const wooden = type === 'pole' || type === 'can';
+    let n = 0,
+      all = true;
+    for (const [x, y, h] of spots) {
+      const z = at(x, y);
+      if (z === null) {
+        all = false;
+        continue;
+      }
+      const wood = wooden ? looks(x, y) : null;
+      one.set(1, wood ? wood.tall : 1, 1);
+      if (type === 'pole' && wood) m.setColorAt(n, woodColour(wood));
+      m.setMatrixAt(n++, M.compose(v.set(x, z + 0.1, -y), q.setFromAxisAngle(up, (-h * Math.PI) / 180), one));
+    }
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.count = n;
+    m.visible = n > 0;
+    m.instanceMatrix.needsUpdate = true;
+    return all;
+  };
   const update = (me: Pick<Rider, 'x' | 'y' | 'z'>) => {
     const up_ = me.z > HIGH;
     if (!missing && up_ === high && Math.hypot(me.x - px, me.y - py) < STEP) return;
@@ -468,40 +502,17 @@ export function streetObjects(scene: T.Scene, data: Objects) {
     const here = (drawn = high ? {} : near(data, px, py)),
       poles = here.pole || [];
     here.can = poles.filter(([x, y]) => looks(x, y).can);
-    const feet = poles.map(([x, y]) => at(x, y)),
-      w = on('wires') ? wires(poles, feet) : [];
-    lines.visible = w.length > 0;
-    if (w.length) {
-      lines.geometry.dispose();
-      lines.geometry = new T.BufferGeometry();
-      lines.geometry.setAttribute('position', new T.Float32BufferAttribute(w, 3));
-    }
+    drawWires(
+      on('wires')
+        ? wires(
+            poles,
+            poles.map(([x, y]) => at(x, y)),
+          )
+        : [],
+    );
     for (const type of new Set([...sets.keys(), ...Object.keys(here)])) {
       const m = mesh(type);
-      if (!m) continue;
-      let n = 0;
-      for (const [x, y, h] of here[type] || []) {
-        const z = at(x, y);
-        if (z === null) {
-          missing = true;
-          continue;
-        }
-        const wood = type === 'pole' || type === 'can' ? looks(x, y) : null;
-        if (wood) one.set(1, wood.tall, 1);
-        else one.set(1, 1, 1);
-        if (type === 'pole' && wood)
-          m.setColorAt(
-            n,
-            wood.grey
-              ? tint.setRGB(1.15 * wood.shade + 0.25, 1.25 * wood.shade + 0.3, 1.4 * wood.shade + 0.35)
-              : tint.setRGB(wood.shade + 0.25, wood.shade + 0.22, wood.shade + 0.2),
-          );
-        m.setMatrixAt(n++, M.compose(v.set(x, z + 0.1, -y), q.setFromAxisAngle(up, (-h * Math.PI) / 180), one));
-      }
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.count = n;
-      m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = true;
+      if (m && !stand(m, type, here[type] || [])) missing = true;
     }
   };
   update.hit = (ray: Ray) => (on('objects') ? pointedAt(ray, drawn, at) : null);

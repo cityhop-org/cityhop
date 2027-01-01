@@ -30,16 +30,16 @@ export function solids(t: Tile) {
       hi = -1e9;
     const box: Wall['box'] = [1e9, 1e9, -1e9, -1e9],
       W = P.map(([x, y]): Point => {
-        const h = hgt(land, x, y);
+        const h = hgt(land, x, y),
+          u = x + X,
+          v = y + Y;
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);
-        x += X;
-        y += Y;
-        box[0] = Math.min(box[0], x);
-        box[1] = Math.min(box[1], y);
-        box[2] = Math.max(box[2], x);
-        box[3] = Math.max(box[3], y);
-        return [x, y];
+        box[0] = Math.min(box[0], u);
+        box[1] = Math.min(box[1], v);
+        box[2] = Math.max(box[2], u);
+        box[3] = Math.max(box[3], v);
+        return [u, v];
       }),
       b = { P: W, top: (lo + hi) / 2 + e[0] / 10, box };
     for (let i = Math.floor((box[0] - 1) / CELL); i <= Math.floor((box[2] + 1) / CELL); i++)
@@ -51,6 +51,9 @@ export function solids(t: Tile) {
       }
   });
   return grid;
+}
+function collect(grid: Map<string, Wall[]>, i0: number, i1: number, j0: number, j1: number, out: Set<Wall>) {
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const q of grid.get(`${i}_${j}`) || []) out.add(q);
 }
 // Every building that a move from one spot to another could touch. One that stands over the edge of its square is found too.
 export function around(tiles: Map<string, Tile>, x: number, y: number, nx: number, ny: number) {
@@ -65,16 +68,16 @@ export function around(tiles: Map<string, Tile>, x: number, y: number, nx: numbe
     for (let v = b - 1; v <= b + 1; v++) {
       const t = tiles.get(`${u}_${v}`),
         g = t && solids(t);
-      if (g)
-        for (let i = i0; i <= i1; i++)
-          for (let j = j0; j <= j1; j++) for (const q of g.get(`${i}_${j}`) || []) out.add(q);
+      if (g) collect(g, i0, i1, j0, j1, out);
     }
   return [...out];
 }
 // Where a move ends when walls are in the way: up to the first wall, then along it. feet is the rider's height above the sea. Someone who
 // is inside a building already, because they landed or switched gravity on there, can walk out.
-export function slide([x, y]: Point, [nx, ny]: Point, list: Solid[], feet: number): Point {
-  const walls = list.filter((b) => b.top > feet + STEP && !inside(b.P, x, y));
+export function slide(from: Point, to: Point, list: Solid[], feet: number): Point {
+  let [x, y] = from,
+    [nx, ny] = to;
+  const walls = list.filter((b) => b.top > feet + STEP && !inside(b.P, from[0], from[1]));
   for (let n = 0; n < 4; n++) {
     let first: { k: number; vx: number; vy: number; e: number } | null = null;
     const mx = nx - x,

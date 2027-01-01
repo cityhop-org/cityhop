@@ -69,16 +69,25 @@ export function tint<M extends T.Mesh>(mesh: M, how: Lit) {
   for (const { records, from, count } of parts) {
     const r = records.find((r) => passes(r));
     if (r) ink.set(colourOf(r.month));
-    for (let i = from; i < from + count; i++) c.setXYZW(i, ink.r, ink.g, ink.b, r ? (glow ? glow[i] : 1) : 0);
+    for (let i = from; i < from + count; i++) {
+      const solid = glow ? glow[i] : 1;
+      c.setXYZW(i, ink.r, ink.g, ink.b, r ? solid : 0);
+    }
   }
   c.needsUpdate = true;
   how.version = version();
   lit.set(mesh, how);
   return mesh;
 }
-// After a new choice the squares are coloured again a few at a time, so no frame is late because of it.
 const BUDGET = 2;
 let waiting = false;
+const later = () => {
+  if (!waiting && 'requestAnimationFrame' in globalThis) {
+    waiting = true;
+    requestAnimationFrame(recolour);
+  }
+};
+// After a new choice the squares are coloured again a few at a time, so no frame is late because of it.
 export function recolour() {
   waiting = false;
   const t0 = performance.now();
@@ -93,13 +102,12 @@ export function recolour() {
   });
   if (left) later();
 }
-const later = () => {
-  if (!waiting && 'requestAnimationFrame' in globalThis) {
-    waiting = true;
-    requestAnimationFrame(recolour);
-  }
-};
 onFilter(later);
+// Those without a month stay where they are.
+function newestFirst({ month: a }: SaleRecord, { month: b }: SaleRecord) {
+  if (a == null || b == null || a === b) return 0;
+  return a < b ? 1 : -1;
+}
 // Called once per tile while it is built. Returns the mesh of bands, or nothing.
 export function soldFloors(
   t: Tile,
@@ -135,7 +143,7 @@ export function soldFloors(
       records: [...by.values()]
         .flat()
         .map((s) => s.record)
-        .sort(({ month: a }, { month: b }) => (a == null || b == null ? 0 : a < b ? 1 : a > b ? -1 : 0)),
+        .sort(newestFirst),
       worth: (s) => (count(s) < MANY ? money(s.price) : ''),
       floors: by,
     });
@@ -240,69 +248,78 @@ export interface Shown {
   far: number;
   q: Hull | null;
 }
-export function soldNear(me: Looker, on: boolean) {
+// The squares with homes sold that are near enough. Shows or hides what glows in every square.
+function soldTiles(me: Looker, on: boolean) {
   const near: Tile[] = [];
   for (const t of tiles.values()) {
     if (t.soldMesh) t.soldMesh.visible = on;
+    if (!on || !(t.sold || t.homes)) continue;
+    const X = t.i * S,
+      Y = t.j * S;
     if (
-      on &&
-      (t.sold || t.homes) &&
-      Math.hypot(Math.max(t.i * S - me.x, 0, me.x - t.i * S - S), Math.max(t.j * S - me.y, 0, me.y - t.j * S - S)) <
-        (t.homes ? homesReach(me) : REACH)
+      Math.hypot(Math.max(X - me.x, 0, me.x - X - S), Math.max(Y - me.y, 0, me.y - Y - S)) <
+      (t.homes ? homesReach(me) : REACH)
     )
       near.push(t);
   }
-  const eye: Vec3 = [me.x, me.y, (me.h || 0) + (me.z || 0) + 3],
+  return near;
+}
+type Add = (key: string | number, z: number, price: string, more: string, title: string, month: string) => void;
+// One pin for a whole building, for someone on the street.
+function addBuilding(add: Add, b: SoldBuilding, { count, middle, month }: ReturnType<typeof seen>) {
+  add(
+    'all',
+    b.q.z + 7,
+    middle ? money(middle) : 'Sold',
+    `${count} sold`,
+    `${count} sold in the last year, ${middle ? `middle price ${money(middle)}` : 'many at one price, perhaps for all of them'}`,
+    month,
+  );
+}
+// A pin for each floor near eye level.
+function addFloors(add: Add, b: SoldBuilding, floors: ReturnType<typeof seen>['floors'], eye: number) {
+  for (const [f, list] of floors) {
+    const z = b.q.z + (f - 0.5) * b.each;
+    if (!f || Math.abs(z - eye) >= LEVEL) continue;
+    const s = list[0];
+    add(
+      f,
+      z,
+      b.worth(s) || 'Sold',
+      `${s.unit}, ${when(s.month)}${list.length > 1 ? ` +${list.length - 1}` : ''}`,
+      'Sold: ' + list.map((s) => `${s.unit} ${b.worth(s) || 'price not clear'} ${when(s.month)}`).join(' · '),
+      s.month,
+    );
+  }
+}
+function addPins(found: Shown[], t: Tile, b: SoldBuilding, me: Looker, eye: number) {
+  const now = seen(b);
+  if (!now.count) return;
+  const [x, y] = facing(b.q.P, me.x - t.i * S, me.y - t.j * S),
+    X = t.i * S + x,
+    Y = t.j * S + y,
+    flat = Math.hypot(X - me.x, Y - me.y);
+  if (flat > REACH) return;
+  const add: Add = (key, z, price, more, title, month) => {
+    let o = now.pins.get(key);
+    if (!o)
+      now.pins.set(
+        key,
+        (o = { d: { kind: 'unit', text: title }, price, more, colour: colourOf(month), ink: inkOf(month) }),
+      );
+    o.d.x = X;
+    o.d.y = Y;
+    o.z = z;
+    found.push({ o, far: Math.hypot(flat, z - eye), q: b.q });
+  };
+  if ((me.z || 0) < 12) addBuilding(add, b, now);
+  else addFloors(add, b, now.floors, eye);
+}
+export function soldNear(me: Looker, on: boolean) {
+  const near = soldTiles(me, on),
+    eye: Vec3 = [me.x, me.y, (me.h || 0) + (me.z || 0) + 3],
     found: Shown[] = [];
-  for (const t of near)
-    for (const b of t.sold ?? []) {
-      const now = seen(b);
-      if (!now.count) continue;
-      const [x, y] = facing(b.q.P, me.x - t.i * S, me.y - t.j * S),
-        X = t.i * S + x,
-        Y = t.j * S + y,
-        flat = Math.hypot(X - me.x, Y - me.y);
-      if (flat > REACH) continue;
-      const add = (key: string | number, z: number, price: string, more: string, title: string, month: string) => {
-        const far = Math.hypot(flat, z - eye[2]);
-        let o = now.pins.get(key);
-        if (!o)
-          now.pins.set(
-            key,
-            (o = { d: { kind: 'unit', text: title }, price, more, colour: colourOf(month), ink: inkOf(month) }),
-          );
-        o.d.x = X;
-        o.d.y = Y;
-        o.z = z;
-        found.push({ o, far, q: b.q });
-      };
-      if ((me.z || 0) < 12) {
-        add(
-          'all',
-          b.q.z + 7,
-          now.middle ? money(now.middle) : 'Sold',
-          `${now.count} sold`,
-          `${now.count} sold in the last year, ${now.middle ? `middle price ${money(now.middle)}` : 'many at one price, perhaps for all of them'}`,
-          now.month,
-        );
-        continue;
-      }
-      for (const [f, list] of now.floors)
-        if (f) {
-          const z = b.q.z + (f - 0.5) * b.each;
-          if (Math.abs(z - eye[2]) < LEVEL) {
-            const s = list[0];
-            add(
-              f,
-              z,
-              b.worth(s) || 'Sold',
-              `${s.unit}, ${when(s.month)}${list.length > 1 ? ` +${list.length - 1}` : ''}`,
-              'Sold: ' + list.map((s) => `${s.unit} ${b.worth(s) || 'price not clear'} ${when(s.month)}`).join(' · '),
-              s.month,
-            );
-          }
-        }
-    }
+  for (const t of near) for (const b of t.sold ?? []) addPins(found, t, b, me, eye[2]);
   found.push(...homesNear(near, me));
   found.sort((a, b) => a.far - b.far);
   const out: Shown[] = [];

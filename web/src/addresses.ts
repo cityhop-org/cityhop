@@ -133,6 +133,30 @@ interface Edge {
   dx: number;
   dy: number;
 }
+// The piece of street at p[i], if it has numbers like this one and is near x, y. d counts more when the number is beyond its ends.
+function edgeAt(p: number[], i: number, number: number, x: number, y: number, far: number): Edge | null {
+  const a = p[i],
+    step = p[i + 1],
+    b = a + step;
+  if (step % 2 || (number - a) % 2) return null;
+  const ax = p[i + 3],
+    ay = p[i + 4],
+    dx = p[i + 5] - ax,
+    dy = p[i + 6] - ay,
+    l = dx * dx + dy * dy;
+  if (!l) return null;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)),
+    d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+  if (d > far) return null;
+  const off = number < Math.min(a, b) || number > Math.max(a, b) ? far : 0;
+  return { d: d + off, right: p[i + 2], ax, ay, dx, dy };
+}
+// The closer of two, or null when that is not clear.
+function closer(l: Edge | null, r: Edge | null) {
+  if (!l || !r) return l ?? r;
+  if (Math.abs(l.d - r.d) < 1) return null;
+  return l.d < r.d ? l : r;
+}
 export function sides(streets: Houses[], far = 120) {
   const by = new Map<string, number[][]>();
   for (const [name, , p] of streets) {
@@ -147,27 +171,11 @@ export function sides(streets: Houses[], far = 120) {
     const best: [Edge | null, Edge | null] = [null, null];
     for (const p of by.get(q.street) || [])
       for (let i = 0; i < p.length; i += 7) {
-        const a = p[i],
-          step = p[i + 1],
-          b = a + step;
-        if (step % 2 || (q.number - a) % 2) continue;
-        const ax = p[i + 3],
-          ay = p[i + 4],
-          dx = p[i + 5] - ax,
-          dy = p[i + 6] - ay,
-          l = dx * dx + dy * dy;
-        if (!l) continue;
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)),
-          d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
-        if (d > far) continue;
-        const off = q.number < Math.min(a, b) || q.number > Math.max(a, b) ? far : 0,
-          s = p[i + 2];
-        const known = best[s];
-        if (!known || d + off < known.d) best[s] = { d: d + off, right: s, ax, ay, dx, dy };
+        const e = edgeAt(p, i, q.number, x, y, far),
+          known = e && best[e.right];
+        if (e && (!known || e.d < known.d)) best[e.right] = e;
       }
-    const [l, r] = best;
-    if (l && r && Math.abs(l.d - r.d) < 1) return null;
-    const o = !l ? r : !r ? l : l.d < r.d ? l : r;
+    const o = closer(...best);
     return o && ((u, v) => ((u - o.ax) * o.dy - (v - o.ay) * o.dx > 0 ? 1 : 0) === o.right);
   };
 }
@@ -179,6 +187,9 @@ export interface Address {
   zip: string;
   point: Spot;
 }
+// Whether a piece of street with numbers from a to a + step has this one: an even step has only odd or only even numbers.
+const numbered = (a: number, step: number, number: number) =>
+  number >= Math.min(a, a + step) && number <= Math.max(a, a + step) && !((number - a) % 2 && step % 2 === 0);
 export function addressIndex(streets: Houses[]) {
   const rows = streets.map(([name, zip, p]) => ({ name, zip, p, key: streetKey(name) }));
   return (query: string, me: { x: number; y: number }, most = 5): Address[] => {
@@ -192,9 +203,8 @@ export function addressIndex(streets: Houses[]) {
       const p = r.p;
       for (let i = 0; i < p.length; i += 7) {
         const a = p[i],
-          step = p[i + 1],
-          b = a + step;
-        if (q.number < Math.min(a, b) || q.number > Math.max(a, b) || ((q.number - a) % 2 && step % 2 === 0)) continue;
+          step = p[i + 1];
+        if (!numbered(a, step, q.number)) continue;
         const t = step ? (q.number - a) / step : 0.5,
           right = p[i + 2],
           dx = p[i + 5] - p[i + 3],

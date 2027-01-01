@@ -15,47 +15,69 @@ interface Push {
 export const G = 9.8,
   CEILING = 300,
   JUMP: Partial<Record<Kind, number>> = { feet: 3.6, wheels: 2.6, car: 0, bunny: 13 };
-// pull multiplies gravity: 1 is real, but real falls feel slow on a screen, so the default setting is stronger.
-// floor is how high above the ground the roof under the rider is, 0 on the street.
-// s = {z, vz}: height above the ground, and true vertical speed. rise is how fast the ground under the rider is going up (m/s).
-export function fall(
-  s: Pick<Rider, 'z' | 'vz'>,
-  dt: number,
-  { rise = 0, up = false, down = false, kind = 'wheels', climb = 25, hover = false, pull = 1, floor = 0 }: Push,
-) {
-  // With gravity off the bunny goes where it is told and stays there. With it on, it hops over houses.
-  if (kind === 'bunny' && hover) {
-    s.vz += ((up ? 1 : down ? -1 : 0) * climb * 3 - s.vz) * Math.min(1, dt * 6);
-    s.z = Math.min(CEILING, Math.max(0, s.z + s.vz * dt));
-    if (s.z === 0 || s.z === CEILING) s.vz = 0;
-    return s;
-  }
-  // Wings: up by flapping, down in a dive, and with neither a glide that loses little height.
-  if (kind === 'bird') {
-    s.vz += ((up ? 16 : s.z <= floor ? 0 : down ? -45 : -1.5) - s.vz) * Math.min(1, dt * 3);
-    s.z = Math.min(CEILING, Math.max(floor, s.z + s.vz * dt));
-    if (s.z === CEILING || (s.z === floor && !up)) s.vz = 0;
-    return s;
-  }
-  const rocket = kind === 'rocket',
-    ease = Math.min(1, dt * 3);
-  if (rocket && up) s.vz += (climb - s.vz) * ease; // thrust
-  else if (rocket && down && s.z > floor) s.vz += (-climb * 1.5 - s.vz) * ease; // powered dive
-  else if (rocket && hover && s.z > floor) s.vz += (0 - s.vz) * ease; // engines hold it level
-  else {
-    if (JUMP[kind] && up && s.z <= floor) s.vz = Math.max(0, floor ? 0 : rise) + JUMP[kind] * Math.sqrt(pull);
-    s.vz -= G * pull * dt;
-  } // free fall
-  s.vz = Math.max(-55 * pull, s.vz); // 55 m/s is about as fast as a falling person gets
-  s.z += (s.vz - rise) * dt;
+type Body = Pick<Rider, 'z' | 'vz'>;
+// With gravity off the bunny goes where it is told and stays there. With it on, it hops over houses.
+function floatAbout(s: Body, dt: number, way: number, climb: number) {
+  s.vz += (way * climb * 3 - s.vz) * Math.min(1, dt * 6);
+  s.z = Math.min(CEILING, Math.max(0, s.z + s.vz * dt));
+  if (s.z === 0 || s.z === CEILING) s.vz = 0;
+  return s;
+}
+// Wings: up by flapping, down in a dive, and with neither a glide that loses little height.
+function glide(s: Body, dt: number, up: boolean, down: boolean, floor: number) {
+  const sink = down ? -45 : -1.5,
+    rest = s.z <= floor ? 0 : sink;
+  s.vz += ((up ? 16 : rest) - s.vz) * Math.min(1, dt * 3);
+  s.z = Math.min(CEILING, Math.max(floor, s.z + s.vz * dt));
+  if (s.z === CEILING || (s.z === floor && !up)) s.vz = 0;
+  return s;
+}
+// The vertical speed the engines of a rocket work towards, null when they do nothing: thrust, a powered dive, or holding it level.
+function thrust(s: Body, up: boolean, down: boolean, climb: number, hover: boolean, floor: number) {
+  if (up) return climb;
+  if (s.z <= floor) return null;
+  if (down) return -climb * 1.5;
+  return hover ? 0 : null;
+}
+// A hard landing bounces a little.
+function land(s: Body, rise: number, floor: number, feet: boolean) {
   if (floor && s.z <= floor) {
     s.z = floor;
     s.vz = s.vz < -7 ? -s.vz * 0.18 : 0;
   } else if (s.z <= 0) {
-    const hit = rise - s.vz;
+    const hit = rise - s.vz,
+      roll = feet ? 0 : 0.8;
     s.z = 0;
-    s.vz = hit > 7 ? rise + hit * 0.18 : rise * (kind === 'feet' ? 0 : 0.8);
-  } // a hard landing bounces a little
+    s.vz = hit > 7 ? rise + hit * 0.18 : rise * roll;
+  }
+}
+// Free fall, with a jump from the ground or a roof for those who can.
+function drop(s: Body, dt: number, kind: Kind, up: boolean, rise: number, pull: number, floor: number) {
+  const jump = up && JUMP[kind];
+  if (jump && s.z <= floor) s.vz = Math.max(0, floor ? 0 : rise) + jump * Math.sqrt(pull);
+  s.vz -= G * pull * dt;
+}
+// Up is 1, down is -1. Up wins.
+const way = (up: boolean, down: boolean) => {
+  if (up) return 1;
+  return down ? -1 : 0;
+};
+// pull multiplies gravity: 1 is real, but real falls feel slow on a screen, so the default setting is stronger.
+// floor is how high above the ground the roof under the rider is, 0 on the street.
+// s = {z, vz}: height above the ground, and true vertical speed. rise is how fast the ground under the rider is going up (m/s).
+export function fall(
+  s: Body,
+  dt: number,
+  { rise = 0, up = false, down = false, kind = 'wheels', climb = 25, hover = false, pull = 1, floor = 0 }: Push,
+) {
+  if (kind === 'bunny' && hover) return floatAbout(s, dt, way(up, down), climb);
+  if (kind === 'bird') return glide(s, dt, up, down, floor);
+  const aim = kind === 'rocket' ? thrust(s, up, down, climb, hover, floor) : null;
+  if (aim === null) drop(s, dt, kind, up, rise, pull, floor);
+  else s.vz += (aim - s.vz) * Math.min(1, dt * 3);
+  s.vz = Math.max(-55 * pull, s.vz); // 55 m/s is about as fast as a falling person gets
+  s.z += (s.vz - rise) * dt;
+  land(s, rise, floor, kind === 'feet');
   if (s.z > CEILING) {
     s.z = CEILING;
     s.vz = Math.min(0, s.vz);

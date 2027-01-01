@@ -7,6 +7,7 @@ import { TOWNS, town } from './town.ts';
 const find = (id: string) =>
     typeof document !== 'undefined' && 'getElementById' in document ? document.getElementById(id) : null,
   box = find('hop'),
+  bar = find('load'),
   KEY = 'city-ride-view',
   MOST = 15000;
 let snap: (() => string) | null = null;
@@ -19,7 +20,6 @@ const clear = () => {
 };
 // takePicture() returns a JPEG data URL of the current view.
 // A thin line and one line of numbers, only when the wait is long enough to wonder about.
-const bar = find('load');
 export const progress = ({ got, need }: { got: number; need: number }, bytes: number) => ({
   share: need ? Math.min(1, got / need) : 0,
   text: (need ? `${got} of ${need} squares · ` : '') + (bytes / 1e6).toFixed(2) + ' MB',

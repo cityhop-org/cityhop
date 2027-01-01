@@ -135,4 +135,5 @@ node_modules: package.json pnpm-lock.yaml | node
 
 node:           # a clear message when Node is too old or pnpm is missing
 	@node tools/need-node.mjs
-	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm"; exit 1; }
+	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm@12"; exit 1; }
+	@v=$$(cd / && pnpm --version); [ "$${v%%.*}" -ge 12 ] || { echo "Cityhop needs pnpm 12, this is $$v. Run: npm install -g pnpm@12"; exit 1; }

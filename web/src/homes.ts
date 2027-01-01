@@ -105,22 +105,16 @@ interface What {
   guess?: boolean;
   why?: string;
 }
+// What the tax records call a building with this many homes.
+function taxWord(q: Home, homes: number) {
+  if (homes > 1) return `Building with ${homes} homes`;
+  if (q.kind === ROW) return 'Townhouse';
+  return q.kind === HOUSE ? 'House' : 'Home';
+}
 export function whatIs(q: Home): What {
   const guess = true;
   if (q.flats) return { home: true, word: 'Building with condo or co-op homes', source: CITY };
-  if (q.tax && holds(q, q.tax))
-    return {
-      home: true,
-      word:
-        q.tax[5] > 1
-          ? `Building with ${q.tax[5]} homes`
-          : q.kind === ROW
-            ? 'Townhouse'
-            : q.kind === HOUSE
-              ? 'House'
-              : 'Home',
-      source: COUNTY,
-    };
+  if (q.tax && holds(q, q.tax)) return { home: true, word: taxWord(q, q.tax[5]), source: COUNTY };
   const s = q.sales?.find((s) => holds(q, s));
   if (s)
     return {
@@ -292,108 +286,128 @@ interface Row {
   source: string;
   url?: string;
 }
-export function facts(q: Home, { sold, prices, zip = '', number, asked }: Known = {}) {
-  const what = whatIs(q),
-    rows: Row[] = [],
-    missing: string[] = [],
-    from = sold?.source || 'Public sale records',
-    url = sold?.url;
-  const sales: Sale[] = q.sales ?? [],
-    s = sales.at(0),
-    other = !!s && !holds(q, s) && across(number, s[5]),
-    near = (r: Sale | TaxRecord) =>
-      holds(q, r) ? '' : 'The record lies outside this building, so it may mean the one next door';
-  let address = '',
-    title = '',
-    note = '',
-    guess = false,
-    source = '';
-  if (q.tax?.[6] && (holds(q, q.tax) || !s)) {
-    address = q.tax[6];
-    source = COUNTY;
-    note = near(q.tax);
-  } else if (s?.[5] && !other) {
-    address = s[5];
-    source = from;
-    note = near(s);
-    const more = new Set(sales.map((s) => s[5])).size - 1;
-    if (more)
-      note = [`${more} more ${more > 1 ? 'addresses' : 'address'} in this building`, note].filter(Boolean).join('. ');
-  } else if (asked) {
-    address = asked;
-    guess = true;
-    source = 'US Census';
-    note = 'The address you searched. House numbers are right to within a few houses';
-  } else if (number) {
-    address = number;
-    guess = true;
-    source = 'US Census';
-    note = 'Estimated from the house numbers along the street, so it can be a few doors off';
+// The last sale of this building, or else of the one next door.
+function lastSale(q: Home, number: string | undefined) {
+  const s = q.sales?.at(0);
+  return { s, other: !!s && !holds(q, s) && across(number, s[5]) };
+}
+const NEXT_DOOR = 'another home';
+const unsure = (q: Home, r: Sale | TaxRecord) =>
+  holds(q, r) ? '' : 'The record lies outside this building, so it may mean the one next door';
+const sentences = (...all: (string | false)[]) => all.filter(Boolean).join('. ');
+// The address of a building, where it is from and how sure that is.
+function addressOf(q: Home, from: string, { number, asked }: Known) {
+  const last = lastSale(q, number),
+    s = last.other ? undefined : last.s;
+  if (q.tax?.[6] && (holds(q, q.tax) || !q.sales?.length))
+    return { address: q.tax[6], guess: false, source: COUNTY, note: unsure(q, q.tax) };
+  if (s?.[5]) {
+    const more = new Set((q.sales ?? []).map((s) => s[5])).size - 1;
+    return {
+      address: s[5],
+      guess: false,
+      source: from,
+      note: sentences(more > 0 && `${more} more ${more > 1 ? 'addresses' : 'address'} in this building`, unsure(q, s)),
+    };
   }
-  if (address) title = (guess ? 'About ' : '') + address;
-  else {
-    const street = where({ x: q.at[0], y: q.at[1] });
-    title = street ? `On or near ${street}` : 'Address not known';
-    missing.push('address');
-  }
-  if (q.flats) rows.push({ label: 'Last sale', ...sale(q.flats), source: CITY });
-  else if (s) {
-    const own = sale(
+  if (asked)
+    return {
+      address: asked,
+      guess: true,
+      source: 'US Census',
+      note: 'The address you searched. House numbers are right to within a few houses',
+    };
+  if (number)
+    return {
+      address: number,
+      guess: true,
+      source: 'US Census',
+      note: 'Estimated from the house numbers along the street, so it can be a few doors off',
+    };
+  return { address: '', guess: false, source: '', note: '' };
+}
+// The last sale. other: it is of a home next door. note: what was said already.
+function saleRow(q: Home, s: Sale, sales: Sale[], other: boolean, address: string, note: string): Omit<Row, 'source'> {
+  const doubt = unsure(q, s),
+    own = sale(
       sales.map((s) => ({ price: s[2], month: s[3], unit: sales.length > 1 || s[5] !== address ? s[5] : '' })),
     );
-    rows.push({
-      label: other ? 'A sale close by' : 'Last sale',
+  if (other)
+    return {
+      label: 'A sale close by',
       ...own,
-      more: [own.more, other ? 'That address is next door or across the street' : near(s) === note ? '' : near(s)]
-        .filter(Boolean)
-        .join('. '),
-      guess: other ? 'another home' : near(s) ? 'best match' : '',
-      source: from,
-      url,
-    });
-    if (other) missing.push('last sale');
-  } else missing.push('last sale');
-  if (q.tax?.[2])
-    rows.push({
-      label: 'Tax value',
-      value: money(q.tax[2]),
-      more: [
-        q.tax[5] > 1 ? 'The middle one of the homes here' : '',
-        'Not an asking price',
-        near(q.tax) === note ? '' : near(q.tax),
-      ]
-        .filter(Boolean)
-        .join('. '),
-      guess: near(q.tax) ? 'best match' : '',
-      source: COUNTY,
-    });
-  else missing.push('tax value');
+      more: sentences(own.more, 'That address is next door or across the street'),
+      guess: NEXT_DOOR,
+    };
+  return {
+    label: 'Last sale',
+    ...own,
+    more: sentences(own.more, doubt !== note && doubt),
+    guess: doubt && 'best match',
+  };
+}
+function taxRow(q: Home, tax: TaxRecord, note: string): Row {
+  const doubt = unsure(q, tax);
+  return {
+    label: 'Tax value',
+    value: money(tax[2]),
+    more: sentences(tax[5] > 1 && 'The middle one of the homes here', 'Not an asking price', doubt !== note && doubt),
+    guess: doubt && 'best match',
+    source: COUNTY,
+  };
+}
+function typicalIn(zip: string, prices: Known['prices']) {
+  const zips: Record<string, ZipPrice | undefined> = prices?.zips ?? {},
+    p = zips[zip];
+  if (!prices || !p || !(p.value || p.rent)) return null;
+  return {
+    title: `Typical in zip ${zip}`,
+    value: p.value ? dollars(p.value) : '',
+    rent: p.rent ? dollars(p.rent) + '/mo' : '',
+    source: `Zillow Research, ${prices.month}`,
+  };
+}
+// Bedrooms and the year it was built, as far as they are known.
+function ageRows(q: Home) {
+  const rows: Row[] = [];
   if (q.tax?.[4]) rows.push({ label: 'Bedrooms', value: String(q.tax[4]), source: COUNTY });
   if (q.tax?.[3]) rows.push({ label: 'Year built', value: String(q.tax[3]), source: COUNTY });
   else if (q.year)
     rows.push({ label: 'Year built', value: String(q.year), source: 'NYC Open Data, building footprints' });
-  const zips: Record<string, ZipPrice | undefined> = prices?.zips ?? {},
-    p = zips[zip],
-    typical =
-      prices && p && (p.value || p.rent)
-        ? {
-            title: `Typical in zip ${zip}`,
-            value: p.value ? dollars(p.value) : '',
-            rent: p.rent ? dollars(p.rent) + '/mo' : '',
-            source: `Zillow Research, ${prices.month}`,
-          }
-        : null;
+  return rows;
+}
+function soldRow(q: Home, { sold, number }: Known, from: string, address: string, note: string): Row | null {
+  if (q.flats) return { label: 'Last sale', ...sale(q.flats), source: CITY };
+  const { s, other } = lastSale(q, number);
+  return s ? { ...saleRow(q, s, q.sales ?? [], other, address, note), source: from, url: sold?.url } : null;
+}
+function streetOf(q: Home) {
+  const street = where({ x: q.at[0], y: q.at[1] });
+  return street ? `On or near ${street}` : 'Address not known';
+}
+export function facts(q: Home, known: Known = {}) {
+  const zip = known.zip ?? '',
+    from = known.sold?.source || 'Public sale records',
+    what = whatIs(q),
+    { address, guess, source, note } = addressOf(q, from, known),
+    last = soldRow(q, known, from, address, note),
+    tax = q.tax?.[2] ? taxRow(q, q.tax, note) : null;
+  const missing = [
+    !address && 'address',
+    (!last || last.guess === NEXT_DOOR) && 'last sale',
+    !tax && 'tax value',
+  ].filter((m) => m !== false);
   return {
-    title,
+    title: address ? (guess ? 'About ' : '') + address : streetOf(q),
     address,
     guess,
-    match: !!note && !guess && note.includes('outside'),
+    match: !guess && note.includes('outside'),
     note,
     source,
     what: { ...what, source: what.source === 'sale' ? from : what.source },
-    rows,
-    missing: missing.length ? list(missing) : '',
-    typical,
+    rows: [last, tax, ...ageRows(q)].filter((r) => r !== null),
+    missing: list(missing),
+    typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),
   };
 }

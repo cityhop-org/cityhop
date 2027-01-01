@@ -10,10 +10,10 @@ export const SPEED = 250,
   AHEAD = 400,
   TURN = 1.2; // metres a second, metres up, metres it looks ahead, radians a second
 // Where the rider is dt seconds later. has(square) says whether the map goes on there.
-export function fly({ x, y, a }: Course, dt: number, has: (square: string) => boolean): Course {
+export function fly({ x, y, a: was }: Course, dt: number, has: (square: string) => boolean): Course {
   const on = (b: number) =>
     has(`${Math.floor((x + Math.sin(b) * AHEAD) / S)}_${Math.floor((y + Math.cos(b) * AHEAD) / S)}`);
-  if (!on(a)) a += TURN * dt;
+  const a = on(was) ? was : was + TURN * dt;
   return { x: x + Math.sin(a) * SPEED * dt, y: y + Math.cos(a) * SPEED * dt, a };
 }
 export const verdict = (late: number, all: number, worst: number, opened: number) =>

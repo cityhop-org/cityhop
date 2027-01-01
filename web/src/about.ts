@@ -92,18 +92,7 @@ export function about(button: HTMLElement, stats: () => Stats, squares: () => nu
     if (p === plan.root) plan.update();
     if (p === data.root) data.update();
   };
-  const open = (i: number) => {
-      street.stop();
-      tabs.forEach(([, p], j) => {
-        p.hidden = j !== i;
-        btns[j].setAttribute('aria-selected', String(j === i));
-      });
-      at = i;
-      tickle();
-      if (tabs[i][1] === next.root) next.update();
-      if (i === 0) street.start();
-    },
-    btns = tabs.map(([t, p], i) => {
+  const btns = tabs.map(([t, p], i) => {
       p.classList.add('tab');
       p.setAttribute('role', 'tabpanel');
       p.setAttribute('aria-label', t);
@@ -114,6 +103,17 @@ export function about(button: HTMLElement, stats: () => Stats, squares: () => nu
       return x;
     }),
     list = el('div', {}, ...btns);
+  function open(i: number) {
+    street.stop();
+    tabs.forEach(([, p], j) => {
+      p.hidden = j !== i;
+      btns[j].setAttribute('aria-selected', String(j === i));
+    });
+    at = i;
+    tickle();
+    if (tabs[i][1] === next.root) next.update();
+    if (i === 0) street.start();
+  }
   list.setAttribute('role', 'tablist');
   list.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
   d.append(

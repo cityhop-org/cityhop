@@ -48,14 +48,15 @@ export function summary(f = frames) {
   };
 }
 // One line under the graph: what went wrong in the last 4 seconds, or where the time goes when nothing did.
-export const words = (
+export function words(
   s: Pick<ReturnType<typeof summary>, 'late' | 'worst' | 'work' | 'chip'>,
   cause: string,
   hasChip: boolean,
-) =>
-  s.late
-    ? `${s.late} late, worst ${s.worst} ms: ${cause}`
-    : `0 late   code ${s.work.toFixed(1)} ms   chip ${s.chip == null ? (hasChip ? '\u2026' : 'n/a') : s.chip.toFixed(1) + ' ms'}`;
+) {
+  if (s.late) return `${s.late} late, worst ${s.worst} ms: ${cause}`;
+  const unknown = hasChip ? '\u2026' : 'n/a';
+  return `0 late   code ${s.work.toFixed(1)} ms   chip ${s.chip == null ? unknown : s.chip.toFixed(1) + ' ms'}`;
+}
 export function frameStrip(root: HTMLElement, hasChip: boolean) {
   const c = document.createElement('canvas'),
     line = document.createElement('div'),
