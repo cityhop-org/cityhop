@@ -10,8 +10,10 @@ export interface Paint {
   r: number;
   v: { k: number; x: number; y: number };
 }
-const CELL = 2048, // metres
+const CELL = 2048, // metres, and for a large county twice as much, or four times, and so on
+  ACROSS = 16, // so that no more than about this many lie side by side
   PIECE = 96,
+  LONG = 384,
   TIME = 4; // ms for each paint. A whole county takes some of them
 const isOn = (k: Kind) => on(k);
 // On a dark map, on a light one, and how wide.
@@ -26,13 +28,13 @@ export function borderMap() {
     was = '';
   // A town or a county stands still on the map, and then its lines are drawn once, on a sheet of their own.
   const sheet = { c: document.createElement('canvas'), key: '' };
-  const cell = (i: number, j: number, until: number) => {
-    const k = `${i}_${j}`,
+  const cell = (i: number, j: number, size: number, until: number) => {
+    const k = `${i}_${j}_${size}`,
       old = cells.get(k);
     if (old) return old;
-    if (performance.now() > until) return [];
-    const box: Box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL],
-      made = dividing(areas, box, isOn, PIECE);
+    if (performance.now() > until) return null;
+    const box: Box = [i * size, j * size, (i + 1) * size, (j + 1) * size],
+      made = dividing(areas, box, isOn, Math.min(LONG, (PIECE * size) / CELL));
     cells.set(k, made);
     return made;
   };
@@ -40,10 +42,14 @@ export function borderMap() {
     const until = performance.now() + TIME,
       wide = w / 2 / v.k,
       high = h / 2 / v.k,
+      size = CELL * 2 ** Math.max(0, Math.ceil(Math.log2((2 * wide) / CELL / ACROSS))),
       out = new Map<Kind, Path2D>();
-    for (let i = Math.floor((v.x - wide) / CELL); i * CELL < v.x + wide; i++)
-      for (let j = Math.floor((v.y - high) / CELL); j * CELL < v.y + high; j++)
-        for (const { kind, points } of cell(i, j, until)) {
+    let missing = 0;
+    for (let i = Math.floor((v.x - wide) / size); i * size < v.x + wide; i++)
+      for (let j = Math.floor((v.y - high) / size); j * size < v.y + high; j++) {
+        const made = cell(i, j, size, until);
+        if (!made) missing++;
+        for (const { kind, points } of made ?? []) {
           const p = out.get(kind) ?? new Path2D();
           out.set(kind, p);
           points.forEach(([x, y], n) => {
@@ -53,10 +59,12 @@ export function borderMap() {
             else p.moveTo(a, b);
           });
         }
-    return out;
+      }
+    return missing ? null : out;
   };
   const ink = (g: CanvasRenderingContext2D, now: Paint, light: boolean) => {
     const all = paths(now);
+    if (!all) return; // all at once a moment later, rather than one piece after the other
     g.save();
     g.setTransform(now.r, 0, 0, now.r, 0, 0);
     g.lineJoin = 'round';

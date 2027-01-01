@@ -181,6 +181,12 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await page.close();
 });
 test('the county line is drawn, says once that it was crossed, and has a switch', async () => {
+  // The pieces of the counties come without their towns, so this is a made-up one around the start.
+  const near = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.around.json.gz')))),
+    { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
+    [x, y] = start.map(Math.round);
+  near.map.cities = [['Acorn', [x, y], [[x - 200, y - 300, 600, 0, 0, 600, -600, 0, 0, -600]]]];
+  made['/data/us/08031.around.json.gz'] = near;
   const page = await visit(DENVER),
     lines = () => page.evaluate(() => ride.borders?.() ?? null),
     sign = () => page.evaluate(() => [...document.querySelectorAll('#marks .end')].map((e) => e.textContent).join());
@@ -215,6 +221,7 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
     await page.click(`#lay-${id}`);
     await until(page, () => !Object.keys(ride.borders()).length);
   }
+  delete made['/data/us/08031.around.json.gz'];
   assert.deepEqual(errors, []);
   await page.close();
 });
