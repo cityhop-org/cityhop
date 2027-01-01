@@ -22,7 +22,7 @@ const mats = LEVELS.map(
 export const levelOf = (k: string) => {
   const { sharpSet, shots } = index();
   if (sharpSet.has(k)) return 1;
-  return shots && !Object.hasOwn(shots, k) ? 2 : 0;
+  return shots && !tiles.get(k)?.used?.includes('photo') ? 2 : 0;
 };
 export const levelAt = (x: number, y: number) => {
   const k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;

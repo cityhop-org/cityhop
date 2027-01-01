@@ -103,6 +103,28 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 - About 1 in 30 has the middle of its crown over a roadway. Its trunk stands beside it.
 - The trees do not depend on the order of the buildings, so there is no fingerprint (`pipeline/match.py`).
 
+## `ways.json.gz`, streets as a network
+
+One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. Nothing on screen uses it yet. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | whom to credit, and the date of the OpenStreetMap file |
+| `origin` | `[lat, lon]`, the same as in the county's index |
+| `x`, `y` | crossings and bends in whole metres from the origin, each measured from the one before |
+| `from`, `to` | the two ends of each piece of street, as positions in `x` and `y`. `from` is measured from the piece before, `to` from `from` |
+| `more` | how many metres a piece is longer than the straight line between its ends |
+| `road`, `roads` | for each piece a position in `roads`: `[kind, limit]`, a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
+| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `use` | who may use a piece, added up: 1 cars from the first end to the second, 2 cars back, 4 and 8 the same for bicycles, 16 feet, 32 cars only to get there and not to drive through, 64 the same for feet and bicycles |
+| `edge` | `[position, lat, lon]` of places where the next county goes on, in degrees times ten million |
+
+- **Joining two counties.** A street that crosses the border is whole in both files. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
+- A piece ends at each crossing, and where a street bends more than 15 m off the straight line.
+- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries. Counties end at the shore, so a piece of a bridge that is a way of its own, all of it over water, would be missing too. We know of none: the Golden Gate and the Bay Bridge are whole.
+- A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
+- `limit` leaves out what cannot be. Somebody typed 302 mph.
+
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
@@ -174,6 +196,10 @@ To find an address: take the piece of its street. The number is there: that is t
 
 The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
 
+## `beside.json.gz`, which counties are next door
+
+One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -210,5 +236,6 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | the search for a way, next in issue 21 | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |

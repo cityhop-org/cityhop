@@ -6,6 +6,8 @@ import { objects, sourcesHere, sourcesMissing } from './files.ts';
 import { me } from './rider.ts';
 import { onConfig } from './config.ts';
 import { on, turn, bones, everything } from './sources.ts';
+import type { Source } from './sources.ts';
+import { onJoin } from './county.ts';
 const el = <K extends keyof HTMLElementTagNameMap>(
   t: K,
   p: Partial<HTMLElementTagNameMap[K]> = {},
@@ -32,9 +34,8 @@ export const whereabouts = (far: number) =>
     : `. None close by: the nearest is ${far < 800 ? `${Math.round((far * 3.281) / 50) * 50} ft` : `${(far / 1609).toFixed(1)} mi`} away`;
 // open() says whether anyone can see it: only then are the bytes counted again.
 export async function switches(open: () => boolean, name = 'src-') {
-  const list = await sourcesHere(),
-    note = el('p'),
-    rows = list.map((s) => {
+  const note = el('p'),
+    rowOf = (s: Source) => {
       const i: HTMLInputElement = el('input', {
           type: 'checkbox',
           id: name + s.id,
@@ -57,7 +58,9 @@ export async function switches(open: () => boolean, name = 'src-') {
             )
           : el('li', {}, el('label', {}, i, el('span', {}, s.name, el('small', { textContent: s.by })), n)),
       };
-    });
+    };
+  let rows = (await sourcesHere()).map(rowOf);
+  const all = el('ul', { className: 'sources' }, ...rows.map((r) => r.li));
   let street: ObjectsFile | null = null,
     asked = false;
   const update = () => {
@@ -77,6 +80,15 @@ export async function switches(open: () => boolean, name = 'src-') {
     }
   };
   onConfig(update);
+  // A county next door can have others.
+  onJoin(() => {
+    void sourcesHere().then((list) => {
+      rows = list.map(rowOf);
+      all.replaceChildren(...rows.map((r) => r.li));
+      asked = false;
+      update();
+    });
+  });
   setInterval(() => {
     if (open()) update();
   }, 1000);
@@ -93,7 +105,7 @@ export async function switches(open: () => boolean, name = 'src-') {
         el('button', { type: 'button', textContent: 'Only the bones', onclick: bones }),
         el('button', { type: 'button', textContent: 'Everything', onclick: everything }),
       ),
-      el('ul', { className: 'sources' }, ...rows.map((r) => r.li)),
+      all,
     ),
   };
 }
@@ -102,11 +114,14 @@ export async function layerPanel(button: HTMLElement) {
   // switches() asks this at once, before there is a box.
   let visible = false;
   const shown = await switches(() => visible, 'lay-'),
-    missing = await sourcesMissing(),
-    title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 });
+    title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 }),
+    absent = el('div');
   shown.root.querySelector('h3')?.replaceWith(title);
-  if (missing.length)
-    shown.root.append(
+  shown.root.append(absent);
+  const list = async () => {
+    const missing = await sourcesMissing();
+    absent.hidden = !missing.length;
+    absent.replaceChildren(
       el('h3', { textContent: 'Not in this area yet' }),
       el(
         'ul',
@@ -116,6 +131,9 @@ export async function layerPanel(button: HTMLElement) {
         ),
       ),
     );
+  };
+  await list();
+  onJoin(() => void list());
   const box = el(
     'aside',
     { id: 'layered', className: 'p side', hidden: true },

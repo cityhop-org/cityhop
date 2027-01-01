@@ -8,6 +8,8 @@ import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { Found } from './search.ts';
 import type { garden } from './garden.ts';
+import type { savedPanel } from './saved-panel.ts';
+import type { horizon } from './horizon.ts';
 import type { layerPanel } from './sourcepanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
@@ -17,7 +19,9 @@ import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
-import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { now, onEnter, onJoin, placeNow } from './county.ts';
+import { border } from './border.ts';
+import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -45,7 +49,7 @@ import { compass } from './compass.ts';
 import { sea } from './water.ts';
 import { prices, loadPrices, areaAt, dollars } from './prices.ts';
 import { sky } from './sky.ts';
-import { recheck } from './sold-homes.ts';
+import { recheck, forget as forgetSides } from './sold-homes.ts';
 import { aim, settle, vouch } from './target.ts';
 import { pedestrians } from './pedestrians.ts';
 import { traffic, sedan, suv, PAINT } from './traffic.ts';
@@ -63,6 +67,12 @@ const must = <E extends Element>(e: Element | null, kind: new () => E, name: str
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
+// Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
+let saves: Promise<ReturnType<typeof savedPanel>> | null = null;
+const putAway = () =>
+  void saves?.then((s) => {
+    s.toggle(false);
+  });
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card: Promise<ReturnType<typeof homeCard>> | null = null,
   opened: ReturnType<typeof homeCard> | null = null;
@@ -76,6 +86,7 @@ const homes3d = () =>
           me,
           () => {
             menu(false);
+            putAway();
           },
           arrive,
         )),
@@ -329,6 +340,7 @@ $('filt').onclick = () => {
       void layered?.then((l) => {
         l.toggle(false);
       });
+      putAway();
       p.toggle();
     })
     .catch((e: unknown) => {
@@ -343,10 +355,26 @@ $('lay').onclick = () => {
       void filters?.then((f) => {
         f.toggle(false);
       });
+      putAway();
       p.toggle();
     })
     .catch((e: unknown) => {
       layered = null;
+      late(e);
+    });
+};
+$('saves').onclick = () => {
+  void (saves ??= import('./saved-panel.ts').then((m) => m.savedPanel($('saves'), { go: arrive, card: homes3d })))
+    .then((p) => {
+      for (const other of [layered, filters])
+        void other?.then((o) => {
+          o.toggle(false);
+        });
+      opened?.close();
+      p.toggle();
+    })
+    .catch((e: unknown) => {
+      saves = null;
       late(e);
     });
 };
@@ -484,6 +512,14 @@ $('spot').onclick = () => {
 };
 // Cities to switch between, and which credits apply.
 document.title = 'Cityhop: ' + TOWNS[town].name;
+onEnter(() => {
+  document.title = 'Cityhop: ' + now.name;
+  void loadPrices();
+  if (!document.querySelector('dialog[open]')) {
+    covers?.remove();
+    covers = null;
+  }
+});
 for (const [k, t] of Object.entries(TOWNS)) {
   const a = document.createElement('a');
   a.href = k === FIRST ? './' : '?town=' + k;
@@ -508,16 +544,18 @@ arriveIn(() => {
 projectLinks($('links2'));
 cornerLinks($('corner'));
 // A town of your own is only on this computer, so there is no link to it.
-if (!TOWNS[town].local) shareButton($('share'), () => spotLink(town, toLatLon(me.x, me.y), me.a, me.z));
+if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
     ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.'
     : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';
   $('tagnote').hidden = true;
+  const named = new Set<string>();
   const credit = () => {
     void homesSold().then((h) => {
       if (!h.source) return;
-      $('credit').append(` Homes sold: ${h.source}.`);
+      if (!named.has(h.source)) $('credit').append(` Homes sold: ${h.source}.`);
+      named.add(h.source);
       const later = () => {
         if (world.firstMs) void recheck(tiles, numbers);
         else setTimeout(later, 500);
@@ -526,12 +564,14 @@ if (county) {
     });
   };
   if (on('sold')) credit();
-  else {
-    let once = 0;
-    onSource('sold', (yes) => {
-      if (yes && !once++) credit();
-    });
-  }
+  onSource('sold', (yes) => {
+    if (yes) credit();
+  });
+  // Another county has sales, and house numbers, of its own.
+  onEnter(() => {
+    forgetSides();
+    if (on('sold')) credit();
+  });
 } else if (town !== 'local') {
   $('credit').textContent =
     'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
@@ -572,7 +612,11 @@ searchBox(must($('go'), HTMLFormElement, 'go'), {
 const home = await spawn;
 const asked = new URLSearchParams(location.search).has('spot'),
   shared = sharedSpot(location.search);
+// A link to a saved home names its place in the list, see saved-home.ts.
+const saved = location.hash.startsWith('#saved=') ? await import('./saved-home.ts').catch(() => null) : null,
+  back = saved?.linked(location.hash);
 let spot: Spot | null = shared ? [...toLocal(shared.lat, shared.lon), shared.a] : landing(location.search);
+if (saved && back) spot = saved.standAt(back);
 const onStreet = wishedStreet(location.search),
   looked = !shared && new URLSearchParams(location.search).get('home');
 if (spot && looked) {
@@ -599,10 +643,12 @@ if (wish && wishing)
       ),
     )
     .catch(() => null);
-if (spot || asked) history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
+if (spot || asked || saved) history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
 const { start } = index();
 const landed = spot && !arrive(spot);
 if (asked && !(shared && landed)) say('That link does not lead to a spot on this map.');
+if (saved && landed && back) void homes3d().then((c) => saved.openSaved(back, arrive, c));
+else if (saved) say('That home is not in your list any more.');
 if (landed) {
   if (shared?.z) Object.assign(me, { z: shared.z, held: true });
 } else if (home) Object.assign(me, { x: home.x, y: home.y, a: home.a ?? 0 });
@@ -662,6 +708,10 @@ const bring = async () => {
     const made = await import('./street-objects.ts').catch(() => null);
     if (!made) return;
     told = made;
+    if (furnish) {
+      furnish.show(d);
+      return;
+    }
     furnish = made.streetObjects(scene, d);
     $('credit').append(
       ' Street lights, signs and bins: ',
@@ -686,6 +736,10 @@ onSource('objects', (yes) => {
   if (yes) things(0);
   else furnish?.clear();
 });
+// A county next door has things of its own.
+onJoin(() => {
+  if (on('objects') && !thinging) void bring();
+});
 // What we estimate close by, see garden.ts. It comes as late, and not at all while both are off.
 let plant: ReturnType<typeof garden> | null = null,
   sowing = false;
@@ -708,6 +762,19 @@ for (const id of ['plants', 'surfaces'])
     if (yes) planting(0);
   });
 onConfig(() => (rich.value = on('surfaces') ? 1 : 0));
+// The land where the map has no square, see horizon.ts. Fetched once such a place is in view.
+let beyond: ReturnType<typeof horizon> | null = null,
+  looking = false;
+function lookFar() {
+  if (looking || !world.firstMs || !ends(me)) return;
+  looking = true;
+  import('./beyond.ts')
+    .then((m) => (beyond = m.horizon(scene, tiles)))
+    .catch((e: unknown) => {
+      console.warn('The land ends where the map does', e);
+      setTimeout(() => (looking = false), 5000);
+    });
+}
 let drawMap = () => {};
 const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
 // Frames a second, worked out once a second.
@@ -721,6 +788,8 @@ function count(now: number) {
 // What only needs doing a few times a second: squares to load, labels and pins, and the readout.
 function lookAround() {
   stream(me);
+  border(me);
+  lookFar();
   settle(me);
   timed('traffic for new streets', () => {
     cars.sync();
@@ -768,6 +837,7 @@ function frame(now: number) {
   if (ui.traffic) cars.step(dt, me);
   walkers.step(dt, me, +time.value, ui.pedestrians);
   sea(scene, tiles, me, now);
+  beyond?.(me);
   places.move();
   prices3d.move();
   opened?.move();
@@ -811,6 +881,11 @@ window.ride = {
   health,
   frames,
   cars: cars.sim,
+  // What is at a spot: a square that stands, the plain land beyond, or nothing.
+  ground: (x: number, y: number) => {
+    if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';
+    return beyond?.at(x, y) ? 'plain' : null;
+  },
 };
 requestAnimationFrame(frame);
 let listing = false;
@@ -830,4 +905,12 @@ onSource('layers', (yes) => {
 });
 void loadPrices()
   .then(() => minimap($('map'), saleMarkers()))
-  .then((f) => (drawMap = f)); // after the first frame, so it never delays the start
+  .then((f) => (drawMap = f)) // after the first frame, so it never delays the start
+  .then(() => {
+    if (localStorage.getItem('cityhop-homes'))
+      return import('./saved-home.ts').then((m) => {
+        m.showSaved();
+      });
+    return undefined;
+  })
+  .catch(() => {}); // storage may be switched off

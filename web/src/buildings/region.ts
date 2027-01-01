@@ -64,7 +64,12 @@ const AREAS: Record<string, Area> = {
 };
 export const regionOf = (code: string | null): Area | null =>
   Object.values(AREAS).find((a) => a.states.includes((code ?? '').slice(0, 2))) ?? null; // null: the South, which the first town was made for
-export const here = regionOf(county);
+const first = regionOf(county);
+// The part of the country the square that is being shaped is in. Over a state line it can be another one than where the page was opened.
+export let here = first;
+export const shapeIn = (code?: string) => {
+  here = code ? regionOf(code) : first;
+};
 // The number house.ts reads its walls from: brick below .62, boards around .7, stucco above .88.
 export function wallsFrom(a: Area, v: number) {
   if (v < a.brick) return (v / a.brick) * 0.6;
