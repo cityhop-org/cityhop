@@ -67,9 +67,16 @@ const homes3d = () =>
     )
     .catch((e: unknown) => {
       card = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
       throw e;
     }));
+// A window that is fetched on its first click did not open. Mostly its file is gone, because a new version is out. Anything else is a fault of
+// ours, so the real reason always goes to the console, where the tests look.
+function late(e: unknown) {
+  console.error(e);
+  const gone = e instanceof TypeError && /import|module/i.test(e.message);
+  say(gone ? 'A new version is out. Reload the page to go on.' : 'That did not open. Reload the page and try again.');
+}
 const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     const p = cam.position,
       v = new T.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(cam).sub(p).normalize();
@@ -300,8 +307,8 @@ const showCovers = async () => {
   covers?.remove();
   covers = await import('./coverage.ts')
     .then((m) => m.coverage())
-    .catch(() => {
-      say('A new version is out. Reload the page to go on.');
+    .catch((e: unknown) => {
+      late(e);
       return null;
     });
 };
@@ -320,9 +327,9 @@ $('filt').onclick = () => {
       });
       p.toggle();
     })
-    .catch(() => {
+    .catch((e: unknown) => {
       filters = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
     });
 };
 // Map layers: every source on or off while riding, see sourcepanel.ts. Its button says how many are off.
@@ -334,9 +341,9 @@ $('lay').onclick = () => {
       });
       p.toggle();
     })
-    .catch(() => {
+    .catch((e: unknown) => {
       layered = null;
-      say('A new version is out. Reload the page to go on.');
+      late(e);
     });
 };
 onConfig(offCount);
