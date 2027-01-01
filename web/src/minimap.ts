@@ -500,14 +500,17 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     }
     saleLabels(g, points, w, h, X, Y);
   };
-  // A small ribbon, like the button that saves a home.
-  const drawSaved = () => {
+  // A small ribbon, like the button that saves a home. The prices keep clear of it.
+  const ribbons = () =>
+    onMap
+      .homes()
+      .map((q) => px(...q))
+      .filter(([x, y]) => x > 0 && x < w && y > 0 && y < h);
+  const drawSaved = (at: Point[]) => {
     g.fillStyle = ink('text');
     g.strokeStyle = ink('panel');
     g.lineWidth = 2.5;
-    for (const home of onMap.homes()) {
-      const [x, y] = px(...home);
-      if (x < 0 || x > w || y < 0 || y > h) continue;
+    for (const [x, y] of at) {
       g.beginPath();
       g.moveTo(x - 4, y - 6);
       g.lineTo(x + 4, y - 6);
@@ -614,7 +617,6 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     if (on('sold')) drawSold();
     if (!view) for (const t of tiles.values()) drawPlaces(t);
     if (ui.listings && view <= 1) drawHomes(X, Y);
-    drawSaved();
     if (view === 2 || (m.whole && view === 1)) drawNames(X, Y);
   };
   paint = () => {
@@ -631,7 +633,9 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     flat();
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);
+    const homesAt = ribbons();
     words.draw(g, {
+      busy: homesAt.map(([x, y]): Box => [x - 7, y - 8, x + 7, y + 8]),
       view,
       w,
       h,
@@ -641,6 +645,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       colour: tone,
       ink: (n: string) => css.getPropertyValue(n).trim(),
     });
+    drawSaved(homesAt);
     drawRider(X, Y);
     caption();
   };
