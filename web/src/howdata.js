@@ -1,7 +1,8 @@
 // Two tabs of the "How it works" window: how data travels from Cloudflare to the browser, and what the data looks like.
 import { layers, credit } from './layers.js';
 import { world } from './world.js';
-import { gz, DATA, county } from './net.js';
+import { gz } from './net.js';
+import { DATA, county } from './town.js';
 const NS = 'http://www.w3.org/2000/svg',
   S = (t, a = {}, ...k) => {
     const e = document.createElementNS(NS, t);

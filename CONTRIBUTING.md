@@ -45,7 +45,7 @@ Once merged to `main`, it goes live by itself after the tests pass.
 
        uv run python -m pipeline.build pipeline/towns/<name>.json --raw raw/<name> --out web/data/<name>
 
-3. Add it to `TOWNS` in `web/src/net.js`, and to `towns` in `pipeline/publish.py`.
+3. Add it to `TOWNS` in `web/src/town.js`, and to `towns` in `pipeline/publish.py`.
 4. Run `make public-data`, and look at the city in the browser.
 
 Aerials and hills cover the US only for now.

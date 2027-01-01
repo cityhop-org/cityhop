@@ -1,19 +1,7 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import {
-  ask,
-  objects,
-  homes as homesSold,
-  numbers,
-  net,
-  DATA,
-  TOWNS,
-  FIRST,
-  town,
-  county,
-  findable,
-  latency,
-} from './net.js';
+import { ask, objects, homes as homesSold, numbers, net, findable, latency } from './net.js';
+import { DATA, TOWNS, FIRST, town, county } from './town.js';
 import { open, stream, where, openGates, tiles, world } from './world.js';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.js';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.js';

@@ -1,6 +1,7 @@
 // The search box and its list. Type, then click a result or press Enter to go there. The list of homes and places is
 // only downloaded when someone first uses the box, so it never slows the start.
-import { gz, DATA, TOWNS, town, county, findable, numbers, numbersOf, streetPiece } from './net.js';
+import { gz, findable, numbers, numbersOf, streetPiece } from './net.js';
+import { DATA, TOWNS, town, county } from './town.js';
 import { addressIndex, parse } from './addresses.js';
 import { cityMatches, zipPoint, link, nationwide } from './cities.js';
 import { fullAddress, lookFor } from './anywhere.js';

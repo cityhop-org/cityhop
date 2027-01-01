@@ -1,21 +1,7 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
 import { SOURCES, on, sourceOf, here } from './sources.js';
-// Which town: New York with no name, or one we do not know. "local" is a town you built yourself into web/data/, see CONTRIBUTING.md;
-// it is never published.
-export const TOWNS = {
-  nyc: { name: 'New York (Manhattan)', data: 'data/nyc/' },
-  local: { name: 'Your own town', data: 'data/', local: true },
-};
-export const FIRST = 'nyc';
-const asked = new URLSearchParams(globalThis.location?.search || '').get('town');
-// A five digit Census code opens that county, from one packed file with its index beside it. Online the files have a
-// fingerprint in their name, listed per state in us/versions/; on the machine that builds them they sit in data/us/.
-export const COUNTIES = 'data/us/',
-  county = /^\d{5}$/.test(asked || '') ? asked : null;
-if (county) TOWNS[county] = { name: 'County ' + county, data: COUNTIES + county + '/', county: true };
-export const town = Object.hasOwn(TOWNS, asked || '') ? asked : FIRST,
-  DATA = TOWNS[town].data;
+import { COUNTIES, DATA, TOWNS, county, town } from './town.js';
 // by: bytes for each source, see sources.js.
 export const net = { bytes: 0, files: 0, log: [], waits: [], from: '', by: {} };
 // Cloudflare names the data centre that answered at the end of its cf-ray header, such as ...-SIN for Singapore.
