@@ -43,6 +43,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/buildings/region.js   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
+    tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/cut_places.py    cuts the pieces of four counties that the tests use, from tools/places.json
     tools/bench.mjs        times opening a place and flying through it: make bench
