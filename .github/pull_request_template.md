@@ -1,3 +1,5 @@
+Closes #<!-- the issue. "Part of #12" when more is to come. None yet? Make one first -->
+
 **What changed, and why?**
 
 **Screenshot**, if it looks different
