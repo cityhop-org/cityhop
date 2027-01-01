@@ -25,6 +25,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/ui.json            default on-screen setup: edit this for your own copy
     web/src/config.js      on-screen setup, with each person's own choices on top
     web/src/settings.js    the "Customize" window
+    web/src/filter.js      which records show, and the colour for how long ago a home sold
+    web/src/filterpanel.js the panel for both, built from the list in filter.js
     web/src/markers.js     icons and names over places
     web/src/datatab.js     the live Data tab: disk, network, graphics memory
     web/src/stack.js       "Build a street": the sources piling up, one by one
@@ -33,6 +35,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/framestrip.js  the same as a rolling graph on screen, G shows it
     web/src/testride.js    ?test in the address: flies by itself and counts late frames
     web/src/compass.js     the direction strip under the search box
+    web/src/street-objects.js   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
@@ -51,6 +54,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel
+    web/src/map-labels.js  prices and names on the small map
     web/src/minimap.js     the small map: near, city, county
     web/src/sky.js         time of day
     web/src/traffic.js     simulated cars; the driving rules are in traffic-model.js

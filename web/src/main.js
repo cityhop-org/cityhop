@@ -1,6 +1,6 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import {homes as homesSold,numbers,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
+import {objects,homes as homesSold,numbers,net,DATA,TOWNS,FIRST,town,county,findable,latency} from './net.js';
 import {open,stream,where,openGates,tiles,world} from './world.js';
 import {me,keys,bike,controls,jump,step,press,topSpeed,pick,RIDES,DEFAULT} from './rider.js';
 import {loadListings,showListings,saleMarkers,pins,isListed} from './listings.js';
@@ -13,7 +13,6 @@ import {landing,nearSpot,closest} from './cities.js';
 import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
 import {frameStrip,chipClock} from './framestrip.js';
-import {testRide} from './testride.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
 import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
@@ -21,6 +20,7 @@ import {showLinks} from './links.js';
 import {ui,setConfig,loadConfig,onConfig} from './config.js';
 import {markers} from './markers.js';
 import {settings} from './settings.js';
+import {active} from './filter.js';
 import {flight,BUNNY} from './flight.js';
 import {minimap} from './minimap.js';
 import {compass} from './compass.js';
@@ -61,6 +61,9 @@ setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
 // What each source covers here, loaded when asked for.
 let covers=null;$('cover').onclick=$('cover2').onclick=async e=>{e.target.blur();if(covers&&!covers.failed())return covers.open();covers?.remove();covers=await import('./coverage.js').then(m=>m.coverage()).catch(()=>{say('A new version is out. Reload the page to go on.');return null})};
+// The filter panel, see filter.js and filterpanel.js. Its button says how many filters are on.
+let filters;$('filt').onclick=()=>(filters??=import('./filterpanel.js').then(m=>m.filterPanel($('filt')))).then(p=>p.toggle()).catch(()=>{filters=null;say('A new version is out. Reload the page to go on.')});
+onConfig(u=>{const n=active(u.filter).length,b=$('filt').lastElementChild;b.hidden=!n;b.textContent=n;$('filt').setAttribute('aria-label',n?`Filter homes, ${n} on`:'Filter homes')});
 settings($('cust'));await loadConfig();
 flight($('flight'));flight($('float'),BUNNY);
 addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
@@ -84,7 +87,7 @@ const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(l
 const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
 if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 // Read before the address is tidied up, see testride.js.
-const test=testing?testRide(me,world,say):null;if(test){ride(RIDES.findIndex(r=>r.kind==='bunny'));$('by').open=false;setConfig({graph:true,...(ui.hud==='off'&&{hud:'compact'})})}
+const test=testing?(await import('./testride.js')).testRide(me,world,say):null;if(test){ride(RIDES.findIndex(r=>r.kind==='bunny'));$('by').open=false;setConfig({graph:true,...(ui.hud==='off'&&{hud:'compact'})})}
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
 const POINTS=['N','NE','E','SE','S','SW','W','NW'];
@@ -94,10 +97,13 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 // Typical prices: the zip's from Zillow, the immediate area's from the Census.
 function cost(z){$('cost').hidden=!prices||!ui.prices;if(!prices||!ui.prices)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
-const chip=chipClock(R.getContext()),drawPace=frameStrip($('pace'),!!chip);onConfig(u=>$('pace').hidden=!u.graph);let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
+const chip=chipClock(R.getContext()),drawPace=frameStrip($('pace'),!!chip);onConfig(u=>$('pace').hidden=!u.graph);
+// Lights, poles and signs come well after the first picture: the squares around the rider need the connection more.
+let furnish=null;const things=()=>world.firstMs?setTimeout(async()=>{const d=await objects();if(!d)return;const{streetObjects}=await import('./street-objects.js').catch(()=>({}));if(!streetObjects)return;furnish=streetObjects(scene,d);$('credit').append(' Street lights, signs and bins: ',Object.assign(document.createElement('a'),{href:d.url,textContent:d.source,target:'_blank',rel:'noopener noreferrer'}),` (${d.licence}).`)},LATER):setTimeout(things,500);const LATER=3000;things();
+let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
 function frame(now){const gap=now-last,dt=Math.min(.05,gap/1000);last=now;begin(now,net.files);const from=performance.now();test?.(dt,gap);step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
  turnCompass(me.a);if(tick%8===0)drawMap();if(ui.graph&&tick%6===3)drawPace();if(tick++%15===0||!world.firstMs){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
- if(ui.graph)chip?.start(frames.at);if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
+ if(ui.graph)chip?.start(frames.at);if(furnish&&tick%15===7)timed('things on the street',()=>furnish(me));if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 try{sessionStorage.removeItem('city-ride-retry')}catch{}
 window.ride={homes:homes3d,pointed:()=>pointed?.on()?.id||null,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
