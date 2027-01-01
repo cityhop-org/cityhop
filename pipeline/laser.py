@@ -27,7 +27,10 @@ from .match import print_of
 
 BUCKET = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/"
 # Which scan covers a county, and when it was flown. Buildings that are newer keep their estimate.
-SCANS = {"06073": ("CA_SanDiegoQL2_2014", "2014")}
+SCANS = {
+    "06073": ("CA_SanDiegoQL2_2014", "2014"),
+    "13089": ("GA_Statewide_B3_2018", "2019"),  # ordered in 2018, but its points say March and April 2019
+}
 US, LAST = "us", "roofs.json.gz"
 AROUND = 8  # metres around a square that are read too, for buildings on its edge
 GROUND = 2  # class of the points that are ground
