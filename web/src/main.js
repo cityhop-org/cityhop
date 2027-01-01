@@ -30,7 +30,7 @@ import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
 import {traffic} from './traffic.js';
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
-let card;const homes3d=()=>card??=import('./home-card.js').then(m=>m.homeCard(scene,me,()=>menu(false))).catch(e=>{card=null;throw e});
+let card;const homes3d=()=>card??=import('./home-card.js').then(m=>m.homeCard(scene,me,()=>menu(false))).catch(e=>{card=null;say('A new version is out. Reload the page to go on.');throw e});
 const sight=(x,y)=>{const p=cam.position,v=new T.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(p).normalize();return{from:[p.x,-p.z,p.y],way:[v.x,-v.z,v.y]}},tapped=ray=>{if(world.firstMs)homes3d().then(c=>c.tap(ray))};
 const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.3,2500);
 R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.append(R.domElement);controls(R.domElement,sight,tapped);scene.add(bike);
@@ -88,6 +88,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;begin(now);c
  turnCompass(me.a);if(tick%8===0)drawMap();if(tick++%15===0){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  timed('drawing',()=>R.render(scene,cam));end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
+try{sessionStorage.removeItem('city-ride-retry')}catch{}
 window.ride={homes:homes3d,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 loadLayers().then(()=>onConfig(layerSwitches($('layers'))));

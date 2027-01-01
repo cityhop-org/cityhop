@@ -22,6 +22,8 @@ HEADERS = """/*
   X-Frame-Options: DENY
 /data/*
   Cache-Control: public, max-age=86400
+/v/*
+  Cache-Control: public, max-age=31536000, immutable
 """
 
 
@@ -53,6 +55,31 @@ def version():
         return "", ""
 
 
+def version_folder(out, commit):
+    """Move the code to v/<commit>/, so a page never mixes files of two versions while a new one is being published. The library
+    stays where it is: it hardly ever changes and is most of the download."""
+    if not commit:
+        return
+    home = f"v/{commit[:10]}"
+    os.makedirs(f"{out}/{home}")
+    for name in ("src", "style.css"):
+        shutil.move(f"{out}/{name}", f"{out}/{home}/{name}")
+    for folder, _, names in os.walk(f"{out}/{home}/src"):
+        for name in names:
+            with open(f"{folder}/{name}") as f:
+                text = f.read()
+            with open(f"{folder}/{name}", "w") as f:
+                f.write(text.replace("../vendor/", "../../../vendor/"))
+    with open(f"{out}/index.html") as f:
+        text = f.read()
+    for old in ('href="style.css"', 'src="src/main.js"'):
+        if text.count(old) != 1:
+            raise RuntimeError(f"index.html no longer says {old}: update pipeline/site.py")
+        text = text.replace(old, old.replace('="', f'="{home}/'))
+    with open(f"{out}/index.html", "w") as f:
+        f.write(text)
+
+
 def assemble(web, data, out):
     check(data)
     if os.path.exists(out):
@@ -71,6 +98,7 @@ def assemble(web, data, out):
             text = text.replace(old, new)
         with open(f"{out}/{name}", "w") as f:
             f.write(text)
+    version_folder(out, commit)
     with open(f"{out}/_headers", "w") as f:
         f.write(HEADERS)
     shutil.copytree(data, f"{out}/data")

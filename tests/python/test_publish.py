@@ -14,7 +14,9 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     (web / "data").mkdir()
     for name in ("style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "robots.txt"):
         (web / name).write_text("x")
-    (web / "index.html").write_text("x")
+    (web / "index.html").write_text('<link href="style.css"><script src="src/main.js">')
+    (web / "src/deep").mkdir()
+    (web / "src/deep/a.js").write_text("import '../../vendor/three.js'")
     (web / "src/project.js").write_text("export const VERSION={day:'',commit:''};")
     tile = {"r": [[80, 0, 0, [0, 0, 1000, 0]]], "names": ["Main Street"], "b": [], "w": "21",
             "v": [[10, 10, 500, 1990, 3, 1, "12 Main Street"]], "vp": [[10, 10, 510, 0, 0, 1, "12 Main Street"]], "p": [[20, 5, "Cafe", "cafe"]]}
@@ -29,7 +31,10 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
     site.assemble(str(web), str(data), str(out))
     assert sorted(p.name for p in (out / "data").iterdir()) == sorted(["0_0.json.gz", *site.SHARED])
     day, commit = site.version()
-    assert len(commit) == 40 and f"day:'{day}',commit:'{commit}'" in (out / "src/project.js").read_text()
+    home = f"v/{commit[:10]}"
+    assert len(commit) == 40 and f"day:'{day}',commit:'{commit}'" in (out / home / "src/project.js").read_text()
+    assert (out / "index.html").read_text() == f'<link href="{home}/style.css"><script src="{home}/src/main.js">'
+    assert "'../../../../vendor/three.js'" in (out / home / "src/deep/a.js").read_text() and not (out / "src").exists() and (out / "vendor").exists()
     assert set(json.loads(gzip.decompress((out / "data/0_0.json.gz").read_bytes()))) == {"r", "names", "b", "p", "v"}
     assert list(json.loads(gzip.decompress((out / "data/destinations.json.gz").read_bytes()))) == ["12 Main Street", "Cafe"]
 
