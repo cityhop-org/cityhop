@@ -255,17 +255,12 @@ test('a click on a house shows a label over it and a card', async (t) => {
   await t.test('the small map shows the same schools, and not those of OpenStreetMap too', async () => {
     await page.click('#mapx'); // the large one has the switches
     await page.click('#map button:has-text("Schools")');
-    const on = await page.waitForFunction(
-      async () => {
-        const { mapSchools, inList } = await import('/src/map-schools.ts');
-        if (!mapSchools().length) return false;
-        const old = [...ride.tiles.values()].flatMap((t) => t.places ?? []).filter((p) => p.cat === 'school');
-        return { names: mapSchools().map((s) => s.name), old: old.length, left: old.filter((p) => !inList(p)).length };
-      },
-      null,
-      { timeout: 10000 },
-    );
-    const { names, old, left } = await on.jsonValue();
+    const { names, old, left } = await page.evaluate(async () => {
+      const { mapSchools, inList } = await import('/src/map-schools.ts');
+      for (let n = 0; n < 100 && !mapSchools().length; n++) await new Promise((r) => setTimeout(r, 100));
+      const old = [...ride.tiles.values()].flatMap((t) => t.places ?? []).filter((p) => p.cat === 'school');
+      return { names: mapSchools().map((s) => s.name), old: old.length, left: old.filter((p) => !inList(p)).length };
+    });
     assert.deepEqual(names, ['Maple Academy', 'Elm Elementary', 'Creek Middle']);
     assert.ok(old > 0, 'the piece of the county has a school of its own');
     assert.equal(left, 0);
