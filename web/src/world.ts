@@ -140,6 +140,11 @@ function restyle(me: Rider) {
     load(k, t, far(old), old);
   }
 }
+// f is called when a square that stood already knows more, or was made again: its sales came, or the county next door.
+const heard: ((t: Tile) => void)[] = [];
+export const onNews = (f: (t: Tile) => void) => {
+  heard.push(f);
+};
 function swap(k: string, old: Tile, t: Tile) {
   if (old.stale === true) t.stale = true;
   const a = groundOf(old)?.material,
@@ -152,6 +157,7 @@ function swap(k: string, old: Tile, t: Tile) {
   }
   free(old);
   tiles.set(k, t);
+  for (const f of heard) f(t);
 }
 // Homes sold arrive after the start, so squares that stand already get theirs now, one at a time.
 async function addSales() {
@@ -164,6 +170,7 @@ async function addSales() {
     const lit = soldHomes(t, h, entries, outlines, (x, y) => hgt(t, x, y));
     if (lit) t.g.add(lit);
     t.picks = null;
+    for (const f of heard) f(t);
     await new Promise((ok) => setTimeout(ok));
   }
 }
