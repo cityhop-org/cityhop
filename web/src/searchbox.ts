@@ -7,7 +7,8 @@ import { isString, parsed } from './read.ts';
 import type { Found } from './search.ts';
 import type { Spot } from './types.ts';
 import { gz } from './net.ts';
-import { DATA, TOWNS, town, county } from './town.ts';
+import { DATA, TOWNS, town } from './town.ts';
+import { now, onEnter } from './county.ts';
 import { findable, numbers, numbersOf, streetPiece, namePiece } from './files.ts';
 import { addressIndex, parse, streetKey, fit } from './addresses.ts';
 import { cityMatches, zipPoint, link, nationwide } from './cities.ts';
@@ -120,6 +121,10 @@ interface Wide extends Partial<Names.Everywhere> {
   busy: boolean;
   done?: Promise<void>;
 }
+// The county whose lists are at hand: New York's own map has those of Manhattan.
+const homeNow = () => now.county ?? (town === 'nyc' ? '36061' : '');
+// A spot in a county's own metres, in those of this page.
+const inOurs = (code: string, p: Spot) => (code !== town && now.beyond ? now.beyond.move.spot(code, p) : p);
 export function searchBox(form: HTMLFormElement, { streets, extra, me, special, go, metric }: Box) {
   const input = form.querySelector('input'),
     list = document.createElement('div');
@@ -145,7 +150,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     house: ReturnType<typeof addressIndex> | null = null,
     asking: Promise<void> | null = null;
   const houses = (q: string): Found[] => {
-    if (!county || !parse(q)) return [];
+    if (!now.county || !parse(q)) return [];
     asking ??= numbers().then((s) => {
       house = addressIndex(s);
       if (document.activeElement === input && input.value.trim()) draw(true);
@@ -201,7 +206,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       if (input.value.trim() !== q || guesses.has(q)) return;
       const e: Guess = { busy: true };
       guesses.set(q, e);
-      void suggest(q, us, (s) => streetPiece(mark, s), county || (town === 'nyc' ? '36061' : ''))
+      void suggest(q, us, (s) => streetPiece(mark, s), homeNow())
         .then((r) => {
           Object.assign(e, r);
           e.busy = false;
@@ -216,8 +221,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
   // Places, streets and states anywhere in the US, see names.ts: asked once typing pauses, and kept for each question.
   let names: typeof Names | null = null,
     later: ReturnType<typeof setTimeout> | undefined;
-  const home = county || (town === 'nyc' ? '36061' : ''),
-    wider = new Map<string, Wide>(),
+  const wider = new Map<string, Wide>(),
     book: Names.Book = {
       names: (mark) => (s) => namePiece(mark, s),
       streets: (mark) => (s) => streetPiece(mark, s),
@@ -229,9 +233,10 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     const e: Wide = { busy: true };
     wider.set(q, e);
     return (e.done = names
-      .everywhere(q, us, book, home)
+      .everywhere(q, us, book, homeNow())
       .then((r) => {
-        own(r.places, home, county);
+        own(r.places, homeNow(), now.county);
+        for (const p of r.places) if (p.point && now.county) p.point = inOurs(now.county, p.point);
         Object.assign(e, r, { busy: false });
         if (r.failed) setTimeout(() => wider.delete(q), 5000);
       })
@@ -276,8 +281,8 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
   };
   const load = () =>
     (loading ??= (
-      county
-        ? findable(town).then((f) => {
+      now.county
+        ? findable(now.county).then((f) => {
             Object.assign(streets, f.streets);
             return f.places;
           })
@@ -335,7 +340,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     (guess(q)?.rows ?? []).filter(
       (r) =>
         !own.some((h) => h.title === r.title && h.sub === 'Zip ' + r.sub.slice(0, 5)) &&
-        !(r.without && r.county === home && streetsFor(q, streets).length),
+        !(r.without && r.county === homeNow() && streetsFor(q, streets).length),
     );
   // What is here: the address or its street, else places with this name, else those with a similar one.
   const nearby = (q: string, own: Found[]): Found[] => {
@@ -499,6 +504,14 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     );
     if (rows[0].similar && !was) mark(-1);
   }
+  // In another county its own places, streets and numbers are at hand.
+  onEnter(() => {
+    for (const k of Object.keys(streets)) Reflect.deleteProperty(streets, k);
+    all = {};
+    find = house = loading = asking = null;
+    for (const m of [asked, guesses, wider]) m.clear();
+    if (document.activeElement === input) void load();
+  });
   input.onfocus = () => {
     void load();
     draw();

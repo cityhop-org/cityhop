@@ -1,14 +1,15 @@
 // The small map: near you, the town you are in, or the county, with prices, homes sold or places laid over it. North is up.
 // Click a spot to go there.
 import { isMap } from './formats.ts';
-import type { Border, SaleRecord } from './formats.ts';
+import type { Border, MapFile, SaleRecord } from './formats.ts';
 import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
 import { gz } from './net.ts';
 import { around, homes } from './files.ts';
-import { DATA, county } from './town.ts';
+import { DATA } from './town.ts';
+import { now, onEnter } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
 import { S } from './tile-mesh.ts';
@@ -220,8 +221,12 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     root.hidden = !u.minimap;
     readColors();
   });
-  const data = county ? (await around()).map : await gz(DATA + 'minimap.json.gz', isMap).catch(() => null);
-  if (!data) {
+  const ask = async () => {
+      const code = now.county;
+      return code ? (await around(code)).map : gz(DATA + 'minimap.json.gz', isMap).catch(() => null);
+    },
+    first = await ask();
+  if (!first) {
     root.style.display = 'none';
     return () => {};
   }
@@ -240,15 +245,31 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       const l = rings.map(unpack);
       return { n, at: [at[0], at[1]], l, p: path(l, true), b: box(l) };
     };
-  const counties = data.counties.map(shape),
-    cities = data.cities.map(shape),
-    town = data.whole ? undefined : cities.find((q) => q.n === data.town),
-    main = path(data.main.map(unpack)),
-    side = path(data.side.map(unpack)),
-    area = (q: { b: Box }) => (q.b[2] - q.b[0]) * (q.b[3] - q.b[1]);
-  const areasNow: { value: number; p: Path2D }[] = [],
+  const area = (q: { b: Box }) => (q.b[2] - q.b[0]) * (q.b[3] - q.b[1]),
+    areasNow: { value: number; p: Path2D }[] = [],
     scale: Scale = [];
-  const m = { counties, cities, home: town, main, side, areas: areasNow, whole: data.whole, scale };
+  // All that is drawn of one county, or of a town of its own.
+  const sheetOf = (data: MapFile) => {
+    const counties = data.counties.map(shape),
+      cities = data.cities.map(shape),
+      town = data.whole ? undefined : cities.find((q) => q.n === data.town),
+      mapped = box([...data.main, ...data.side].map(unpack));
+    return {
+      counties,
+      cities,
+      home: town,
+      main: path(data.main.map(unpack)),
+      side: path(data.side.map(unpack)),
+      areas: areasNow,
+      whole: data.whole,
+      scale,
+      town: data.town,
+      mapped,
+      part: town && !data.whole && area({ b: mapped }) < 0.4 * area(town), // only a piece of this city is built: show that piece
+      big: cities.filter((q) => q !== town).sort((a, b) => area(b) - area(a)),
+    };
+  };
+  let m = sheetOf(first);
   const worth = () => {
     const all = (source('prices') && prices?.areas) || [];
     m.areas = all.flatMap((a) => (a.value ? [{ value: a.value, p: path(a.rings, true) }] : []));
@@ -263,15 +284,15 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   onSource('prices', (yes) => {
     void priced(yes);
   });
-  const mapped = box([...data.main, ...data.side].map(unpack)),
-    part = town && !data.whole && area({ b: mapped }) < 0.4 * area(town); // only a piece of this city is built: show that piece
-  const big = cities.filter((q) => q !== town).sort((a, b) => area(b) - area(a));
   // Homes sold, as dots. A county's are all known at once; in New York they come with the squares nearby.
   const sheet = { c: document.createElement('canvas'), key: '' };
   let dots: Dot[] | null = null;
   const fill = () => {
     void homes().then((d) => {
-      if (!d.squares) return;
+      if (!d.squares) {
+        dots = null;
+        return;
+      }
       const all: Dot[] = [];
       for (const [k, list] of Object.entries(d.squares)) {
         records(list);
@@ -344,11 +365,11 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     if (!m.whole) return;
     if (last && Math.hypot(last[0] - me.x, last[1] - me.y) < 40) return;
     last = [me.x, me.y];
-    m.home = townAt(cities, me.x, me.y);
+    m.home = townAt(m.cities, me.x, me.y);
   };
   const viewNow = () => {
     if (view === 0) return { k: w / (w > 300 ? 2200 : 1500), x: me.x, y: me.y };
-    return view === 1 && m.home ? fit(part ? mapped : m.home.b, w, h, 10) : fit(counties[0].b, w, h);
+    return view === 1 && m.home ? fit(m.part ? m.mapped : m.home.b, w, h, 10) : fit(m.counties[0].b, w, h);
   };
   const ink = (k: string) => colors[k] ?? '';
   const areas = (clip: Path2D | null) => {
@@ -503,7 +524,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const used: Box[] = [[X - 30, Y - 12, X + 30, Y + 12]];
-    for (const q of big.slice(0, w > 300 ? 40 : 9)) {
+    for (const q of m.big.slice(0, w > 300 ? 40 : 9)) {
       const [x, y] = px(...q.at),
         n = g.measureText(q.n).width / 2,
         b: Box = [x - n - 3, y - 8, x + n + 3, y + 8];
@@ -543,10 +564,10 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   };
   // What the map shows, in a word.
   const placeName = () => {
-    const whole = m.whole ? data.town : m.counties[0].n + ' County';
+    const whole = m.whole ? m.town : m.counties[0].n + ' County';
     if (view === 0) return '500 m';
     if (view === 2) return whole;
-    return m.whole ? (m.home?.n ?? whole) : data.town;
+    return m.whole ? (m.home?.n ?? whole) : m.town;
   };
   // The colours of the home values, with the lowest and the highest limit beside them.
   const showScale = () => {
@@ -629,5 +650,17 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       Object.assign(me, { x, y, v: 0, h: null });
   };
   onConfig(paint);
+  // Over a county line: the map of the county the rider is in now. The old one stays until it is here.
+  onEnter(() => {
+    const code = now.county;
+    void Promise.all([ask(), loadPrices()]).then(([data]) => {
+      if (!data || code !== now.county) return;
+      m = sheetOf(data);
+      last = null;
+      worth();
+      fill();
+      paint();
+    });
+  });
   return paint;
 }

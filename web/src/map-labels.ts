@@ -1,5 +1,6 @@
 // Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
 import type { Sale, SaleRecord } from './formats.ts';
+import { onEnter } from './county.ts';
 import type { Label, Point, Rect, Rider, Tile } from './types.ts';
 import { homes } from './files.ts';
 import { onSource } from './sources.ts';
@@ -174,6 +175,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   };
   fill();
   onSource('sold', fill);
+  onEnter(fill);
   canvas.addEventListener?.('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     const b = canvas.getBoundingClientRect();

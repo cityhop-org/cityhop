@@ -4,6 +4,7 @@ import type { NearFile, NearPlace } from './formats.ts';
 import type { Point, Rider, Spot } from './types.ts';
 import { nearby as fetchPlaces } from './files.ts';
 import { index, tiles } from './world.ts';
+import { counties, countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { toLatLon } from './geo.ts';
 import { away } from './searchbox.ts';
@@ -181,7 +182,7 @@ export function nearbyPart([x, y]: Point, { me, go, open = wide }: Trip) {
     const name = p.name || 'No name on the map',
       way = el('small', { textContent: wayTo(p.far, ui.units === 'mph') }),
       parts = [el('span', { textContent: p.label }), el('b', { textContent: name }), way];
-    if (!p.county && there(p.x, p.y)) {
+    if ((!p.county || counties().includes(p.county)) && there(p.x, p.y)) {
       const b = el('button', { type: 'button', onclick: () => void visit(p) }, ...parts);
       b.title = 'Go there';
       return el('li', {}, b);
@@ -203,7 +204,7 @@ export function nearbyPart([x, y]: Point, { me, go, open = wide }: Trip) {
     if (asked) return;
     asked = true;
     say.textContent = 'Looking\u2026';
-    const d = await fetchPlaces();
+    const d = await fetchPlaces(countyAt(x, y) ?? '');
     if (!d) {
       asked = false;
       say.textContent = 'There is no list of places for this area yet.';

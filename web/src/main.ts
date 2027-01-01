@@ -16,6 +16,8 @@ import * as T from '../vendor/three.module.min.js';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
+import { now, onEnter, onJoin, placeNow } from './county.ts';
+import { border } from './border.ts';
 import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
@@ -44,7 +46,7 @@ import { compass } from './compass.ts';
 import { sea } from './water.ts';
 import { prices, loadPrices, areaAt, dollars } from './prices.ts';
 import { sky } from './sky.ts';
-import { recheck } from './sold-homes.ts';
+import { recheck, forget as forgetSides } from './sold-homes.ts';
 import { aim } from './target.ts';
 import { pedestrians } from './pedestrians.ts';
 import { traffic, sedan, suv, PAINT } from './traffic.ts';
@@ -487,6 +489,14 @@ $('spot').onclick = () => {
 };
 // Cities to switch between, and which credits apply.
 document.title = 'Cityhop: ' + TOWNS[town].name;
+onEnter(() => {
+  document.title = 'Cityhop: ' + now.name;
+  void loadPrices();
+  if (!document.querySelector('dialog[open]')) {
+    covers?.remove();
+    covers = null;
+  }
+});
 for (const [k, t] of Object.entries(TOWNS)) {
   const a = document.createElement('a');
   a.href = k === FIRST ? './' : '?town=' + k;
@@ -511,16 +521,18 @@ arriveIn(() => {
 projectLinks($('links2'));
 cornerLinks($('corner'));
 // A town of your own is only on this computer, so there is no link to it.
-if (!TOWNS[town].local) shareButton($('share'), () => spotLink(town, toLatLon(me.x, me.y), me.a, me.z));
+if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
     ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.'
     : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';
   $('tagnote').hidden = true;
+  const named = new Set<string>();
   const credit = () => {
     void homesSold().then((h) => {
       if (!h.source) return;
-      $('credit').textContent += ` Homes sold: ${h.source}.`;
+      if (!named.has(h.source)) $('credit').append(` Homes sold: ${h.source}.`);
+      named.add(h.source);
       const later = () => {
         if (world.firstMs) void recheck(tiles, numbers);
         else setTimeout(later, 500);
@@ -529,12 +541,14 @@ if (county) {
     });
   };
   if (on('sold')) credit();
-  else {
-    let once = 0;
-    onSource('sold', (yes) => {
-      if (yes && !once++) credit();
-    });
-  }
+  onSource('sold', (yes) => {
+    if (yes) credit();
+  });
+  // Another county has sales, and house numbers, of its own.
+  onEnter(() => {
+    forgetSides();
+    if (on('sold')) credit();
+  });
 } else if (town !== 'local') {
   $('credit').textContent =
     'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
@@ -635,6 +649,10 @@ const bring = async () => {
     const made = await import('./street-objects.ts').catch(() => null);
     if (!made) return;
     told = made;
+    if (furnish) {
+      furnish.show(d);
+      return;
+    }
     furnish = made.streetObjects(scene, d);
     $('credit').append(
       ' Street lights, signs and bins: ',
@@ -658,6 +676,10 @@ things();
 onSource('objects', (yes) => {
   if (yes) things(0);
   else furnish?.clear();
+});
+// A county next door has things of its own.
+onJoin(() => {
+  if (on('objects') && !thinging) void bring();
 });
 // What we estimate close by, see garden.ts. It comes as late, and not at all while both are off.
 let plant: ReturnType<typeof garden> | null = null,
@@ -694,6 +716,7 @@ function count(now: number) {
 // What only needs doing a few times a second: squares to load, labels and pins, and the readout.
 function lookAround() {
   stream(me);
+  border(me);
   timed('traffic for new streets', () => {
     cars.sync();
   });

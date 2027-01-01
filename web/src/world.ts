@@ -3,6 +3,7 @@ import { pic, net } from './net.ts';
 import { openIndex, begin as began, homes, sales } from './files.ts';
 import { square, forget } from './square.ts';
 import { DATA } from './town.ts';
+import { now } from './county.ts';
 import { SOURCES, on, onSource } from './sources.ts';
 import { soldHomes } from './sold-homes.ts';
 import { build, hgt, S } from './tile-mesh.ts';
@@ -168,7 +169,8 @@ async function addSales() {
 }
 function drop(k: string, t: Tile) {
   tiles.delete(k);
-  forget(k);
+  if (now.beyond) now.beyond.forget(k);
+  else forget(k);
   free(t);
 }
 function free(t: Tile) {
@@ -258,7 +260,7 @@ function start() {
 function load(k: string, t: Tile, d: number, old?: Tile) {
   busy++;
   if (old) redo++;
-  square(k, index().squares?.[k]).then(
+  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
       const wet = o.water ? mask(o.water) : null,
         made = await shapes.shape(o, wet?.spots, d, !t.near);

@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { saved } from './read.ts';
 import type { Check } from './read.ts';
 import { sourceOf } from './sources.ts';
-import { county, DATA } from './town.ts';
+import { DATA } from './town.ts';
 // by: bytes for each source, see sources.ts.
 export const net: {
   bytes: number;
@@ -96,6 +96,7 @@ interface Wanted extends Piece {
   ok: (b: ArrayBuffer) => void;
   no: (e: unknown) => void;
 }
+const countyOf = (u: string) => /\b\d{5}\b/.exec(u)?.[0] ?? '';
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
@@ -108,13 +109,13 @@ const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer
   seen(r);
   if (r.status === 206) {
     const b = await r.arrayBuffer();
-    note(`${county} ${u.includes('photo') ? 'photos' : 'squares'}`, b.byteLength, t0, sourceOf(u));
+    note(`${countyOf(u)} ${u.includes('photo') ? 'photos' : 'squares'}`, b.byteLength, t0, sourceOf(u));
     return b;
   }
   const pack = r.arrayBuffer();
   whole.set(u, pack);
   const b = await pack;
-  note(`${county} whole pack`, b.byteLength, t0);
+  note(`${countyOf(u)} whole pack`, b.byteLength, t0);
   return b.slice(at, at + n);
 };
 // The first answer shows whether this server sends pieces, so the rest wait for it. Online it always does, so there nothing waits.

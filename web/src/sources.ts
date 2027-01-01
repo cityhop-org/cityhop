@@ -133,7 +133,7 @@ const KIND: [id: string, file: RegExp][] = [
   ['objects', /objects\.json/],
   ['layers', /layers\.json/],
   ['prices', /prices\.json/],
-  ['more', /find|addr|around|streets\/|places|destinations|minimap|coverage|dates/],
+  ['more', /find|addr|around|beside|streets\/|places|destinations|minimap|coverage|dates/],
 ];
 export const sourceOf = (u: string) => KIND.find(([, r]) => r.test(u))?.[0] ?? 'osm';
 // The sources this place has, in order. file(kind, ending) is null for a file that is not there.

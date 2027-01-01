@@ -5,6 +5,7 @@ import type { Choice, Range as Span } from './filter.ts';
 import { ui, setConfig, onConfig } from './config.ts';
 import { homes } from './files.ts';
 import { county, TOWNS, town } from './town.ts';
+import { now, onEnter } from './county.ts';
 import { tiles } from './world.ts';
 import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
@@ -32,6 +33,7 @@ const fill = () =>
 if (county) {
   void fill();
   onSource('sold', () => void fill());
+  onEnter(() => void fill());
 }
 const known = (): SaleRecord[] =>
   county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
@@ -41,7 +43,7 @@ export const tally = (n: number, of: number, where: string) =>
 function inWords(list: SaleRecord[]) {
   if (!list.length) return 'No public sales records here yet.';
   if (!ui.listings) return 'Homes sold are hidden.';
-  const where = county ? `in ${TOWNS[town].name}` : 'in the streets around you';
+  const where = county ? `in ${now.name || TOWNS[town].name}` : 'in the streets around you';
   return tally(list.filter((r) => passes(r)).length, list.length, where);
 }
 // The first month of each step of the scale that this place has sales in: [[colour, "Sep 2026 on"], ...].
