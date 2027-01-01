@@ -62,7 +62,7 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/?town=nyc&spot=40.742440,-73.988940,28`);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
-  await page.waitForFunction(() => [...ride.tiles.values()].filter((q) => q.g && q.sold?.length).length > 3, null, {
+  await page.waitForFunction(() => [...ride.tiles.values()].filter((q) => q.soldMesh).length > 3, null, {
     timeout: 30000,
   });
   // Places in the air in front of two flats side by side on one wall, with nothing in between. Which ones there are depends on the squares
