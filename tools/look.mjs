@@ -58,6 +58,7 @@ const SCREENS = {
   search: async p => { if (await p.isVisible('#set.open')) await p.click('#menu'); if (!await p.isVisible('#q')) await p.click('#menu'); await p.fill('#q', 'ma'); await p.waitForTimeout(900); },
   how: async p => { await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); if (!await p.isVisible('#how')) await p.click('#menu'); await p.click('#how'); },
   layers: async p => { await p.click('#about [role=tab]:has-text("Data and layers")'); },
+  next: async p => { await p.click('#about [role=tab]:has-text("next")'); await p.click('#about .goal li:nth-child(6) button'); },
   customize: async p => { await p.click('#about header > button'); if (!await p.isVisible('#cust')) await p.click('#menu'); await p.click('#cust'); },
 };
 rmSync(OUT, {recursive: true, force: true}); mkdirSync(OUT);

@@ -64,6 +64,10 @@ flowchart TD
 - **Sync compares fingerprints.** The same input gives the same file, so an unchanged county has the same hash and is skipped.
 - **Data that changes often stays out of the packs.** New prices are a small layer file. The county's shapes are not touched.
 
+## What comes next
+
+Real heights, walls and street lights, without sending pictures: [the plan](detail.md).
+
 ## Schema: what is in the map files
 
 ```mermaid
