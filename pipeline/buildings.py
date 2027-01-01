@@ -142,8 +142,8 @@ def classify(b, roof, roads=(), override={}):
 
 def big_city(b):
     """For dense cities, after classify: nothing is a suburban house, and a height on the map beats our estimate."""
-    if b.kind in (HOUSE, TOWNHOUSES):
-        b.kind, b.row = OFFICE, None        # flat roofed, on its real outline
+    if b.kind in (HOUSE, TOWNHOUSES) or b.place == "brick_office":
+        b.kind, b.place, b.row = OFFICE, "", None        # flat roofed, on its real outline
     if not b.measured or (b.kind == PLACE and b.place in FIXED):
         return
     if (b.kind == SHOP and b.measured > 7) or (b.kind == PLACE and b.measured > HIGHEST.get(b.place, 999)):

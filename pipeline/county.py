@@ -4,6 +4,7 @@ raw/us/counties/<code>.osm.pbf in, us/<code>.pack and us/<code>.json.gz out. The
 together; the index says where each one starts, so a browser can ask for just the bytes it needs. There are no aerial photos
 here: roof colours are made up, and the ground is painted from the map (woods, water, grass, paving)."""
 import gc
+import gzip
 import io
 import json
 import math
@@ -19,10 +20,10 @@ import numpy as np
 import osmium
 from PIL import Image, ImageDraw
 
-from . import places, relations, sources
+from . import kinds, places, relations, sources
 from . import tiles as tile_files
 from .borders import middle
-from .buildings import HOUSE, big_city, classify, join_rows
+from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
 
@@ -238,6 +239,23 @@ def build(code, county, most=AT_ONCE):
     return {"code": code, "name": f"{county['name']}, {county['state']}", "squares": len(index), "buildings": buildings, "bytes": at + size, "features": features, "seconds": round(time.time() - start, 1)}
 
 
+def scanned(code, squares):
+    """Measured walls and roofs of an earlier laser run, see laser.py, as a function of the building: (metres or 0, whether the roof slopes
+    or None). That file is in the order of the buildings in a square, so it counts only where their number is the same."""
+    try:
+        with gzip.open(f"{OUT}/{code}.roofs.json.gz") as f:
+            found = json.load(f)["squares"]
+    except FileNotFoundError:
+        found = {}
+    known = {}
+    for (i, j), tile in squares.items():
+        number, heights, roofs = found.get(f"{i}_{j}", (0, (), ()))
+        if number == len(tile.buildings):
+            # laser.py leaves the slope out (0) for what is drawn flat anyway, and writes 1 for a roof that is flat
+            known.update((id(b), (h / 10, None if not h else r > 1 if r else None if b.kind == HOUSE else True)) for b, h, r in zip(tile.buildings, heights, roofs))
+    return lambda b: known.get(id(b), (0, None))
+
+
 def add(code, path, projection, columns, pack, index, streets, search, starts):
     """Read one map file and append its squares to the pack, only those in these columns if any are given."""
     elements = read(path)
@@ -256,7 +274,7 @@ def add(code, path, projection, columns, pack, index, streets, search, starts):
             rng = b.id % 1009
             classify(b, ROOFS[rng % len(ROOFS)] if b.kind == HOUSE else FLAT[rng % len(FLAT)], roads)
     places.finish(squares)
-    join_rows([b for t in squares.values() for b in t.buildings], lambda b: [r for t in tile_files.neighbours(squares, *tile_of(*b.centre)) for r in t.roads])
+    kinds.settle([b for t in squares.values() for b in t.buildings], lambda b: [r for t in tile_files.neighbours(squares, *tile_of(*b.centre)) for r in t.roads], scanned(code, squares))
     starts.append(start_point(squares, keys))
     for i, j in keys:
         tile, here = squares[i, j], painted.get((i, j), [])
