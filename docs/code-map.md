@@ -84,6 +84,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/quality.ts     how good the data is at each spot, and the overlay for it
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
+    web/src/numbers.ts     "Live numbers": jobs, storage, counties and version, from status/ in storage. Plan for more: docs/live-numbers.md
     web/src/tile-shape.ts  from a square's numbers to its triangles. Runs in worker.ts, which shapes.ts hands the work
     web/src/walls.ts       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.ts     gravity, jumps, thrust, hills

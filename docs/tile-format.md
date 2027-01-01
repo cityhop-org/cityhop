@@ -186,6 +186,10 @@ One for the whole site, in storage only, made by `pipeline/records.py`. Plain JS
 
 A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
 
+## status/storage.json
+
+`{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -224,3 +228,4 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
+| jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |

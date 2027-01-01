@@ -93,6 +93,7 @@ test('what the jobs did can be read, for a minute at a time, and nothing beside 
     r = await ask('status/jobs.json');
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('cache-control'), 'public, max-age=60');
+  assert.equal((await ask('status/storage.json')).status, 200);
   for (const p of ['status/', 'status/keys.json', 'status/jobs.json.gz', 'status/../jobs.json'])
     assert.equal((await ask(p)).status, 404, p);
 });

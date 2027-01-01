@@ -323,6 +323,10 @@ $('cover').onclick = $('cover2').onclick = (e) => {
   if (e.target instanceof HTMLElement) e.target.blur();
   void showCovers();
 };
+$('live').onclick = () => {
+  $('live').blur();
+  void import('./numbers.ts').then((m) => m.numbers()).catch(late);
+};
 // The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
 let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
   layered: ReturnType<typeof layerPanel> | null = null;
