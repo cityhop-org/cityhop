@@ -1,5 +1,5 @@
 {
-  // Only checks (make lint). esbuild and Node take the types out themselves.
+  // Only checks (make lint). Rolldown and Node take the types out themselves.
   "compilerOptions": {
     "target": "esnext",
     "lib": ["esnext", "dom", "dom.iterable"],

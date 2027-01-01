@@ -275,14 +275,17 @@ export const called = (k: Kind, a: Area | null, other: Area | null): string => {
   return other ? `outside ${called(k, other, null)}` : '';
 };
 // What lies on the two sides of a line, as words, one line for each kind: [there, here]. Each kind that is the same on both sides is left
-// out. here: the spot of the two that counts as this side.
+// out. here: the spot of the two that counts as this side. line: the kind of the line they are for, which has to differ.
 export function sides(
   areas: Areas,
   there: Point,
   here: Point,
   on: (k: Kind) => boolean,
+  line?: Kind,
 ): [there: string, here: string] {
   const words: [string[], string[]] = [[], []];
+  // A sliver can lie between two lines. Then the spots are both past it, and say nothing about this one.
+  if (line && areaAt(areas[line], ...there) === areaAt(areas[line], ...here)) return ['', ''];
   for (const k of KINDS) {
     if (!on(k)) continue;
     const a = areaAt(areas[k], ...there),

@@ -17,7 +17,7 @@ import zipfile
 import numpy as np
 import shapefile
 
-from . import tiles
+from . import records, tiles
 from .around import Counties, box, inside
 from .geo import Projection
 from .minimap import line
@@ -232,4 +232,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--out", default=US)
-    main(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    with records.job("districts", newest=lambda _: YEAR[:4], real=args.out == US):
+        main(**vars(args))

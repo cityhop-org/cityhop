@@ -28,7 +28,7 @@ let browser,
 before(async () => {
   out = mkdtempSync(join(tmpdir(), 'release-'));
   execFileSync('python3', ['-m', 'pipeline.site', '--out', join(out, 'dist')], { cwd: ROOT });
-  part = /src\/(chunk-[^"]+\.js)/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]; // a file the game cannot start without
+  part = /src\/(start-[^"]+\.js)/.exec(readFileSync(join(out, 'dist/index.html'), 'utf8'))[1]; // a file the game cannot start without
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       file = join(out, 'dist', path === '/' ? 'index.html' : path);

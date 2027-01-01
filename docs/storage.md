@@ -23,6 +23,7 @@ streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with i
 ways/36029/c9d0....ways.json.gz      streets and paths as a network, to work out how long a trip takes. Not used on screen yet
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
+status/jobs.json                     the last ten runs of each job, see below
 ```
 
 06073 is the Census code of San Diego County, California: 06 is the state, 073 the county. The long names come from the file's content, so a changed file has a new name and nothing is ever overwritten.
@@ -42,6 +43,21 @@ Everything in this storage is public. So before anything is sent, gitleaks looks
 `make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
 
 It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. Use a key that can read and write objects in this one bucket and nothing else. Keep it in a password manager that passes it to the command, not in a file. We use 1Password: `envrc.example` shows the one local setting, and `make upload` does the rest.
+
+## What each job did
+
+Every job that fetches or uploads data writes a small record when it ends, also when it fails: when it started, how long it took, whether it worked, how many counties, files and bytes it wrote, the newest date in the data, and when it runs next. `pipeline/records.py` does this, and its list `JOBS` names them all. A job that only changes files we already have, such as `make lanes`, writes none, and neither does a trial with `--out`. When some counties fail and the others go on, the record says how many did.
+
+**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once [uploading by itself](housing.md#uploading-by-itself) is on. When two uploads end in the same second, one record can get lost.
+
+**What is in them.** Only numbers, dates and sentences from a list in `pipeline/records.py`, such as "a source did not answer". Never the text of an error, because that can hold a folder, a name or an address with a key. What the error said is in the log.
+
+**When something is wrong.** After each scheduled run, `python -m pipeline.records tell` looks at all jobs. It opens one issue, "Data job needs a look: ...", when
+
+- a scheduled job failed, or is more than three days late
+- the newest data of any job is older than `old_after` days in `JOBS`. These limits are our own guess of what is normal for a source: 100 days for monthly prices, 200 for the map, two years for what comes out once a year
+
+It opens no second one while the first is open, and closes it when all is well. This works without the storage key. Without uploads it only knows about the run it belongs to. It looks twice a month, on the days of the two schedules, so if GitHub switches both off, nobody is told.
 
 ## What covers what
 

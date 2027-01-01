@@ -197,7 +197,7 @@ export function borderLines(
         sign.pick(
           me,
           [...made.values()].flatMap((q) => q.runs),
-          (there, here) => sides(areas, there, here, isOn),
+          (there, here, kind) => sides(areas, there, here, isOn, kind),
           ui.scale,
         );
       }

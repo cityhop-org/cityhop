@@ -14,7 +14,7 @@ import zipfile
 import numpy as np
 import shapefile
 
-from . import borders, tiles
+from . import borders, records, tiles
 from .geo import Projection
 from .minimap import line
 from .prices import latest_by_zip
@@ -162,4 +162,5 @@ def main():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    main()
+    with records.job("around", newest=lambda files: records.inside(files[:1], lambda d: d["prices"]["month"])):
+        main()

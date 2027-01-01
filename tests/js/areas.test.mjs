@@ -64,6 +64,7 @@ test('both sides are named, with all that ends there', () => {
     sides(made, [40, 500], [-40, 500], (k) => k === 'zips'),
     ['', ''],
   );
+  assert.deepEqual(sides(made, [40, 500], [-40, 500], all, 'zips'), ['', ''], 'a line that does not part these two');
   assert.equal(areaAt(made.cities, -100, 500).name, 'Acorn');
   assert.equal(areaAt(made.cities, 100, 500), null);
 });

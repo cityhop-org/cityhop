@@ -97,11 +97,11 @@ export function signs(root: HTMLElement, cam: T.Camera) {
       ? null
       : p;
   };
-  type Names = (there: Point, here: Point) => [string, string];
+  type Names = (there: Point, here: Point, kind: Kind) => [string, string];
   // What a sign at this place says: behind the line, and on this side of it.
-  const words = (me: Rider, { x, y, nx, ny }: Met, names: Names) => {
+  const words = (me: Rider, { x, y, nx, ny, kind }: Met, names: Names) => {
     const side = (me.x - x) * nx + (me.y - y) * ny > 0 ? BESIDE : -BESIDE;
-    return names([x - nx * side, y - ny * side], [x + nx * side, y + ny * side]);
+    return names([x - nx * side, y - ny * side], [x + nx * side, y + ny * side], kind);
   };
   // Hangs it up, or leaves it where it hangs while that is about as good.
   const hang = (me: Rider, key: string, q: Met, there: string, here: string) => {

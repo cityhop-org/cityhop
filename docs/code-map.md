@@ -87,7 +87,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
-    tools/bundle.mjs       packs the code for the website, pipeline/site.py runs it. tools/published.mjs serves the result to measure it
+    tools/three.mjs        makes our copy of three.js, with only the parts the code uses: make three
+    tools/bundle.mjs       packs the code for the website: three files for the start, one for second.ts, and one for each part that comes on demand; pipeline/site.py runs it. tools/published.mjs serves the result to measure it
     tools/bench.mjs        times opening a place and flying through it: make bench
     web/src/prices.ts      typical home values and rents by area
     web/src/searchbox.ts   the search box and its list (search.ts does the matching)
@@ -103,7 +104,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/minimap.ts     the small map: near, city, county
     web/src/sky.ts         time of day
     web/src/traffic.ts     simulated cars; the driving rules are in traffic-model.ts
-    web/src/main.ts        wires it together
+    web/src/cars.ts        the shapes of cars, and your own
+    web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
+    web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map, Customize
+    web/src/page.ts        finds a part of the page
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
@@ -140,6 +144,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
+    pipeline/records.py    what each job did, for anyone to read, and the issue when one fails or its data gets old
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
