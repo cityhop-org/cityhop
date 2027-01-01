@@ -32,7 +32,7 @@ export function plans(t,o){const drives=[],lawns=[],outlines=o.b.map(b=>b[1]===2
  for(const[w,n,path,d]of o.r)if(path!==1){const P=un(d);if(path===2)parked.push(P);for(let i=0;i+1<P.length;i++){const[x,y]=P[i],dx=P[i+1][0]-x,dy=P[i+1][1]-y,l2=dx*dx+dy*dy;if(l2>.01){const s={x,y,dx,dy,l2,w:w/10};(w>=70&&(o.names[n]||w>=80)?streets:lanes).push(s);if(path===2)aisles.push(s)}}}
  const boxes=outlines.map(P=>P&&P.reduce((b,q)=>[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[0]),Math.max(b[3],q[1])],[1e9,1e9,-1e9,-1e9]));
  const solid=(x,y,me)=>{for(let n=0;n<boxes.length;n++){const c=boxes[n];if(c&&n!==me&&x>c[0]&&x<c[2]&&y>c[1]&&y<c[3]&&inside(outlines[n],x,y))return true}return false};
- const ctx={photo:o.photo,entries:o.b,walls:o.w,outlines,streets,lanes,aisles,drives,lawns,ground:(x,y)=>hgt(t,x,y),solid,blocked:(a,b,me)=>{for(let i=0;i<=8;i++)if(solid(a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8,me))return true;return false}};
+ const ctx={photo:o.photo,entries:o.b,walls:o.w,roofs:o.roofs,outlines,streets,lanes,aisles,drives,lawns,ground:(x,y)=>hgt(t,x,y),solid,blocked:(a,b,me)=>{for(let i=0;i<=8;i++)if(solid(a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8,me))return true;return false}};
  // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
  const plan=n=>{const b=o.b[n],kit=b[1]===2?townhouse:b[1]===1?house:b[1]===place.PLACE?place:block,spec=kit===townhouse?townhouse.plan(b,n,ctx):kit.plan(outlines[n],b,n,ctx);if(spec)return{kit,draw:kit.draw,spec};if(kit!==house&&kit!==place)return null;const plain=block.plan(outlines[n],b.slice(0,4),n,ctx);return plain&&{kit:block,draw:block.draw,spec:plain}};
  return{ctx,plan,parked,drives,lawns,outlines}}

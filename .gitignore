@@ -15,3 +15,4 @@ us/
 .dev.vars
 .coverage
 local/
+golden-out/

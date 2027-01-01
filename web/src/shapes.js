@@ -2,7 +2,7 @@
 // itself when it builds the square.
 import {paved} from './materials.js';
 // What the worker needs of a square. Sales, records and places stay here.
-const part=o=>({base:o.base,h:o.h,b:o.b,w:o.w,r:o.r,names:o.names,t:o.t,photo:o.photo,water:o.water});
+const part=o=>({base:o.base,h:o.h,b:o.b,w:o.w,roofs:o.roofs,r:o.r,names:o.names,t:o.t,photo:o.photo,water:o.water});
 // Two squares at a time lie with the worker, one it works on and one so that it never waits. The rest stay here, and the closest goes next.
 export function desk(make,patience=8000){let w=null,ready=false,next=0;const line=[],out=new Map;
  const close=()=>{ready=false;w?.terminate?.();w=null;for(const q of[...out.values(),...line.splice(0)]){clearTimeout(q.slow);q.done(null)}out.clear()};

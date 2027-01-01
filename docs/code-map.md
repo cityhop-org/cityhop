@@ -41,7 +41,9 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     web/src/howaddress.js  explains both in How it works
     web/src/buildings/region.js   how homes usually look in each part of the US
+    pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
+    tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/cut_places.py    cuts the pieces of four counties that the tests use, from tools/places.json
     tools/bundle.mjs       packs the code for the website, pipeline/site.py runs it. tools/published.mjs serves the result to measure it
@@ -88,3 +90,15 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/sync.py       uploads finished counties to R2
     worker/index.js        answers for county files, from R2
     tools/serve.mjs        the site as it runs online, on your computer
+
+## Where new things go in a square
+
+A square is built in two steps, so that most of the work runs in a worker (`web/src/worker.js`, handed its work by `shapes.js`):
+
+1. `tile-shape.js` turns the map's numbers into triangles. It must not touch the page, the scene or other squares, and a building's plan may only depend on its entry, its place in the list and the tile (`ctx`): close to the rider it is made again, alone.
+2. `tile-mesh.js` makes the meshes from that, and adds what belongs to the page: signs, sold homes, gates.
+
+- **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.js`. Nothing else has to know it.
+- **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `net.js`, `ctx` in `tile-shape.js`, and `part()` in `shapes.js`, which is all the worker gets to see.
+- **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.js` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.js`.
+- **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.js`.

@@ -3,9 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {shape,plans,buffers,pack,unpack} from '../../web/src/tile-shape.js';
+import {shape,hgt,plans,buffers,pack,unpack} from '../../web/src/tile-shape.js';
 import {build} from '../../web/src/tile-mesh.js';
 import {desk} from '../../web/src/shapes.js';
+import {measured} from '../../web/src/net.js';
+import {solids} from '../../web/src/walls.js';
+import {buildings} from '../../web/src/homes.js';
+import {edges} from '../../web/src/hover.js';
 import * as T from '../../web/vendor/three.module.min.js';
 const sample=name=>JSON.parse(gunzipSync(readFileSync(new URL(`../fixtures/${name}.json.gz`,import.meta.url)))),plain=x=>JSON.parse(JSON.stringify(x,(k,v)=>ArrayBuffer.isView(v)?[...v]:v));
 const shown=g=>{const out=[];g.traverse(o=>{if(!o.geometry)return;const a=o.geometry.attributes;out.push([o.type,o.renderOrder,o.count??0,...Object.keys(a).map(k=>k+':'+a[k].count+':'+a[k].array.reduce((s,v)=>s+v,0).toFixed(2)),o.geometry.index?.count])});return out};
@@ -26,4 +30,17 @@ test('a worker that fails, is silent or cannot be made leaves the work to the ga
  const w=fake(),d=desk(()=>w),a=d.shape(o,null);w.onerror();assert.equal(await a,null);assert.ok(w.ended);assert.equal(await d.shape(o,null),null);
  const silent=fake(),slow=desk(()=>silent,20);silent.onmessage({data:{ready:true}});const left=[slow.shape(o,null),slow.shape(o,null),slow.shape(o,null)];assert.deepEqual(await Promise.all(left),[null,null,null]);
  const never=desk(fake,20),b=never.shape(o,null);await new Promise(r=>setTimeout(r,40));assert.equal(await b,null);assert.equal(await desk(()=>{throw Error('no workers')}).shape(o,null),null);
+});
+// Solana Beach, where lasers measured the roofs: see pipeline/laser.py.
+const lasered=()=>{const file=n=>readFileSync(new URL(`../fixtures/counties/06073.${n}`,import.meta.url)),index=JSON.parse(gunzipSync(file('json.gz'))),tops=JSON.parse(gunzipSync(file('roofs.json.gz'))).squares;
+ const k=Object.keys(tops).filter(k=>index.squares[k]).sort((a,b)=>tops[b][0]-tops[a][0])[0],[at,size]=index.squares[k];return[()=>JSON.parse(gunzipSync(file('pack').subarray(at,at+size))),tops[k]]};
+test('measured heights and roof shapes are the same from the worker as without it, and for everything that reads them',async()=>{
+ const[read,list]=lasered(),guessed=read(),o=read();measured(o,list);assert.ok(o.roofs.some(Boolean)&&o.b.some((b,n)=>b[0]!==guessed.b[n][0]),'this square has no measured roof');
+ // Through the desk, as the game sends it.
+ let heard;const d=desk(()=>({postMessage(m){const q=structuredClone(m),got=shape(q.o,q.wet);queueMicrotask(()=>heard({data:{id:q.id,d:structuredClone(got,{transfer:[...buffers(got)]})}}))},set onmessage(f){heard=f},terminate(){}}));heard({data:{ready:true}});
+ const moved=await d.shape(o,null),t={i:0,j:0},u={i:0,j:0},g={i:0,j:0};build(t,o,new T.Texture,moved);assert.deepEqual(shown(t.g),shown(build(u,o,new T.Texture)));assert.notDeepEqual(shown(t.g),shown(build(g,guessed,new T.Texture)),'the measured square looks like the guessed one');
+ const n=o.b.findIndex((b,n)=>b[1]===1&&o.roofs[n]&&Math.abs(b[0]-guessed.b[n][0])>10),H=o.b[n][0]/10,near=(a,b)=>assert.ok(Math.abs(a-b)<.2,`${a} is not ${b}`);
+ const clicked=buildings(t).find(q=>q.n===n),solid=new Set([...solids(t).values()].flat()),wall=[...solid].find(b=>b.P.length===clicked.P.length&&Math.hypot(b.P[0][0]-clicked.P[0][0],b.P[0][1]-clicked.P[0][1])<.01);
+ const ground=clicked.P.map(([x,y])=>hgt(t,x,y));near(clicked.top,(Math.min(...ground)+Math.max(...ground))/2+H);near(wall.top,clicked.top);near(Math.max(...edges(clicked).filter((_,i)=>i%3===1)),clicked.top+.1);
+ const far=t.items.find(q=>q.n===n),spec=t.design(n).spec,alone=plans(u,o).plan(n).spec;assert.ok(far);assert.deepEqual(plain(spec),plain(alone));near(spec.H??H,H);
 });

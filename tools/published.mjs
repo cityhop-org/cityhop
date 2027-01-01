@@ -9,7 +9,7 @@ import {extname, join, normalize} from 'node:path';
 import {gzipSync} from 'node:zlib';
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp'};
-const ENDS = {map: 'pack', find: 'find.json.gz', around: 'around.json.gz', water: 'water.json.gz', addr: 'addr.json.gz', photo: 'photo.json.gz', sold: 'sold.json.gz', objects: 'objects.json.gz'};
+const ENDS = {map: 'pack', find: 'find.json.gz', around: 'around.json.gz', water: 'water.json.gz', addr: 'addr.json.gz', photo: 'photo.json.gz', sold: 'sold.json.gz', objects: 'objects.json.gz', roofs: 'roofs.json.gz'};
 // Chrome only speaks HTTP/2 over a secure connection, so this makes a certificate and, with this argument, has Chrome trust just that one.
 // Ignoring every certificate error would also switch its cache off, and the worker would load the library a second time.
 const pair = mkdtempSync(join(tmpdir(), 'cityhop-key-')), [key, cert] = ['key', 'cert'].map(n => join(pair, n));

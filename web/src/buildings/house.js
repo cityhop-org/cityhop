@@ -11,6 +11,9 @@ const BOARD = C(['#d9d6cb', '#cfc7b4', '#b7b8ae', '#9fa9a6', '#8d9a9e', '#c2b59c
 const SHUTTER = C(['#23282b', '#26352c', '#2b3646', '#4a2b27', '#3b3a36']), DOORS = C(['#5b2420', '#2a2d30', '#4a3020', '#24384a', '#6b4a2c', '#33473a']);
 const WHITE = rgb('#ebe8df'), CREAM = rgb('#ddd5c3'), GREY = rgb('#5b5852'), STONE = rgb('#a9a498'), SHRUB = C(['#3f5a2a', '#4c6531', '#35502b', '#5d6b34']), MULCH = rgb('#4b3427'), BLOOM = C(['#a8476a', '#d9d3d8', '#b0524f']), BLACK = rgb('#1f2123');
 
+// A roof from a laser scan as pipeline/laser.py writes it: how high it rises, whether it is hipped, and the way its ridge runs, in radians from east.
+export const scanned = code => code ? code === 1 ? {rise: .12, hip: true, ridge: null} : {rise: (code >> 4) / 10, hip: !!(code & 8), ridge: (code & 7) * Math.PI / 8} : null;
+
 // Which outside stretches of each side are not covered by a neighbouring block. Side 0 = front, 1 = right, 2 = back, 3 = left.
 const side = (r, i) => i === 0 ? plane(r.x0, r.y0, 1, 0) : i === 1 ? plane(r.x1, r.y0, 0, 1) : i === 2 ? plane(r.x1, r.y1, -1, 0) : plane(r.x0, r.y1, 0, -1);
 function spans(R, r, i) {
@@ -65,9 +68,15 @@ export function plan(P, [ht, , roofRgb], n, tile) {
     for (const k of two ? [0, 1] : [at]) { const x = k ? main.x1 - w - .5 : main.x0 + .5; R.push({x0: x, x1: x + w, y0: main.y0 - .5, y1: main.y0, h, bay: true}); }
   }
   // Roofs: the main block first, then every other block runs into it.
-  const hip = r() < (here?.hip ?? .38), pitch = here ? here.pitch[0] + r() * here.pitch[1] : .5 + r() * .2;
+  const guess = r() < (here?.hip ?? .38), seen = scanned(tile.roofs?.[n]), hip = seen ? seen.hip : guess; let pitch = here ? here.pitch[0] + r() * here.pitch[1] : .5 + r() * .2;
+  const least = seen ? .03 : .12;
   R.forEach((q, i) => {
     const w = q.x1 - q.x0, d = q.y1 - q.y0;
+    if (!i && seen) {       // the ridge runs along the front or away from it, whichever is nearer to what was measured
+      const turn = seen.ridge === null ? w > d ? 0 : Math.PI / 2 : seen.ridge - Math.atan2(u[1], u[0]);
+      q.along = Math.cos(turn) ** 2 > .5 ? 'x' : 'y'; q.ends = hip ? ['hip', 'hip'] : ['gable', 'gable'];
+      const half = (q.along === 'x' ? d : w) / 2; q.pitch = pitch = Math.max(.03, Math.min(1.4, seen.rise / half)); q.rise = half * pitch; return;
+    }
     if (!i) { q.along = (Math.abs(w - d) < 2 ? r() < .6 : w > d) ? 'x' : 'y'; q.pitch = pitch; q.ends = hip ? ['hip', 'hip'] : ['gable', 'gable']; q.rise = Math.min(w, d) / 2 * pitch; if (Math.abs(w - d) < 2) q.rise = (q.along === 'x' ? d : w) / 2 * pitch; return; }
     let host = null, touch = .5, where = 0; // longest shared edge with an earlier block
     for (const p of R.slice(0, i)) {
@@ -76,7 +85,7 @@ export function plan(P, [ht, , roofRgb], n, tile) {
       if (Math.abs(p.x0 - q.x1) < .05 && oy > touch) { touch = oy; host = p; where = 1; } if (Math.abs(p.x1 - q.x0) < .05 && oy > touch) { touch = oy; host = p; where = 3; }
     }
     if (!host) { q.along = w > d ? 'x' : 'y'; q.pitch = pitch; q.ends = ['gable', 'gable']; q.rise = Math.min(w, d) / 2 * pitch; return; }
-    q.along = where % 2 ? 'x' : 'y'; const half = (where % 2 ? d : w) / 2, max = q.h < host.h ? 2.4 : host.rise - .25; q.pitch = Math.max(.12, Math.min(q.bay ? .95 : pitch * 1.05, max / half)); q.rise = half * q.pitch;
+    q.along = where % 2 ? 'x' : 'y'; const half = (where % 2 ? d : w) / 2, max = q.h < host.h ? 2.4 : host.rise - .25; q.pitch = Math.max(least, Math.min(q.bay ? .95 : pitch * 1.05, max / half)); q.rise = half * q.pitch;
     const far = where === 1 || where === 2 ? 1 : 0, tail = hip && !q.bay && r() < .5 ? 'hip' : 'gable', into = q.h < host.h ? 0 : Math.min(q.rise / host.pitch + .4, 12);
     q.ends = far ? [tail, 'into'] : ['into', tail]; q.into = far ? [0, into] : [into, 0];
   });
