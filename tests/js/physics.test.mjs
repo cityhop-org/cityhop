@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fall,onHill,CEILING} from '../../web/src/physics.js';
+import {fall,lift,onHill,CEILING} from '../../web/src/physics.js';
 const run=(s,t,o)=>{for(let i=0;i<t*60;i++)fall(s,1/60,o);return s};
 test('a drop takes as long as real gravity says',()=>{const s={z:45,vz:0};let t=0;while(s.z>0&&t<10){fall(s,1/60,{kind:'rocket'});t+=1/60}assert.ok(Math.abs(t-3.03)<.1,`${t}`)});
 test('standing still stays still',()=>{const s=run({z:0,vz:0},2,{});assert.equal(s.z,0);assert.equal(Math.abs(s.vz),0)});
@@ -17,4 +17,8 @@ test('nothing pulls the bunny down: it stays where it was left, and goes down wh
 test('with gravity on the bunny hops over a house and lands again',()=>{
  const s={z:0,vz:0};let most=0,n=0;fall(s,1/60,{kind:'bunny',up:true,pull:2.5});while(s.z>0&&n++<600){fall(s,1/60,{kind:'bunny',pull:2.5});most=Math.max(most,s.z)}
  assert.ok(most>6&&most<12,`${most}`);assert.ok(n<200);
+});
+test('no part of a ride goes under the ground, whatever the hill',()=>{
+ for(const slope of[-.6,-.2,0,.2,.6])for(const tilt of[-.35,0,.35])for(const sunk of[0,.5,9]){const ground=d=>100+slope*d+Math.abs(d)*.1,y=100-sunk,up=lift(y,tilt,ground);for(const d of[-1,0,1])assert.ok(y+up+Math.sin(tilt)*d>=ground(d),`slope ${slope}, tilt ${tilt}, sunk ${sunk}`)}
+ assert.equal(lift(105,0,()=>100),0,'in the air nothing changes');assert.equal(lift(5,0,()=>null),0,'nor where the map is not loaded');
 });

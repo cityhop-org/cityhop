@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import {at,world} from './world.js';
 import {S} from './tile-mesh.js';
 import {ui,onConfig} from './config.js';
-import {fall,onHill} from './physics.js';
+import {fall,lift,onHill} from './physics.js';
 import {ownCar} from './traffic.js';
 import {press as presses} from './tap.js';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
@@ -71,6 +71,7 @@ export function step(dt,cam){const drag=finger.drives(performance.now());if(me.h
  if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);if(bunny.visible)bounce(dt);
  const tilt=feet?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
  bike.position.set(me.x,H+.16+me.z,-me.y);bike.rotation.set(bike.rotation.x+(tilt-bike.rotation.x)*Math.min(1,dt*8),-me.a,feet||ride.kind==='car'?0:-tr*.18*Math.min(1,me.v/6),'YXZ');
- const[d,hi,look]=ride.cam,bx=me.x-Math.sin(me.a)*d,by=me.y-Math.cos(me.a)*d;cam.position.set(bx,Math.max(H+me.z,at(bx,by)??H)+hi+me.z*.012,-by);cam.lookAt(me.x+Math.sin(me.a)*8,H+look+me.z-Math.min(2.2,me.z*.03),-(me.y+Math.cos(me.a)*8));
+ const raise=me.z<30?lift(bike.position.y,bike.rotation.x,d=>at(me.x+Math.sin(me.a)*d,me.y+Math.cos(me.a)*d)):0,base=H+raise;bike.position.y+=raise;
+ const[d,hi,look]=ride.cam,bx=me.x-Math.sin(me.a)*d,by=me.y-Math.cos(me.a)*d;cam.position.set(bx,Math.max(base+me.z,at(bx,by)??H)+hi+me.z*.012,-by);cam.lookAt(me.x+Math.sin(me.a)*8,base+look+me.z-Math.min(2.2,me.z*.03),-(me.y+Math.cos(me.a)*8));
  // High up, a farther near plane keeps road paint and kerbs from flickering through each other. A wider view adds a sense of speed.
  const near=.4+Math.min(2,me.z*.05),fov=62+(calm?.matches?0:Math.min(20,Math.abs(me.v)*.09));if(Math.abs(near-cam.near)>.02||Math.abs(fov-cam.fov)>.1){cam.near=near;cam.fov=fov;cam.updateProjectionMatrix()}}

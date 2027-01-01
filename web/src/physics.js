@@ -15,5 +15,9 @@ export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hov
  if(s.z<=0){const hit=rise-s.vz;s.z=0;s.vz=hit>7?rise+hit*.18:rise*(kind==='feet'?0:.8)} // a hard landing bounces a little
  if(s.z>CEILING){s.z=CEILING;s.vz=Math.min(0,s.vz)}
  return s}
+// The height a ride follows is smoothed, so a fast one would run into a hill. This is how much to raise it so that no part is under the
+// ground: y is its height, tilt how far its front points up, ground(d) the height of the ground d metres ahead, null where unknown.
+const ENDS=[-1,0,1],CLEAR=.03;
+export const lift=(y,tilt,ground)=>Math.max(0,...ENDS.map(d=>{const g=ground(d);return g===null?0:g+CLEAR-y-Math.sin(tilt)*d}));
 // Hills slow a person down and speed them up. slope is rise over run; effort is how much this ride feels it.
 export const onHill=(slope,effort)=>Math.min(1.5,Math.max(.35,1-slope*effort));
