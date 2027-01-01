@@ -174,14 +174,15 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
       el('div', { className: 'top' }, el('h3', { textContent: 'Nearby' }), mark),
       note,
       say,
-      ...(whole ? [list, quick, school] : [quick, school, more, list]),
+      ...(whole ? [list, quick, school] : [quick, school, list]),
       back,
     );
   let from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
   note?.append(how);
   say.setAttribute('role', 'status');
   const set = opener(more, list, (open) => {
-    more.textContent = open ? 'Fewer' : 'More, with names';
+    more.textContent = open ? 'Fewer places' : 'More places';
+    if (open && !whole) list.scrollIntoView({ block: 'nearest' });
     if (!whole) wide = open;
   });
   set(whole || wide);
@@ -242,8 +243,11 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
         icon(p.kind),
         line(
           'name',
-          p.name || 'No name on the map',
-          line('sub', `${p.label}, ${distance(p.far * LONGER, ui.units === 'mph')}`),
+          p.name || p.label,
+          line(
+            'sub',
+            `${p.name && `${p.label}, `}${distance(p.far * LONGER, ui.units === 'mph').replace(' ', '\u00a0')}`,
+          ),
           tab(p),
         ),
         time(p.far),
@@ -323,5 +327,6 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     how.textContent = d ? ` Source: OpenStreetMap, ${d.updated}.` : '';
   };
   void load();
-  return root;
+  // more: the button that opens the long list. It goes in the last row of the card.
+  return { root, more };
 }

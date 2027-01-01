@@ -102,6 +102,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-place.ts  the town, state and zip code a home stands in
+    web/src/home-look.ts   how the card looks, loaded with it
+    web/src/home-icons.ts  the small grey pictures in the card
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it

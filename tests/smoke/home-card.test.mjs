@@ -153,7 +153,13 @@ test('a click on a house shows a label over it and a card', async (t) => {
   made.around = {
     zips: { '00000': [ring] },
     prices: { zips: { '00000': { value: 416000, rent: 2100 } }, month: '2026-11', years: '', areas: [] },
-    map: { town: 'Maple County', main: [], side: [], counties: [['Maple', q.at, [ring]]], cities: [] },
+    map: {
+      town: 'Maple County',
+      main: [],
+      side: [],
+      counties: [['Maple', q.at, [ring]]],
+      cities: [['Maple Town', q.at, [[x - 900, y - 900, 1800, 0, 0, 1800, -1800, 0]]]],
+    },
   };
   const school = (far, name, level, grades, pupils, marks, district) => [
     Math.round(x),
@@ -194,8 +200,18 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(l.bottom < l.tip[1], 'above the roof');
     assert.ok(l.left >= 0 && l.top >= 0 && l.right <= l.width, 'inside the window');
     assert.equal(await page.textContent('#homet'), '12 Maple St');
-    assert.match(await page.textContent('#home .cost'), /\$412K sold Sep 2025/);
-    assert.match(await page.textContent('#home .facts'), /^Zip typical \$416K/);
+    assert.equal(await page.textContent('#home .cost'), 'Sold Sep 2025$412KTypical here$416K');
+    assert.match(await page.textContent('#home .where'), /^Maple Town, CA 00000$/);
+    const bar = await page.evaluate(async () => {
+      const { colourOf } = await import('/src/filter.ts'),
+        e = document.createElement('i');
+      e.style.color = colourOf('2025-09');
+      return [
+        getComputedStyle(document.querySelector('#home .own')).borderLeftColor,
+        document.body.appendChild(e) && getComputedStyle(e).color,
+      ];
+    });
+    assert.equal(bar[0], bar[1], 'the sale has the colour it has in the city');
     assert.match(await page.textContent('#home .quick'), /Groceries\d+ min/);
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^\d+ minute (walk|drive)$/);
   });
@@ -276,11 +292,11 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(await page.isVisible('#home .near .why'));
     await mark.press('Enter');
     assert.ok(!(await page.isVisible('#home .near .why')));
-    await page.click('#home nav button');
+    await page.click('#home nav button:not(.more)');
     assert.ok(await page.isVisible('#home .src a[href*="openstreetmap.org/copyright"]'));
   });
   await t.test('the ride goes on while the card is open, also after a click in it', async () => {
-    for (const spot of ['#home nav button', '#homet', '#home .cost']) {
+    for (const spot of ['#home nav button:not(.more)', '#homet', '#home .cost']) {
       await page.click(spot);
       const d = await page.evaluate(() => ride.me.dist);
       await page.keyboard.down('s');

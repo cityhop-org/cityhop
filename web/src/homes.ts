@@ -250,6 +250,7 @@ export function nearest(me: Looker, seen = new Set<string>(), far = NEAR): Home 
 export interface Deal {
   price: string; // '' when it is not clear
   month: string;
+  date: string; // the same as "2025-09"
   unit: string;
   count: number; // all sales on record here
   doubt: string; // why the price may not be right
@@ -267,7 +268,7 @@ function sale(list: { price: number; month: string; unit?: string }[]) {
     return {
       value: `${month}, price not clear`,
       more: `${doubt}. ${rest}`,
-      deal: { price: '', month, unit: '', count, doubt },
+      deal: { price: '', month, date: s.month, unit: '', count, doubt },
     };
   }
   const price = money(s.price),
@@ -276,7 +277,7 @@ function sale(list: { price: number; month: string; unit?: string }[]) {
   return {
     value: `${price}, ${month}`,
     more: [unit, doubt, rest].filter(Boolean).join('. '),
-    deal: { price, month, unit, count, doubt },
+    deal: { price, month, date: s.month, unit, count, doubt },
   };
 }
 // The street in front has numbers of the other kind, odd or even: the sale is of a home on the other side.
@@ -402,6 +403,17 @@ function soldRow(q: Home, { sold, number }: Known, from: string, address: string
   const { s, other } = lastSale(q, number);
   return s ? { ...saleRow(q, s, q.sales ?? [], other, address, note), source: from, url: sold?.url } : null;
 }
+// Every sale on record in this building, newest first.
+export interface OneSale {
+  name: string; // the unit, or the address
+  price: string;
+  month: string;
+  date: string;
+}
+const allSales = (q: Home): OneSale[] =>
+  (q.flats ?? (q.sales ?? []).filter((s) => holds(q, s)).map((s) => ({ unit: s[5], price: s[2], month: s[3] }))).map(
+    ({ unit, price, month }) => ({ name: unit, price: money(price), month: when(month), date: month }),
+  );
 function streetOf(q: Home) {
   const street = where({ x: q.at[0], y: q.at[1] });
   return street && `On or near ${street}`;
@@ -423,6 +435,7 @@ export function facts(q: Home, known: Known = {}) {
     source,
     what: { ...what, source: what.source === 'sale' ? from : what.source },
     rows: [last, tax, ...ageRows(q)].filter((r) => r !== null),
+    sales: allSales(q),
     typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),
   };

@@ -19,7 +19,10 @@ import { away, el, estimate, opener } from './home-parts.ts';
 import { homeLabel } from './home-label.ts';
 import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
-import type { Said, Source } from './home-words.ts';
+import type { Said, Source, Words } from './home-words.ts';
+import { placeOf } from './home-place.ts';
+import { dress } from './home-look.ts';
+import { colourOf } from './filter.ts';
 import { rideOn } from './keys.ts';
 import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
@@ -54,10 +57,7 @@ function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' = 'span', 
   return mark ? [e, '\u00a0', mark] : [e];
 }
 const OSM = 'OpenStreetMap',
-  site = ([text, href]: [string, string]) => away(text, href, { title: 'Opens a new tab' }),
-  // "Search nearby address" says it all to a screen reader and in the tooltip. In the row of links one word has to do.
-  search = ([text, href]: [string, string]) =>
-    away('Search', href, { title: `${text}. Opens a new tab`, ariaLabel: text });
+  site = ([text, href]: [string, string]) => away(text, href, { title: 'Opens a new tab' });
 function sourceList(all: Source[]) {
   const from = ({ from, url }: Source) => {
     if (from === OSM) return away('\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright');
@@ -73,7 +73,8 @@ export function homeCard(
   before = () => {},
   go: Go = () => undefined,
 ) {
-  let around: Node | null = null,
+  let around: ReturnType<typeof nearbyPart> | null = null,
+    place = el('p', { className: 'where' }),
     keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
@@ -96,6 +97,7 @@ export function homeCard(
       }),
       body,
     );
+  dress();
   box.setAttribute('aria-labelledby', 'homet');
   showSaved();
   rideOn(box);
@@ -146,46 +148,93 @@ export function homeCard(
     if (on instanceof HTMLElement && box.contains(on)) on.blur();
     reveal(false);
   }
-  const heading = (title: Said) => {
+  // The top row: the name, and beside it the one thing to do. Below it where that is, once it is known.
+  const heading = (title: Said, button: Node | null = null, where: Node | null = null) => {
     const notes: Node[] = [];
-    return el('header', {}, ...said(title, notes, 'h2', 'homet'), ...notes);
+    return el(
+      'header',
+      {},
+      el('div', { className: 'row' }, el('div', {}, ...said(title, notes, 'h2', 'homet')), button),
+      where,
+      ...notes,
+    );
+  };
+  // One or two numbers of the same weight, each with what it is above it. That of a sale has the colour it has in the city.
+  const numbersOf = (w: Words) => {
+    const notes: Node[] = [],
+      wide = w.prices.some((p) => /\u00b7 Unit /.test(p.label));
+    return el(
+      'div',
+      { className: 'cost', hidden: !w.prices.length },
+      el(
+        'dl',
+        { className: wide ? 'wide' : '' },
+        ...w.prices.map((p) => {
+          const big = el('dd', { className: /^\$/.test(p.big) ? '' : 'word' }, p.big);
+          if (p.date) {
+            big.classList.add('own');
+            big.style.setProperty('--age', colourOf(p.date));
+          }
+          return el('div', {}, el('dt', {}, ...said({ text: p.label, why: p.why }, notes)), big);
+        }),
+      ),
+      w.note && el('p', { className: 'of', textContent: w.note }),
+      ...notes,
+    );
+  };
+  // "3 sold here" opens all of them.
+  const othersOf = (w: Words): [item: Node | null, list: Node | null] => {
+    if (!w.sales.length) return [null, null];
+    const list = el(
+        'ul',
+        { id: 'homesales', className: 'sales' },
+        ...w.sales.map((s) => {
+          const li = el(
+            'li',
+            {},
+            el('span', { textContent: s.name || 'Unit not known' }),
+            el('small', { textContent: s.month }),
+            s.price,
+          );
+          li.style.setProperty('--age', colourOf(s.date));
+          return li;
+        }),
+      ),
+      button = el('button', { type: 'button', textContent: `${w.sales.length} sold here` });
+    opener(button, list)(false);
+    return [el('li', {}, button), list];
   };
   function show(q: Home, f: ReturnType<typeof facts>) {
     const w = words(f),
-      told = [...(w.also ? [{ text: w.also }] : []), ...w.facts],
       why: Node[] = [],
-      cost: Node[] = [],
       sources = sourceList(w.sources),
-      more = el('button', { type: 'button', textContent: 'Sources' });
-    opener(more, sources, (open) => {
-      if (open) sources.scrollIntoView({ block: 'nearest' });
+      open = el('button', { type: 'button', textContent: 'Sources' }),
+      [others, sales] = othersOf(w);
+    // The search for the address is one more way to look things up, and rarely the first.
+    sources.append(...f.links.slice(2).map((l) => el('li', {}, site(l))));
+    opener(open, sources, (is) => {
+      if (is) sources.scrollIntoView({ block: 'nearest' });
     })(false);
     const on = document.activeElement?.id;
     body.replaceChildren(
-      heading(w.title),
+      heading(w.title, keep?.button, place),
+      numbersOf(w),
       el(
-        'div',
-        { className: 'cost', hidden: !w.price },
-        w.price &&
-          el(
-            'p',
-            {},
-            el('b', { textContent: w.price.big }),
-            ' ',
-            ...said({ text: w.price.what, why: w.price.why }, cost),
-          ),
-        ...cost,
+        'ul',
+        { className: 'facts', hidden: !w.facts.length && !others },
+        ...w.facts.map((s) => el('li', {}, ...said(s, why))),
+        others,
       ),
-      el('ul', { className: 'facts', hidden: !told.length }, ...told.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
-      ...(keep ? [keep.root] : []),
-      ...(around ? [around] : []),
+      ...(sales ? [sales] : []),
+      ...(keep ? [keep.rest] : []),
+      ...(around ? [around.root] : []),
       el(
         'nav',
-        { ariaLabel: 'Listing sites and sources' },
+        { ariaLabel: 'More places, listing sites and sources' },
+        around?.more,
         ...f.links.slice(0, 2).map(site),
-        more,
-        ...f.links.slice(2).map(search),
+        open,
       ),
       sources,
     );
@@ -209,6 +258,12 @@ export function homeCard(
     dark();
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
+    // Its line is there from the start, so nothing moves when the words come.
+    const line = (place = el('p', { className: 'where', textContent: '\u00a0' }));
+    void placeOf(q.at).then((text) => {
+      line.textContent = text;
+      line.hidden = !text;
+    });
     lit = outline(q);
     scene.add(lit.all);
     before();
@@ -251,7 +306,7 @@ export function homeCard(
     dark();
     before();
     now = { id: '' };
-    body.replaceChildren(heading({ text: 'Around this spot' }), nearbyPart([me.x, me.y], { me, go, whole: true }));
+    body.replaceChildren(heading({ text: 'Around this spot' }), nearbyPart([me.x, me.y], { me, go, whole: true }).root);
     reveal(true);
     document.getElementById('homet')?.focus();
   };

@@ -88,12 +88,13 @@ export function saveButton(q: Home) {
       },
     }),
     note = el('p', { className: 'say' }),
-    root = el('div', { className: 'keep' }, button, list, note);
+    rest = el('div', { className: 'keep' }, list, note);
   note.setAttribute('role', 'status');
   const draw = () => {
     const is = !!savedOf(q),
       n = savedHomes().length;
-    text.textContent = is ? 'Saved' : 'Save this home';
+    text.textContent = is ? 'Saved' : 'Save';
+    button.setAttribute('aria-label', is ? 'Saved. Take this home off your list' : 'Save this home');
     button.title = is ? 'Take it off your list' : 'Keep it in this browser, to compare later';
     button.classList.toggle('on', is);
     list.hidden = !is;
@@ -132,7 +133,8 @@ export function saveButton(q: Home) {
   };
   draw();
   return {
-    root,
+    button,
+    rest,
     draw,
     know(f: Facts) {
       facts = f;
