@@ -590,9 +590,9 @@ def measure(code):
             else:
                 lost += 1
                 no_street += not same
-    numbered, exact = {keys[r[0]] for r in ranges}, {keys[n] for n, _ in points}
-    without = {keys[n] for n in find} - numbered
-    hidden = {keys[n] for n in service} - numbered
+    street = lambda names: {parts(keys[n])[0] for n in names}
+    numbered, exact = street(r[0] for r in ranges), street(n for n, _ in points)
+    without, hidden = street(find) - numbered, street(service) - numbered
     off = np.array(off or [0])
     return {
         "addresses": len(off) + lost,
