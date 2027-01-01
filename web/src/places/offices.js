@@ -47,7 +47,7 @@ export function draw(k, S, near) {
   for (const q of S.sides) {
     wall(k, q.W, 0, q.l, S.low, H, q.ops, skin, true); for (const o of q.ops) opening(k, q.W, o, near);
     k.ink(trim); board(k, q.W, -.06, q.l + .06, H - .34, H, .07);
-    if (near) { for (let s = .15; s < q.l; s += .42) board(k, q.W, s, s + .16, H - .13, H - .02, .15, .07); k.ink(FLOOR, K.SOLDIER); board(k, q.W, 0, q.l, -.02, .2, .03); }        // the row of small blocks under the gutter
+    if (near) { if (q === S.sides[0]) for (let s = .15; s < q.l; s += .42) board(k, q.W, s, s + .16, H - .13, H - .02, .15, .07); k.ink(FLOOR, K.SOLDIER); board(k, q.W, 0, q.l, -.02, .2, .03); }        // small blocks under the gutter, on the front only
   }
   // The roof: four slopes up to a ridge, or to the edge of a flat middle.
   const ring = (d, h) => [[-x + d, -y + d, h], [x - d, -y + d, h], [x - d, y - d, h], [-x + d, y - d, h]], A = ring(0, lo), B = ring(I, hi), C = ring(0, lo - .2);
