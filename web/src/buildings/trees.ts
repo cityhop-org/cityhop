@@ -129,14 +129,16 @@ export function nearTree(kind: Look, cards: number, size: number, tall: number, 
     r = rng(kind === 'oak' ? 5 : 9),
     c = CROWN[kind],
     bark = kind === 'pine' ? PINEBARK : BARK,
-    B = blobs[kind];
+    B = blobs[kind],
+    // A large tree is seen from below: leaves there too, and less of the plain lump inside.
+    [core, low] = kind === 'crown' ? [0.36, 0.98] : [0.5, 0.8];
   limb(G, [0, 0, 0], [0, kind === 'pine' ? 0.93 : 0.62, 0], trunk, kind === 'pine' ? 0.02 : 0.04, bark, 7);
   for (const [x, y, z] of B.slice(1)) limb(G, [0, y - 0.17, 0], [x * 0.9, y, z * 0.9], 0.03, 0.012, bark, 4);
-  for (const q of B) lump(G, [q[0], q[1], q[2], q[3] * 0.5, q[4] * 0.5], c, 1, 0.6);
+  for (const q of B) lump(G, [q[0], q[1], q[2], q[3] * core, q[4] * core], c, 1, 0.6);
   for (let i = 0; i < cards; i++) {
     const q = B[i % B.length],
       a = r() * 6.2832,
-      e = Math.asin(r() * 1.8 - 0.8),
+      e = Math.asin(r() * (1 + low) - low),
       d = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)],
       o = [q[0] + d[0] * q[3] * 0.86, q[1] + d[1] * q[4] * 0.86, q[2] + d[2] * q[3] * 0.86];
     const t = r() * 6.2832,
@@ -189,7 +191,7 @@ function farCrown() {
 const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: [nearTree('pine', 110, 0.34, 0.05), farTree('pine', 1), farTree('pine', 0)],
-  crown: [nearTree('crown', 160, 0.4, 0.08), farCrown(), farTree('oak', 0)],
+  crown: [nearTree('crown', 185, 0.4, 0.08), farCrown(), farTree('oak', 0)],
 };
 
 // One tree: its crown's radius and its height in metres, and two numbers from 0 to 1 for its turn and its colour.
