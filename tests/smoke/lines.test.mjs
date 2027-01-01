@@ -163,7 +163,8 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await page.fill('#q', 'Wheat Ridge Library');
   await until(page, () => /Library/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
   await page.keyboard.press('Enter');
-  await until(page, (x) => Math.abs(ride.me.x - x) > 1, x);
+  // Farther than the rider still rolls by himself: landing late, he would be turned round again below.
+  await until(page, (x) => Math.abs(ride.me.x - x) > 100, x);
   assert.ok(
     (await page.evaluate(() => Math.hypot(ride.me.x, ride.me.y))) < 20000,
     'it lies here, in the metres of this page',
@@ -435,7 +436,7 @@ test('far from a line nothing is asked for', async () => {
   const page = await visit('');
   await page.waitForTimeout(3000);
   assert.deepEqual(
-    asked.filter((p) => /beside|lines\.ts|seam\.ts|\/us\//.test(p)),
+    asked.filter((p) => /beside|\/lines\.ts|seam\.ts|\/us\//.test(p)),
     [],
   );
   await page.close();
