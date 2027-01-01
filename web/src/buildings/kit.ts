@@ -335,28 +335,32 @@ export function wall(
 
 // Fill one opening. Near: set back in the wall with casing, sill and lintel. Far: one flat picture of the same thing.
 // o: {t:'window'|'door'|'garage'|'shop'|'panel', s0, s1, h0, h1, color, trim, lit 0..255, style, lintel}
-const FACE = { window: K.WINDOW, door: K.DOOR, garage: K.GARAGE, shop: K.SHOP };
+// deep: how far it is set back. side, head: how wide the casing is beside and above it.
+const FACE = {
+  window: { kind: K.WINDOW, deep: 0.11, side: 0.075, head: 0.1 },
+  door: { kind: K.DOOR, deep: 0.2, side: 0.13, head: 0.18 },
+  garage: { kind: K.GARAGE, deep: 0.3, side: 0.13, head: 0.18 },
+  shop: { kind: K.SHOP, deep: 0.2, side: 0.05, head: 0.06 },
+};
 export function opening(k: Kit, W: Plane, o: Opening, near: boolean) {
   const { s0, s1, h0, h1 } = o,
     c = o.color || TRIM,
-    trim = o.trim || TRIM,
-    lit = o.lit ?? 255,
-    style = o.style || 0,
-    win = o.t === 'window';
+    trim = o.trim || TRIM;
   if (o.t === 'panel') {
     k.ink(c, K.LOUVER);
     if (near) board(k, W, s0, s1, h0, h1, 0.05);
     else wallQuad(k, W, s0, s1, h0, h1, 0);
     return;
   }
-  const face = FACE[o.t];
+  const { kind, deep, side: w, head } = FACE[o.t],
+    lit = o.lit ?? 255,
+    style = o.style || 0;
   if (!near) {
-    k.ink(c, face, lit, 1, style);
+    k.ink(c, kind, lit, 1, style);
     wallQuad(k, W, s0, s1, h0, h1, 0, 0, 0, 1, 1);
     return;
   }
-  const deep = win ? 0.11 : o.t === 'garage' ? 0.3 : 0.2;
-  k.ink(c, face, lit, 0, style);
+  k.ink(c, kind, lit, 0, style);
   wallQuad(k, W, s0, s1, h0, h1, -deep, 0, 0, 1, 1);
   k.ink(trim);
   k.shade(0.8);
@@ -367,12 +371,10 @@ export function opening(k: Kit, W: Plane, o: Opening, near: boolean) {
   k.shade(0.95);
   k.quad(at(W, s0, h0, -deep), at(W, s1, h0, -deep), at(W, s1, h0), at(W, s0, h0));
   k.shade(1);
-  const w = win ? 0.075 : o.t === 'shop' ? 0.05 : 0.13,
-    head = win ? 0.1 : o.t === 'shop' ? 0.06 : 0.18;
   board(k, W, s0 - w, s0, h0, h1, 0.035);
   board(k, W, s1, s1 + w, h0, h1, 0.035);
   board(k, W, s0 - w - 0.03, s1 + w + 0.03, h1, h1 + head, 0.055);
-  if (win) board(k, W, s0 - w - 0.05, s1 + w + 0.05, h0 - 0.08, h0, 0.1);
+  if (o.t === 'window') board(k, W, s0 - w - 0.05, s1 + w + 0.05, h0 - 0.08, h0, 0.1);
   if (o.lintel) {
     k.ink(o.lintel, K.SOLDIER);
     wallQuad(k, W, s0 - 0.15, s1 + 0.15, h1 + head, h1 + head + 0.22, 0.02);
@@ -396,68 +398,144 @@ export interface Roof {
   trim?: T.Color;
   near?: boolean;
 }
-export function roof(k: Kit, r: Rect, along: 'x' | 'y', o: Roof) {
-  const X = along === 'x',
-    a0 = X ? r.x0 : r.y0,
-    a1 = X ? r.x1 : r.y1,
-    b0 = X ? r.y0 : r.x0,
-    b1 = X ? r.y1 : r.x1,
-    m = (b1 - b0) / 2,
-    mid = (b0 + b1) / 2,
-    p = o.pitch,
-    up = o.h + 0.14,
-    top = up + m * p,
-    E = 0.42,
-    R = 0.32,
-    lo = up - E * p,
-    L = (m + E) * Math.hypot(1, p);
-  const P = (a: number, b: number, h: number): Vec3 => (X ? [a, b, h] : [b, a, h]),
-    trim = o.trim || TRIM;
-  const end = (i: 0 | 1, s: number): Point => {
-    const a = i ? a1 : a0,
-      t = o.ends[i];
-    return t === 'hip'
-      ? [a + s * E, a - s * Math.min(m, (a1 - a0) / 2)]
-      : t === 'into'
-        ? [a, a + s * (o.into?.[i] || 0)]
-        : t === 'wall'
-          ? [a, a]
-          : [a + s * R, a + s * R];
-  };
-  const [e0, g0] = end(0, -1),
-    [e1, g1] = end(1, 1);
-  for (const s of [-1, 1]) {
-    const b = mid + s * (m + E),
-      w = mid + s * m,
-      V = (a: number, b: number, h: number, u: number, v: number) => {
-        const q = P(a, b, h);
-        k.vert(q[0], q[1], h, u, v);
-      };
-    k.ink(o.roof, K.SHINGLE);
-    k.grow();
-    const n = k.n;
-    V(e0, b, lo, e0, 0);
-    V(e1, b, lo, e1, 0);
-    V(g1, mid, top, g1, L);
-    V(g0, mid, top, g0, L);
-    k.flat(n, 4);
-    k.four(n);
-    k.ink(trim);
-    k.quad(P(e0, b, lo - 0.2), P(e1, b, lo - 0.2), P(e1, b, lo), P(e0, b, lo));
+const EAVE = 0.42, // how far a roof stands out over the walls, and over a gable
+  VERGE = 0.32;
+// A roof worked out. a runs along the ridge and b across it: the walls are at a0, a1, b0 and b1, the middle of the house at mid.
+interface Pitched {
+  o: Roof;
+  P: (a: number, b: number, h: number) => Vec3;
+  X: boolean;
+  a0: number;
+  a1: number;
+  b0: number;
+  b1: number;
+  m: number;
+  mid: number;
+  lo: number;
+  top: number;
+  L: number;
+  trim: T.Color;
+}
+// Where an end of the roof stops at the eaves, and where its ridge stops.
+function endOf({ o, a0, a1, m }: Pitched, i: 0 | 1, s: number): Point {
+  const a = i ? a1 : a0;
+  switch (o.ends[i]) {
+    case 'hip':
+      return [a + s * EAVE, a - s * Math.min(m, (a1 - a0) / 2)];
+    case 'into':
+      return [a, a + s * (o.into?.[i] || 0)];
+    case 'wall':
+      return [a, a];
+    case 'gable':
+      return [a + s * VERGE, a + s * VERGE];
+  }
+}
+// One side of the roof with its edge, and close by a soffit and a gutter.
+function slope(k: Kit, q: Pitched, s: number, [e0, g0]: Point, [e1, g1]: Point) {
+  const { o, P, mid, m, lo, top, L } = q,
+    b = mid + s * (m + EAVE),
+    w = mid + s * m,
+    V = (a: number, b: number, h: number, u: number, v: number) => {
+      const c = P(a, b, h);
+      k.vert(c[0], c[1], h, u, v);
+    };
+  k.ink(o.roof, K.SHINGLE);
+  k.grow();
+  const n = k.n;
+  V(e0, b, lo, e0, 0);
+  V(e1, b, lo, e1, 0);
+  V(g1, mid, top, g1, L);
+  V(g0, mid, top, g0, L);
+  k.flat(n, 4);
+  k.four(n);
+  k.ink(q.trim);
+  k.quad(P(e0, b, lo - 0.2), P(e1, b, lo - 0.2), P(e1, b, lo), P(e0, b, lo));
+  if (!o.near) return;
+  const g = b + s * 0.11;
+  k.shade(0.55);
+  k.quad(P(e0, b, lo - 0.2), P(e1, b, lo - 0.2), P(e1, w, lo - 0.2), P(e0, w, lo - 0.2));
+  k.shade(1);
+  k.quad(P(e0, g, lo - 0.12), P(e1, g, lo - 0.12), P(e1, g, lo + 0.01), P(e0, g, lo + 0.01));
+  k.shade(0.7);
+  k.quad(P(e0, b, lo - 0.12), P(e1, b, lo - 0.12), P(e1, g, lo - 0.12), P(e0, g, lo - 0.12));
+  k.shade(0.35);
+  k.quad(P(e0, b, lo - 0.01), P(e1, b, lo - 0.01), P(e1, g, lo - 0.01), P(e0, g, lo - 0.01));
+  k.shade(1);
+}
+function hipEnd(k: Kit, { o, P, b0, b1, mid, lo, top, trim }: Pitched, a: number, [e, g]: Point) {
+  const from = b0 - EAVE,
+    to = b1 + EAVE;
+  k.ink(o.roof, K.SHINGLE);
+  k.tri(P(e, from, lo), P(e, to, lo), P(g, mid, top), [from, 0, to, 0, mid, Math.hypot(e - g, top - lo)]);
+  k.ink(trim);
+  k.quad(P(e, from, lo - 0.2), P(e, to, lo - 0.2), P(e, to, lo), P(e, from, lo));
+  if (!o.near) return;
+  k.shade(0.55);
+  k.quad(P(e, from, lo - 0.2), P(e, to, lo - 0.2), P(a, to, lo - 0.2), P(a, from, lo - 0.2));
+  k.shade(1);
+}
+// The boards along the slopes of a gable, and close by a louvred vent in a wide one.
+function gableTrim(k: Kit, { o, P, X, m, mid, lo, top, trim }: Pitched, a: number, e: number, s: number) {
+  k.ink(trim);
+  for (const q of [-1, 1]) {
+    const b = mid + q * (m + EAVE);
+    k.quad(P(e, b, lo - 0.24), P(e, mid, top - 0.24), P(e, mid, top), P(e, b, lo));
     if (o.near) {
-      // soffit and gutter
-      const g = b + s * 0.11;
       k.shade(0.55);
-      k.quad(P(e0, b, lo - 0.2), P(e1, b, lo - 0.2), P(e1, w, lo - 0.2), P(e0, w, lo - 0.2));
-      k.shade(1);
-      k.quad(P(e0, g, lo - 0.12), P(e1, g, lo - 0.12), P(e1, g, lo + 0.01), P(e0, g, lo + 0.01));
-      k.shade(0.7);
-      k.quad(P(e0, b, lo - 0.12), P(e1, b, lo - 0.12), P(e1, g, lo - 0.12), P(e0, g, lo - 0.12));
-      k.shade(0.35);
-      k.quad(P(e0, b, lo - 0.01), P(e1, b, lo - 0.01), P(e1, g, lo - 0.01), P(e0, g, lo - 0.01));
+      k.quad(P(e, b, lo - 0.2), P(e, mid, top - 0.2), P(a, mid, top - 0.2), P(a, b, lo - 0.2));
       k.shade(1);
     }
   }
+  if (!o.near || m <= 1.6) return;
+  const h = o.h + m * o.pitch * 0.42,
+    w = 0.32,
+    W = X ? plane(a, mid, 0, s) : plane(mid, a, -s, 0);
+  k.ink(trim);
+  board(k, W, -w - 0.08, w + 0.08, h - 0.08, h + 0.88, 0.04);
+  k.ink(trim, K.LOUVER);
+  k.shade(0.7);
+  wallQuad(k, W, -w, w, h, h + 0.8, 0.05);
+  k.shade(1);
+}
+// Closes one end of the roof. a: where the wall under it is.
+function finish(k: Kit, q: Pitched, end: End, a: number, at: Point, s: number) {
+  const { o, P, b0, b1, mid, top } = q;
+  if (end === 'hip') hipEnd(k, q, a, at);
+  if (end === 'gable' || end === 'wall') {
+    o.gable?.(k);
+    k.tri(P(a, b0, o.h), P(a, b1, o.h), P(a, mid, top - 0.14), [b0, o.h, b1, o.h, mid, top - 0.14]);
+  }
+  if (end === 'gable') gableTrim(k, q, a, at[0], s);
+}
+export function roof(k: Kit, r: Rect, along: 'x' | 'y', o: Roof) {
+  const X = along === 'x',
+    [a0, a1, b0, b1] = X ? [r.x0, r.x1, r.y0, r.y1] : [r.y0, r.y1, r.x0, r.x1],
+    m = (b1 - b0) / 2,
+    p = o.pitch,
+    up = o.h + 0.14,
+    top = up + m * p,
+    mid = (b0 + b1) / 2,
+    P = (a: number, b: number, h: number): Vec3 => (X ? [a, b, h] : [b, a, h]);
+  const q: Pitched = {
+    o,
+    P,
+    X,
+    a0,
+    a1,
+    b0,
+    b1,
+    m,
+    mid,
+    lo: up - EAVE * p,
+    top,
+    L: (m + EAVE) * Math.hypot(1, p),
+    trim: o.trim || TRIM,
+  };
+  const first = endOf(q, 0, -1),
+    last = endOf(q, 1, 1),
+    g0 = first[1],
+    g1 = last[1];
+  for (const s of [-1, 1]) slope(k, q, s, first, last);
   if (o.near && g1 - g0 > 0.5) {
     k.ink(o.roof);
     k.shade(0.8);
@@ -465,57 +543,6 @@ export function roof(k: Kit, r: Rect, along: 'x' | 'y', o: Roof) {
     for (const s of [-1, 1])
       k.quad(P(g0, mid + s * 0.16, h), P(g1, mid + s * 0.16, h), P(g1, mid, top + 0.035), P(g0, mid, top + 0.035));
   }
-  for (const i of [0, 1]) {
-    const t = o.ends[i],
-      a = i ? a1 : a0,
-      s = i ? 1 : -1,
-      e = i ? e1 : e0,
-      g = i ? g1 : g0;
-    if (t === 'hip') {
-      k.ink(o.roof, K.SHINGLE);
-      k.tri(P(e, b0 - E, lo), P(e, b1 + E, lo), P(g, mid, top), [
-        b0 - E,
-        0,
-        b1 + E,
-        0,
-        mid,
-        Math.hypot(e - g, top - lo),
-      ]);
-      k.ink(trim);
-      k.quad(P(e, b0 - E, lo - 0.2), P(e, b1 + E, lo - 0.2), P(e, b1 + E, lo), P(e, b0 - E, lo));
-      if (o.near) {
-        k.shade(0.55);
-        k.quad(P(e, b0 - E, lo - 0.2), P(e, b1 + E, lo - 0.2), P(a, b1 + E, lo - 0.2), P(a, b0 - E, lo - 0.2));
-        k.shade(1);
-      }
-    }
-    if (t === 'gable' || t === 'wall') {
-      o.gable?.(k);
-      k.tri(P(a, b0, o.h), P(a, b1, o.h), P(a, mid, top - 0.14), [b0, o.h, b1, o.h, mid, top - 0.14]);
-    }
-    if (t === 'gable') {
-      k.ink(trim);
-      for (const q of [-1, 1]) {
-        const b = mid + q * (m + E);
-        k.quad(P(e, b, lo - 0.24), P(e, mid, top - 0.24), P(e, mid, top), P(e, b, lo));
-        if (o.near) {
-          k.shade(0.55);
-          k.quad(P(e, b, lo - 0.2), P(e, mid, top - 0.2), P(a, mid, top - 0.2), P(a, b, lo - 0.2));
-          k.shade(1);
-        }
-      }
-      if (o.near && m > 1.6) {
-        // louvred vent
-        const h = o.h + m * p * 0.42,
-          w = 0.32,
-          W = X ? plane(a, mid, 0, s) : plane(mid, a, -s, 0);
-        k.ink(trim);
-        board(k, W, -w - 0.08, w + 0.08, h - 0.08, h + 0.88, 0.04);
-        k.ink(trim, K.LOUVER);
-        k.shade(0.7);
-        wallQuad(k, W, -w, w, h, h + 0.8, 0.05);
-        k.shade(1);
-      }
-    }
-  }
+  finish(k, q, o.ends[0], a0, first, -1);
+  finish(k, q, o.ends[1], a1, last, 1);
 }

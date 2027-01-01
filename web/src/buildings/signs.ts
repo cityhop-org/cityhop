@@ -36,7 +36,8 @@ export const boardWidth = (name: string) => ((ROW + 2 * PAD + name.length * LETT
 // The name, cut with an ellipsis when it is longer than the room for it. Letters may be squeezed to three quarters first.
 export function shorten(name: string, room: number) {
   const n = Math.floor(room / LETTER / 0.75);
-  return name.length <= n ? name : n < 2 ? '' : name.slice(0, n - 1).trimEnd() + '\u2026';
+  if (name.length <= n) return name;
+  return n < 2 ? '' : name.slice(0, n - 1).trimEnd() + '\u2026';
 }
 
 function board(g: CanvasRenderingContext2D, type: string, s: SignBoard, o: Spot) {

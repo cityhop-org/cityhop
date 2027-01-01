@@ -66,8 +66,10 @@ export const regionOf = (code: string | null): Area | null =>
   Object.values(AREAS).find((a) => a.states.includes((code ?? '').slice(0, 2))) ?? null; // null: the South, which the first town was made for
 export const here = regionOf(county);
 // The number house.ts reads its walls from: brick below .62, boards around .7, stucco above .88.
-export const wallsFrom = (a: Area, v: number) =>
-  v < a.brick ? (v / a.brick) * 0.6 : v < a.brick + a.stucco ? 0.95 : 0.7;
+export function wallsFrom(a: Area, v: number) {
+  if (v < a.brick) return (v / a.brick) * 0.6;
+  return v < a.brick + a.stucco ? 0.95 : 0.7;
+}
 export const TILES = ['#a8583a', '#b46a48', '#9c5236', '#b9825f', '#8f6a55'];
 // Clay tile is redder than any shingle. Such roofs keep their colour, others are greyed.
 export const isTile = (c: Color) => c.r > c.b * 1.7 && c.r > c.g * 1.25;
