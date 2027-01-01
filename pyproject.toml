@@ -16,6 +16,7 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-cov>=7.1.0",
+    "ruff==0.17.8",
 ]
 scans = [
     "laspy[lazrs]==2.6.1",
@@ -27,3 +28,6 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
 pythonpath = [".", "tests/python"]
+
+[tool.ruff]
+line-length = 120
