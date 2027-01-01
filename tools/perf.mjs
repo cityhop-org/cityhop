@@ -37,7 +37,20 @@ async function ride(name, query) {
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
   shown[`${name}: ready, ms`] = Date.now() - t0;
   await page.waitForTimeout(2500);
+  // What was asked for before the first picture stood, but for the squares: how many of those far away are on their way by then depends on the
+  // machine. A file that the worker asks for too counts once.
+  const early = await page.evaluate(() => {
+    const before = performance
+        .getEntriesByType('resource')
+        .filter((e) => e.startTime < ride.stats().firstMs - 1 && !/-?\d+_-?\d+(\.json\.gz|\.webp)$/.test(e.name)),
+      files = new Map(before.map((e) => [e.name.split('?')[0], e.encodedBodySize])),
+      kb = (is) => [...files].reduce((sum, [n, size]) => sum + (is.test(n) ? size : 0), 0) / 1e3;
+    return { files: files.size, code: kb(/\.js$/), all: kb(/./) };
+  });
   Object.assign(measured, {
+    [`${name}, before the first picture: files`]: early.files,
+    [`${name}, before the first picture: code, KB`]: early.code,
+    [`${name}, before the first picture: all but squares, KB`]: early.all,
     [`${name}: first load, KB`]: sent.bytes / 1e3,
     [`${name}: code, KB`]: sent.code / 1e3,
     [`${name}: requests`]: sent.requests,
