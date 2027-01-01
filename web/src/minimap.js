@@ -41,7 +41,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const fitCanvas=()=>{const W=c.clientWidth,H=c.clientHeight;if(!W||W===w&&H===h)return;w=W;h=H;c.width=w*r;c.height=h*r};
  let view=1,m=null,colors={},v=null;const seg=root.querySelector('.seg'),name=root.querySelector('span');
  const buttons=VIEWS.map((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{view=i;b.blur();paint()};seg.append(b);return b});
- const chips=OVER.map(k=>{const b=document.createElement('button'),dot=document.createElement('i');b.type='button';dot.style.background=k==='sold'?SOLD:TYPES[k]?.[1]||HUES[2];b.append(dot,NAMES[k]);b.onclick=()=>{setConfig({over:ui.over.includes(k)?ui.over.filter(o=>o!==k):[...ui.over,k]});b.blur()};return b}),row=root.querySelector('.over');row.append(...chips);
+ const chips=OVER.map(k=>{const b=document.createElement('button'),dot=document.createElement('i');b.type='button';dot.style.background=k==='sold'?SOLD:TYPES[k]?.[1]||HUES[2];b.append(dot,NAMES[k]);b.onclick=()=>{const far=view>0&&CLOSE.includes(k),on=ui.over.includes(k);if(far)view=0;if(!far||!on)setConfig({over:on?ui.over.filter(o=>o!==k):[...ui.over,k]});b.blur();paint()};return b}),row=root.querySelector('.over');row.append(...chips);
  const readColors=()=>{const s=getComputedStyle(document.documentElement);for(const k of['text','muted','line-strong','brand','panel'])colors[k]=s.getPropertyValue('--'+k).trim()};
  onConfig(u=>{root.hidden=!u.minimap;readColors()});
  const data=county?(await around()).map:await gz(DATA+'minimap.json.gz').catch(()=>null);if(!data){root.style.display='none';return()=>{}}
@@ -61,7 +61,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const areas=clip=>{g.save();if(clip)g.clip(clip);for(const a of m.areas){g.fillStyle=shade(a.value,m.scale);g.globalAlpha=view?.8:.45;g.fill(a.p);g.globalAlpha=1;g.strokeStyle=colors.panel;g.lineWidth=.8/v.k;g.stroke(a.p)}g.restore()};
  function paint(){
   if(root.hidden||!m)return;if(!colors.brand)readColors();if(!colors.brand)return; // the stylesheet may still be loading
-  fitCanvas();here();const on=k=>ui.over.includes(k);chips.forEach((b,i)=>{b.setAttribute('aria-pressed',on(OVER[i]));const none=OVER[i]==='sold'&&m.whole&&!dots;b.disabled=none||view>0&&CLOSE.includes(OVER[i]);b.title=none?'No public sales records here yet':b.disabled?'Shown on Near':''});buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view));v=view2();const px=(x,y)=>[w/2+(x-v.x)*v.k,h/2-(y-v.y)*v.k],world_=()=>g.setTransform(r*v.k,0,0,r*v.k,r*(w/2-v.x*v.k),r*(h/2+v.y*v.k)),flat=()=>g.setTransform(r,0,0,r,0,0),stroke=(p,col,size)=>{g.strokeStyle=col;g.lineWidth=size/v.k;g.stroke(p)};
+  fitCanvas();here();const on=k=>ui.over.includes(k);chips.forEach((b,i)=>{const far=view>0&&CLOSE.includes(OVER[i]);b.setAttribute('aria-pressed',on(OVER[i])&&!far);b.hidden=OVER[i]==='sold'&&m.whole&&!dots;b.title=far?'Shows what is near you':''});buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view));v=view2();const px=(x,y)=>[w/2+(x-v.x)*v.k,h/2-(y-v.y)*v.k],world_=()=>g.setTransform(r*v.k,0,0,r*v.k,r*(w/2-v.x*v.k),r*(h/2+v.y*v.k)),flat=()=>g.setTransform(r,0,0,r,0,0),stroke=(p,col,size)=>{g.strokeStyle=col;g.lineWidth=size/v.k;g.stroke(p)};
   flat();g.clearRect(0,0,w,h);world_();g.lineJoin='round';
   if(view===2){for(const q of m.counties.slice(1))stroke(q.p,colors['line-strong'],1);g.fillStyle=colors['line-strong'];g.globalAlpha=.3;g.fill(m.counties[0].p);g.globalAlpha=.55;for(const q of m.cities)if(q!==m.home)stroke(q.p,colors.muted,.7);g.globalAlpha=1;stroke(m.counties[0].p,colors.muted,1.2)}
   if(on('prices')&&view!==1)areas(view===2?m.counties[0].p:null);
@@ -71,7 +71,8 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
    if(view===1&&on('prices')){areas(m.home.p);g.globalAlpha=.45;stroke(m.main,colors.panel,1.2);g.globalAlpha=1}
    else{const small=view===1&&w<300;if(!small){g.globalAlpha=view?.35:.6;stroke(m.side,colors.muted,view?.6:1.8);g.globalAlpha=1}g.globalAlpha=view?.8:.95;stroke(m.main,colors.text,view?(small?1:1.4):3.2);g.globalAlpha=1}
    g.globalAlpha=view?.8:.45;if(view||m.whole)stroke(m.home.p,colors.text,view?1.4:1);g.globalAlpha=1}
-  if(m.whole&&!view)for(const t of tiles.values())if(t.lines){const[wide,thin]=lines(t);g.globalAlpha=.55;stroke(thin,colors.muted,1.6);g.globalAlpha=.95;stroke(wide,colors.text,3);g.globalAlpha=1}
+  // A county's streets come with its squares, so the town shows those around you.
+  if(m.whole&&view<2)for(const t of tiles.values())if(t.lines){const[wide,thin]=lines(t);g.globalAlpha=view?.4:.55;stroke(thin,colors.muted,view?.6:1.6);g.globalAlpha=view?.8:.95;stroke(wide,colors.text,view?1.3:3);g.globalAlpha=1}
   flat();const[X,Y]=px(me.x,me.y);
   if(on('sold')){const all=soldNow();if(view===1&&m.whole&&m.home){g.globalAlpha=.25;dotted(all,SOLD,2.4);g.globalAlpha=1;g.save();world_();g.clip(m.home.p);flat();dotted(all,SOLD,2.4);g.restore()}else if(view)dotted(all,SOLD,view===1?2.4:1.4);else{g.fillStyle=SOLD;for(const[x,y]of all){const[a,b]=px(x,y);if(a>-3&&b>-3&&a<w+3&&b<h+3){g.beginPath();g.arc(a,b,3,0,7);g.fill()}}}}
   if(!view)for(const t of tiles.values())for(const p of t.places||[]){const k=p.cat&&typeOf(p.cat);if(!k||!CLOSE.includes(k)||!on(k))continue;const[a,b]=px(p.x,p.y);if(a<0||b<0||a>w||b>h)continue;g.beginPath();g.arc(a,b,3.6,0,7);g.fillStyle=TYPES[k][1];g.strokeStyle=colors.panel;g.lineWidth=1.5;g.stroke();g.fill()}
