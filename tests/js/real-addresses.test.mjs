@@ -5,9 +5,9 @@ import './fake-canvas.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { LIST, check, asExpected, right } from '../../tools/live-addresses.mjs';
-import { lookFor } from '../../web/src/anywhere.js';
-import { closest } from '../../web/src/cities.js';
-import { streetsFor } from '../../web/src/searchbox.js';
+import { lookFor } from '../../web/src/anywhere.ts';
+import { closest } from '../../web/src/cities.ts';
+import { streetsFor } from '../../web/src/searchbox.ts';
 const kept = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/addresses.json.gz', import.meta.url)))),
   get = (kind) => async (k) => kept[kind][k] || (kind === 'numbers' ? [] : {}),
   from = {

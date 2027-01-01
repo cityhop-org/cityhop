@@ -1,8 +1,8 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { inRing, dollars } = await import('../../web/src/prices.js');
-const { shade, scaleOf } = await import('../../web/src/minimap.js');
+const { inRing, dollars } = await import('../../web/src/prices.ts');
+const { shade, scaleOf } = await import('../../web/src/minimap.ts');
 test('dollars', () =>
   assert.deepEqual([699246, 1685, 1250000, undefined].map(dollars), ['$699K', '$1,685', '$1.25M', '\u2013']));
 test('inside an area', () => {

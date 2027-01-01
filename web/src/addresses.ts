@@ -1,0 +1,219 @@
+// Finding a house number. Census data gives the numbers at both ends of each piece of street (see pipeline/addresses.py),
+// and the house is taken to be the same share of the way along.
+import type { Houses } from './formats.ts';
+import type { Spot } from './types.ts';
+import { normalize } from './search.ts';
+const DIRECTION: Record<string, string | undefined> = {
+  n: 'north',
+  s: 'south',
+  e: 'east',
+  w: 'west',
+  ne: 'northeast',
+  nw: 'northwest',
+  se: 'southeast',
+  sw: 'southwest',
+  hwy: 'highway',
+  plz: 'plaza',
+  trce: 'trace',
+  xing: 'crossing',
+  pt: 'point',
+  aly: 'alley',
+  crk: 'creek',
+  mt: 'mount',
+};
+'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth'
+  .split(' ')
+  .forEach((w, i) => (DIRECTION[w] = String(i + 1) + (['st', 'nd', 'rd'][i] || 'th')));
+// The Census shortens Spanish words: its "Cmt Arenoso" is Caminito Arenoso. The last word is left alone, it may still be being typed.
+const SPANISH: Record<string, string | undefined> = {
+  cmt: 'caminito',
+  cmto: 'caminito',
+  camto: 'caminito',
+  cam: 'camino',
+  cmno: 'camino',
+  cll: 'calle',
+  pso: 'paseo',
+  vis: 'vista',
+};
+export const spellOut = (name: string) =>
+  name.replace(/\b(Cmto?|Camto|Cam|Cmno|Cll|Pso|Vis)\b(?=\s)/g, (w: string) => {
+    const f = SPANISH[w.toLowerCase()] ?? w;
+    return f[0].toUpperCase() + f.slice(1);
+  });
+export const streetKey = (s: string) =>
+  normalize(s)
+    .split(' ')
+    .map((w, i, all) => (i < all.length - 1 && SPANISH[w]) || DIRECTION[w] || w)
+    .join(' ');
+// A street's name without the part of town it is in: Peachtree Street Northeast is Peachtree Street to most people.
+export const plain = (key: string) =>
+  key.replace(/ (north|south|east|west|northeast|northwest|southeast|southwest)$/, '');
+// How well a street fits what was typed: 2 the same name, 0 another street, 1 the same but for an apartment or the part of town, which
+// people leave out and the Census puts on either end: N Skinker Blvd is its Skinker Blvd N. Two different parts are two streets.
+const SIDE = /^(north|south|east|west|northeast|northwest|southeast|southwest)$/;
+const parts = (key: string) => {
+  const w = key.split(' ');
+  let side = '';
+  if (w.length > 2 && SIDE.test(w[0])) side = w.shift() ?? '';
+  else if (w.length > 2 && SIDE.test(w[w.length - 1])) side = w.pop() ?? '';
+  return [w.join(' '), side];
+};
+export function fit(typed: string, key: string) {
+  if (typed === key) return 2;
+  if (typed.startsWith(key + ' ')) return 1;
+  const [a, s] = parts(typed),
+    [b, t] = parts(key);
+  return a === b && (!s || !t || s === t) ? 1 : 0;
+}
+// The closest we can get to a number that is not on record: {number, point} of the nearest one on that street. p: its pieces.
+export function nearestNumber(p: number[], number: number) {
+  let best: { number: number; point: Spot } | null = null,
+    far = Infinity;
+  for (let i = 0; i < p.length; i += 7) {
+    const a = p[i],
+      step = p[i + 1],
+      n = Math.max(Math.min(a, a + step), Math.min(Math.max(a, a + step), number)),
+      d = Math.abs(n - number) + ((a - number) % 2 && step % 2 === 0 ? 4 : 0);
+    if (d >= far) continue;
+    far = d;
+    const t = step ? (n - a) / step : 0.5,
+      dx = p[i + 5] - p[i + 3],
+      dy = p[i + 6] - p[i + 4];
+    best = {
+      number: (n - a) % 2 && step % 2 === 0 ? n + (n < Math.max(a, a + step) ? 1 : -1) : n,
+      point: [p[i + 3] + dx * t, p[i + 4] + dy * t, Math.atan2(dx, dy)],
+    };
+  }
+  return best;
+}
+// '3003 Carlsbad Blvd, Carlsbad, CA 92008' to {number, street key, zip}. null when it does not start with a number and a letter.
+export interface Asked {
+  number: number;
+  street: string;
+  zip: string;
+}
+export function parse(q: string): Asked | null {
+  const m = /^(\d{1,6})\s+(\S.*)$/.exec(q.trim());
+  if (!m || !/[a-z]/i.test(m[2])) return null;
+  const zip = /\b(\d{5})(?:-\d{4})?\s*$/.exec(m[2]);
+  const text = zip ? m[2].slice(0, zip.index) : m[2];
+  return { number: +m[1], street: streetKey(text.split(',')[0]), zip: zip?.[1] ?? '' };
+}
+// The other way round: the likely number and street of a house at x, y, from the nearest piece of street on its side. '' when none is near.
+export function numberAt(streets: Houses[], x: number, y: number, far = 60) {
+  let best = '',
+    near = far;
+  for (const [name, , p] of streets)
+    for (let i = 0; i < p.length; i += 7) {
+      const ax = p[i + 3],
+        ay = p[i + 4],
+        dx = p[i + 5] - ax,
+        dy = p[i + 6] - ay,
+        l = dx * dx + dy * dy;
+      if (!l || ((x - ax) * dy - (y - ay) * dx > 0 ? 1 : 0) !== p[i + 2]) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)),
+        d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (d < near) {
+        const step = p[i + 1],
+          by = step % 2 ? 1 : 2;
+        near = d;
+        best = `${p[i] + Math.round((step * t) / by) * by} ${spellOut(name)}`;
+      }
+    }
+  return best;
+}
+// Which side of its street a house number is on. sides(streets) gives (address, x, y), with the spot a record puts it at, which is
+// often in the roadway; that gives a test for other spots nearby: true on the side with such numbers. null when the numbers don't tell.
+export type Side = (x: number, y: number) => boolean;
+interface Edge {
+  d: number;
+  right: number;
+  ax: number;
+  ay: number;
+  dx: number;
+  dy: number;
+}
+export function sides(streets: Houses[], far = 120) {
+  const by = new Map<string, number[][]>();
+  for (const [name, , p] of streets) {
+    const k = streetKey(name),
+      own = by.get(k);
+    if (own) own.push(p);
+    else by.set(k, [p]);
+  }
+  return (address: string, x: number, y: number): Side | null => {
+    const q = parse(address);
+    if (!q) return null;
+    const best: [Edge | null, Edge | null] = [null, null];
+    for (const p of by.get(q.street) || [])
+      for (let i = 0; i < p.length; i += 7) {
+        const a = p[i],
+          step = p[i + 1],
+          b = a + step;
+        if (step % 2 || (q.number - a) % 2) continue;
+        const ax = p[i + 3],
+          ay = p[i + 4],
+          dx = p[i + 5] - ax,
+          dy = p[i + 6] - ay,
+          l = dx * dx + dy * dy;
+        if (!l) continue;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)),
+          d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+        if (d > far) continue;
+        const off = q.number < Math.min(a, b) || q.number > Math.max(a, b) ? far : 0,
+          s = p[i + 2];
+        const known = best[s];
+        if (!known || d + off < known.d) best[s] = { d: d + off, right: s, ax, ay, dx, dy };
+      }
+    const [l, r] = best;
+    if (l && r && Math.abs(l.d - r.d) < 1) return null;
+    const o = !l ? r : !r ? l : l.d < r.d ? l : r;
+    return o && ((u, v) => ((u - o.ax) * o.dy - (v - o.ay) * o.dx > 0 ? 1 : 0) === o.right);
+  };
+}
+// find(query, me) gives up to `most` {title, zip, fit, point: [x, y, facing]}, the best fit first, then the nearest. fit 0: a longer name that starts this way.
+export interface Address {
+  d: number;
+  fit: number;
+  title: string;
+  zip: string;
+  point: Spot;
+}
+export function addressIndex(streets: Houses[]) {
+  const rows = streets.map(([name, zip, p]) => ({ name, zip, p, key: streetKey(name) }));
+  return (query: string, me: { x: number; y: number }, most = 5): Address[] => {
+    const q = parse(query);
+    if (!q) return [];
+    const best = new Map<string, Address>();
+    for (const r of rows) {
+      if (q.zip && r.zip !== q.zip) continue;
+      const good = fit(q.street, r.key);
+      if (!good && !r.key.startsWith(q.street)) continue;
+      const p = r.p;
+      for (let i = 0; i < p.length; i += 7) {
+        const a = p[i],
+          step = p[i + 1],
+          b = a + step;
+        if (q.number < Math.min(a, b) || q.number > Math.max(a, b) || ((q.number - a) % 2 && step % 2 === 0)) continue;
+        const t = step ? (q.number - a) / step : 0.5,
+          right = p[i + 2],
+          dx = p[i + 5] - p[i + 3],
+          dy = p[i + 6] - p[i + 4],
+          x = p[i + 3] + dx * t,
+          y = p[i + 4] + dy * t,
+          d = Math.hypot(x - me.x, y - me.y) + (2 - good) * 1e7,
+          id = r.name + r.zip,
+          known = best.get(id);
+        if (!known || known.d > d)
+          best.set(id, {
+            d,
+            fit: good,
+            title: `${q.number} ${spellOut(r.name)}`,
+            zip: r.zip,
+            point: [x, y, Math.atan2(dx, dy) + ((right ? 1 : -1) * Math.PI) / 2],
+          });
+      }
+    } // turned towards the house
+    return [...best.values()].sort((a, b) => a.d - b.d).slice(0, most);
+  };
+}

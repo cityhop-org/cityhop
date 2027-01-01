@@ -1,12 +1,13 @@
 // Does the search box find real addresses? Asks about 57 public buildings in tools/addresses.json, as a player's browser would: the same
 // code, the same files, from the live site. Run it after a release: make live. It notices a file that is missing on Cloudflare.
 //   --local us[,newer]   the files on this computer instead, those in the last folder first
-//   --code <checkout>    the search code of another checkout, to compare before and after
+//   --code <checkout>    the search code of another checkout, one with .ts files, to compare before and after
 //   --record             also write tests/fixtures/addresses.json.gz, the small part of the files that tests/js/real-addresses.test.mjs needs
 //   --all                print every address, not only the misses
 //   --accept             write what each address gets now into the list. Look at the change before you commit it
 // "right" is a house number placed within 150 m of the building. Where the building is comes from OpenStreetMap, the house numbers from
 // the Census, so neither can hide a mistake in the other. A large building or a coarse range can be further off: the list says how far.
+import './run-ts.mjs';
 import '../tests/js/fake-canvas.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -73,14 +74,15 @@ async function main(args) {
   })(globalThis.fetch);
   if (!folders) globalThis.location = { hostname: new URL(SITE).hostname, search: '' };
   const code = async (name) => import(pathToFileURL(join(resolve(option('--code') || ROOT), 'web/src', name)));
-  const net = { ...(await code('net.js')), ...(await code('files.js')) },
-    { lookFor } = await code('anywhere.js'),
-    { closest } = await code('cities.js'),
-    { streetKey, fit } = await import('../web/src/addresses.js');
+  const net = { ...(await code('net.ts')), ...(await code('files.ts')) },
+    { lookFor } = await code('anywhere.ts'),
+    { closest } = await code('cities.ts'),
+    { streetKey, fit } = await import('../web/src/addresses.ts'),
+    { isFind, isUsPlaces } = await import('../web/src/formats.ts');
   const us =
     folders && !file('us-places.json.gz')
       ? JSON.parse(gunzipSync(readFileSync(join(ROOT, 'web/us-places.json.gz'))))
-      : await net.gz('us-places.json.gz');
+      : await net.gz('us-places.json.gz', isUsPlaces);
   const kept = { numbers: {}, pieces: {}, origin: {}, streets: {} },
     keep = (kind, key, value) => (kept[kind][key] = value),
     missing = new Set();
@@ -97,7 +99,7 @@ async function main(args) {
       if (!places.has(c))
         places.set(
           c,
-          net.placeOf(c).then((f) => net.gz(f('find', 'find.json.gz'))),
+          net.placeOf(c).then((f) => net.gz(f('find', 'find.json.gz'), isFind)),
         );
       return keep('streets', c, (await places.get(c)).streets);
     },

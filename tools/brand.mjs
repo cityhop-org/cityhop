@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
   WEB = join(ROOT, 'web'),
@@ -19,6 +20,7 @@ const tries = process.argv
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.ts': 'text/javascript',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.css': 'text/css',
@@ -33,7 +35,7 @@ const server = createServer((req, res) => {
         ? join(ROOT, 'public-data', path.slice(6))
         : join(WEB, path);
   if (!existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(read(file));
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 mkdirSync(LOOK, { recursive: true });

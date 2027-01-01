@@ -39,9 +39,9 @@ One request at a time, a second apart, up to 50,000 rows each: Connecticut takes
 
 ## The file
 
-`sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.js` gives each sale the nearest building within 45 m. Once the county's house numbers are loaded, after the first view, it prefers the side of the street with such numbers, odd or even. It is still sometimes the house next door; the address on the pin is the one from the records.
+`sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.ts` gives each sale the nearest building within 45 m. Once the county's house numbers are loaded, after the first view, it prefers the side of the street with such numbers, odd or even. It is still sometimes the house next door; the address on the pin is the one from the records.
 
-Clicking a building opens a card with its sale (`web/src/homes.js`). A sale that lies outside the building it was given is marked "best match" there, and never makes an office a home. One whose number belongs across the street does not name the home. When three or more homes in a building have the same price and month, the card and the pin give no price: it may be one deal, written down for each.
+Clicking a building opens a card with its sale (`web/src/homes.ts`). A sale that lies outside the building it was given is marked "best match" there, and never makes an office a home. One whose number belongs across the street does not name the home. When three or more homes in a building have the same price and month, the card and the pin give no price: it may be one deal, written down for each.
 
 It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
 
@@ -49,7 +49,7 @@ It is a separate file so that a new month of sales never touches the maps. Uploa
 
 The button beside the search box opens one panel that decides which homes show, in the 3D view, on the price pins and on the small map. It offers only filters that this place has data for: New York's sales do not say what kind of home it is, so that filter is missing there.
 
-- **A filter is one line** in `FILTERS` in `web/src/filter.js`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records. A record that does not say, `null`, is hidden by a filter on that field.
+- **A filter is one line** in `FILTERS` in `web/src/filter.ts`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records. A record that does not say, `null`, is hidden by a filter on that field.
 - **Everything asks two functions:** `passes(record)` and `colourOf(month)`. A new source makes records like `{of: 'sold', price, month, home}` and draws what passes.
 - **Colour is how long ago it sold**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for colour-blind people, and keeps clear of the yellow of a chosen home.
 - **Choosing recolours, it never rebuilds.** Squares get new colours a few at a time, 2 ms a frame.

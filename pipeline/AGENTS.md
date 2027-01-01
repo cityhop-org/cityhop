@@ -1,0 +1,23 @@
+# pipeline/: the map builder
+
+Python that downloads open data and turns it into the small files the game loads, and `site.py`, which puts the website together. What each file does is in [docs/code-map.md](../docs/code-map.md).
+
+## May depend on
+
+- The packages in `pyproject.toml`. `site.py` only on Python itself and Node, since GitHub runs it on every push.
+- `web/`: only `site.py` copies it, and `streets.py` and `names.py` ask its search box how a name is spelled, so that both agree.
+
+## Easy to break
+
+- **The format has two sides.** A change goes in three places together: here, `web/src/formats.ts` (the check refuses what it does not know) and [docs/tile-format.md](../docs/tile-format.md). Old files stay online, so a new field must be one that may be missing.
+- **What goes by a building's place in the list** (roof colours, measured heights) only fits the version of the square it was made for. `match.py` and `printOf` in `web/src/square.ts` must give the same number.
+- **Nothing private in public files.** `publish.py` copies what may be shared and `site.py` stops the build on anything else. Never work around it.
+- **Data rules** are in [CONTRIBUTING.md](../CONTRIBUTING.md#rules-for-data): a source must allow reuse and be listed in [DATA.md](../DATA.md).
+- Be a polite guest: one request at a time, and keep downloads in `raw/`.
+- Some commands take hours (`make us`, `make photos`) or upload (`make sync`, `make upload`, which needs a key). Do not start those without being asked.
+
+## Check it
+
+    make test-py    # no network
+    make format     # ruff lays out the code
+    make public     # the website in dist/, as GitHub builds it

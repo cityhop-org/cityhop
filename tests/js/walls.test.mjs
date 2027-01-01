@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { around, slide, roofUnder, solids, WIDE } from '../../web/src/walls.js';
-import { inside } from '../../web/src/buildings/footprint.js';
-import { fall } from '../../web/src/physics.js';
+import { around, slide, roofUnder, solids, WIDE } from '../../web/src/walls.ts';
+import { inside } from '../../web/src/buildings/footprint.ts';
+import { fall } from '../../web/src/physics.ts';
 const box = (x0, y0, x1, y1, top = 20) => ({
     P: [
       [x0, y0],

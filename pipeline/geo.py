@@ -14,7 +14,7 @@ def mercator(lat, lon):
 
 
 class Projection:
-    """Latitude/longitude to local metres and back. web/src/geo.js does the same sums."""
+    """Latitude/longitude to local metres and back. web/src/geo.ts does the same sums."""
 
     def __init__(self, lat, lon):
         self.origin = [lat, lon]

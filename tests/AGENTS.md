@@ -1,0 +1,24 @@
+# tests/
+
+    python/       the builder, with a small made-up town (made_up_town.py)
+    js/           the game's code without a browser, and the Worker
+    smoke/        the game in Chrome: a ride, the start in five places, and a page opened while a new version goes online
+    fixtures/     pieces of four real counties, cut by tools/cut_places.py
+    golden/       the approved pictures, see docs/golden.md
+
+## Rules
+
+- No network in `python/` and `js/`, and no wait for a real clock where a fake one will do.
+- Import the real code. `.ts` files need `--import ./tools/run-ts.mjs` on Node before 22.18; the make targets do that.
+- The code checks what it loads. A made-up file must be a whole one: a sale is `[x, y, price, month, kind, address]`, not `[x, y]`.
+- Count things rather than time them. Counts are the same on every machine.
+- Made-up names and addresses only.
+- Never accept a golden picture to make a job pass. Look at it first: `make golden-accept` is for changes that were meant.
+- Coverage may not fall below the limits in `.github/workflows/tests.yml`.
+
+## Run them
+
+    make test       # lint, Python and JavaScript
+    make smoke      # needs Google Chrome
+    node --import ./tools/run-ts.mjs --test tests/js/geo.test.mjs    # one file
+    uv run pytest -q tests/python/test_geo.py

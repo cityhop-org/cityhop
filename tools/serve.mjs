@@ -1,16 +1,21 @@
-// The site as it runs online, on this computer: the same Worker, reading county files from us/ instead of R2.
-// node tools/serve.mjs [port]. The plain `make serve` is enough for New York.
+// The game on this computer, with the code as it is right now: change a file and load the page again. node tools/serve.mjs [port] [--plain]
+// As it runs online: the same Worker, reading county files from us/ instead of R2. Private files are not served.
+// --plain: only what is in web/, with your own start point and listings. That is `make serve`, and enough for New York.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import worker from '../worker/index.js';
+import './run-ts.mjs';
+import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
   US = join(ROOT, 'us'),
-  port = +process.argv[2] || 8933;
+  port = +process.argv[2] || 8933,
+  open = process.argv.includes('--plain'),
+  worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: run-ts.mjs has to come first
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.ts': 'text/javascript',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.css': 'text/css',
@@ -62,17 +67,24 @@ const MAPS = {
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`),
     path = normalize(url.pathname);
-  if (path.startsWith('/us/')) {
+  if (worker && path.startsWith('/us/')) {
     const r = await worker.fetch(new Request(url, { headers: { range: req.headers.range || '' } }), { MAPS });
     return res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
   }
   const file = path === '/' ? join(ROOT, 'web/index.html') : join(ROOT, 'web', path);
   if (
-    /(spawn|listings)\.json$/.test(path) ||
+    (!open && /(spawn|listings)\.json$/.test(path)) ||
     !file.startsWith(join(ROOT, 'web')) ||
     !existsSync(file) ||
     statSync(file).isDirectory()
   )
     return res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  let body;
+  try {
+    body = read(file, true);
+  } catch (e) {
+    console.error(`${path}: ${e.message}`); // a typing mistake in the code. Say so, and keep going
+    return res.writeHead(500).end(e.message);
+  }
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
 }).listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}`));

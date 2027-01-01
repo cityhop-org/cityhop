@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, LAST, VIEWS, shown, recipe, draw } from '../../web/src/goal.js';
+import { STEPS, LAST, VIEWS, shown, recipe, draw } from '../../web/src/goal.ts';
 test('the skyline counts from afar, small things only up close', () => {
   const [far, mid, close] = VIEWS.map((_, v) => shown(LAST, v));
   assert.ok(far.height && far.colour && far.own && !far.walls && !far.windows && !far.objects);

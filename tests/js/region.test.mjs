@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { regionOf, wallsFrom, isTile, TILES } from '../../web/src/buildings/region.js';
-import { rgb } from '../../web/src/buildings/kit.js';
+import { regionOf, wallsFrom, isTile, TILES } from '../../web/src/buildings/region.ts';
+import { rgb } from '../../web/src/buildings/kit.ts';
 const share = (a, f) => {
   let n = 0;
   for (let i = 0; i < 1000; i++) if (f(wallsFrom(a, i / 1000))) n++;

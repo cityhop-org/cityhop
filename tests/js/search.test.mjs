@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchIndex, insideTown } from '../../web/src/search.js';
+import { searchIndex, insideTown } from '../../web/src/search.ts';
 
 test('address lookup expands abbreviations and prioritizes exact streets', () => {
   const find = searchIndex({ '1803 Kent Avenue Smallville, GA 30338': [1, 2, 3] }, { 'Kent Avenue': [4, 5, 6] });

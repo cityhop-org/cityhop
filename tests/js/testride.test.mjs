@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fly, testRide, verdict, SPEED, HEIGHT, SECONDS } from '../../web/src/testride.js';
+import { fly, testRide, verdict, SPEED, HEIGHT, SECONDS } from '../../web/src/testride.ts';
 const square = (x, y) => Math.floor(x / 512) + '_' + Math.floor(y / 512),
   map = new Set();
 for (let i = -3; i < 4; i++) for (let j = -3; j < 4; j++) map.add(i + '_' + j);

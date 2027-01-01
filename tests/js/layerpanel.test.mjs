@@ -10,12 +10,12 @@ test('the map layers have a button beside the search box, and a key in the list'
   assert.match(page, /<kbd>L<\/kbd><\/dt><dd>map layers/);
 });
 test('the map itself has no switch, since it cannot be turned off', () => {
-  const panel = readFileSync(new URL('../../web/src/sourcepanel.js', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../../web/src/sourcepanel.ts', import.meta.url), 'utf8');
   assert.match(panel, /s\.base\s*\?\s*el\(\s*'li',\s*\{ className: 'fixed' \}/);
   assert.doesNotMatch(panel, /disabled/);
 });
 test('a switch for things that are far away says how far', async () => {
-  const { closest, whereabouts } = await import('../../web/src/sourcepanel.js'),
+  const { closest, whereabouts } = await import('../../web/src/sourcepanel.ts'),
     data = { squares: { '0_0': [[0, 1000, 0, 0]], '1_0': [[0, 0, 0, 0]] } };
   assert.equal(closest(data, 0, 0), 100);
   assert.equal(closest(data, 512, 0), 0);

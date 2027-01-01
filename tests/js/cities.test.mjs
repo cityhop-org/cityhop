@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { joined } from '../../web/src/net.js';
-import { recolour } from '../../web/src/square.js';
-import { progress } from '../../web/src/hop.js';
-import { cityMatches, zipPoint, link, landing, nationwide, nearSpot, closest } from '../../web/src/cities.js';
+import { joined } from '../../web/src/net.ts';
+import { recolour } from '../../web/src/square.ts';
+import { progress } from '../../web/src/hop.ts';
+import { cityMatches, zipPoint, link, landing, nationwide, nearSpot, closest } from '../../web/src/cities.ts';
 test('a city is found by any word of its name, except the one you are in and one of your own', () => {
   const towns = {
     nyc: { name: 'New York (Manhattan, part)' },

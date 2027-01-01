@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-const { build } = await import('../../web/src/tile-mesh.js');
-const { refine } = await import('../../web/src/buildings/detail.js');
+const { build } = await import('../../web/src/tile-mesh.ts');
+const { refine } = await import('../../web/src/buildings/detail.ts');
 const T = await import('../../web/vendor/three.module.min.js');
 
 // One square each of San Diego houses, Philadelphia rows and Chicago blocks, and the fullest one of the New York map.

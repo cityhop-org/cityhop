@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addressIndex, parse, streetKey, fit, nearestNumber } from '../../web/src/addresses.js';
+import { addressIndex, parse, streetKey, fit, nearestNumber } from '../../web/src/addresses.ts';
 const find = addressIndex([
     ['N Main St', '00501', [101, 98, 0, 0, 0, 0, 200, 100, 98, 1, 0, 0, 0, 200]],
     ['N Main Street Ct', '00501', [150, 0, 1, 900, 0, 900, 10]],
