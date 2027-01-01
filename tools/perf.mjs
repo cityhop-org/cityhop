@@ -4,6 +4,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { TRUST, publish } from './published.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
@@ -15,7 +16,7 @@ const gl =
     ? ['--use-angle=metal']
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args: [...gl, TRUST, '--enable-precise-memory-info'],
   }),

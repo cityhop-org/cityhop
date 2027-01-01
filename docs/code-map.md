@@ -130,6 +130,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
+    tools/chrome.mjs       which browser the tests start, so they leave your own Chrome alone
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
     tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
     tools/need-node.mjs    says so when Node is too old
