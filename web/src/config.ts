@@ -26,7 +26,7 @@ export interface Config {
   air: number;
   gravity: number;
   hover: boolean;
-  float: boolean;
+  float: boolean; // the bunny flies without gravity
   walls: boolean;
   fast: number;
   turn: number;
@@ -61,7 +61,7 @@ export const FALLBACK: Config = {
   air: 268,
   gravity: 2.5,
   hover: false,
-  float: true,
+  float: false,
   walls: true,
   fast: 447,
   turn: 1,
@@ -227,6 +227,8 @@ export function merge(base: Config, extra: unknown): Config {
   };
 }
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults.
+// `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
+// gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
 const saved = (): unknown => {
   let text: string | null = null;
   try {

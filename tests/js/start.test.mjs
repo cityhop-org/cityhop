@@ -20,6 +20,7 @@ function ways(from) {
 const LATER = [
   ...['second.ts', 'searchbox.ts', 'anywhere.ts', 'streets.ts', 'names.ts', 'minimap.ts', 'map-labels.ts'],
   ...['traffic.ts', 'traffic-model.ts', 'pedestrians.ts', 'markers.ts', 'listings.ts', 'layers.ts', 'links.ts'],
+  ...['switches.ts', 'way-out.ts', 'home-far.ts'],
   ...['settings.ts', 'flight.ts', 'compass.ts', 'framestrip.ts', 'project.ts', 'quality.ts'],
   ...[
     'home-card.ts',

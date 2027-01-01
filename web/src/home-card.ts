@@ -16,6 +16,7 @@ import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { nearbyPart } from './nearby.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
+import { farAway } from './home-far.ts';
 import { homeLabel } from './home-label.ts';
 import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
@@ -120,6 +121,23 @@ export function homeCard(
     cover();
     up = NaN; // the window has another shape, so set it again
   });
+  // While a card is open the readout at the top shows less, see style.css.
+  const reveal = (open: boolean) => {
+    box.hidden = !open;
+    document.documentElement.toggleAttribute('data-card', open);
+    if (open) box.scrollTop = 0;
+  };
+  let onRoof: readonly [string, string] = ['', ''];
+  const far = farAway(box, {
+    me,
+    go,
+    close,
+    fold: (yes) => {
+      reveal(!yes);
+      if (yes) label.clear();
+      else if (now && 't' in now) label.say(now, onRoof);
+    },
+  });
   function move() {
     if (up !== covered) {
       const step = (covered - up) * 0.2;
@@ -127,17 +145,13 @@ export function homeCard(
       if (up) cam.setViewOffset(innerWidth, innerHeight, 0, up, innerWidth, innerHeight);
       else cam.clearViewOffset();
     }
-    label.move();
+    far.move();
+    if (!far.folded()) label.move();
   }
-  // While a card is open the readout at the top shows less, see style.css.
-  const reveal = (open: boolean) => {
-    box.hidden = !open;
-    document.documentElement.toggleAttribute('data-card', open);
-    if (open) box.scrollTop = 0;
-  };
   function close() {
     turn++;
     now = null;
+    far.watch(null);
     dark();
     const on = document.activeElement;
     if (on instanceof HTMLElement && box.contains(on)) on.blur();
@@ -181,7 +195,8 @@ export function homeCard(
       sources,
     );
     if (on === 'homet') document.getElementById('homet')?.focus();
-    label.say(q, w.label);
+    onRoof = w.label;
+    if (!far.folded()) label.say(q, onRoof);
   }
   // All that is known, on the card and for the button that saves it.
   function tell(q: Home, known: Parameters<typeof facts>[1]) {
@@ -196,6 +211,7 @@ export function homeCard(
     }
     const mine = ++turn;
     now = q;
+    far.watch(q);
     known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
@@ -239,6 +255,7 @@ export function homeCard(
   // Only what is nearby, from where the rider is.
   const spot = () => {
     turn++;
+    far.watch(null);
     dark();
     before();
     now = { id: '' };
@@ -259,7 +276,7 @@ export function homeCard(
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {
-      if (!now) seen = new Set();
+      if (!now || far.folded()) seen = new Set();
       const l = now ? null : lookedUp(),
         sought = l && buildings(l.t).find((b) => b.n === l.n);
       let q =

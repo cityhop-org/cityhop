@@ -16,7 +16,7 @@ import { toLocal, zipAt } from './geo.ts';
 import { areaAt, dollars, loadPrices, prices } from './prices.ts';
 import { aim, settle } from './target.ts';
 import { compass } from './compass.ts';
-import { flight, BUNNY } from './flight.ts';
+import { flight, BUNNY, WALLS } from './flight.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
 import { showLinks } from './links.ts';
@@ -28,6 +28,7 @@ import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
 import { settings } from './settings.ts';
+import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
 // What main.ts hands over.
 export interface Hands {
@@ -160,6 +161,8 @@ export function second(hands: Hands) {
   if (wanted) $('cust').click();
   flight($('flight'));
   flight($('float'), BUNNY);
+  flight($('solid'), WALLS);
+  const pull = switches($('corner'), hands.arrive);
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
@@ -200,6 +203,9 @@ export function second(hands: Hands) {
     })
     .catch(() => {}); // storage may be switched off
   return {
+    gravity: pull.gravity,
+    walls: pull.walls,
+    ridden: pull.draw,
     cars: cars.sim,
     chip,
     clock,
@@ -222,6 +228,7 @@ export function second(hands: Hands) {
         cars.sync();
       });
       walkers.sync(me);
+      pull.look();
       showListings(me, ui.listings);
       places.pick(me, ui, prices3d.pick(me, ui), isListed);
       showQuality(ui.photos);

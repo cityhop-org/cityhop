@@ -91,6 +91,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/walls.ts       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
+    web/src/switches.ts    gravity and walls: two buttons, F and T, and what they say
+    web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
     web/src/minimap.ts     the small map: near, city, county
     web/src/sky.ts         time of day
@@ -107,6 +109,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-far.ts    the card of a home far away as one line, with the way back
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
     web/src/saved.ts       homes someone saved, in their browser only: what is kept, how it is checked, and how many

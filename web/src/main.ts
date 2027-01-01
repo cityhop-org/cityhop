@@ -156,6 +156,7 @@ function ride(i: number) {
   $('fly').hidden = !['rocket', 'bunny', 'bird'].includes(RIDES[i].kind);
   $('flight').hidden = RIDES[i].kind !== 'rocket';
   $('float').hidden = RIDES[i].kind !== 'bunny';
+  rest?.ridden();
   rides.forEach(({ b }, j) => {
     b.setAttribute('aria-checked', String(i === j));
     b.tabIndex = i === j ? 0 : -1;
@@ -363,10 +364,10 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
     document.body.classList.toggle('bare');
   },
   f() {
-    if (!$('flight').hidden) setConfig({ hover: !ui.hover });
-    if ($('float').hidden) return;
-    setConfig({ float: !ui.float });
-    say(ui.float ? 'Gravity off' : 'Gravity on');
+    rest?.gravity();
+  },
+  t() {
+    rest?.walls();
   },
 };
 addEventListener('keydown', (e) => {

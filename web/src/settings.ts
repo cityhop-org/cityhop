@@ -152,7 +152,7 @@ export function settings(button: HTMLElement) {
           [1, 'Normal'],
           [1.5, 'Quick'],
         ]),
-        choose('gravity', 'Gravity', [
+        choose('gravity', 'Strength of gravity', [
           [0.17, 'Moon'],
           [1, 'Real'],
           [2.5, 'Strong'],
@@ -162,8 +162,8 @@ export function settings(button: HTMLElement) {
         choose('air', 'Air speed', FLIGHT.air[1]),
         flag('hover', 'Rocket hovers when you let go'),
         choose('fast', 'Bunny top speed', BUNNY.fast[1]),
-        flag('float', 'Bunny ignores gravity and walls'),
-        flag('walls', 'Solid buildings'),
+        flag('float', 'Bunny flies without gravity'),
+        flag('walls', 'Solid buildings, for every ride'),
       ),
       group(
         'Status panel',
