@@ -5,7 +5,7 @@ import type { Home, Point, Rider, Vec3 } from './types.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
 import { town } from './town.ts';
-import { at, tiles } from './world.ts';
+import { at, onNews, tiles } from './world.ts';
 import { countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { zipAt, toLatLon, toLocal } from './geo.ts';
@@ -35,6 +35,12 @@ async function numberOf({ t, n, at: middle }: Home) {
   if (town !== 'nyc') return '';
   const [list, origin] = await Promise.all([numbersOf(MANHATTAN), originOf(MANHATTAN)]);
   return origin ? numberAt(list, ...toLocal(...toLatLon(...at), origin)) : '';
+}
+// The same home as its square has it now. That may have been made again since, with more buildings in it.
+function standing(q: Home): Home {
+  const t = tiles.get(`${q.t.i}_${q.t.j}`),
+    close = (b: Home) => b.kind === q.kind && Math.hypot(b.at[0] - q.at[0], b.at[1] - q.at[1]) < 1;
+  return (t && buildings(t).find(close)) ?? q;
 }
 interface Ray {
   from: Vec3;
@@ -69,6 +75,7 @@ export function homeCard(
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
+    known: Parameters<typeof facts>[1] | null = null, // what the open card was made from, once all of it is here
     turn = 0;
   const body = el('div', { className: 'in' }),
     box = el(
@@ -176,6 +183,12 @@ export function homeCard(
     if (on === 'homet') document.getElementById('homet')?.focus();
     label.say(q, w.label);
   }
+  // All that is known, on the card and for the button that saves it.
+  function tell(q: Home, known: Parameters<typeof facts>[1]) {
+    const all = facts(q, known);
+    show(q, all);
+    keep?.know(all);
+  }
   async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
       close();
@@ -183,6 +196,7 @@ export function homeCard(
     }
     const mine = ++turn;
     now = q;
+    known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
@@ -204,13 +218,20 @@ export function homeCard(
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;
-    const same = buildings(q.t).find((b) => b.id === q.id) || q;
+    const same = standing(q);
     now = same;
-    const all = facts(same, { ...about, sold, number });
-    show(same, all);
-    keep.know(all);
+    known = { ...about, sold, number };
+    tell(same, known);
     return true;
   }
+  // Its square learned something after that: a sale on this home goes on the open card too.
+  onNews((t) => {
+    if (!known || !now || !('t' in now) || now.t.i !== t.i || now.t.j !== t.j) return;
+    const same = standing(now),
+      more = (same.sales?.length ?? 0) !== (now.sales?.length ?? 0);
+    now = same;
+    if (more) tell(same, known);
+  });
   const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);
     return q && whatIs(q).home !== false ? q : null;
