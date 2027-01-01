@@ -22,6 +22,10 @@ export interface Mover {
   x: number;
   y: number;
 }
+// A car, and the way it drives, clockwise from north.
+export interface Car extends Mover {
+  a: number;
+}
 export interface Gate extends Mover {
   kind: string;
   a: number; // the way through it, clockwise from north
@@ -229,16 +233,21 @@ export function near(
     .slice(0, MOST)
     .map(([, g]) => g);
 }
+// Whether a car is on its way through, and not just passing on the street that a driveway leads to.
+const through = (g: Gate, c: Car) =>
+  Math.abs(c.x - g.x) < CARS &&
+  Math.abs(c.y - g.y) < CARS &&
+  Math.abs((c.x - g.x) * Math.cos(g.a) - (c.y - g.y) * Math.sin(g.a)) < g.w / 2 + 2 &&
+  Math.abs(Math.cos(c.a - g.a)) > 0.7;
 // Opens and closes them. True when one moved. me: with their speed, and their height above the ground.
-export function work(all: Gate[], dt: number, me: Pick<Rider, 'x' | 'y' | 'v' | 'z'>, cars: Iterable<Mover>) {
+export function work(all: Gate[], dt: number, me: Pick<Rider, 'x' | 'y' | 'v' | 'z'>, cars: Iterable<Car>) {
   const fast = Math.abs(me.v),
     reach = ROOM + fast * EARLY,
     low = me.z < 12;
   let moved = false;
   for (const g of all) {
-    const comes = (m: Mover, far: number) => Math.abs(m.x - g.x) < far && Math.abs(m.y - g.y) < far;
-    let who: Mover | null = low && comes(me, reach) ? me : null;
-    if (!who) for (const c of cars) if (comes(c, CARS)) who = c;
+    let who: Mover | null = low && Math.abs(me.x - g.x) < reach && Math.abs(me.y - g.y) < reach ? me : null;
+    if (!who) for (const c of cars) if (through(g, c)) who = c;
     if (who ? g.open === 1 : g.open === 0) continue;
     if (who && !g.open && g.kind !== 'sliding')
       g.side = (g.x - who.x) * Math.sin(g.a) + (g.y - who.y) * Math.cos(g.a) < 0 ? -1 : 1;
@@ -330,7 +339,7 @@ export function gateways(scene: T.Scene) {
       draw();
     },
     // Each frame.
-    step(dt: number, me: Pick<Rider, 'x' | 'y' | 'v' | 'z'>, cars: Iterable<Mover>) {
+    step(dt: number, me: Pick<Rider, 'x' | 'y' | 'v' | 'z'>, cars: Iterable<Car>) {
       if (group.visible && all.length && work(all, dt, me, cars)) draw();
     },
   };

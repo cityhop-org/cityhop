@@ -83,6 +83,8 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
   const page = await browser.newPage({ viewport: { width: 1000, height: 640 } }),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // A car on its way through would hold the gate open.
+  await page.addInitScript(() => localStorage.setItem('city-ride-ui', JSON.stringify({ v: 3, traffic: false })));
   await page.goto(`http://127.0.0.1:${server.address().port}/?town=06073&near=32.9935,-117.2600`);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
   await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y, a: 0, v: 0, z: 0, h: null }), [GATE.x, GATE.y - 120]);
@@ -143,7 +145,6 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
   assert.equal(ridden.at.open, 1, 'the gate is open when the rider gets there');
   assert.ok(ridden.at.side < 4, 'and they went through it');
   await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y, v: 0 }), [GATE.x, GATE.y - 120]);
-  // Traffic may be passing just then, so this can take a while.
   await page.waitForFunction(() => ride.gates[0]?.open === 0, null, { timeout: 30000 });
 
   // Without the scan that square has its guesses back, and the gates can be switched off too.

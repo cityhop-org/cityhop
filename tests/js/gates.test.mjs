@@ -110,11 +110,16 @@ test('it opens for cars, closes behind them, and stays shut for who flies over',
   const g = one('gate', 8),
     far = { x: 0, y: -100, v: 0, z: 0 };
   assert.equal(work([g], 0.1, { ...far, y: 0, z: 60 }, []), false);
-  for (let n = 0; n < 20; n++) work([g], 0.1, far, [{ x: 0, y: -15 }]);
+  for (let n = 0; n < 20; n++) work([g], 0.1, far, [{ x: 0, y: -15, a: 0 }]);
   assert.equal(g.open, 1);
   for (let n = 0; n < 40; n++) work([g], 0.1, far, []);
   assert.equal(g.open, 0);
   assert.equal(work([g], 0.1, far, []), false, 'nothing to draw again');
+  for (const c of [
+    { x: 0, y: -8, a: Math.PI / 2 }, // on the street in front of it
+    { x: 12, y: -8, a: 0 }, // on another one beside it
+  ])
+    assert.equal(work([g], 0.1, far, [c]), false);
 });
 test('drawn on the ground of its square once that is there, and not from high up', () => {
   const scene = new T.Scene(),
