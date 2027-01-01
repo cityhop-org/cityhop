@@ -200,3 +200,37 @@ def test_the_file_of_a_county(tmp_path, monkeypatch):
     ways.build("36029", {"polygons": WIDE}, "2026-12-30", tmp_path, tmp_path, [42.99, -79, 43.01, -78])
     with gzip.open(tmp_path / "36029.ways.json.gz") as f:
         assert len(json.load(f)["to"]) == 1
+
+
+def test_all_goes_on_where_it_stopped_and_one_bad_county_stops_nothing(tmp_path, monkeypatch, capsys):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    raw.mkdir()
+    out.mkdir()
+    for code, size in (("01001", 1), ("06037", 9), ("36061", 5)):
+        (raw / f"{code}.osm.pbf").write_bytes(b"x" * size)
+    (raw / "notes.txt").write_text("not a county")
+    (out / "01001.ways.json.gz").write_bytes(b"there already")
+    counties = {c: {"polygons": WIDE} for c in ("01001", "06037", "36061")}
+    monkeypatch.setattr(ways.borders, "read", lambda path, name, only: {c: counties[c] for c in only})
+    monkeypatch.setattr(ways, "date_of", lambda path: "2026-12-30")
+    asked = []
+
+    def read(path):
+        asked.append(path[-13:-8])
+        if "06037" in path:
+            raise ValueError("no such thing")
+        return [({"highway": "residential"}, [1, 2])], {1: HERE.to_latlon(0, 0), 2: HERE.to_latlon(99, 0)}
+
+    monkeypatch.setattr(ways, "read", read)
+    failed = ways.main(["all"], str(raw), "borders", "map", str(out))
+    assert failed == {"06037": "ValueError: no such thing"} and "06037: FAILED" in capsys.readouterr().out
+    assert asked == ["36061", "06037", "36061"]  # New York first, as Manhattan
+    assert (out / "01001.ways.json.gz").read_bytes() == b"there already"
+    assert sorted(p.name[:5] for p in out.iterdir()) == ["01001", "36061", "nyc.w"]
+    with gzip.open(out / "nyc.ways.json.gz") as f:
+        assert json.load(f)["origin"] == [40.7484, -73.9857]
+    asked.clear()
+    ways.main(["all"], str(raw), "borders", "map", str(out))
+    assert asked == ["06037"]
+    ways.main(["36061"], str(raw), "borders", "map", str(out))  # asked for by name: made again
+    assert asked == ["06037", "36061"]

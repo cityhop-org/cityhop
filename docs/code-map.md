@@ -64,6 +64,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
     pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
     pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
+    tools/ways-check.mjs   looks at those files as the game does, and tries two trips in each
     web/src/ways-file.ts   what is in that file, and the check for it
     web/src/route.ts       asks how long a trip takes: fetches the street files and hands the question to the worker. Nothing uses it yet
     web/src/route-worker.ts  the worker, packed on its own, so that nobody downloads it before the first question

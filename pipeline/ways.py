@@ -1,5 +1,8 @@
 """Streets and paths as a network, to work out how long a trip takes: python -m pipeline.ways 36029 [...] [--out FOLDER]
 
+"all" stands for every county and New York, the largest first. What is there already is skipped, so it can be stopped and started again.
+"nyc" is Manhattan as the town that opens first, which measures from a place of its own.
+
 The squares are for drawing. They do not say which streets are one-way, how fast they are or where a tunnel goes, so this is a file of its
 own, <code>.ways.json.gz, described in docs/tile-format.md. web/src/ways-file.ts checks it.
 
@@ -9,8 +12,11 @@ both files have its two ends, at exactly the same spot."""
 import argparse
 import collections
 import itertools
+import json
 import math
+import os
 import re
+import sys
 
 import numpy as np
 import osmium
@@ -38,6 +44,7 @@ PRIVATE = {
     "permit",
     "residents",
 }  # to get there, not to drive through
+TOWN = "pipeline/towns/nyc.json"
 BEND = 15  # metres a street may lie off the straight line before it gets a point in between
 DRIVEWAY = 60  # metres
 PART = (
@@ -299,18 +306,47 @@ def network(ways, spots, area, projection):
     }
 
 
-def build(code, county, updated, raw="raw/us/counties", out="us", box=None):
-    """county: one of borders.read(). box: [south, west, north, east], for a piece of it that the tests use."""
-    ways, spots = read(f"{raw}/{code}.osm.pbf")
+def build(code, county, updated, raw="raw/us/counties", out="us", box=None, origin=None):
+    """county: one of borders.read(). box: [south, west, north, east], for a piece of it that the tests use. origin: when it is not the
+    middle of the county."""
+    ways, spots = read(f"{raw}/{county.get('code', code)}.osm.pbf")
     if box:
         south, west, north, east = box
         ways = [w for w in ways if any(south < spots[n][0] < north and west < spots[n][1] < east for n in w[1])]
-    made = network(ways, spots, Area(county["polygons"]), Projection(*borders.middle(county)))
-    size = tiles.write_json(f"{out}/{code}.ways.json.gz", {**CREDIT, "updated": updated, **made})
+    made = network(ways, spots, Area(county["polygons"]), Projection(*(origin or borders.middle(county))))
+    path = f"{out}/{code}.ways.json.gz"
+    size = tiles.write_json(f"{path}.part", {**CREDIT, "updated": updated, **made})
+    os.replace(f"{path}.part", path)  # a run that is stopped leaves no half a file
     print(
         f"{code}: {len(made['x'])} crossings and bends, {len(made['to'])} pieces, {len(made['edge'])} ends over the border, {size / 1e3:.0f} KB",
         flush=True,
     )
+
+
+def everything(raw):
+    """Every county with a map file and New York, the largest first: then a problem with memory shows at once."""
+    size = {n[:5]: os.path.getsize(f"{raw}/{n}") for n in os.listdir(raw) if re.fullmatch(r"\d{5}\.osm\.pbf", n)}
+    return ["nyc", *sorted(size, key=lambda c: (-size[c], c))]
+
+
+def main(codes, raw, border, source, out, box=None):
+    """Builds these one after another. Returns {code: what went wrong}."""
+    again = codes != ["all"]
+    codes = codes if again else everything(raw)
+    with open(TOWN) as f:
+        town = json.load(f)
+    counties = borders.read(border, "NAMELSAD", {town["county"] if c == "nyc" else c for c in codes})
+    updated, failed = date_of(source), {}
+    for code in codes:
+        if not again and os.path.exists(f"{out}/{code}.ways.json.gz"):
+            continue
+        at, origin = (town["county"], town["origin"]) if code == "nyc" else (code, None)
+        try:
+            build(code, {**counties[at], "code": at}, updated, raw, out, box, origin)
+        except Exception as e:  # one county must not stop three thousand others
+            failed[code] = f"{type(e).__name__}: {e}"
+            print(f"{code}: FAILED, {failed[code]}", flush=True)
+    return failed
 
 
 if __name__ == "__main__":
@@ -322,6 +358,5 @@ if __name__ == "__main__":
     parser.add_argument("--out", default="us", help="folder to write to")
     parser.add_argument("--box", type=float, nargs=4, help="only the streets in here: south west north east")
     a = parser.parse_args()
-    counties, updated = borders.read(a.borders, "NAMELSAD", a.codes), date_of(a.map)
-    for code in a.codes:
-        build(code, counties[code], updated, a.raw, a.out, a.box)
+    if main(a.codes, a.raw, a.borders, a.map, a.out, a.box):
+        sys.exit(1)

@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points ways node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: points ways ways-check node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -65,8 +65,12 @@ addresses: node ## house numbers for every finished county, from the Census
 points:         ## exact house numbers of one county from an OpenAddresses source: make points SOURCE=<its .json>. See docs/tile-format.md
 	uv run python -m pipeline.openaddresses $(SOURCE) $(COUNTY)
 
-ways:           ## streets and paths of these counties as a network, for how long a trip takes: make ways COUNTY="36029 36063"
-	uv run python -m pipeline.ways $(COUNTY)
+ways:           ## streets and paths as a network, for how long a trip takes: every county and New York, about an hour. Safe to stop and start. COUNTY="36029 36063" for some
+	mkdir -p raw/us/ways
+	uv run python -m pipeline.ways $(or $(COUNTY),all) --out raw/us/ways
+
+ways-check: node ## do those files work in the game? Tries two trips in each
+	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
