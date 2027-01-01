@@ -1,7 +1,8 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: browser points ways node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+# Every command here, found by its name, so that two new ones don't clash in one long line. Files such as node_modules are not.
+.PHONY: $(shell sed -n 's/^\([a-z][a-z-]*\):.*/\1/p' $(firstword $(MAKEFILE_LIST)))
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
