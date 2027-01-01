@@ -85,3 +85,9 @@ def test_a_full_answer_is_asked_again_in_four_and_the_token_stays_out_of_the_add
 
     assert len(mapillary.ask((33, -117, 33.005, -116.995), "secret", fetch)) == 12 and len(asked) == 5
     assert all("secret" not in r.full_url and r.get_header("Authorization") == "OAuth secret" and r.full_url.startswith(mapillary.API) for r in asked)
+
+
+def test_a_find_without_a_date_is_left_out_and_not_an_error():
+    found = [{"object_value": "object--street-light", "geometry": {"coordinates": [0, 0]}}, {"object_value": "object--street-light", "last_seen_at": None, "geometry": {"coordinates": [0, 0]}}]
+    things, lost = mapillary.place(found, None, None)
+    assert things == [] and lost["no date"] == 2

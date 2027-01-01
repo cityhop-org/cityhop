@@ -15,6 +15,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/world.js       which tiles are loaded, height and street lookups
     web/src/tile-mesh.js   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/planting.js    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
+    web/src/garden.js      draws the ones close by. P switches them off
     web/src/places/        those places, one file per family, and car parks (lots.js)
     web/src/materials.js   textures and shaders, all drawn in code
     web/src/rider.js       every ride in one list (RIDES), most of their models, controls, camera

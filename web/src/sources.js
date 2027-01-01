@@ -6,6 +6,7 @@
 //   square  it is part of a square, so a switch builds the squares again, nearest first.
 //   without what to take out of a square's numbers when it is off, where it comes inside them.
 //   extra   P switches these together.
+//   needs   it only makes sense where this other one is.
 import {ui,setConfig,onConfig} from './config.js';
 export const SOURCES=[
  {id:'osm',name:'Streets and buildings',by:'OpenStreetMap',base:true},
@@ -17,6 +18,9 @@ export const SOURCES=[
  {id:'prices',name:'Typical prices',by:'Zillow Research, US Census',town:'prices.json.gz'},
  {id:'sold',name:'Homes sold',by:'Public sale records',file:['sold','sold.json.gz'],town:'sold',square:true,without:o=>{delete o.s}},
  {id:'objects',name:'Street lights, signs and bins',by:'Mapillary',file:['objects','objects.json.gz'],town:'objects.json.gz',extra:true},
+ {id:'wires',name:'Wires between poles',by:'Estimated',extra:true,needs:'objects'},
+ {id:'plants',name:'Hedges, trees, parked cars, lights',by:'Estimated',extra:true},
+ {id:'surfaces',name:'Worn brick and asphalt',by:'Estimated',extra:true},
  {id:'layers',name:'Schools and restrooms',by:'NYC Open Data',town:'layers.json.gz',own:true}];
 const switched=SOURCES.filter(s=>!s.base);
 export const on=id=>!ui.off.includes(id);
@@ -30,4 +34,4 @@ export function onSource(id,f){let was=on(id);onConfig(()=>{const now=on(id);if(
 const KIND=[['photo',/photo|\.webp$/],['water',/water\.json/],['sold',/sold\.json/],['roofs',/roofs\.json/],['objects',/objects\.json/],['layers',/layers\.json/],['prices',/prices\.json/],['more',/find|addr|around|streets\/|places|destinations|minimap|coverage|dates/]];
 export const sourceOf=u=>KIND.find(([,r])=>r.test(u))?.[0]||'osm';
 // The sources this place has, in order. file(kind, ending) is null for a file that is not there.
-export const here=(file,county,local)=>SOURCES.filter(s=>s.base||(county?s.own?false:!s.file||file(...s.file)!==null:!s.file&&!s.own||!!s.town&&!(local&&['objects','layers'].includes(s.id))));
+export const here=(file,county,local)=>SOURCES.filter(s=>s.base||(county?s.own?false:!s.file||file(...s.file)!==null:!s.file&&!s.own||!!s.town&&!(local&&['objects','layers'].includes(s.id)))).filter((s,_,all)=>!s.needs||all.some(o=>o.id===s.needs));

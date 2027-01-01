@@ -2,7 +2,8 @@
 // times, and only close by. Loaded a while after the ride began, so it never holds up the first picture. Most places have no such file.
 import * as T from '../vendor/three.module.min.js';
 import {at} from './world.js';
-const S=512,MOST=120,STEP=12;export const REACH={light:220,pole:220,signal:200},NEAR=130,HIGH=180;     // metres, and the height from which none is drawn
+import {on,onSource} from './sources.js';
+const S=512,MOST=120,STEP=12;export const REACH={light:330,pole:330,signal:250},NEAR=130,HIGH=180;     // metres, and the height from which none is drawn
 // Signs share one picture of 4 x 4 cells. The first is plain white: everything that is not a sign takes its colour from the model.
 const CELLS=['plain','stop','yield','no entry'];for(let v=15;v<70;v+=5)CELLS.push('speed '+v);
 function picture(){const N=128,c=document.createElement('canvas');c.width=c.height=N*4;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,N*4,N*4);g.textAlign='center';g.textBaseline='middle';
@@ -27,7 +28,8 @@ const head=(m,x,y,z=.16)=>{m.box('#c99a22',x-.17,x+.17,y-.5,y+.5,z-.14,z+.14);['
 const sign=(cell,shape,w,h=w)=>new Model().post('#8d9296',0,0,0,2.2+h/2,.035).plate(cell,shape,2.2+h/2-.05,w,h);
 export function model(type){const m=new Model(),steel='#7d858b';
  if(type==='light')return m.post('#5f676c',0,0,0,.5,.19,.16).post(steel,0,0,.5,8.6,.11,.07).box(steel,-2.3,0,8.45,8.55,-.05,.05).box('#5f676c',-3,-2.2,8.38,8.56,-.16,.16).box('#fff6dc',-2.95,-2.3,8.35,8.385,-.12,.12);
- if(type==='pole')return m.post('#6b5340',0,0,0,10.6,.17,.11).box('#5b4635',-1.25,1.25,9.6,9.75,-.06,.06).post('#8d9296',.32,.12,8,8.9,.19).post('#c9cdd0',-1.1,0,9.75,9.95,.05,.04,6).post('#c9cdd0',-.55,0,9.75,9.95,.05,.04,6).post('#c9cdd0',1.1,0,9.75,9.95,.05,.04,6);
+ if(type==='pole')return m.post('#6b5340',0,0,0,10.6,.17,.11).box('#5b4635',-1.25,1.25,9.6,9.75,-.06,.06).post('#c9cdd0',-1.1,0,9.75,9.95,.05,.04,6).post('#c9cdd0',-.55,0,9.75,9.95,.05,.04,6).post('#c9cdd0',1.1,0,9.75,9.95,.05,.04,6);
+ if(type==='can')return m.post('#8d9296',.36,.1,7.7,8.65,.2).post('#a3a8ac',.36,.1,8.65,8.72,.22).box('#5f6468',.1,.2,8,8.1,0,.14).box('#5f6468',.1,.2,8.4,8.5,0,.14);      // a transformer: only some poles have one
  if(type==='signal'){m.post('#5f676c',0,0,0,.35,.2,.16).post(steel,0,0,.35,6.1,.1,.08).box(steel,-4.4,0,5.75,5.86,-.05,.05);head(m,-4.1,5.35);head(m,0,3.2,.28);return m}
  if(type==='bin'){m.post('#2f5140',0,0,.06,.9,.27,.34,10).post('#22392d',0,0,.9,.96,.36,.36,10).post('#15211b',0,0,.961,.962,.27,.27,10);return m}
  if(type==='hydrant')return m.post('#a5342a',0,0,0,.08,.19).post('#b23a2f',0,0,.08,.6,.12).post('#a5342a',0,0,.6,.66,.16).post('#b23a2f',0,0,.66,.8,.12,.04).box('#c9cdd0',-.24,.24,.38,.52,-.065,.065).box('#c9cdd0',-.08,.08,.35,.51,-.2,.1);
@@ -40,9 +42,32 @@ export function model(type){const m=new Model(),steel='#7d858b';
 export function near({types,squares},x,y){const out={},i0=Math.floor(x/S),j0=Math.floor(y/S);
  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const[n,a,b,h]of squares[i+'_'+j]||[]){const type=types[n],X=i*S+a/10,Y=j*S+b/10,d=Math.hypot(X-x,Y-y);if(d<(REACH[type]||NEAR))(out[type]??=[]).push([X,Y,h,d])}
  for(const k in out)if(out[k].length>MOST)out[k]=out[k].sort((a,b)=>a[3]-b[3]).slice(0,MOST);return out}
-export function streetObjects(scene,data){const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:picture()}),sets=new Map,M=new T.Matrix4,q=new T.Quaternion,up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),v=new T.Vector3;let px=1e9,py=1e9,missing=true,high=false;
+// What makes one pole differ from the next, always the same for the same pole: height, shade of the wood, and whether it has a transformer.
+export const looks=(x,y)=>{const n=Math.abs(Math.round(x*7.3)*31+Math.round(y*5.1)*17)%997;return{tall:.9+n%7*.035,shade:.72+n%5*.11,grey:n%4===0,can:n%3===0}};
+// Which poles a wire joins: each to the next one along its street, [a, b] as positions in the list. Poles on another street or too far off stay alone.
+const SPAN=[14,75],BEND=.45;
+export function spans(poles){const out=[],taken=new Set,turn=(a,b)=>{const d=Math.abs(a-b)%Math.PI;return Math.min(d,Math.PI-d)},all=[];
+ poles.forEach(([x,y,h],i)=>{for(let j=i+1;j<poles.length;j++){const[u,v,g]=poles[j],d=Math.hypot(u-x,v-y);if(d<SPAN[0]||d>SPAN[1])continue;const way=Math.atan2(u-x,v-y),H=h*Math.PI/180,G=g*Math.PI/180;if(turn(way,H)<BEND&&turn(way,G)<BEND)all.push([d,i,j])}});
+ // The shortest first, and one wire on each side of a pole.
+ const side=(i,j)=>{const[x,y,h]=poles[i],H=h*Math.PI/180;return i+((poles[j][0]-x)*Math.sin(H)+(poles[j][1]-y)*Math.cos(H)>0?'+':'-')};
+ for(const[,i,j]of all.sort((a,b)=>a[0]-b[0])){const a=side(i,j),b=side(j,i);if(taken.has(a)||taken.has(b))continue;taken.add(a);taken.add(b);out.push([i,j])}return out}
+// The wires themselves, as line pieces: three on the crossbar and a cable lower down, hanging a little. tops: ground height under each pole.
+const WIRES=[[-1.1,9.95],[-.55,9.95],[1.1,9.95],[.15,6.6]],PARTS=6;
+export function wires(poles,ground){const p=[];for(const[i,j]of spans(poles)){const[x,y,h]=poles[i],[u,v,g]=poles[j],a=ground[i],b=ground[j];if(a==null||b==null)continue;const H=h*Math.PI/180,G=g*Math.PI/180,same=Math.cos(H-G)>=0?1:-1,sag=Math.hypot(u-x,v-y)*.022,s=looks(x,y).tall,t=looks(u,v).tall;
+  for(const[o,z]of WIRES){const A=[x+Math.cos(H)*o,y-Math.sin(H)*o,a+z*s],B=[u+Math.cos(G)*o*same,v-Math.sin(G)*o*same,b+z*t];let last=null;for(let k=0;k<=PARTS;k++){const f=k/PARTS,q=[A[0]+(B[0]-A[0])*f,A[2]+(B[2]-A[2])*f-4*sag*f*(1-f),-(A[1]+(B[1]-A[1])*f)];if(last)p.push(...last,...q);last=q}}}return p}
+// What people call it, and where its real photos are: Mapillary's own map at that spot. We keep no photos and no photo numbers.
+const WORDS={light:'Street light',pole:'Utility pole',signal:'Traffic signal',bin:'Trash can',hydrant:'Fire hydrant',stop:'Stop sign',yield:'Yield sign','no entry':'Do not enter sign'};
+export const wordFor=type=>WORDS[type]||(type.startsWith('speed ')?`Speed limit sign, ${type.slice(6)} mph`:'Something on the street');
+export const photosAt=([lat,lon])=>`https://www.mapillary.com/app/?lat=${lat.toFixed(6)}&lng=${lon.toFixed(6)}&z=19`;
+// The object a line from the eye passes closest to, {type, x, y, far}, or null. Thin things get some room, more when far away.
+const TALL={light:8.6,pole:10,signal:6,bin:1,hydrant:.8},SEEN=90;
+export function pointedAt({from,way},here,ground){let best=null;for(const[type,list]of Object.entries(here))if(type!=='can')for(const[x,y]of list){const g=ground(x,y);if(g===null)continue;const flat=way[0]**2+way[1]**2;if(flat<1e-6)continue;
+  const s=((x-from[0])*way[0]+(y-from[1])*way[1])/flat;if(s<1||s>SEEN||best&&s>best.far)continue;const off=Math.hypot(from[0]+way[0]*s-x,from[1]+way[1]*s-y),z=from[2]+way[2]*s-g,room=.35+s*.008;if(off<room&&z>-room&&z<(TALL[type]||3)+room)best={type,x,y,far:s}}return best}
+export const paint=()=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:picture()});
+export function streetObjects(scene,data){let drawn={};const lines=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#24272a',transparent:true,opacity:.75})),tint=new T.Color;lines.frustumCulled=false;lines.visible=false;scene.add(lines);
+const material=paint(),sets=new Map,M=new T.Matrix4,q=new T.Quaternion,up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),v=new T.Vector3;let px=1e9,py=1e9,missing=true,high=false;
  const mesh=type=>{if(!sets.has(type)){const g=model(type)?.geometry(),m=g&&new T.InstancedMesh(g,material,MOST);if(m){m.frustumCulled=false;m.count=0;scene.add(m)}sets.set(type,m||null)}return sets.get(type)};
- const draw=me=>{const up_=me.z>HIGH;if(!missing&&up_===high&&Math.hypot(me.x-px,me.y-py)<STEP)return;px=me.x;py=me.y;high=up_;missing=false;const here=high?{}:near(data,px,py);
-  for(const type of new Set([...sets.keys(),...Object.keys(here)])){const m=mesh(type);if(!m)continue;let n=0;for(const[x,y,h]of here[type]||[]){const z=at(x,y);if(z===null){missing=true;continue}m.setMatrixAt(n++,M.compose(v.set(x,z+.1,-y),q.setFromAxisAngle(up,-h*Math.PI/180),one))}m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true}};
- // Switched off: everything goes from the scene and from graphics memory. The next draw makes it again.
- draw.clear=()=>{for(const m of sets.values())if(m){m.removeFromParent();m.geometry.dispose();m.dispose()}sets.clear();material.map.dispose();material.dispose();missing=true;px=1e9};return draw}
+ const update=me=>{const up_=me.z>HIGH;if(!missing&&up_===high&&Math.hypot(me.x-px,me.y-py)<STEP)return;px=me.x;py=me.y;high=up_;missing=false;const here=drawn=high?{}:near(data,px,py),poles=here.pole||[];here.can=poles.filter(([x,y])=>looks(x,y).can);const feet=poles.map(([x,y])=>at(x,y)),w=on('wires')?wires(poles,feet):[];lines.visible=w.length>0;if(w.length){lines.geometry.dispose();lines.geometry=new T.BufferGeometry();lines.geometry.setAttribute('position',new T.Float32BufferAttribute(w,3))}
+  for(const type of new Set([...sets.keys(),...Object.keys(here)])){const m=mesh(type);if(!m)continue;let n=0;for(const[x,y,h]of here[type]||[]){const z=at(x,y);if(z===null){missing=true;continue}const wood=type==='pole'||type==='can'?looks(x,y):null;if(wood)one.set(1,wood.tall,1);else one.set(1,1,1);if(type==='pole')m.setColorAt(n,wood.grey?tint.setRGB(1.15*wood.shade+.25,1.25*wood.shade+.3,1.4*wood.shade+.35):tint.setRGB(wood.shade+.25,wood.shade+.22,wood.shade+.2));m.setMatrixAt(n++,M.compose(v.set(x,z+.1,-y),q.setFromAxisAngle(up,-h*Math.PI/180),one))}if(m.instanceColor)m.instanceColor.needsUpdate=true;m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true}};update.hit=ray=>on('objects')?pointedAt(ray,drawn,at):null;onSource('wires',()=>{missing=true});
+ // Switched off: everything goes from the scene and from graphics memory. The next update makes it again.
+ update.clear=()=>{for(const m of sets.values())if(m){m.removeFromParent();m.geometry.dispose();m.dispose()}sets.clear();material.map.dispose();material.dispose();lines.visible=false;drawn={};missing=true;px=1e9};return update}

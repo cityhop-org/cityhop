@@ -65,10 +65,10 @@ async function take(name) {
   if (errors.length) throw Error(`${name}: ${errors[0]}`);
   return picture;
 }
-// Until every square is there and nothing has been added for a second. Where there are street lights they come last, some seconds after the start.
+// Until every square and the planting are there and nothing has been added for a second. Where there are street lights they come last, some seconds after the start.
 const settle = (page, lights) => page.waitForFunction(lights => {
   const s = ride.stats(), all = [...ride.tiles.values()], key = [s.tris, s.calls, s.files, all.length, document.querySelectorAll('#marks *').length].join(), w = window.still ??= {};
-  if (w.key !== key || !all.every(t => t.g) || lights && !document.getElementById('credit').textContent.includes('Street lights')) Object.assign(w, {key, at: performance.now()});
+  if (w.key !== key || !all.every(t => t.g) || !ride.planted || lights && !document.getElementById('credit').textContent.includes('Street lights')) Object.assign(w, {key, at: performance.now()});
   return performance.now() - w.at > 1000;
 }, lights, {timeout: 45000, polling: 50}).catch(async e => { e.still = await page.evaluate(() => JSON.stringify([window.still, [...ride.tiles].filter(([, t]) => !t.g).map(([k]) => k), document.getElementById('credit').textContent.slice(-60)])).catch(() => ''); throw e; });
 
