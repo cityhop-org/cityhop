@@ -15,11 +15,11 @@ prices:         ## free typical home values and rents, updated monthly
 CODE = "web/src/**/*.js" "worker/**/*.js" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	npx prettier --log-level warn --write $(CODE)
-	uv run ruff format -q pipeline tests
+	uv run ruff format -q pipeline tests .claude/hooks
 
 format-check:   ## the same question CI asks: is everything laid out that way?
 	npx prettier --check $(CODE)
-	uv run ruff format --check pipeline tests
+	uv run ruff format --check pipeline tests .claude/hooks
 
 serve:
 	python3 -m http.server $(PORT) --bind 127.0.0.1 -d web
