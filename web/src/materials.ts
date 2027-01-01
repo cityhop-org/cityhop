@@ -134,11 +134,12 @@ export const mPool = new T.MeshBasicMaterial({
   polygonOffsetUnits: -90,
   visible: false,
 });
-export const setNight = (k: number) => {
-  night.value = k;
+// lit: how many windows have a light on. More than k on a dark day.
+export const setNight = (k: number, lit = k) => {
+  night.value = lit;
   mPool.opacity = k;
   mPool.visible = k > 0.02;
-  for (const m of signs) m.emissiveIntensity = 0.12 + 0.8 * k;
+  for (const m of signs) m.emissiveIntensity = 0.12 + 0.8 * lit;
 };
 
 export const mRoad = new T.MeshLambertMaterial({

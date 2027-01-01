@@ -8,9 +8,12 @@ const isTheme = oneOf('simple', 'terminal'),
   isHud = oneOf('compact', 'full', 'off'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
+  isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
+export type Weather = Of<typeof isWeather>;
+export const WEATHERS: Weather[] = ['clear', 'cloudy', 'rain', 'snow', 'fog'];
 // What is chosen in the filter panel: a number, or [from, to] with null for no limit. filter.ts knows what each one means.
 export type Chosen = Record<string, number | [from: number | null, to: number | null]>;
 export interface Config {
@@ -47,6 +50,8 @@ export interface Config {
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
   filter: Chosen;
+  hour: number; // of the day, 13.5 is half past one
+  weather: Weather;
 }
 export const FALLBACK: Config = {
   theme: 'simple',
@@ -92,6 +97,8 @@ export const FALLBACK: Config = {
   over: ['sold'],
   filter: {},
   off: [],
+  hour: 13,
+  weather: 'clear',
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
 export const PRESETS: Record<string, Partial<Config>> = {
@@ -223,6 +230,8 @@ export function merge(base: Config, extra: unknown): Config {
       .slice(0, 60),
     over: only(isOver, x.over, base.over, base.over),
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
+    hour: within('hour', base.hour, 0, 23.99, 0),
+    weather: own(isWeather, x.weather, base.weather),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }

@@ -74,6 +74,7 @@ function inspect(phone) {
       '#hud',
       '#go',
       '#filter',
+      '#weather',
       '#saved',
       '#set',
       '#map',
@@ -137,6 +138,16 @@ const SCREENS = {
   filteroff: async (p) => {
     if (await p.isEnabled('#filter footer button')) await p.click('#filter footer button');
     await p.click('#filter .x');
+  },
+  weather: async (p) => {
+    await p.click('#sky');
+    await p.waitForSelector('#weather:not([hidden])');
+    await p.click('#weather button:has-text("Rain")');
+    await p.waitForTimeout(3000);
+  },
+  weatheroff: async (p) => {
+    await p.click('#weather button:has-text("Clear")');
+    await p.click('#weather .x');
   },
   home: async (p) => {
     await p.keyboard.press('g');

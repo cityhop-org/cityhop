@@ -139,6 +139,7 @@ function search({ arrive, exactFrom }: Hands) {
   if (sent) form.requestSubmit();
 }
 export function second(hands: Hands) {
+  let level = ''; // how much traffic there is, in words
   const { scene, cam, gl, card, hour } = hands,
     before = scene.children.length,
     cars = traffic(scene, tiles),
@@ -150,7 +151,7 @@ export function second(hands: Hands) {
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
     clock = (h: number) => {
-      $('tr').textContent = cars.setHour(h);
+      level = cars.setHour(h);
     };
   let drawMap = () => {},
     homes = 0,
@@ -203,6 +204,7 @@ export function second(hands: Hands) {
     cars: cars.sim,
     chip,
     clock,
+    traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
