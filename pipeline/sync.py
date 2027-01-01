@@ -17,6 +17,8 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from . import match
+
 US, PLACES, MEMORY = "us", "web/us-places.json.gz", "raw/us/sync.json"
 PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",),
          "photo": ("photo.pack", "photo.json.gz"), "water": ("water.json.gz",),
@@ -91,13 +93,21 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
     for state, codes in ready(folder).items():
         raw = store.get(f"versions/{state}.json")
         live = json.loads(raw) if raw else {}
-        new, jobs = dict(live), []
+        new, jobs = {code: dict(parts) for code, parts in live.items()}, []
         for code in codes:
             for part, ends in parts.items():
                 paths = [f"{folder}/{code}.{e}" for e in ends]
                 if not all(map(os.path.exists, paths)):
                     continue
                 mark = fingerprint(paths, known)
+                if part in match.KINDS and (live.get(code, {}).get(part) != mark or live.get(code, {}).get("map") != new.get(code, {}).get("map")):
+                    if not os.path.exists(f"{folder}/{code}.pack"):
+                        print(f"{code}: {part} has no map beside it to compare it with, left out", flush=True)
+                        continue
+                    if bad := match.unfit(folder, code, part):
+                        print(f"{code}: {part} was made for another version of the map ({len(bad)} squares), left out. Make it again", flush=True)
+                        new.get(code, {}).pop(part, None)
+                        continue
                 if live.get(code, {}).get(part) != mark:
                     new[code] = {**new.get(code, {}), part: mark}
                     jobs += [(f"{part}/{code}/{mark}.{e}", p) for e, p in zip(ends, paths)]

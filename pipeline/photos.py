@@ -19,6 +19,7 @@ from PIL import Image
 from . import sources, tiles
 from .buildings import TOWNHOUSES
 from .geo import TILE, Projection
+from .match import print_of
 
 RAW, OUT = "raw/us/aerials", "us"
 LIVED_IN = 25           # buildings in a square. Four in five buildings are in such squares, though few squares are like that
@@ -106,7 +107,7 @@ def build(code, slowly):
             photo.resize((256, 256), Image.LANCZOS).save(buffer, "WEBP", quality=60, method=6)
             colours = roofs(np.asarray(photo), buildings)
             pack.write(colours + buffer.getvalue())
-            listed[f"{key[0]}_{key[1]}"] = [at, len(colours), len(buffer.getvalue())]
+            listed[f"{key[0]}_{key[1]}"] = [at, len(colours), len(buffer.getvalue()), print_of(buildings)]
             at += len(colours) + len(buffer.getvalue())
     os.replace(f"{OUT}/{code}.photo.part", f"{OUT}/{code}.photo.pack")
     tiles.write_json(f"{OUT}/{code}.photo.json.gz", {"source": "USGS", "squares": listed})

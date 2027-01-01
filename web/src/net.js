@@ -41,14 +41,19 @@ let sold=null;export const homes=()=>sold??=(county?place().then(f=>f('sold','so
 async function dry(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.gz`),pic(`${DATA}${k}.webp`)]);
  const[at,shapes,painted]=where,file=await place(),ph=(await photos())[k],webp=b=>texture(new Blob([b],{type:'image/webp'}));
  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
- if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));o.photo=true;return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
+ if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]),ph[3]);o.photo=true;return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
  const b=await part(file('map','pack'),at,shapes+painted);return Promise.all([unzip(b.slice(0,shapes)),webp(b.slice(shapes))])}
 // {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
 let tops=null;export const roofs=()=>tops??=(county?place().then(f=>f('roofs','roofs.json.gz')):Promise.resolve(null)).then(u=>u?gz(u):{}).then(r=>r.squares||{}).catch(()=>({}));
 // Put into the buildings before anything reads them, so walls, clicks, outlines and solid buildings all agree. 0 keeps the estimate.
-export function measured(o,list){if(list?.[0]!==o.b.length)return;list[1].forEach((h,n)=>{if(h)o.b[n][0]=h});o.roofs=list[2]}
-// Three bytes a building, in the square's own order. Another count means the map was rebuilt since: leave the colours alone.
-export function recolour(buildings,rgb){if(rgb.length===buildings.length*3)buildings.forEach((b,n)=>b[2]=rgb[n*3]<<16|rgb[n*3+1]<<8|rgb[n*3+2])}
+// What they list goes by a building's place in the square, so it only counts for the version of the square it was made for.
+export function measured(o,list){if(!list||!fits(o.b,list[0],list[3]))return;list[1].forEach((h,n)=>{if(h)o.b[n][0]=h});o.roofs=list[2]}
+// The same number as print_of in pipeline/match.py: it changes when a building is added, left out, moved or listed elsewhere.
+export function printOf(buildings){let h=2166136261;const mix=v=>h=Math.imul(h^Math.floor(v*1000+.5),16777619);for(const[,kind,,shape]of buildings){const n=kind===2?Math.min(5,shape.length):shape.length;mix(n);for(let i=0;i<n;i++)mix(shape[i])}return h>>>0}
+// Files from before there were fingerprints have none: there only the number of buildings is compared.
+let told=false;export function fits(buildings,count,print){const ok=count===buildings.length&&(print===undefined||print===printOf(buildings));if(!ok&&!told){told=true;console.warn('Some heights or roof colours were made for another version of the map and are left out')}return ok}
+// Three bytes a building, in the square's own order.
+export function recolour(buildings,rgb,print){if(fits(buildings,rgb.length/3,print))buildings.forEach((b,n)=>b[2]=rgb[n*3]<<16|rgb[n*3+1]<<8|rgb[n*3+2])}
 // {square: [where, colours, picture]} for the squares of this county that have an aerial photo.
 let shot=null;export const photos=()=>shot??=place().then(f=>f('photo','photo.json.gz')).then(u=>u?gz(u):{}).then(p=>p.squares||{}).catch(()=>({}));
 export async function openIndex(){if(!county)return gz(DATA+'index.json.gz');const[i,shots]=await Promise.all([place().then(f=>gz(f('map','json.gz'))),photos()]);TOWNS[county].name=`${i.name}, ${i.state}`;return{...i,shots,tiles:Object.keys(i.squares),streets:{},zips:{},bytes:{shapes:i.bytes,photos:0,sharp:0}}}
