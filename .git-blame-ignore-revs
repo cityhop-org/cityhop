@@ -1,0 +1,2 @@
+# Commits that only change the layout of code. git blame looks past them, on GitHub too. On your computer: git config blame.ignoreRevsFile .git-blame-ignore-revs
+5ce1b1a99b7b1f7ebd49982009912a83464d2d7e
