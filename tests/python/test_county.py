@@ -13,7 +13,7 @@ from made_up_town import elements, projection, rect, way
 from osmium.osm.mutable import Node, Way
 from PIL import Image
 
-from pipeline import around, borders, county, gazetteer, photos, us
+from pipeline import around, borders, county, gazetteer, match, photos, us
 from pipeline.geo import TILE
 
 
@@ -182,8 +182,8 @@ def test_aerial_photos_are_added_without_touching_the_map(usa, monkeypatch):
     listed, pack = unpack(usa / "us/01001.photo.json.gz"), (usa / "us/01001.photo.pack").read_bytes()
     _, found = photos.squares("01001")
     assert sorted(listed["squares"]) == sorted(f"{i}_{j}" for i, j in found) and listed["squares"]
-    for key, (at, colours, size) in listed["squares"].items():
-        assert colours == 3 * len(found[tuple(map(int, key.split("_")))])
+    for key, (at, colours, size, mark) in listed["squares"].items():
+        assert colours == 3 * len(found[tuple(map(int, key.split("_")))]) and mark == match.print_of(found[tuple(map(int, key.split("_")))])
         assert tuple(pack[at:at + 3]) == (200, 80, 40), "the roof has the colour of the photo"
         assert Image.open(io.BytesIO(pack[at + colours:at + colours + size])).size == (256, 256)
     assert not (usa / "raw/us/aerials/01001").exists(), "the downloads are cleaned up"
