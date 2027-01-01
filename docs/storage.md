@@ -16,7 +16,7 @@ names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
 gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
-streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number
+streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 ```
@@ -30,6 +30,8 @@ history/06/2027-01-06T0900.json      what versions/06.json said before an update
 Files from before January 2027 have no fingerprint. There only the number of buildings is compared. `python -m pipeline.match stamp <county>` adds them to a file that is newer than the map beside it; upload it afterwards.
 
 ## Uploading
+
+Everything in this storage is public. So before anything is sent, gitleaks looks for keys and passwords in the files. When it finds one, or is not installed, nothing goes up. Packs are not checked: they hold numbers and pictures.
 
 `make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
 

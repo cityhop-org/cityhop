@@ -13,3 +13,28 @@ This repository is public, and so is its whole history.
 - Run `make hooks` once. Then gitleaks checks each commit and each push. Never skip it with `--no-verify`.
 - Text posted on GitHub is public too: issues, comments, pull requests. In Claude Code a hook checks it first (`.claude/hooks/check-github-text.py`). With another assistant, run `gitleaks stdin < text.md` before you post.
 - Found a key that got in? Stop, tell the owner, and have the key replaced first. Taking it out of the code is not enough.
+
+## The folders
+
+Each has an AGENTS.md of its own with its rules. Read it before changing something there.
+
+| Folder | What it is | May depend on |
+|---|---|---|
+| [web/](web/AGENTS.md) | the game in the browser, TypeScript | `web/vendor/` and the map files. No packages |
+| [worker/](worker/AGENTS.md) | hands out county files on Cloudflare | nothing |
+| [pipeline/](pipeline/AGENTS.md) | builds the map files and the website, Python | `web/` only to copy it, and for how the search box spells names |
+| [tools/](tools/AGENTS.md) | dev server, packing, measuring | npm packages for development |
+| [tests/](tests/AGENTS.md) | Python, JavaScript and browser tests | everything |
+
+`pipeline/` and `web/` meet only in the files described in [docs/tile-format.md](docs/tile-format.md).
+
+## Before you say it is done
+
+    make format     # lays out the code
+    make test       # lint, types, Python and JavaScript. No network, no browser
+    make smoke      # rides through the game in Chrome
+    make golden     # has the look changed?
+
+- One idea per pull request. Say what you ran, and what you could not run.
+- Changed what something looks like? Add a picture.
+- Moved, added or renamed a file? Update docs/code-map.md.

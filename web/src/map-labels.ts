@@ -1,0 +1,296 @@
+// Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
+import type { Sale, SaleRecord } from './formats.ts';
+import type { Label, Point, Rect, Rider, Tile } from './types.ts';
+import { homes } from './files.ts';
+import { onSource } from './sources.ts';
+import { S } from './tile-mesh.ts';
+import { money, when, alike, MANY } from './sold.ts';
+import { typeOf, isSchool } from './place-types.ts';
+import { passes, record, version } from './filter.ts';
+export const MOST = 12,
+  FEW = 4,
+  SAME = 60,
+  GRAB = 9; // labels on the large and the small map, metres within which one price for many is one deal, pixels from a dot that still count
+// Two corners, in pixels.
+export type Box = [x0: number, y0: number, x1: number, y1: number];
+const LONG = 18,
+  HIGH = 15,
+  GAP = 5,
+  SIDES: Point[] = [
+    [1, 0],
+    [-1, 0],
+    [0, -1],
+    [0, 1],
+    [1, -1],
+    [-1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+// A name cut at a word where that leaves enough of it.
+export function shorten(name: string, most = LONG) {
+  const s = name.trim();
+  if (s.length <= most) return s;
+  const cut = s.slice(0, most - 1),
+    at = cut.lastIndexOf(' ');
+  return (at > most * 0.55 ? cut.slice(0, at) : cut).replace(/[\s,&-]+$/, '') + '\u2026';
+}
+// A building in New York with its sales of the last year. middle is 0 when one price on many homes may be one deal.
+// With a filter on, only the sales it leaves count; null when it leaves none.
+interface Sold {
+  q: Rect;
+  count?: number;
+  middle?: number;
+  records?: SaleRecord[];
+  floors: Map<number, { month?: string | null }[]>;
+}
+export function building(t: { i: number; j: number }, b: Sold): Label | null {
+  let { count: n = 0, middle = 0, floors } = b;
+  const left = b.records?.filter((r) => passes(r));
+  if (left) {
+    if (!left.length) return null;
+    const of = left
+      .map((r) => r.price)
+      .filter((p) => p != null)
+      .sort((a, b) => a - b);
+    n = left.length;
+    middle = of.length ? of[of.length >> 1] : 0;
+    floors = new Map([[0, left]]);
+  }
+  const all = [...floors.values()].flat(),
+    last = all.reduce((m, s) => (s.month && s.month > m ? s.month : m), ''),
+    price = middle ? money(middle) : '';
+  return {
+    kind: 'sold',
+    x: t.i * S + (b.q.x0 + b.q.x1) / 2,
+    y: t.j * S + (b.q.y0 + b.q.y1) / 2,
+    text: price,
+    full: price
+      ? n > 1
+        ? `${price} middle price, ${n} sold`
+        : `${price}, ${when(last)}`
+      : `${n} sold, price not clear`,
+  };
+}
+// Sales of one square of a county: rows of [x, y, price in $1000, month, kind, address].
+export function rows(k: string, list: Sale[]): (Label & { sale: SaleRecord })[] {
+  const [i, j] = k.split('_').map(Number);
+  return list.map((s) => {
+    const one =
+      alike(list.filter((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < SAME).map((o) => ({ price: o[2], month: o[3] })))(
+        { price: s[2], month: s[3] },
+      ) < MANY;
+    return {
+      kind: 'sold',
+      sale: record(s),
+      x: i * S + s[0],
+      y: j * S + s[1],
+      text: one ? money(s[2]) : '',
+      full: `${one ? money(s[2]) : 'Sold, price not clear'}, ${when(s[3])}`,
+    };
+  });
+}
+// Where labels go, nearest dot first: beside it, never on a dot that has one, clear of each other, the edges and what is in `taken`. A label stays on the side it was on.
+interface Dot {
+  x: number;
+  y: number;
+  text: string;
+  q: { side?: Point };
+}
+export function arrange<D extends Dot>(
+  points: D[],
+  wide: (text: string) => number,
+  w: number,
+  h: number,
+  taken: Box[],
+  most: number,
+) {
+  const used = [...taken],
+    out: (D & { box: Box })[] = [],
+    clear = (b: Box, o: Box, g: number) => b[0] >= o[2] + g || b[2] <= o[0] - g || b[1] >= o[3] + g || b[3] <= o[1] - g;
+  for (const p of points) {
+    if (out.length >= most) break;
+    const dot: Box = [p.x - 4, p.y - 4, p.x + 4, p.y + 4];
+    if (used.some((o) => !clear(dot, o, 0))) continue;
+    const a = Math.ceil(wide(p.text) / 2) + 5,
+      order = p.q.side ? [p.q.side, ...SIDES] : SIDES;
+    for (const side of order) {
+      const u = Math.round(p.x + side[0] * (a + 6)),
+        t = Math.round(p.y + side[1] * (HIGH / 2 + 6)),
+        b: Box = [u - a, t - HIGH / 2, u + a, t + HIGH / 2];
+      if (b[0] < 2 || b[2] > w - 2 || b[1] < 2 || b[3] > h - 2 || used.some((o) => !clear(b, o, GAP))) continue;
+      used.push(b, dot);
+      p.q.side = side;
+      out.push({ ...p, box: b });
+      break;
+    }
+  }
+  return out;
+}
+export const closest = <P extends { x: number; y: number }>(points: P[], x: number, y: number, far: number) => {
+  let best: P | null = null,
+    d = far;
+  for (const p of points) {
+    const e = Math.hypot(p.x - x, p.y - y);
+    if (e <= d) {
+      d = e;
+      best = p;
+    }
+  }
+  return best;
+};
+// The layer on a map: draw() once per paint. Only the squares on view are looked at, and the nearest dots are sorted again only after a move.
+// What a paint of the map says about itself. view: 0 near, 1 the town, 2 the county.
+interface Paint {
+  view: number;
+  w: number;
+  h: number;
+  v: { k: number; x: number; y: number };
+  me: Rider;
+  on: (layer: string) => boolean;
+  colour: (layer: string) => string;
+  ink: (name: string) => string;
+}
+type Canvas = Pick<HTMLCanvasElement, 'getBoundingClientRect'> & Partial<Pick<HTMLCanvasElement, 'addEventListener'>>;
+export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
+  let squares: Record<string, Sale[] | undefined> = {},
+    mouse: Point | null = null,
+    near: Label[] = [],
+    spot: { key: string; x: number; y: number; at: number } | null = null;
+  const made = new Map<string, ReturnType<typeof rows>>();
+  const fill = () => {
+    void homes().then((d) => {
+      squares = d.squares ?? {};
+      spot = null;
+      made.clear();
+    });
+  };
+  fill();
+  onSource('sold', fill);
+  canvas.addEventListener?.('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const b = canvas.getBoundingClientRect();
+    mouse = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
+  });
+  canvas.addEventListener?.('pointerleave', () => (mouse = null));
+  const county = (k: string, list: Sale[]) => {
+    let l = made.get(k);
+    if (!l) made.set(k, (l = rows(k, list)));
+    return l;
+  };
+  // Every dot of the layers that are on, within a box of metres.
+  const dots = (x0: number, y0: number, x1: number, y1: number, on: (layer: string) => boolean, far?: boolean) => {
+    const out: Label[] = [],
+      add = (q: Label) => {
+        if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) out.push(q);
+      };
+    if (on('sold'))
+      for (let i = Math.floor(x0 / S); i <= Math.floor(x1 / S); i++)
+        for (let j = Math.floor(y0 / S); j <= Math.floor(y1 / S); j++) {
+          const k = `${i}_${j}`,
+            list = squares[k];
+          if (list) for (const q of county(k, list)) if (passes(q.sale)) add(q);
+        }
+    for (const t of tiles.values()) {
+      const X = t.i * S,
+        Y = t.j * S;
+      if (X > x1 + 60 || X + S < x0 - 60 || Y > y1 + 60 || Y + S < y0 - 60) continue;
+      if (on('sold'))
+        for (const b of t.sold || []) {
+          if (b.labelled !== version()) {
+            b.labelled = version();
+            b.label = building(t, b);
+          }
+          if (b.label) add(b.label);
+        }
+      if (!far)
+        for (const p of t.places || []) {
+          const k = p.cat && typeOf(p.cat);
+          if (k && p.name && on(k) && (k !== 'civic' || isSchool(p.cat)))
+            add((p.label ??= { kind: k, x: p.x, y: p.y, text: shorten(p.name), full: shorten(p.name, 40) }));
+        }
+    }
+    return out;
+  };
+  return {
+    draw(g: CanvasRenderingContext2D, { view, w, h, v, me, on, colour, ink }: Paint) {
+      if (view > 1) return;
+      const px = (q: Label) => ({ x: w / 2 + (q.x - v.x) * v.k, y: h / 2 - (q.y - v.y) * v.k, text: q.text, q }),
+        shownNow = (k: string) => ['food', 'coffee', 'shop', 'civic', 'sold'].includes(k) && on(k);
+      g.font = '600 11px ' + ink('--ui');
+      g.textBaseline = 'middle';
+      const wide = (t: string) => g.measureText(t).width;
+      const put = ({ box: [a, b, c, d], q }: { box: Box; q: Label }, text: string, strong?: boolean) => {
+        g.textAlign = 'left';
+        g.globalAlpha = strong ? 1 : 0.88;
+        g.fillStyle = ink('--bg');
+        g.fillRect(a, b, c - a, d - b);
+        g.globalAlpha = 1;
+        g.fillStyle = colour(q.kind);
+        g.fillRect(a, b, 2, d - b);
+        if (strong) {
+          g.strokeStyle = colour(q.kind);
+          g.lineWidth = 1;
+          g.strokeRect(a + 0.5, b + 0.5, c - a - 1, d - b - 1);
+        }
+        g.fillStyle = ink('--text');
+        g.fillText(text, a + 6, (b + d) / 2 + 0.5);
+      };
+      let under: Label | null = null,
+        hot: { q: Label; p: { x: number; y: number }; box: Box } | null = null;
+      if (mouse) {
+        const x = v.x + (mouse[0] * w - w / 2) / v.k,
+          y = v.y - (mouse[1] * h - h / 2) / v.k,
+          r = GRAB / v.k;
+        under = closest(dots(x - r, y - r, x + r, y + r, shownNow, view > 0), x, y, r);
+      }
+      const taken: Box[] = [[w / 2 - 9, h / 2 - 9, w / 2 + 9, h / 2 + 9]];
+      if (under) {
+        const p = px(under),
+          n = Math.ceil(wide(under.full)) + 12,
+          a = Math.max(2, Math.min(w - n - 2, p.x - n / 2)),
+          bad = (y: number) =>
+            y < 2 ||
+            y + HIGH + 2 > h - 2 ||
+            (a < w / 2 + 9 && a + n > w / 2 - 9 && y < h / 2 + 9 && y + HIGH + 2 > h / 2 - 9),
+          up = p.y - HIGH - 9,
+          b = bad(up) ? p.y + 8 : up;
+        hot = { q: under, p, box: [a, b, a + n, b + HIGH + 2] };
+        taken.push(hot.box);
+      }
+      if (!view) {
+        const key = OVER_KEY.filter(shownNow).join() + String(version()),
+          now = performance.now();
+        if (!spot || key !== spot.key || Math.hypot(me.x - spot.x, me.y - spot.y) > 15 || now - spot.at > 1000) {
+          spot = { key, x: me.x, y: me.y, at: now };
+          const r = (Math.min(w, h) / 2 / v.k) * 1.3;
+          near = OVER_KEY.some(shownNow)
+            ? dots(me.x - r, me.y - r, me.x + r, me.y + r, shownNow)
+                .filter((q) => q.text)
+                .map((q): [Label, number] => [q, Math.hypot(q.x - me.x, q.y - me.y)])
+                .sort((a, b) => a[1] - b[1])
+                .slice(0, 150)
+                .map((q) => q[0])
+            : [];
+        }
+        if (near.length)
+          for (const l of arrange(near.filter((q) => q !== under).map(px), wide, w, h, taken, w > 300 ? MOST : FEW)) {
+            g.beginPath();
+            g.arc(l.x, l.y, 4.5, 0, 7);
+            g.strokeStyle = ink('--text');
+            g.lineWidth = 1.2;
+            g.stroke();
+            put(l, l.text);
+          }
+      }
+      if (hot) {
+        g.beginPath();
+        g.arc(hot.p.x, hot.p.y, 5, 0, 7);
+        g.strokeStyle = ink('--text');
+        g.lineWidth = 1.5;
+        g.stroke();
+        put(hot, hot.q.full, true);
+      }
+    },
+  };
+}
+const OVER_KEY = ['sold', 'food', 'coffee', 'shop', 'civic'];

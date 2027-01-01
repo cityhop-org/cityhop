@@ -15,9 +15,10 @@ jobs:
         with: {node-version: 22}
       - run: npm ci --no-audit --no-fund
       - run: pip install uv && make format-check
+      - run: make lint
       - run: npm run build
       # Coverage may not fall below these. Raise them when it grows.
-      - run: node --test --experimental-test-coverage --test-coverage-include='web/src/**' --test-coverage-lines=76 --test-coverage-branches=88 tests/js/*.test.mjs
+      - run: node --import ./tools/run-ts.mjs --test --experimental-test-coverage --test-coverage-include='web/src/**' --test-coverage-lines=76 --test-coverage-branches=88 tests/js/*.test.mjs
       - run: sudo apt-get install -y -q osmium-tool
       - run: uv run pytest -q --cov=pipeline --cov-report=term-missing:skip-covered --cov-fail-under=78 tests/python
   secrets:
@@ -102,3 +103,15 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run build
       - if: env.CLOUDFLARE_API_TOKEN != ''
         run: npx --yes wrangler@4.177.0 deploy
+  live:
+    # Asks the live site for real public addresses, so a file that is missing on Cloudflare is noticed. After publishing, so it cannot
+    # hold anything up: it only turns red.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version: 22}
+      - run: sleep 60 && node tools/live-addresses.mjs

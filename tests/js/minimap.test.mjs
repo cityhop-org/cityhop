@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-const { fit, toMetres, unpack } = await import('../../web/src/minimap.js');
+const { fit, toMetres, unpack } = await import('../../web/src/minimap.ts');
 test('fit centres the box and keeps it inside', () => {
   const v = fit([0, 0, 1000, 500], 300, 200, 10);
   assert.equal(v.x, 500);
@@ -17,8 +17,8 @@ test('unpack undoes the deltas', () =>
     [5, 5],
     [6, 3],
   ]));
-const { within, townAt } = await import('../../web/src/minimap.js');
-const { merge, FALLBACK } = await import('../../web/src/config.js');
+const { within, townAt } = await import('../../web/src/minimap.ts');
+const { merge, FALLBACK } = await import('../../web/src/config.ts');
 const ring = (x, y, s) => [
     [x, y],
     [x + s, y],

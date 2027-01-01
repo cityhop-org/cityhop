@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { falcon, wings } from '../../web/src/rides/falcon.js';
+import { falcon, wings } from '../../web/src/rides/falcon.ts';
 const at = (o) => ({ air: true, v: 40, vz: -1.5, dive: false, turn: 0, ...o });
 test('wings are out to glide, beat to climb and fold to dive or stand', () => {
   const glide = wings(at()),

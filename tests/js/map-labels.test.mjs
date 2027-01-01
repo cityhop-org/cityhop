@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shorten, building, rows, arrange, closest } from '../../web/src/map-labels.js';
-import { setConfig } from '../../web/src/config.js';
-import { FILTERS } from '../../web/src/filter.js';
+import { shorten, building, rows, arrange, closest } from '../../web/src/map-labels.ts';
+import { setConfig } from '../../web/src/config.ts';
+import { FILTERS } from '../../web/src/filter.ts';
 const wide = (t) => t.length * 6.5,
   dot = (x, y, text = '$1.2M') => ({ x, y, text, q: {} }),
   hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];

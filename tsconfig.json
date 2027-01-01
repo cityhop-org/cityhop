@@ -1,0 +1,19 @@
+{
+  // Only checks (make lint). esbuild and Node take the types out themselves.
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "isolatedModules": true,
+    "types": [],
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    // Only what can be taken out without changing the code: no enum, no namespace, and "import type" for types.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["web/src", "worker"]
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { describe, away } = await import('../../web/src/searchbox.js');
+const { describe, away } = await import('../../web/src/searchbox.ts');
 test('rows say what they are', () => {
   const st = { 'Kent Avenue': [0, 0, 0] };
   assert.deepEqual(describe('1803 Kent Avenue Smallville, Ga 30338', st), {

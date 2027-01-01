@@ -1,8 +1,8 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, draw } from '../../web/src/places/index.js';
-import { Kit } from '../../web/src/buildings/kit.js';
+import { plan, draw } from '../../web/src/places/index.ts';
+import { Kit } from '../../web/src/buildings/kit.ts';
 const P = (l, d) => [
     [100, 100],
     [100 + l, 100],
@@ -17,7 +17,7 @@ const P = (l, d) => [
     aisles: [],
     drives: [],
     lawns: [],
-    ground: (x, y) => x * 0.02,
+    ground: (x) => x * 0.02,
     solid: () => false,
     blocked: () => false,
     ...o,

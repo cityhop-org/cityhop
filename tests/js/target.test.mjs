@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { tiles } from '../../web/src/world.js';
-import { aim, targetNear, lookedUp } from '../../web/src/target.js';
+import { tiles } from '../../web/src/world.ts';
+import { aim, targetNear, lookedUp } from '../../web/src/target.ts';
 const square = (x, y, s) => [
     [x, y],
     [x + s, y],

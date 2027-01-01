@@ -106,7 +106,7 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
-- `listings.json`: homes to highlight, format in `web/src/listings.js`.
+- `listings.json`: homes to highlight, format in `web/src/listings.ts`.
 
 The viewer works without either.
 

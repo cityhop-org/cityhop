@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { begin, end, timed, frames } from '../../web/src/frames.js';
-import { chipClock, frameStrip, summary, words } from '../../web/src/framestrip.js';
+import { begin, end, timed, frames } from '../../web/src/frames.ts';
+import { chipClock, frameStrip, summary, words } from '../../web/src/framestrip.ts';
 // A clock of its own, so a busy computer cannot change what these tests see.
 let clock = 5000;
 performance.now = () => clock;

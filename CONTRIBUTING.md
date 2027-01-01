@@ -12,7 +12,7 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
 
     make hooks    # once: checks each commit and push for keys and passwords
     make format   # lays out the code the same way everywhere; CI checks it
-    make test     # Python and JavaScript, a few seconds, no network
+    make test     # types, Python and TypeScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
     make brand    # after changing web/logo.svg: redraws the share card and icons from it
@@ -21,7 +21,7 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
 
     make build    # a town of your own, see below
     make nyc      # Manhattan
-    make serve    # http://127.0.0.1:8932, New York first; add ?town=local for your own
+    make serve    # http://127.0.0.1:8932, New York first; add ?town=local for your own. Change the code, load the page again
 
 The first build downloads the original data into `raw/`. Later ones reuse it.
 
@@ -45,7 +45,7 @@ Once merged to `main`, it goes live by itself after the tests pass.
 
        uv run python -m pipeline.build pipeline/towns/<name>.json --raw raw/<name> --out web/data/<name>
 
-3. Add it to `TOWNS` in `web/src/net.js`, and to `towns` in `pipeline/publish.py`.
+3. Add it to `TOWNS` in `web/src/town.ts`, and to `towns` in `pipeline/publish.py`.
 4. Run `make public-data`, and look at the city in the browser.
 
 Aerials and hills cover the US only for now.

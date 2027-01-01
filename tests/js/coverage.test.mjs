@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rows, totals, levels, shades, outline, countyAt, date, linkTo } from '../../web/src/coverage.js';
+import { rows, totals, levels, shades, outline, countyAt, date, linkTo } from '../../web/src/coverage.ts';
 const data = {
     dates: ['2026-12-30', '2024'],
     sources: [

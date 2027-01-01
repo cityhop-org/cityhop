@@ -8,13 +8,16 @@ python -m pipeline.sync back GA <date>   make an earlier version live again
 
 Files are never overwritten: a changed county gets a new name, made from its content, and versions/<state>.json says which
 names are live. That list goes up last, so a stopped upload is never visible. The list it replaces is kept in history/.
-The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket."""
+The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket.
+Everything sent here is public, so gitleaks looks for keys and passwords in it first."""
 
 import datetime
 import gzip
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -40,7 +43,40 @@ SHORT = "public, max-age=60"
 MOST_GB = 40  # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
 
 
+def check(paths):
+    """Stops when one of these files holds something that looks like a key. Packs are left out: they are numbers and pictures."""
+    paths = [p for p in paths if not p.endswith(".pack")]
+    if not paths:
+        return
+    if not shutil.which("gitleaks"):
+        raise RuntimeError("gitleaks is not installed, so the files cannot be checked for keys. Nothing was sent")
+    scan = subprocess.Popen(
+        ["gitleaks", "stdin", "--redact", "--no-banner", "--log-level", "error", "--exit-code", "9"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for path in paths:
+            with open(path, "rb") as f:
+                body = f.read()
+            scan.stdin.write(gzip.decompress(body) if path.endswith(".gz") else body)
+            scan.stdin.write(b"\n")
+        scan.stdin.close()
+    except BrokenPipeError:  # it stopped reading: its exit code says why
+        pass
+    code = scan.wait()
+    if code == 9:
+        raise RuntimeError(
+            f"Something in these {len(paths)} files looks like a key or password. Nothing of them was sent. First: {paths[0]}"
+        )
+    if code:
+        raise RuntimeError(f"gitleaks could not check the files ({code}). Nothing was sent")
+
+
 class R2:
+    check = staticmethod(check)
+
     def __init__(self):
         import boto3
         from botocore.config import Config
@@ -146,6 +182,7 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
                 f"{state} would bring the bucket to {(held + more) / 1e9:.1f} GB, over the limit of {MOST_GB} GB. Nothing of it was sent"
             )
         held += more
+        getattr(store, "check", lambda _: None)([p for _, p in jobs])
 
         def send(job):
             with open(job[1], "rb") as f:
@@ -179,6 +216,8 @@ def streets(store, folder=US, places=PLACES, what="streets"):
         raise RuntimeError(
             f"The list of {what} would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent"
         )
+
+    getattr(store, "check", lambda _: None)([f"{folder}/{what}/{mark}/{n}" for n in jobs])
 
     def send(name):
         with open(f"{folder}/{what}/{mark}/{name}", "rb") as f:

@@ -88,12 +88,12 @@ const sold = new Promise((ok) => (sales = ok));
 globalThis.fetch = async (u) =>
   u.endsWith('around.json.gz') ? zip({ map }) : u.endsWith('sold.json.gz') ? sold : new Response('', { status: 404 });
 
-const { minimap } = await import('../../web/src/minimap.js'),
-  { setConfig, ui } = await import('../../web/src/config.js').then((m) => ({ setConfig: m.setConfig, ui: () => m.ui }));
-const { tiles } = await import('../../web/src/world.js');
+const { minimap } = await import('../../web/src/minimap.ts'),
+  { setConfig, ui } = await import('../../web/src/config.ts').then((m) => ({ setConfig: m.setConfig, ui: () => m.ui }));
+const { tiles } = await import('../../web/src/world.ts');
 const parts = { canvas: new Thing(), '.seg': new Thing(), span: new Thing(), '.over': new Thing() },
   root = Object.assign(new Thing(), { querySelector: (q) => parts[q] });
-const { build } = await import('../../web/src/tile-mesh.js'),
+const { build } = await import('../../web/src/tile-mesh.ts'),
   { Texture } = await import('../../web/vendor/three.module.min.js'),
   { readFileSync } = await import('node:fs'),
   { gunzipSync } = await import('node:zlib');
@@ -168,8 +168,8 @@ test('the town shows the streets around you, the county does not', () => {
 test('Sold is hidden until there are sales to show, then works on City', async () => {
   begin('City');
   assert.ok(chip('Sold').hidden);
-  (await import('../../web/src/net.js')).begin(); // a county's sales are only asked for once the ride has begun
-  sales(zip({ newest: '2026-11', squares: { '0_0': [[10, 10]] } }));
+  (await import('../../web/src/files.ts')).begin(); // a county's sales are only asked for once the ride has begun
+  sales(zip({ newest: '2026-11', squares: { '0_0': [[10, 10, 500, '2026-11', 0, '1 Main St']] } }));
   for (let i = 0; i < 50 && chip('Sold').hidden; i++) await new Promise((r) => setTimeout(r, 10));
   assert.ok(!chip('Sold').hidden);
   chip('Sold').click();

@@ -1,8 +1,8 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { hasSea, seaLevel, mask, SEA, WATER, SAND } = await import('../../web/src/water.js');
-const { withoutNumber, searchIndex } = await import('../../web/src/search.js');
+const { hasSea, seaLevel, mask, SEA, WATER, SAND } = await import('../../web/src/water.ts');
+const { withoutNumber, searchIndex } = await import('../../web/src/search.ts');
 test('only the sea counts as sea, and its floor comes up to zero', () => {
   assert.ok(
     hasSea([

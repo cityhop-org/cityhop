@@ -4,7 +4,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 
 | Source | Used for | Terms |
 |---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, some heights; names of places, neighbourhoods and landmarks for search | ODbL: credit, and share improved data under the same licence |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, some heights; names of places, neighbourhoods and landmarks for search; public buildings to test the search with | ODbL: credit, and share improved data under the same licence |
 | USGS National Map aerials | Ground photos, roof colours, tree positions | US government, credit requested |
 | [USGS 3DEP laser scans](https://registry.opendata.aws/usgs-lidar/) | Wall heights, roof shapes and trees, in test areas | US government, public domain, credit requested |
 | AWS Terrain Tiles | Hills | Several open sources, credit required |

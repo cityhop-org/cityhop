@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { fullAddress, candidates, lookFor } from '../../web/src/anywhere.js';
+import { fullAddress, candidates, lookFor } from '../../web/src/anywhere.ts';
 const us = {
   zips: {
     '00501': ['01001', 30, -90],
@@ -62,7 +62,8 @@ test('a number that is not known offers the street and the zip, and never a stre
     missing.map((r) => r.title),
     ['Main St', '00501'],
   );
-  assert.match(missing[0].href, /town=01001&at=0%2C100%2C0/);
+  assert.match(missing[0].href, /town=01001&at=0%2C200%2C0/, 'the end with the closest number');
+  assert.match(missing[0].sub, /5000 is not on record, 99 is the closest/);
   assert.deepEqual(
     (await lookFor('5 Lost Ln, Smallville, GA 00501', us, numbers)).missing.map((r) => r.title),
     ['00501'],

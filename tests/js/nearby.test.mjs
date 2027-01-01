@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { closestOf, edge, wayTo, onStreet, KINDS } from '../../web/src/nearby.js';
-import { tiles } from '../../web/src/world.js';
-import worker from '../../worker/index.js';
+import { closestOf, edge, wayTo, onStreet, KINDS } from '../../web/src/nearby.ts';
+import { tiles } from '../../web/src/world.ts';
+import worker from '../../worker/index.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url))));
 test('a park is as near as its edge, and here when you stand in it', () => {
   const square = [0, 0, 100, 0, 0, 100, -100, 0];

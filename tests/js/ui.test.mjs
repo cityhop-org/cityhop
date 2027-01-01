@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { merge, FALLBACK } from '../../web/src/config.js';
-import { layout, typeOf } from '../../web/src/markers.js';
+import { merge, FALLBACK } from '../../web/src/config.ts';
+import { layout, typeOf } from '../../web/src/markers.ts';
 test('bad or old settings cannot break the page', () => {
   const m = merge(FALLBACK, {
     markers: 'sideways',

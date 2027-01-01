@@ -50,3 +50,10 @@ def test_only_missing_pieces_go_up(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         sync.streets(store, str(tmp_path), str(places))
     assert not store
+
+
+def test_a_street_without_census_numbers_gets_the_zip_it_lies_in():
+    zips = {"00501": [[0, 0, 100, 0, 100, 100, 0, 100, 0, 0]], "00502": [[100, 0, 200, 0, 200, 100, 100, 100, 100, 0]]}
+    find = {"Main Street": [10, 10, 0], "Oak Trace": [150, 50, 0], "Far Lane": [900, 900, 0]}
+    keys = {"Main Street": "main street", "Main St": "main street", "Oak Trace": "oak trace", "Far Lane": "far lane"}
+    assert streets.unnumbered(find, ["Main St"], zips, keys) == [("Oak Trace", "00502", 0, 0)]

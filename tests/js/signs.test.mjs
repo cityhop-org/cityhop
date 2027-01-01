@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-await import('../../web/src/world.js');
-const { shorten, boardWidth, signs, BOARD } = await import('../../web/src/buildings/signs.js');
-const { plan } = await import('../../web/src/buildings/block.js');
+await import('../../web/src/world.ts');
+const { shorten, boardWidth, signs, BOARD } = await import('../../web/src/buildings/signs.ts');
+const { plan } = await import('../../web/src/buildings/block.ts');
 const tile = { ground: () => 0, aisles: [], lanes: [], streets: [{ x: -50, y: -6, dx: 200, dy: 0, l2: 40000, w: 8 }] };
 const shops = (l, names, more = {}) =>
   plan(

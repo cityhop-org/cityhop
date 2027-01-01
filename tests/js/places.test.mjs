@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { plan, draw, pools, PLACE } = await import('../../web/src/places/index.js');
-const { lots } = await import('../../web/src/places/lots.js');
-const { Kit } = await import('../../web/src/buildings/kit.js');
+const { plan, draw, pools, PLACE } = await import('../../web/src/places/index.ts');
+const { lots } = await import('../../web/src/places/lots.ts');
+const { Kit } = await import('../../web/src/buildings/kit.ts');
 
 const rect = (x, y, w, h) => [
   [x, y],
@@ -29,7 +29,7 @@ function town(entries, outlines, more = {}) {
     aisles: [],
     drives: [],
     lawns: [],
-    ground: (x, y) => 300 + x * 0.02,
+    ground: (x) => 300 + x * 0.02,
     solid: () => false,
     blocked: () => false,
     ...more,

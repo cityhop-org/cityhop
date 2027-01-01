@@ -37,7 +37,7 @@ test('the demo shows each step, and says so when nothing fits', async () => {
   globalThis.fetch = async (u) =>
     u in files ? new Response(gzipSync(JSON.stringify(files[u]))) : new Response('', { status: 404 });
   try {
-    const { finding } = await import('../../web/src/howaddress.js'),
+    const { finding } = await import('../../web/src/howaddress.ts'),
       root = finding(),
       form = find(root, 'form'),
       box = find(form, 'input'),

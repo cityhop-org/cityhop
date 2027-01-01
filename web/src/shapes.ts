@@ -1,0 +1,112 @@
+// Hands squares to the worker and back. Without a worker, or while it is still starting, the answer is null and the game does the work
+// itself when it builds the square.
+import type { Square } from './formats.ts';
+import type { Shape } from './tile-shape.ts';
+
+interface Job {
+  o: Square;
+  wet: Uint8Array | null | undefined;
+  far: number;
+  done: (d: Shape | null) => void;
+  slow?: ReturnType<typeof setTimeout>;
+}
+// What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.
+export interface Question {
+  id: number;
+  o: ReturnType<typeof part>;
+  wet: Uint8Array | null | undefined;
+  city: number;
+}
+// What the worker says: that it is there, or the shape it made.
+export type Answer = { ready: true } | { ready?: undefined; id: number; d: Shape | null };
+import { paved } from './materials.ts';
+// What the worker needs of a square. Sales, records and places stay here.
+const part = (o: Square) => ({
+  base: o.base,
+  h: o.h,
+  b: o.b,
+  w: o.w,
+  roofs: o.roofs,
+  r: o.r,
+  names: o.names,
+  t: o.t,
+  photo: o.photo,
+  water: o.water,
+});
+// Two squares at a time lie with the worker, one it works on and one so that it never waits. The rest stay here, and the closest goes next.
+export function desk(make: () => Worker, patience = 8000) {
+  let w: Worker | null = null,
+    ready = false,
+    next = 0,
+    late: ReturnType<typeof setTimeout> | undefined;
+  const line: Job[] = [],
+    out = new Map<number, Job>();
+  const close = () => {
+    ready = false;
+    clearTimeout(late);
+    w?.terminate();
+    w = null;
+    for (const q of [...out.values(), ...line.splice(0)]) {
+      clearTimeout(q.slow);
+      q.done(null);
+    }
+    out.clear();
+  };
+  const send = () => {
+    while (w && ready && out.size < 2 && line.length) {
+      const q = line.splice(
+          line.reduce((b, q, i) => (q.far < line[b].far ? i : b), 0),
+          1,
+        )[0],
+        id = next++;
+      out.set(id, q);
+      q.slow = setTimeout(close, patience);
+      const question: Question = { id, o: part(q.o), wet: q.wet, city: paved.value };
+      w.postMessage(question);
+    }
+  };
+  try {
+    w = make();
+    late = setTimeout(close, patience); // one that never says it is there
+    w.onerror = w.onmessageerror = close;
+    w.onmessage = ({ data }: MessageEvent<Answer>) => {
+      if (data.ready) {
+        ready = true;
+        clearTimeout(late);
+      } else {
+        const q = out.get(data.id);
+        if (!q) return;
+        out.delete(data.id);
+        clearTimeout(q.slow);
+        q.done(data.d);
+      }
+      send();
+    };
+  } catch {
+    w = null;
+  }
+  return {
+    get ready() {
+      return ready;
+    },
+    // far: how far away the square is. wait: whether it is worth waiting for a worker that is still starting.
+    shape(o: Square, wet: Uint8Array | null | undefined, far = 0, wait = true): Promise<Shape | null> {
+      return !w || (!ready && !wait)
+        ? Promise.resolve(null)
+        : new Promise((done) => {
+            line.push({ o, wet, far, done });
+            send();
+          });
+    },
+  };
+}
+export const shapes = desk(
+  () =>
+    new Worker(
+      new URL(
+        `./worker.ts${location.search.includes('town=') ? `?town=${String(new URLSearchParams(location.search).get('town'))}` : ''}`,
+        import.meta.url,
+      ),
+      { type: 'module' },
+    ),
+);
