@@ -9,14 +9,15 @@ export const money = (k: number) =>
   k >= 1000 ? '$' + (k / 1000).toFixed(k < 10000 ? 2 : 1).replace(/\.?0+$/, '') + 'M' : `$${k}K`;
 export const months = (a: string, b: string) =>
   (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
-// Newest to oldest: one green that gets darker, in steps people can tell apart, also when colour-blind and on light and dark panels.
+// Newest to oldest: from warm and bright to cool and dark, so a sale of last month stands out. Each step is darker than the one before, which
+// people who are colour-blind can tell apart too. No yellow: that is the outline of the chosen home.
 // Months before the newest record, colour, colour of text on it.
 export const AGES: [months: number, colour: string, ink: string][] = [
-  [1, '#22c795', '#0a0a0a'],
-  [3, '#12a583', '#0a0a0a'],
-  [6, '#0f8a70', '#0a0a0a'],
-  [12, '#136e5e', '#fff'],
-  [Infinity, '#1a554c', '#fff'],
+  [1, '#ff9a3c', '#0a0a0a'],
+  [3, '#f26a5e', '#0a0a0a'],
+  [6, '#c9508f', '#0a0a0a'],
+  [12, '#8447b0', '#fff'],
+  [Infinity, '#4a3f96', '#fff'],
 ];
 // The newest sale known here. "Within 3 months" counts back from it and not from today, since some records come out a year late.
 let newest = '',
