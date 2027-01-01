@@ -38,3 +38,12 @@ export const typeOf = (c = '') => OF[c] || 'civic';
 // civic also catches every kind not named above, from post boxes to bike rentals, so the small map's Schools needs its own list.
 const SCHOOLS = new Set(['school', 'kindergarten', 'prep_school', 'college', 'university']);
 export const isSchool = (c = '') => SCHOOLS.has(c);
+const LONG = 18;
+// A name cut at a word where that leaves enough of it.
+export function shorten(name: string, most = LONG) {
+  const s = name.trim();
+  if (s.length <= most) return s;
+  const cut = s.slice(0, most - 1),
+    at = cut.lastIndexOf(' ');
+  return (at > most * 0.55 ? cut.slice(0, at) : cut).replace(/[\s,&-]+$/, '') + '\u2026';
+}

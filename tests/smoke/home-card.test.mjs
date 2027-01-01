@@ -129,7 +129,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
   // First a look at which house it will be, then the same with facts about it.
   const scout = await visit();
   await stand(scout);
-  assert.ok(!asked.some((p) => p.includes('.near.')), 'what is nearby was fetched before a card was open');
+  assert.ok(!asked.some((p) => /\.(near|schools)\./.test(p)), 'what is nearby was fetched before a card was open');
   const q = await scout.evaluate(() => {
     const q = window.house;
     return { at: q.at, square: `${q.t.i}_${q.t.j}`, x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 };
@@ -145,6 +145,32 @@ test('a click on a house shows a label over it and a card', async (t) => {
   made.around = {
     zips: { '00000': [ring] },
     prices: { zips: { '00000': { value: 416000, rent: 2100 } }, month: '2026-11', years: '', areas: [] },
+    map: { town: 'Maple County', main: [], side: [], counties: [['Maple', q.at, [ring]]], cities: [] },
+  };
+  const school = (far, name, level, grades, pupils, marks, district) => [
+    Math.round(x),
+    Math.round(y) + far,
+    name,
+    level,
+    grades,
+    pupils,
+    15.4,
+    marks,
+    district,
+    '00001',
+  ];
+  made.schools = {
+    source: 'Made-up Center',
+    url: 'https://example.org/',
+    years: { public: '2025-26', private: '2023-24' },
+    levels: ['', 'elementary', 'middle', 'high'],
+    districts: [['0000001', 'Oak Valley Unified']],
+    schools: [
+      school(40, 'Screen School', 1, 'K-5', 90, 'v', 0),
+      school(60, 'Maple Academy', 3, '9-12', 80, 'p', null),
+      school(500, 'Elm Elementary', 1, 'K-5', 423, '', 0),
+      school(700, 'Creek Middle', 2, '6-8', 463, '', 0),
+    ],
   };
   const page = await visit();
   const before = await page.evaluate(() => document.getElementById('hud').offsetHeight);
@@ -167,6 +193,46 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
     assert.ok(await page.isVisible('#st'));
     assert.ok(!(await page.isVisible('#v')));
+  });
+  await t.test('School opens the closest ones, with the year and who decides', async () => {
+    const line = page.locator('#home .quick button[aria-expanded]'),
+      part = page.locator('#home .schools');
+    assert.match(await line.textContent(), /^Schoolabout \d+ min walk$/);
+    assert.ok(!(await part.isVisible()));
+    await line.click();
+    assert.deepEqual(await part.locator('li b').allTextContents(), ['Elm Elementary', 'Creek Middle', 'Maple Academy']);
+    const text = await part.textContent();
+    assert.match(
+      text,
+      /Elementary, K\u20135about 8 min walkElm Elementary423 pupils, 15 per teacherRun by Oak Valley Unified/,
+    );
+    assert.match(text, /Maple Academy80 pupils, 15 per teacherPrivate/);
+    assert.match(text, /Which school serves this home is decided by the district\. Ask them\./);
+    assert.match(text, /School year 2025-26, the private one 2023-24/);
+    assert.doesNotMatch(await page.textContent('#home'), /assigned|score|rating|Screen School/i);
+    await line.press('Enter');
+    assert.ok(!(await part.isVisible()));
+  });
+  await t.test('the small map shows the same schools, and not those of OpenStreetMap too', async () => {
+    await page.click('#mapx'); // the large one has the switches
+    await page.click('#map button:has-text("Schools")');
+    const on = await page.waitForFunction(
+      async () => {
+        const { mapSchools, inList } = await import('/src/map-schools.ts');
+        if (!mapSchools().length) return false;
+        const old = [...ride.tiles.values()].flatMap((t) => t.places ?? []).filter((p) => p.cat === 'school');
+        return { names: mapSchools().map((s) => s.text), old: old.length, left: old.filter((p) => !inList(p)).length };
+      },
+      null,
+      { timeout: 10000 },
+    );
+    const { names, old, left } = await on.jsonValue();
+    assert.deepEqual(names, ['Maple Academy', 'Elm Elementary', 'Creek Middle']);
+    assert.ok(old > 0, 'the piece of the county has a school of its own');
+    assert.equal(left, 0);
+    assert.equal(asked.filter((p) => p.includes('.schools.')).length, 1, 'the card and the map share one file');
+    await page.click('#map button:has-text("Schools")');
+    await page.click('#mapx');
   });
   await t.test('a mark says why, by mouse and by keyboard, and sources open', async () => {
     const mark = page.locator('#home .near .est');

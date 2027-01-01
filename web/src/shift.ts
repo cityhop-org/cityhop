@@ -1,7 +1,17 @@
 // From one county's metres to another's. Every county counts from its own middle, and its metres are those of the one map they are all cut
 // from, shrunk by how much that map stretches there. So two counties differ by a step and a small factor, never by a turn, and a street on
 // the line lands on itself. Loaded with lines.ts.
-import type { AroundFile, Border, FindFile, Houses, NearFile, ObjectsFile, Sale, SoldFile } from './formats.ts';
+import type {
+  AroundFile,
+  Border,
+  FindFile,
+  Houses,
+  NearFile,
+  ObjectsFile,
+  Sale,
+  SchoolsFile,
+  SoldFile,
+} from './formats.ts';
 import type { Point, Spot } from './types.ts';
 import { sums } from './county.ts';
 import { S } from './tile-shape.ts';
@@ -65,6 +75,10 @@ export const putNear = (m: Shift, d: NearFile): NearFile => ({
       list.map(([x, y, name, county, edge]) => [...put(m, x, y), name, county, edge && steps(m, edge)]),
     ]),
   ),
+});
+export const putSchools = (m: Shift, d: SchoolsFile): SchoolsFile => ({
+  ...d,
+  schools: d.schools.map(([x, y, ...rest]) => [...put(m, x, y), ...rest]),
 });
 const border = (m: Shift, [name, at, rings]: Border): Border => [
   name,
