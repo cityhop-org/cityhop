@@ -3,14 +3,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { graphOf, ways } from '../web/src/route-graph.ts';
+import { graphOf, metresFrom, ways } from '../web/src/route-graph.ts';
 import { isWays } from '../web/src/ways-file.ts';
 
 const [folder, ...only] = process.argv.slice(2);
 if (!folder) throw Error('Which folder? node tools/ways-check.mjs <folder> [county code ...]');
 const SPEED = { walk: [0.8, 1.4], drive: [2, 36] }; // metres a second that a whole trip can have
 const LONGEST = { walk: 4, drive: 4 }; // times the straight line
-// The same made-up places each time.
+// The same made-up places each time a county is checked.
 let seed = 1;
 const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
 
@@ -34,16 +34,23 @@ function town(g) {
     return seen;
   };
   let best = [];
-  for (let i = 0; i < 12; i++) {
-    const p = random(g.a.length),
+  const open = [...g.use.keys()].filter((p) => g.use[p] & 3 && !(g.use[p] & 32));
+  for (let i = 0; i < 12 && open.length; i++) {
+    const p = open[random(open.length)],
       there = reach(g.a[p], 0),
       back = reach(g.a[p], 1),
       both = [];
     for (let n = 0; n < there.length; n++) if (there[n] && back[n]) both.push(n);
     if (both.length > best.length) best = both;
-    if (best.length > g.x.length / 2) break;
+    if (best.length > open.length / 2) break;
   }
   return best;
+}
+// [lat, lon] of a crossing, near enough to look it up on a map.
+function spot(g, n) {
+  const [lat, lon] = g.origin,
+    [east, north] = metresFrom(g.origin, [lat + 0.01, lon + 0.01]);
+  return [lat + (g.y[n] / north) * 0.01, lon + (g.x[n] / east) * 0.01].map((v) => v.toFixed(4)).join();
 }
 function trip(g, by, a, b) {
   const at = (n) => [g.x[n], g.y[n]],
@@ -51,24 +58,29 @@ function trip(g, by, a, b) {
     [w] = ways(g, by, at(a), [at(b)]),
     ms = performance.now() - t0,
     straight = Math.hypot(g.x[a] - g.x[b], g.y[a] - g.y[b]),
+    where = `, from ${spot(g, a)} to ${spot(g, b)}`,
     wrong = [];
-  if (!w) return { ms, wrong: [`${by}: no way over ${Math.round(straight)} m`] };
+  if (!w) return { ms, wrong: [`${by}: no way over ${Math.round(straight)} m${where}`] };
   const speed = w.metres / w.seconds,
     [low, high] = SPEED[by];
   if (w.metres < straight * 0.97 - 30)
-    wrong.push(`${by}: shorter than the straight line, ${w.metres | 0} for ${straight | 0} m`);
-  if (straight > 300 && w.metres > straight * LONGEST[by]) wrong.push(`${by}: ${w.metres | 0} m for ${straight | 0} m`);
-  if (w.metres > 300 && (speed < low || speed > high)) wrong.push(`${by}: ${speed.toFixed(1)} m/s`);
+    wrong.push(`${by}: shorter than the straight line, ${w.metres | 0} for ${straight | 0} m${where}`);
+  if (straight > 300 && w.metres > straight * LONGEST[by])
+    wrong.push(`${by}: ${w.metres | 0} m for ${straight | 0} m${where}`);
+  if (w.metres > 300 && (speed < low || speed > high)) wrong.push(`${by}: ${speed.toFixed(1)} m/s${where}`);
   return { ms, wrong };
 }
 function check(code) {
   const file = JSON.parse(gunzipSync(readFileSync(join(folder, `${code}.ways.json.gz`))));
   if (!isWays(file)) return { wrong: ['the game refuses it'] };
+  seed = 1 + (parseInt(code, 10) || 0);
   const g = graphOf([file]),
     good = town(g),
+    cars = new Set(),
     wrong = [];
-  if (good.length < 0.3 * g.x.length)
-    wrong.push(`only ${good.length} of ${g.x.length} crossings hang together for cars`);
+  for (let p = 0; p < g.a.length; p++) if (g.use[p] & 3 && !(g.use[p] & 32)) cars.add(g.a[p]).add(g.b[p]);
+  if (good.length < 0.6 * cars.size)
+    wrong.push(`only ${good.length} of ${cars.size} crossings that cars may use hang together`);
   if (good.length < 2) return { wrong };
   const far = (sign) => good.reduce((b, n) => (g.x[n] + sign * g.y[n] > g.x[b] + sign * g.y[b] ? n : b)),
     near = (sign) => good.reduce((b, n) => (g.x[n] + sign * g.y[n] < g.x[b] + sign * g.y[b] ? n : b)),
