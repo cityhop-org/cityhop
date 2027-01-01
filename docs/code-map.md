@@ -70,8 +70,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/howaddress.ts  explains both in How it works
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
-    pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
-    pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
+    pipeline/trees.py      single trees from the same scans, for a test area
+    web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
+    web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
     web/src/ways-file.ts   what is in that file, and the check for it
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
@@ -177,7 +179,7 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 - **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.ts`. Nothing else has to know it.
 - **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `files.ts`, `ctx` in `tile-shape.ts`, and `part()` in `shapes.ts`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.ts` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.ts`.
-- **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts`.
+- **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts` and `gates.ts`.
 
 ## Adding a source
 

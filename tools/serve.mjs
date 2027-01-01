@@ -24,7 +24,9 @@ const TYPES = {
 };
 const MARK = '0'.repeat(10),
   local = (key) => {
-    const m = /^(map|find|around|photo|water|addr|points|objects|roofs|near)\/(\d{5})\/\w+\.(.+)$/.exec(key);
+    const m = /^(map|find|around|photo|water|addr|points|objects|roofs|near|gates|trees)\/(\d{5})\/\w+\.(.+)$/.exec(
+      key,
+    );
     return m && join(US, `${m[2]}.${m[3]}`);
   };
 const MAPS = {
@@ -48,6 +50,8 @@ const MAPS = {
                   ...(existsSync(join(US, f.replace('.pack', '.points.json.gz'))) && { points: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.photo.json.gz'))) && { photo: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.objects.json.gz'))) && { objects: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.gates.json.gz'))) && { gates: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.trees.json.gz'))) && { trees: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.near.json.gz'))) && { near: MARK }),
                 },
               ]),

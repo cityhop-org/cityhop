@@ -100,6 +100,7 @@ const countyOf = (u: string) => /\b\d{5}\b/.exec(u)?.[0] ?? '';
 // What a pack holds, for the list of downloads.
 const inPack = (u: string) => {
   if (u.includes('points')) return 'house numbers';
+  if (u.includes('trees')) return 'trees';
   return u.includes('photo') ? 'photos' : 'squares';
 };
 const whole = new Map<string, Promise<ArrayBuffer>>();

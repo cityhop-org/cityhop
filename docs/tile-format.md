@@ -72,22 +72,22 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
 
-## `gates.json.gz`, gates across streets, driveways and paths
+## `gates.json.gz`, gates and bollards across streets, driveways and paths
 
-Not drawn yet. One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
+One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
 
 | Key | Value |
 |---|---|
 | `source`, `url`, `licence` | whom to credit |
 | `updated` | date of the OpenStreetMap file |
-| `types` | `["gate", "swing", "sliding", "lift", "foot"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path |
+| `types` | `["gate", "swing", "sliding", "lift", "foot", "bollard"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path. `bollard` is one or a row of them across a way, only where it is a point of the way itself |
 | `squares` | `{"i_j": [[type, x, y, heading, width], ...]}`: position in `types`, x and y in dm from the corner of the square, the direction of the way through the gate in whole degrees clockwise from north, and the opening in dm |
 
 A gate has no front, so the heading is 0 to 179. The gate itself stands across it. The width is the one on the map, else that of the street as the squares have it. Only gates on ways that are in the squares are in the file, or within 5 m of one.
 
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
-Not drawn yet. Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
+Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
 
 | Key in `trees.json.gz` | Value |
 |---|---|
@@ -233,6 +233,9 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
 | exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
+| gates | a type that is in `types`, and a width from 1 to 300 dm | `pose` in gates.ts puts a post or bar for each metre | the gate goes |
+| trees: list | bytes from 1 to 1,000,000 | `scanned` in square.ts asks for them | the square goes, and keeps its estimates |
+| trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |

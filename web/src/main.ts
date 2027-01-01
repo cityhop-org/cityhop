@@ -786,6 +786,10 @@ window.ride = {
   get cars() {
     return rest?.cars;
   },
+  // Those of gates.ts near the rider.
+  get gates() {
+    return rest?.gates() ?? [];
+  },
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {
     if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';

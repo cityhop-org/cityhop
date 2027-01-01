@@ -1,8 +1,8 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { fileOf, photos, roofs, water } from './files.ts';
-import { isSquare } from './formats.ts';
-import type { Building, Measured, Shot, Square, Where } from './formats.ts';
+import { fileOf, photos, roofs, scans, water } from './files.ts';
+import { isSquare, isTreeLists } from './formats.ts';
+import type { Building, Measured, Scan, Shot, Square, TreeLists, Where } from './formats.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -11,8 +11,14 @@ interface Kept {
   shapes?: ArrayBuffer;
   photo?: ArrayBuffer;
   painted?: ArrayBuffer;
+  trees?: ArrayBuffer;
 }
 const kept = new Map<string, Kept>();
+const keep = (id: string) => {
+  const s: Kept = kept.get(id) ?? {};
+  kept.set(id, s);
+  return s;
+};
 export const forget = (k: string, code = county ?? '') => kept.delete(`${code} ${k}`);
 // The sources that come inside the squares, as far as this one has them.
 const within = (o: Square) => [
@@ -23,7 +29,12 @@ const within = (o: Square) => [
 // A square as the switches want it: [numbers, picture of the ground]. numbers.used says which sources are in it.
 // Of another county when `code` says so, and then in that county's own metres: seam.ts puts those into place.
 export async function square(k: string, where?: Where, code = county ?? ''): Promise<[Square, T.Texture]> {
-  const [[o, x], wet, tops] = await Promise.all([dry(k, code, where), water(code), roofs(code)]),
+  const [[o, x], wet, tops, scan] = await Promise.all([
+      dry(k, code, where),
+      water(code),
+      roofs(code),
+      scanned(k, code),
+    ]),
     used = o.photo || (!code && on('photo')) ? ['photo'] : [];
   if (measured(o, tops[k])) used.push('roofs');
   const sea = wet[k];
@@ -33,8 +44,32 @@ export async function square(k: string, where?: Where, code = county ?? ''): Pro
   } else if (!on('water')) floor(o);
   for (const s of SOURCES) if (s.without && !on(s.id)) s.without(o);
   used.push(...within(o));
+  if (scan) {
+    o.t = [];
+    o.scan = scan;
+    used.push('scan');
+  }
   o.used = used.sort().join();
   return [o, x];
+}
+// The trees a laser scan found in a square. null where nobody looked, or when they did not come: then the estimated ones stay.
+async function scanned(k: string, code: string): Promise<Scan | null> {
+  try {
+    const all = (await scans(code))?.squares;
+    if (!all || !Object.hasOwn(all, k)) return null;
+    const s = keep(`${code} ${k}`),
+      [at, bytes] = all[k];
+    s.trees ??= await part(await fileOf('trees', 'trees.pack', code), at, bytes);
+    return { boxes: [[0, 0, 512, 512]], trees: listed(await unzip(s.trees, isTreeLists, `Trees of ${k}`)) };
+  } catch (e) {
+    console.warn('No real trees for', k, e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+// One tree after another. The file says in which square metre each stands, so this is the middle of it.
+export function listed([xs, ys, heights, widths]: TreeLists) {
+  let x = 0.5;
+  return xs.flatMap((step, n) => [(x += step), ys[n] + 0.5, heights[n], widths[n]]);
 }
 // Without the water file nobody knows that the deepest ground is the floor of the sea, so it is filled up to the level of the sea.
 export function floor(o: Pick<Square, 'base' | 'h'>) {
@@ -92,9 +127,7 @@ async function withPhoto(
   return [o, await webp(p.slice(ph[1]))];
 }
 async function dry(k: string, code: string, where?: Where): Promise<[Square, T.Texture]> {
-  const id = `${code} ${k}`,
-    s: Kept = kept.get(id) ?? {};
-  kept.set(id, s);
+  const s = keep(`${code} ${k}`);
   if (!where) return ofTown(s, k);
   const [at, shapes, painted] = where,
     map = await fileOf('map', 'pack', code),

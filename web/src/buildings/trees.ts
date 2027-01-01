@@ -1,10 +1,11 @@
-// Trees: leafy cards near the rider, simple lumps further out. Two kinds, broadleaf and pine.
+// Trees: leafy cards near the rider, simple lumps further out. Broadleaf trees and pines, and for the real ones of a laser scan, which are often
+// large and stand close together, a fuller broadleaf crown.
 import * as T from '../../vendor/three.module.min.js';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
-import type { Ground, Point, Vec3 } from '../types.ts';
+import type { Ground, Vec3 } from '../types.ts';
 
-type Kind = 'oak' | 'pine';
+type Kind = 'oak' | 'pine' | 'crown';
 // Also the small flowering tree of garden.ts.
 type Look = Kind | 'bloom';
 type Blob = [x: number, y: number, z: number, radius: number, height: number];
@@ -41,7 +42,7 @@ const BARK = rgb('#6b5a48'),
   OAK = rgb('#6d8a3c'),
   PINE = rgb('#547843'),
   BLOOM = rgb('#d9d2d0'),
-  CROWN: Record<Look, T.Color> = { oak: OAK, pine: PINE, bloom: BLOOM };
+  CROWN: Record<Look, T.Color> = { oak: OAK, crown: OAK, pine: PINE, bloom: BLOOM };
 const blobs: Record<Look, Blob[]> = {
   bloom: [
     [0, 0.62, 0, 0.8, 0.26],
@@ -57,6 +58,15 @@ const blobs: Record<Look, Blob[]> = {
     [-0.25, 0.58, -0.5, 0.55, 0.17],
     [0.35, 0.72, -0.38, 0.5, 0.17],
     [0.05, 0.86, 0.05, 0.5, 0.14],
+  ],
+  crown: [
+    [0, 0.7, 0, 0.7, 0.25],
+    [0.5, 0.57, 0.22, 0.52, 0.19],
+    [-0.45, 0.6, 0.38, 0.52, 0.19],
+    [-0.28, 0.51, -0.55, 0.5, 0.18],
+    [0.38, 0.72, -0.42, 0.48, 0.17],
+    [0.05, 0.86, 0.05, 0.48, 0.13],
+    [0.22, 0.42, 0.5, 0.42, 0.12],
   ],
   pine: [
     [0, 0.9, 0, 0.4, 0.1],
@@ -161,26 +171,74 @@ export function farTree(kind: Look, detail: number, trunk = 0.085) {
   lump(G, oak ? [0, 0.66, 0, 1.02, 0.33] : [0, 0.75, 0, 0.72, 0.24], CROWN[kind], detail, 1.15, 0.24);
   return done(G);
 }
+// As heavy as the one above, in four lumps: seen from the air, a wood of single ones looks like eggs.
+const LUMPS: Blob[] = [
+  [0, 0.72, 0, 0.78, 0.27],
+  [0.46, 0.56, 0.32, 0.6, 0.2],
+  [-0.52, 0.6, 0.12, 0.58, 0.21],
+  [0.08, 0.5, -0.5, 0.58, 0.2],
+];
+function farCrown() {
+  const G = start();
+  limb(G, [0, 0, 0], [0, 0.45, 0], 0.085, 0.05, BARK, 5);
+  LUMPS.forEach((q, n) => {
+    lump(G, q, OAK, 0, 1.15 - n * 0.06, 0.2);
+  });
+  return done(G);
+}
 const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: [nearTree('pine', 110, 0.34, 0.05), farTree('pine', 1), farTree('pine', 0)],
+  crown: [nearTree('crown', 160, 0.4, 0.08), farCrown(), farTree('oak', 0)],
 };
 
-// Where each tree stands, how large it is and its colour, as numbers.
-export function grow(cells: number[], height: Ground, blocked: (i: number, j: number) => boolean): Grown[] {
+// One tree: its crown's radius and its height in metres, and two numbers from 0 to 1 for its turn and its colour.
+interface One {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+  r2: number;
+}
+// How far the leaves of a shape reach, over the radius it is drawn with.
+const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12 };
+const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2: ((x * 13 + y * 7) % 17) / 17 });
+// A laser scan does not say what kind a tree is. This guesses a pine where it is tall and slender.
+const kindOf = (h: number, width: number, r: number): Kind =>
+  h > 11 && h > width * (1.5 + r * 1.3) ? 'pine' : 'crown';
+// Where each tree stands, how large it is and its colour, as numbers. cells: estimated ones. real: x, y, height and width of measured ones.
+export function grow(
+  cells: number[],
+  height: Ground,
+  blocked: (i: number, j: number) => boolean,
+  real: number[] = [],
+): Grown[] {
   const M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
-    kinds: Record<Kind, Point[]> = { oak: [], pine: [] };
+    kinds: Record<Kind, One[]> = { oak: [], pine: [], crown: [] };
   for (let i = 0; i + 1 < cells.length; i += 2) {
     const a = cells[i],
       b = cells[i + 1];
-    if (!blocked(a, b))
-      kinds[(a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak'].push([a * 2 + 1, b * 2 + 1]);
+    if (blocked(a, b)) continue;
+    const kind = (a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak',
+      x = a * 2 + 1,
+      y = b * 2 + 1,
+      { r, r2 } = dice(x, y),
+      h = (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
+      w = (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1);
+    kinds[kind].push({ x, y, w, h, r, r2 });
   }
-  return (['oak', 'pine'] as const)
+  for (let i = 0; i + 3 < real.length; i += 4) {
+    const [x, y, h, width] = real.slice(i, i + 4),
+      { r, r2 } = dice(x, y),
+      kind = kindOf(h, width, r);
+    kinds[kind].push({ x, y, w: width / 2 / WIDER[kind], h, r, r2 });
+  }
+  return (['oak', 'pine', 'crown'] as const)
     .filter((kind) => kinds[kind].length)
     .map((kind) => {
       const list = kinds[kind],
@@ -188,11 +246,7 @@ export function grow(cells: number[], height: Ground, blocked: (i: number, j: nu
         mat = new Float32Array(n * 16),
         col = new Float32Array(n * 3),
         xy = new Float32Array(n * 2);
-      list.forEach(([x, y], i) => {
-        const r = ((x * 37 + y * 91) % 101) / 101,
-          r2 = ((x * 13 + y * 7) % 17) / 17,
-          h = (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
-          w = (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1);
+      list.forEach(({ x, y, w, h, r, r2 }, i) => {
         M.compose(v.set(x, height(x, y) - 0.15, -y), q.setFromAxisAngle(up, r * 40), s.set(w, h, w)).toArray(
           mat,
           i * 16,

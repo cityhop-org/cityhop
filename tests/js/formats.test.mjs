@@ -477,3 +477,55 @@ test('exact house numbers nobody can be credited for are refused', async () => {
     await refused(F.isPointsFile, spoiled(pointsFile, spoil));
   await refused(F.isExactPiece, {});
 });
+test('a gate that no gate can be drawn from goes, the others stay', async () => {
+  const file = (list) => ({
+      source: 'Made up',
+      url: 'https://example.com',
+      licence: 'none',
+      updated: '2026-12-30',
+      types: ['gate', 'lift'],
+      squares: { '1_2': list },
+    }),
+    good = [1, 100, 200, 90, 45];
+  assert.ok(F.isGates(file([good])));
+  for (const bad of [
+    [2, 1, 1, 0, 45], // no such type
+    [0, 1, 1, 0], // how wide?
+    [0, 1, 1, 0, 0],
+    [0, 1, 1, 0, 1e6], // a hundred thousand posts
+    [0, null, 1, 0, 45],
+    'gate',
+  ])
+    await becomes(F.isGates, file([bad, good]), file([good]));
+  await refused(F.isGates, { ...file([good]), types: 'gate' });
+});
+test('the list of scanned squares loses what is broken, and needs to say whose scan it is', async () => {
+  const file = (squares) => ({ source: 'USGS 3DEP', scan: 'X', flown: '2019', updated: '2026-12-30', squares });
+  assert.ok(F.isScanFile(file({ '1_2': [0, 23, 0] })));
+  await becomes(
+    F.isScanFile,
+    file({ '1_2': [0, 23, 1], '1_3': [0, 0, 1], '1_4': [-1, 5, 1] }),
+    file({ '1_2': [0, 23, 1] }),
+  );
+  await refused(F.isScanFile, { squares: {} });
+});
+test('trees with one bad number are refused together, for each counts from the one before', async () => {
+  const good = () => [
+    [5, 0, 500],
+    [1, 2, 511],
+    [20, 30, 4],
+    [5, 6, 3],
+  ];
+  assert.ok(F.isTreeLists(good()) && F.isTreeLists([[], [], [], []]));
+  for (const spoil of [
+    (t) => t[0].pop(),
+    (t) => (t[0][1] = 20), // beyond the square
+    (t) => (t[0][0] = -1),
+    (t) => (t[1][0] = 600),
+    (t) => (t[2][0] = 0),
+    (t) => (t[2][0] = 900),
+    (t) => (t[3][1] = null),
+    (t) => t.pop(),
+  ])
+    await refused(F.isTreeLists, spoiled(good, spoil));
+});
