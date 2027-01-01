@@ -1,13 +1,13 @@
 // Places people recognise by shape (kind 4 in the tiles). One file per family; each has plan() and draw() like buildings/.
-import { T, accent, mainRect, loc } from './common.js';
-import * as canopy from './canopy.js';
-import * as shops from './shops.js';
-import * as church from './church.js';
-import * as parking from './parking.js';
-import * as civic from './civic.js';
-import * as rooms from './rooms.js';
-import * as tower from './tower.js';
-import * as offices from './offices.js';
+import { T, accent, mainRect, loc } from './common.ts';
+import * as canopy from './canopy.ts';
+import * as shops from './shops.ts';
+import * as church from './church.ts';
+import * as parking from './parking.ts';
+import * as civic from './civic.ts';
+import * as rooms from './rooms.ts';
+import * as tower from './tower.ts';
+import * as offices from './offices.ts';
 
 const FILE = {
   canopy,
@@ -28,7 +28,7 @@ const FILE = {
 };
 export const PLACE = 4;
 
-// entry: [height, 4, roof, outline, type, name, signs, drive-through]. P: the outline in tile metres. tile: see tile-mesh.js.
+// entry: [height, 4, roof, outline, type, name, signs, drive-through]. P: the outline in tile metres. tile: see tile-mesh.ts.
 // Returns null for a type this viewer does not know, so the caller can draw a plain block.
 export function plan(P, entry, n, tile) {
   const kit = FILE[entry[4]];

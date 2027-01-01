@@ -1,13 +1,13 @@
 // The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
-// filter.js, so a new filter needs no code here.
-import { ui, setConfig, onConfig } from './config.js';
-import { homes } from './files.js';
-import { county, TOWNS, town } from './town.js';
-import { tiles } from './world.js';
-import { onSource } from './sources.js';
-import { TYPES } from './place-types.js';
-import { AGES, active, choose, colourOf, newestSale, offered, onFilter, passes, records } from './filter.js';
-import { when } from './sold.js';
+// filter.ts, so a new filter needs no code here.
+import { ui, setConfig, onConfig } from './config.ts';
+import { homes } from './files.ts';
+import { county, TOWNS, town } from './town.ts';
+import { tiles } from './world.ts';
+import { onSource } from './sources.ts';
+import { TYPES } from './place-types.ts';
+import { AGES, active, choose, colourOf, newestSale, offered, onFilter, passes, records } from './filter.ts';
+import { when } from './sold.ts';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k.filter((k) => k != null && k !== false));

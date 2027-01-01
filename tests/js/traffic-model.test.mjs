@@ -14,7 +14,7 @@ import {
   FAST,
   LANE,
   GONE,
-} from '../../web/src/traffic-model.js';
+} from '../../web/src/traffic-model.ts';
 const seeded =
   (s = 1) =>
   () =>

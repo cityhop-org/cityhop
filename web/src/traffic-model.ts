@@ -16,7 +16,7 @@ export function level(h) {
   const b = busyness(h);
   return b < 0.1 ? 'almost none' : b < 0.35 ? 'light' : b < 0.8 ? 'moderate' : 'heavy';
 }
-// 0 in daylight, 1 in full dark. Same sun curve as sky.js.
+// 0 in daylight, 1 in full dark. Same sun curve as sky.ts.
 export const darkness = (h) => 1 - Math.min(1, Math.max(0, (Math.sin(((h - 6) / 12) * Math.PI) + 0.12) / 0.4));
 
 // Road classes. perKm = cars per km in one direction at the busiest moment.

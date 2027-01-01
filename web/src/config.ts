@@ -115,7 +115,7 @@ export const PRESETS = {
     data: false,
   },
 };
-// What is chosen in the filter panel: a number, or [from, to] with null for no limit. filter.js knows what each one means.
+// What is chosen in the filter panel: a number, or [from, to] with null for no limit. filter.ts knows what each one means.
 const number = (v) => typeof v === 'number' && Number.isFinite(v),
   limit = (v) => v === null || number(v);
 export const tidy = (f) =>
@@ -165,7 +165,7 @@ const saved = () => {
     return null;
   }
 };
-// Which sources are off (sources.js) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
+// Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
 let defaults = FALLBACK;
 export let ui = merge(FALLBACK, { off: saved()?.off || [] });
 const tell = () => listeners.forEach((f) => f(ui));

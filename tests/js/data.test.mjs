@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-const { size, onChip } = await import('../../web/src/datatab.js');
+const { size, onChip } = await import('../../web/src/datatab.ts');
 test('sizes read naturally', () =>
   assert.deepEqual([12, 1500, 45e3, 3.7e6, 22e6, 2.6e11].map(size), [
     '12 B',

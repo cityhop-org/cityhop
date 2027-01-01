@@ -1,12 +1,12 @@
 // Flats sold in the last year, on the floor where they are: a lit band around the building, and a price pin on it.
 // Tile field s: [[building number, floors, [[unit, floor or 0, price in $1000, "2026-07"], ...]], ...], newest sale first.
 import * as T from '../vendor/three.module.min.js';
-import { tiles } from './world.js';
-import { mSold } from './materials.js';
-import { inside } from './buildings/footprint.js';
-import { homesNear, homesReach } from './sold-homes.js';
-import { money, passes, colourOf, inkOf, learn, version, onFilter } from './filter.js';
-import { timed } from './frames.js';
+import { tiles } from './world.ts';
+import { mSold } from './materials.ts';
+import { inside } from './buildings/footprint.ts';
+import { homesNear, homesReach } from './sold-homes.ts';
+import { money, passes, colourOf, inkOf, learn, version, onFilter } from './filter.ts';
+import { timed } from './frames.ts';
 export { money };
 const S = 512,
   OUT = 0.3,

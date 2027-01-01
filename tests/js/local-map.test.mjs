@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { projectLinks } from '../../web/src/project.js';
-import { loadListings, showListings, reach, pinLayout, isListed } from '../../web/src/listings.js';
+import { projectLinks } from '../../web/src/project.ts';
+import { loadListings, showListings, reach, pinLayout, isListed } from '../../web/src/listings.ts';
 
 test('sale pins reach farther from the air, and the toggle hides the glow', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => ({

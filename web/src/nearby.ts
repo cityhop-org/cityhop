@@ -1,11 +1,11 @@
 // "What's nearby": the closest grocery store, school, park and so on from a home or from where you stand. The lists come from
 // pipeline/nearby.py, one file per county, and are fetched when someone opens this for the first time. Loaded with the home card.
-import { nearby as fetchPlaces } from './files.js';
-import { tiles, world } from './world.js';
-import { S } from './tile-mesh.js';
-import { toLatLon } from './geo.js';
-import { away } from './searchbox.js';
-import { ui } from './config.js';
+import { nearby as fetchPlaces } from './files.ts';
+import { tiles, world } from './world.ts';
+import { S } from './tile-mesh.ts';
+import { toLatLon } from './geo.ts';
+import { away } from './searchbox.ts';
+import { ui } from './config.ts';
 // Streets do not go in a straight line: on average the way is about this much longer. And a person walks some 80 metres a minute.
 export const LONGER = 1.3,
   PACE = 80,

@@ -1,10 +1,10 @@
 // Extra data drawn over the city, such as school results. Each layer describes itself, so a new one needs no code here.
 // data/layers.json.gz: [{id, name, about, source, url, license, updated, updated_by, on, records: [[x, y, name, value], ...]}, ...]
-import { gz } from './net.js';
-import { DATA } from './town.js';
-import { at } from './world.js';
-import { on } from './sources.js';
-import { ui, setConfig } from './config.js';
+import { gz } from './net.ts';
+import { DATA } from './town.ts';
+import { at } from './world.ts';
+import { on } from './sources.ts';
+import { ui, setConfig } from './config.ts';
 export const layers = [];
 export const shown = (l, choices = ui.layers) =>
   choices.includes('-' + l.id) ? false : choices.includes('+' + l.id) || l.on;

@@ -1,7 +1,7 @@
 // Suggesting an address anywhere in the US while it is being typed: "3003 caminito" in New York finds San Diego.
 // The list of streets is cut up by how their names start (see pipeline/streets.py), so typing brings one small piece of it.
-import { parse, streetKey, spellOut, fit } from './addresses.js';
-import { normalize } from './search.js';
+import { parse, streetKey, spellOut, fit } from './addresses.ts';
+import { normalize } from './search.ts';
 const FIRST = 3;
 export const start = (key, letters) =>
   key

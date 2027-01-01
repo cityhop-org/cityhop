@@ -1,9 +1,9 @@
 // The "Data" tab: where the town's data is right now, from the server's disk to the graphics chip, updated while you look.
-import { net, latency } from './net.js';
-import { frames, health } from './frames.js';
-import { tiles, world } from './world.js';
-import { me } from './rider.js';
-import { S } from './tile-mesh.js';
+import { net, latency } from './net.ts';
+import { frames, health } from './frames.ts';
+import { tiles, world } from './world.ts';
+import { me } from './rider.ts';
+import { S } from './tile-mesh.ts';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);

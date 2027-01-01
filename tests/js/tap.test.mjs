@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { press, STILL, HOLD } from '../../web/src/tap.js';
+import { press, STILL, HOLD } from '../../web/src/tap.ts';
 const at = (x, y = 0, pointerId = 1, more = {}) => ({
   clientX: x,
   clientY: y,

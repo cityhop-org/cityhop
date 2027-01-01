@@ -1,5 +1,5 @@
 // Parking deck: open floors with dark gaps, a ramp showing on one side, a low entrance.
-import { K, CONCRETE, DARK, rgb, plane, at, wallQuad, board, shell, flatRoof, letter } from './common.js';
+import { K, CONCRETE, DARK, rgb, plane, at, wallQuad, board, shell, flatRoof, letter } from './common.ts';
 
 export function plan(P, e, n, tile) {
   const S = shell(P, e, n, tile);

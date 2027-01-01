@@ -1,9 +1,9 @@
 // The "Finding an address" tab of the "How it works" window: how house numbers are collected and stored, and a lookup you can watch.
-import { figure, part } from './howdata.js';
-import { addressIndex, parse, streetKey } from './addresses.js';
-import { suggest, start } from './streets.js';
-import { gz, net } from './net.js';
-import { numbersOf, streetPiece } from './files.js';
+import { figure, part } from './howdata.ts';
+import { addressIndex, parse, streetKey } from './addresses.ts';
+import { suggest, start } from './streets.ts';
+import { gz, net } from './net.ts';
+import { numbersOf, streetPiece } from './files.ts';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);

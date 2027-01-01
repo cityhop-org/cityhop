@@ -73,10 +73,10 @@ async function main(args) {
   })(globalThis.fetch);
   if (!folders) globalThis.location = { hostname: new URL(SITE).hostname, search: '' };
   const code = async (name) => import(pathToFileURL(join(resolve(option('--code') || ROOT), 'web/src', name)));
-  const net = { ...(await code('net.js')), ...(await code('files.js')) },
-    { lookFor } = await code('anywhere.js'),
-    { closest } = await code('cities.js'),
-    { streetKey, fit } = await import('../web/src/addresses.js');
+  const net = { ...(await code('net.ts')), ...(await code('files.ts')) },
+    { lookFor } = await code('anywhere.ts'),
+    { closest } = await code('cities.ts'),
+    { streetKey, fit } = await import('../web/src/addresses.ts');
   const us =
     folders && !file('us-places.json.gz')
       ? JSON.parse(gunzipSync(readFileSync(join(ROOT, 'web/us-places.json.gz'))))

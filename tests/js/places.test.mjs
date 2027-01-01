@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { plan, draw, pools, PLACE } = await import('../../web/src/places/index.js');
-const { lots } = await import('../../web/src/places/lots.js');
-const { Kit } = await import('../../web/src/buildings/kit.js');
+const { plan, draw, pools, PLACE } = await import('../../web/src/places/index.ts');
+const { lots } = await import('../../web/src/places/lots.ts');
+const { Kit } = await import('../../web/src/buildings/kit.ts');
 
 const rect = (x, y, w, h) => [
   [x, y],

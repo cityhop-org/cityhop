@@ -354,7 +354,7 @@ def county(job):
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
     script = (
-        "import {nameKey} from './web/src/names.js';let s='';for await(const c of process.stdin)s+=c;"
+        "import {nameKey} from './web/src/names.ts';let s='';for await(const c of process.stdin)s+=c;"
         "process.stdout.write(JSON.stringify(JSON.parse(s).map(nameKey)))"
     )
     done = subprocess.run(

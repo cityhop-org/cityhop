@@ -1,10 +1,10 @@
 // Finding a place, a street or a state anywhere in the US by its name: "Coors Field", "La Jolla", "Peachtree Street", "Texas".
 // The lists are cut up by first letters (pipeline/names.py and pipeline/streets.py), so typing brings one small piece of each.
 // Loaded with the first use of the search box. No drawing here.
-import { streetKey, plain } from './addresses.js';
-import { link } from './cities.js';
-import { normalize } from './search.js';
-import { start, pieceFor, fits } from './streets.js';
+import { streetKey, plain } from './addresses.ts';
+import { link } from './cities.ts';
+import { normalize } from './search.ts';
+import { start, pieceFor, fits } from './streets.ts';
 const FIRST = 3,
   NYC = '36061';
 // How a name is spelled in the list: as the search box does, without accents, apostrophes and a "the" in front.

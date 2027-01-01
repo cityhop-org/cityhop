@@ -1,7 +1,7 @@
 // A ride that flies itself, to see how well a place loads and draws: add ?test to the address. No gravity and no keys, the same way
 // every time: fast and straight, turning only where the map ends. Afterwards it says how many frames were late.
-import { S } from './tile-mesh.js';
-import { frames } from './frames.js';
+import { S } from './tile-mesh.ts';
+import { frames } from './frames.ts';
 export const SPEED = 250,
   HEIGHT = 120,
   SECONDS = 20,

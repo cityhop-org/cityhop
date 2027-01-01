@@ -1,18 +1,18 @@
 // The small map: near you, the town you are in, or the county, with prices, homes sold or places laid over it. North is up.
 // Click a spot to go there.
-import { ui, setConfig, onConfig, OVER } from './config.js';
-import { gz } from './net.js';
-import { around, homes } from './files.js';
-import { DATA, county } from './town.js';
-import { world, tiles } from './world.js';
-import { TYPES, typeOf } from './markers.js';
-import { isSchool } from './place-types.js';
-import { S } from './tile-mesh.js';
-import { me } from './rider.js';
-import { prices, loadPrices, dollars } from './prices.js';
-import { on as source, onSource } from './sources.js';
-import { mapLabels } from './map-labels.js';
-import { AGES, passes, colourOf, record, records, version } from './filter.js';
+import { ui, setConfig, onConfig, OVER } from './config.ts';
+import { gz } from './net.ts';
+import { around, homes } from './files.ts';
+import { DATA, county } from './town.ts';
+import { world, tiles } from './world.ts';
+import { TYPES, typeOf } from './markers.ts';
+import { isSchool } from './place-types.ts';
+import { S } from './tile-mesh.ts';
+import { me } from './rider.ts';
+import { prices, loadPrices, dollars } from './prices.ts';
+import { on as source, onSource } from './sources.ts';
+import { mapLabels } from './map-labels.ts';
+import { AGES, passes, colourOf, record, records, version } from './filter.ts';
 const VIEWS = ['Near', 'City', 'County'],
   SOLD = AGES[0][1],
   NAMES = { prices: 'Prices', sold: 'Sold', food: 'Food', coffee: 'Coffee', shop: 'Shops', civic: 'Schools' },

@@ -1,13 +1,13 @@
 // The rider: bikes, controls, movement and the chase camera.
 import * as T from '../vendor/three.module.min.js';
-import { tiles, at, world } from './world.js';
-import { S } from './tile-mesh.js';
-import { ui, onConfig } from './config.js';
-import { fall, lift, onHill } from './physics.js';
-import { around, slide, roofUnder } from './walls.js';
-import { falcon } from './rides/falcon.js';
-import { ownCar } from './traffic.js';
-import { press as presses } from './tap.js';
+import { tiles, at, world } from './world.ts';
+import { S } from './tile-mesh.ts';
+import { ui, onConfig } from './config.ts';
+import { fall, lift, onHill } from './physics.ts';
+import { around, slide, roofUnder } from './walls.ts';
+import { falcon } from './rides/falcon.ts';
+import { ownCar } from './traffic.ts';
+import { press as presses } from './tap.ts';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
 export const RIDES = [
   { name: 'Run', mph: 12, top: 5.4, run: 2, kind: 'feet', hill: 1.5, cam: [3.9, 2.15, 1.35] },
@@ -43,7 +43,7 @@ const top = () =>
       ? ({ rocket: ui.air, bunny: ui.fast }[ride.kind] ?? ride.top)
       : ride.top;
 export const topSpeed = () => top() * (keys.x ? ride.run : 1);
-// z is height above the ground, vz the true vertical speed. See physics.js.
+// z is height above the ground, vz the true vertical speed. See physics.ts.
 // floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
 export const me = { x: 0, y: 0, a: 0, v: 0, h: null, dist: 0, z: 0, vz: 0, floor: 0, held: false },

@@ -1,11 +1,11 @@
 // Where planting and small things stand that no map has: hedges, flowering trees, pines, car park islands, lamp posts,
 // parked cars, street lights and stop signs.
 // They are estimated. Rules place them, always in the same spot, and keep them off roads, driveways, paths and doors. Worked out with the
-// rest of a square, in a worker. garden.js draws what is close by.
-import { at } from './buildings/kit.js';
-import { nearest, inside } from './buildings/footprint.js';
-import { here } from './buildings/region.js';
-import { paved } from './materials.js';
+// rest of a square, in a worker. garden.ts draws what is close by.
+import { at } from './buildings/kit.ts';
+import { nearest, inside } from './buildings/footprint.ts';
+import { here } from './buildings/region.ts';
+import { paved } from './materials.ts';
 const SIZE = 512,
   UNIT = 1.2;
 const dice = (x, y, n = 0) => {
@@ -27,7 +27,7 @@ export const row = (s) =>
         return [s.x + x * s.u[0] - y * s.u[1], s.y + x * s.u[1] + y * s.u[0]];
       })
     : null;
-// What stands where in one tile: {kind: [[x, y, turn, size, tint], ...]} in tile metres. c is what tile-mesh.js knows about the tile.
+// What stands where in one tile: {kind: [[x, y, turn, size, tint], ...]} in tile metres. c is what tile-mesh.ts knows about the tile.
 export function plan(c, specs, { south = true, city = false } = {}) {
   const out = {
       bed: [],
@@ -172,7 +172,7 @@ export function plan(c, specs, { south = true, city = false } = {}) {
 }
 
 // Street lights along streets, and stop signs where a small street meets a wider one. Both stand on the verge, right of the traffic they
-// face. garden.js leaves out those near a real one. roads: [line, width] of streets with a name or wider than a lane.
+// face. garden.ts leaves out those near a real one. roads: [line, width] of streets with a name or wider than a lane.
 const LIGHTS = 55,
   BIG = 11;
 function streets(roads, free, out) {

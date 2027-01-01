@@ -1,7 +1,7 @@
 // The "Customize" window: what to show on screen. Every change applies at once and is remembered in this browser.
-import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.js';
-import { TYPES } from './markers.js';
-import { FLIGHT, BUNNY } from './flight.js';
+import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.ts';
+import { TYPES } from './markers.ts';
+import { FLIGHT, BUNNY } from './flight.ts';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);

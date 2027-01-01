@@ -16,7 +16,7 @@ import {
   walls,
   windows,
   nearest,
-} from './common.js';
+} from './common.ts';
 
 const RED = rgb('#8e2f28');
 export function plan(P, e, n, tile) {

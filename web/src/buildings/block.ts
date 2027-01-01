@@ -1,12 +1,12 @@
 // Flat-roofed buildings on their real outline: offices and flats (kind 0), and shops (kind 3).
 // Any of them may carry signs: [x, y, name, category] in tile metres.
 import * as T from '../../vendor/three.module.min.js';
-import { K, paved } from '../materials.js';
-import { area, inside, nearest } from './footprint.js';
-import { here } from './region.js';
-import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.js';
-import { BOARD, boardWidth } from './signs.js';
-import { typeOf } from '../place-types.js';
+import { K, paved } from '../materials.ts';
+import { area, inside, nearest } from './footprint.ts';
+import { here } from './region.ts';
+import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
+import { BOARD, boardWidth } from './signs.ts';
+import { typeOf } from '../place-types.ts';
 
 const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb),
   CITY = ['#7d4a3a', '#8f6350', '#6b4a40', '#b7a58a', '#a39a8c', '#9c5a45', '#c2b8a6', '#85786c'].map(rgb),

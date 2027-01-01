@@ -1,7 +1,7 @@
 // Near and far versions. Every building is in its tile's far mesh; close to the rider it is swapped for a detailed one.
 // Detailed ones are built a few at a time, inside a small time budget, so nothing stutters.
-import { S as SIZE } from '../tile-shape.js';
-import { Kit } from './kit.js';
+import { S as SIZE } from '../tile-shape.ts';
+import { Kit } from './kit.ts';
 
 const NEAR = 120,
   DROP = 145;

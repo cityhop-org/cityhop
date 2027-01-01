@@ -1,9 +1,9 @@
-import { system } from './system.js';
-import { dataTab } from './datatab.js';
-import { conversion, delivery, schema } from './howdata.js';
-import { finding } from './howaddress.js';
-import { buildStreet } from './stack.js';
-import { goal } from './goal.js';
+import { system } from './system.ts';
+import { dataTab } from './datatab.ts';
+import { conversion, delivery, schema } from './howdata.ts';
+import { finding } from './howaddress.ts';
+import { buildStreet } from './stack.ts';
+import { goal } from './goal.ts';
 // The "How it works" window: a street that builds itself from its sources, how the parts connect, and what is real and what is guessed.
 const facts = [
   [

@@ -1,9 +1,9 @@
 // The house someone looked up: a warm glow around it and its address on a pin. House numbers come from the ends of each piece of
 // street, so the spot is right to within a few houses, and the pin says so.
-import { tiles } from './world.js';
-import { hgt } from './tile-mesh.js';
-import { glow, nearestBuilding } from './sold-homes.js';
-import { mHere } from './materials.js';
+import { tiles } from './world.ts';
+import { hgt } from './tile-mesh.ts';
+import { glow, nearestBuilding } from './sold-homes.ts';
+import { mHere } from './materials.ts';
 const S = 512,
   FRONT = 14; // metres from the middle of the street to where a house usually starts
 let target = null;
@@ -31,7 +31,7 @@ export const lookedUp = () =>
   target?.home && tiles.get(target.tile.i + '_' + target.tile.j) === target.tile
     ? { t: target.tile, n: target.home.n, title: target.title }
     : null;
-// Called now and then: finds the building once its square is there. Returns the pin in the form listings.js draws.
+// Called now and then: finds the building once its square is there. Returns the pin in the form listings.ts draws.
 export function targetNear(me) {
   if (!target) return [];
   const t = tiles.get(Math.floor(target.x / S) + '_' + Math.floor(target.y / S));

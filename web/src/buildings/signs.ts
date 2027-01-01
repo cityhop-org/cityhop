@@ -1,9 +1,9 @@
 // All shop signs of one tile, on one shared picture, so a tile's signs cost one draw call. Two kinds: a dark board with an icon
 // and light letters, like the labels over the view, for ordinary shops; and plain bold letters for places with a look of their own.
 import * as T from '../../vendor/three.module.min.js';
-import { mSign } from '../materials.js';
-import { TYPES } from '../place-types.js';
-import { at } from './kit.js';
+import { mSign } from '../materials.ts';
+import { TYPES } from '../place-types.ts';
+import { at } from './kit.ts';
 
 const ROW = 72,
   WIDE = 2048,

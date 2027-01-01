@@ -18,8 +18,8 @@ import {
   coping,
   walls,
   windows,
-} from './common.js';
-import { roof } from '../buildings/kit.js';
+} from './common.ts';
+import { roof } from '../buildings/kit.ts';
 
 export function plan(P, e, n, tile) {
   const S = shell(P, e, n, tile),

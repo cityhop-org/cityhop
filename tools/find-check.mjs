@@ -7,9 +7,9 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 const ROOT = join(import.meta.dirname, '..'),
   read = (p) => JSON.parse(gunzipSync(readFileSync(join(ROOT, p))));
-const { searchIndex } = await import('../web/src/search.js'),
-  { nationwide } = await import('../web/src/cities.js'),
-  { everywhere, blend, nameKey } = await import('../web/src/names.js');
+const { searchIndex } = await import('../web/src/search.ts'),
+  { nationwide } = await import('../web/src/cities.ts'),
+  { everywhere, blend, nameKey } = await import('../web/src/names.ts');
 const us = read('web/us-places.json.gz');
 // What is typed, what the row must say, and the county or state it must be in.
 const ASK = [

@@ -1,7 +1,7 @@
 // Time of day: sun position, sky and fog colour, lit windows, headlight.
 import * as T from '../vendor/three.module.min.js';
-import { setNight } from './materials.js';
-import { VIEW, reach } from './world.js';
+import { setNight } from './materials.ts';
+import { VIEW, reach } from './world.ts';
 const C = (c) => new T.Color(c),
   lerp = (a, b, k) => a.clone().lerp(b, k),
   day = C('#b9d3e6'),

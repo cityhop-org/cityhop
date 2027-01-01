@@ -12,7 +12,7 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.js" "worker/**/*.js" "tools/**/*.mjs" "tests/**/*.mjs"
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	npx prettier --log-level warn --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks

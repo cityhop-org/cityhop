@@ -1,9 +1,9 @@
 // Detached houses. plan() decides everything once per house from a seed (massing, materials, door, garage, porch); draw() builds it, near or far.
 // Local frame: x runs along the front, the street is towards -y, height 0 is the ground floor.
-import { K } from '../materials.js';
-import { box, rects, area, nearest } from './footprint.js';
-import { here, wallsFrom, TILES, isTile } from './region.js';
-import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.js';
+import { K } from '../materials.ts';
+import { box, rects, area, nearest } from './footprint.ts';
+import { here, wallsFrom, TILES, isTile } from './region.ts';
+import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.ts';
 
 const C = (a) => a.map(rgb),
   pick = (r, a) => a[(r() * a.length) | 0];

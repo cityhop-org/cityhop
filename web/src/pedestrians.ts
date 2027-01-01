@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { hgt, S } from './tile-mesh.js';
+import { hgt, S } from './tile-mesh.ts';
 
 // 2017 NHTS walking + cycling peaks, Spring 2021 NextGen newsletter p.3.
 // The weights and peak density (one walker per 45 m) are gameplay estimates.

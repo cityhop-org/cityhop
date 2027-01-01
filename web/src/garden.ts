@@ -1,13 +1,13 @@
-// Draws the planting and small things close to the rider that planting.js placed, and the soft shade where walls meet the ground.
-// Loaded after the first picture. The switches are in sources.js: plants for what stands there, surfaces for the shade.
+// Draws the planting and small things close to the rider that planting.ts placed, and the soft shade where walls meet the ground.
+// Loaded after the first picture. The switches are in sources.ts: plants for what stands there, surfaces for the shade.
 import * as T from '../vendor/three.module.min.js';
-import { S as SIZE, hgt } from './tile-mesh.js';
-import { row } from './buildings/townhouse.js';
-import { K, mBuild, mLeaf, mTree, shared } from './materials.js';
-import { Kit, rgb } from './buildings/kit.js';
-import { nearTree, farTree } from './buildings/trees.js';
-import { on, onSource } from './sources.js';
-import { model as street, near as real, paint as signs } from './street-objects.js';
+import { S as SIZE, hgt } from './tile-mesh.ts';
+import { row } from './buildings/townhouse.ts';
+import { K, mBuild, mLeaf, mTree, shared } from './materials.ts';
+import { Kit, rgb } from './buildings/kit.ts';
+import { nearTree, farTree } from './buildings/trees.ts';
+import { on, onSource } from './sources.ts';
+import { model as street, near as real, paint as signs } from './street-objects.ts';
 
 const two = (kind) => /^(bloom|pine)/.test(kind),
   corners = (shape) => {
@@ -159,7 +159,7 @@ const BLOSSOM = ['#ffffff', '#ffe9f2', '#f5b8d2', '#e58bb4', '#ffffff'].map(rgb)
 
 // An estimated street light or stop sign gives way to a real one this close, in metres, of any of these kinds.
 const REAL = { streetlight: [45, ['light']], stopsign: [30, ['stop', 'signal', 'yield']] };
-// cars: the shapes and colours of traffic.js, handed over so that this file loads on its own. objects() gives what street photos show, see street-objects.js, or null.
+// cars: the shapes and colours of traffic.ts, handed over so that this file loads on its own. objects() gives what street photos show, see street-objects.ts, or null.
 export function garden(scene, tiles, objects = async () => null, cars = { PAINT: ['#ffffff'].map(rgb) }) {
   const sheet = signs(),
     paint = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),

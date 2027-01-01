@@ -1,7 +1,7 @@
 // A row of townhouses, garages at the back. Each home steps with the slope; the row shares one palette.
 // Local frame: x runs along the row, the garage side is towards -y, height 0 is that home's ground floor.
-import { K } from '../materials.js';
-import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.js';
+import { K } from '../materials.ts';
+import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.ts';
 
 const PALETTES = [
   ['#8a5546', '#7a4d41', '#c9c2b2'],

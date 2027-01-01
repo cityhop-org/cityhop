@@ -15,8 +15,8 @@ import {
   photosAt,
   REACH,
   HIGH,
-} from '../../web/src/street-objects.js';
-import { tiles } from '../../web/src/world.js';
+} from '../../web/src/street-objects.ts';
+import { tiles } from '../../web/src/world.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url)))),
   files = [read('public-data/nyc/objects.json.gz'), read('tests/fixtures/counties/06073.objects.json.gz')];
 test('everything in the files has a model, a source and a licence', () => {

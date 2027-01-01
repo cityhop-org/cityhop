@@ -1,18 +1,18 @@
-// The card about one home, and the light around it in the 3D view. Loaded with the first click. homes.js decides what it says.
-// open(home) takes a building from homes.js; openAt(x, y) finds the one at a spot, in metres, and says whether there was one.
+// The card about one home, and the light around it in the 3D view. Loaded with the first click. homes.ts decides what it says.
+// open(home) takes a building from homes.ts; openAt(x, y) finds the one at a spot, in metres, and says whether there was one.
 import * as T from '../vendor/three.module.min.js';
-import { homes as homesSold, numbers, numbersOf, originOf } from './files.js';
-import { county, town } from './town.js';
-import { at, tiles } from './world.js';
-import { S, hgt } from './tile-mesh.js';
-import { zipAt, toLatLon, toLocal } from './geo.js';
-import { recheck } from './sold-homes.js';
-import { ui } from './config.js';
-import { prices } from './prices.js';
-import { lookedUp } from './target.js';
-import { numberAt } from './addresses.js';
-import { nearbyPart } from './nearby.js';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.js';
+import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
+import { county, town } from './town.ts';
+import { at, tiles } from './world.ts';
+import { S, hgt } from './tile-mesh.ts';
+import { zipAt, toLatLon, toLocal } from './geo.ts';
+import { recheck } from './sold-homes.ts';
+import { ui } from './config.ts';
+import { prices } from './prices.ts';
+import { lookedUp } from './target.ts';
+import { numberAt } from './addresses.ts';
+import { nearbyPart } from './nearby.ts';
+import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
 const el = (t, p = {}, ...k) => {
     const e = Object.assign(document.createElement(t), p);
     e.append(...k.filter(Boolean));

@@ -1,14 +1,14 @@
-// Which home was clicked, and what we know about it. No drawing here; home-card.js shows it.
+// Which home was clicked, and what we know about it. No drawing here; home-card.ts shows it.
 // Buildings of a square are one mesh, so a click is tested against their outlines and heights instead.
-import { tiles, where } from './world.js';
-import { S, hgt } from './tile-mesh.js';
-import { inside } from './buildings/footprint.js';
-import { row } from './buildings/townhouse.js';
-import { facing, money, when, alike, MANY } from './sold.js';
-import { parse } from './addresses.js';
-import { area, match } from './sold-homes.js';
-import { dollars } from './prices.js';
-import { homeLinks } from './links.js';
+import { tiles, where } from './world.ts';
+import { S, hgt } from './tile-mesh.ts';
+import { inside } from './buildings/footprint.ts';
+import { row } from './buildings/townhouse.ts';
+import { facing, money, when, alike, MANY } from './sold.ts';
+import { parse } from './addresses.ts';
+import { area, match } from './sold-homes.ts';
+import { dollars } from './prices.ts';
+import { homeLinks } from './links.ts';
 const OFFICE = 0,
   HOUSE = 1,
   ROW = 2,

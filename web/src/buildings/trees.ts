@@ -1,7 +1,7 @@
 // Trees: leafy cards near the rider, simple lumps further out. Two kinds, broadleaf and pine.
 import * as T from '../../vendor/three.module.min.js';
-import { mLeaf, mTree, shared } from '../materials.js';
-import { rng, rgb } from './kit.js';
+import { mLeaf, mTree, shared } from '../materials.ts';
+import { rng, rgb } from './kit.ts';
 
 // Shapes are in tree units: height 0..1, crown radius 1. The instance matrix gives each tree its real size.
 const BARK = rgb('#6b5a48'),

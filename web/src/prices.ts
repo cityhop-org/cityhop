@@ -1,10 +1,10 @@
 // Typical home values and rents where the rider is. These describe an area; they are not prices of actual homes.
-import { gz } from './net.js';
-import { around } from './files.js';
-import { DATA, county } from './town.js';
-import { world } from './world.js';
-import { on } from './sources.js';
-import { unpack } from './minimap.js';
+import { gz } from './net.ts';
+import { around } from './files.ts';
+import { DATA, county } from './town.ts';
+import { world } from './world.ts';
+import { on } from './sources.ts';
+import { unpack } from './minimap.ts';
 export const inRing = (p, x, y) => {
   let c = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++)

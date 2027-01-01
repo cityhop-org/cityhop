@@ -1,7 +1,7 @@
-// Draws the simulated cars from traffic-model.js. Six draw calls at night, five by day, no downloads.
+// Draws the simulated cars from traffic-model.ts. Six draw calls at night, five by day, no downloads.
 import * as T from '../vendor/three.module.min.js';
-import { hgt, S } from './tile-mesh.js';
-import { Traffic, MAX, darkness, level } from './traffic-model.js';
+import { hgt, S } from './tile-mesh.ts';
+import { Traffic, MAX, darkness, level } from './traffic-model.ts';
 const WHITE = [1, 1, 1],
   GLASS = [0.09, 0.12, 0.15],
   TYRE = [0.06, 0.06, 0.065],
@@ -208,7 +208,7 @@ export function ownCar() {
 }
 
 // The road material is pulled towards the camera (see mRoad), so shadows and light on the road need a little more than that.
-// tiles: the Map of loaded tiles from world.js
+// tiles: the Map of loaded tiles from world.ts
 export function traffic(scene, tiles) {
   const sim = new Traffic(),
     known = new Map(),

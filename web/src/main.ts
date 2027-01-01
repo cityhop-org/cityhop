@@ -1,48 +1,48 @@
 // Wires the parts together and runs the frame loop.
 import * as T from '../vendor/three.module.min.js';
-import { ask, net, latency } from './net.js';
-import { objects, homes as homesSold, numbers, findable } from './files.js';
-import { DATA, TOWNS, FIRST, town, county } from './town.js';
-import { open, stream, where, openGates, tiles, world } from './world.js';
-import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.js';
-import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.js';
-import { toLatLon, toLocal, zipAt } from './geo.js';
-import { S } from './tile-mesh.js';
-import { loadLayers, layerSwitches } from './layers.js';
-import { projectLinks, cornerLinks } from './project.js';
-import { searchBox } from './searchbox.js';
-import { landing, nearSpot, closest, wishedStreet } from './cities.js';
-import { sharedSpot, spotLink, shareButton, say } from './share.js';
-import { begin, end, timed, health, frames } from './frames.js';
-import { arriveIn, hopTo, notReady } from './hop.js';
-import { refine } from './buildings/detail.js';
-import { levelAt, showQuality, LEVELS } from './quality.js';
-import { showLinks } from './links.js';
-import { on, onSource, quick } from './sources.js';
-import { frameStrip, chipClock } from './framestrip.js';
-import { rich } from './materials.js';
-import { ui, setConfig, loadConfig, onConfig } from './config.js';
-import { markers } from './markers.js';
-import { settings } from './settings.js';
-import { active } from './filter.js';
-import { flight, BUNNY } from './flight.js';
-import { minimap } from './minimap.js';
-import { compass } from './compass.js';
-import { sea } from './water.js';
-import { prices, loadPrices, areaAt, dollars } from './prices.js';
-import { sky } from './sky.js';
-import { recheck } from './sold-homes.js';
-import { aim } from './target.js';
-import { pedestrians } from './pedestrians.js';
-import { traffic, sedan, suv, PAINT } from './traffic.js';
-// Lights, poles and signs on the street, once they are there. See street-objects.js.
+import { ask, net, latency } from './net.ts';
+import { objects, homes as homesSold, numbers, findable } from './files.ts';
+import { DATA, TOWNS, FIRST, town, county } from './town.ts';
+import { open, stream, where, openGates, tiles, world } from './world.ts';
+import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
+import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
+import { toLatLon, toLocal, zipAt } from './geo.ts';
+import { S } from './tile-mesh.ts';
+import { loadLayers, layerSwitches } from './layers.ts';
+import { projectLinks, cornerLinks } from './project.ts';
+import { searchBox } from './searchbox.ts';
+import { landing, nearSpot, closest, wishedStreet } from './cities.ts';
+import { sharedSpot, spotLink, shareButton, say } from './share.ts';
+import { begin, end, timed, health, frames } from './frames.ts';
+import { arriveIn, hopTo, notReady } from './hop.ts';
+import { refine } from './buildings/detail.ts';
+import { levelAt, showQuality, LEVELS } from './quality.ts';
+import { showLinks } from './links.ts';
+import { on, onSource, quick } from './sources.ts';
+import { frameStrip, chipClock } from './framestrip.ts';
+import { rich } from './materials.ts';
+import { ui, setConfig, loadConfig, onConfig } from './config.ts';
+import { markers } from './markers.ts';
+import { settings } from './settings.ts';
+import { active } from './filter.ts';
+import { flight, BUNNY } from './flight.ts';
+import { minimap } from './minimap.ts';
+import { compass } from './compass.ts';
+import { sea } from './water.ts';
+import { prices, loadPrices, areaAt, dollars } from './prices.ts';
+import { sky } from './sky.ts';
+import { recheck } from './sold-homes.ts';
+import { aim } from './target.ts';
+import { pedestrians } from './pedestrians.ts';
+import { traffic, sedan, suv, PAINT } from './traffic.ts';
+// Lights, poles and signs on the street, once they are there. See street-objects.ts.
 let furnish = null,
   wordFor,
   photosAt;
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card;
 const homes3d = () =>
-  (card ??= import('./home-card.js')
+  (card ??= import('./home-card.ts')
     .then((m) => m.homeCard(scene, me, () => menu(false), arrive))
     .catch((e) => {
       card = null;
@@ -71,14 +71,14 @@ const $ = (i) => document.getElementById(i),
 R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.append(R.domElement);
 controls(R.domElement, sight, tapped);
-// The outline of the home under the mouse, see hover.js. Nothing is loaded for it on a phone.
+// The outline of the home under the mouse, see hover.ts. Nothing is loaded for it on a phone.
 let pointed = null;
 R.domElement.addEventListener('pointermove', function first(e) {
   if (e.pointerType !== 'mouse' || !world.firstMs) return;
   R.domElement.removeEventListener('pointermove', first);
   homes3d()
     .then(async (card) => {
-      const { hover } = await import('./hover.js');
+      const { hover } = await import('./hover.ts');
       pointed = hover({ canvas: R.domElement, scene, sight, card });
       pointed.move(e.clientX, e.clientY);
     })
@@ -213,7 +213,7 @@ const stats = () => ({
 let fps = 0;
 let explain;
 const details = (i) =>
-  (explain ??= import('./about.js').then((m) =>
+  (explain ??= import('./about.ts').then((m) =>
     m.about($('how'), stats, () => world.idx?.tiles.length || 0, scene),
   )).then((show) => show(i));
 $('how').onclick = () => details(0);
@@ -256,17 +256,17 @@ $('cover').onclick = $('cover2').onclick = async (e) => {
   e.target.blur();
   if (covers && !covers.failed()) return covers.open();
   covers?.remove();
-  covers = await import('./coverage.js')
+  covers = await import('./coverage.ts')
     .then((m) => m.coverage())
     .catch(() => {
       say('A new version is out. Reload the page to go on.');
       return null;
     });
 };
-// The filter panel, see filter.js and filterpanel.js. Its button says how many filters are on.
+// The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
 let filters, layered;
 $('filt').onclick = () =>
-  (filters ??= import('./filterpanel.js').then((m) => m.filterPanel($('filt'))))
+  (filters ??= import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))))
     .then((p) => {
       layered?.then((l) => l.toggle(false));
       p.toggle();
@@ -275,9 +275,9 @@ $('filt').onclick = () =>
       filters = null;
       say('A new version is out. Reload the page to go on.');
     });
-// Map layers: every source on or off while riding, see sourcepanel.js. Its button says how many are off.
+// Map layers: every source on or off while riding, see sourcepanel.ts. Its button says how many are off.
 $('lay').onclick = () =>
-  (layered ??= import('./sourcepanel.js').then((m) => m.layerPanel($('lay'))))
+  (layered ??= import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))))
     .then((p) => {
       filters?.then((f) => f.toggle(false));
       p.toggle();
@@ -485,8 +485,8 @@ if (landed) {
 } else if (home) Object.assign(me, { x: home.x, y: home.y, a: home.a });
 else if (world.idx.start) arrive(world.idx.start);
 else jump('Mount Vernon Road') || jump(Object.keys(world.idx.streets)[0]);
-// Read before the address is tidied up, see testride.js.
-const test = testing ? (await import('./testride.js')).testRide(me, world, say) : null;
+// Read before the address is tidied up, see testride.ts.
+const test = testing ? (await import('./testride.ts')).testRide(me, world, say) : null;
 if (test) {
   ride(RIDES.findIndex((r) => r.kind === 'bunny'));
   $('by').open = false;
@@ -539,7 +539,7 @@ const things = (wait = LATER) =>
           const d = await objects();
           thinging = false;
           if (!d) return;
-          const made = await import('./street-objects.js').catch(() => null);
+          const made = await import('./street-objects.ts').catch(() => null);
           if (!made) return;
           const { streetObjects } = made;
           ({ wordFor, photosAt } = made);
@@ -558,7 +558,7 @@ const things = (wait = LATER) =>
       : setTimeout(things, 500);
 things();
 onSource('objects', (yes) => (yes ? things(0) : furnish?.clear()));
-// What we estimate close by, see garden.js. It comes as late, and not at all while both are off.
+// What we estimate close by, see garden.ts. It comes as late, and not at all while both are off.
 let plant = null,
   sowing = false;
 const estimated = () => on('plants') || on('surfaces'),
@@ -568,7 +568,7 @@ const estimated = () => on('plants') || on('surfaces'),
       : world.firstMs
         ? ((sowing = true),
           setTimeout(async () => {
-            const m = await import('./garden.js').catch(() => null);
+            const m = await import('./garden.ts').catch(() => null);
             sowing = false;
             if (m) plant = m.garden(scene, tiles, objects, { sedan, suv, PAINT });
           }, wait))

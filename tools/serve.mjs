@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import worker from '../worker/index.js';
+import worker from '../worker/index.ts';
 
 const ROOT = join(import.meta.dirname, '..'),
   US = join(ROOT, 'us'),

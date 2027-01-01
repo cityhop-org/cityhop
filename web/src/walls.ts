@@ -1,7 +1,7 @@
 // Solid buildings: what stops a rider, and which roof they stand on. Positions are metres from the town's origin. No drawing here.
-import { S, hgt } from './tile-mesh.js';
-import { inside } from './buildings/footprint.js';
-import { row } from './buildings/townhouse.js';
+import { S, hgt } from './tile-mesh.ts';
+import { inside } from './buildings/footprint.ts';
+import { row } from './buildings/townhouse.ts';
 const CELL = 16,
   ROW = 2,
   PLACE = 4,

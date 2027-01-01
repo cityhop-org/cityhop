@@ -1,8 +1,8 @@
 // Street lights, poles, signals, bins, hydrants and signs near the rider, from pipeline/mapillary.py. One model for each kind, drawn many
 // times, and only close by. Loaded a while after the ride began, so it never holds up the first picture. Most places have no such file.
 import * as T from '../vendor/three.module.min.js';
-import { at } from './world.js';
-import { on, onSource } from './sources.js';
+import { at } from './world.ts';
+import { on, onSource } from './sources.ts';
 const S = 512,
   MOST = 120,
   STEP = 12;

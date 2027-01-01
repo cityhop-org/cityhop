@@ -1,7 +1,7 @@
 // Where each kind of file lives, and the loaders for the ones that come whole. Each asks once, and not at all while its source is off.
-import { ask, gz } from './net.js';
-import { here, on } from './sources.js';
-import { COUNTIES, county, DATA, town, TOWNS } from './town.js';
+import { ask, gz } from './net.ts';
+import { here, on } from './sources.ts';
+import { COUNTIES, county, DATA, town, TOWNS } from './town.ts';
 // Where this county's files are, as a function of the kind and the ending.
 const places = new Map();
 export const placeOf = (code) => {
@@ -24,7 +24,7 @@ export const placeOf = (code) => {
   return places.get(code);
 };
 export const place = () => placeOf(county);
-// Homes sold only add a glow, so they wait until the ride has begun: world.js calls begin(), and adds them to the squares with sales(k).
+// Homes sold only add a glow, so they wait until the ride has begun: world.ts calls begin(), and adds them to the squares with sales(k).
 let begin;
 export const started = new Promise((ok) => (begin = ok));
 export { begin };
@@ -129,7 +129,7 @@ export const streetPiece = (mark, start, folder = 'streets') => {
   return pieces.get(k);
 };
 export const numbers = () => (county ? numbersOf(county) : Promise.resolve([]));
-// Things on the street, see street-objects.js: {types, squares, source, url, licence}. null where nobody made the file, which is nearly everywhere.
+// Things on the street, see street-objects.ts: {types, squares, source, url, licence}. null where nobody made the file, which is nearly everywhere.
 let found = null;
 export const objects = () =>
   !on('objects')
@@ -141,7 +141,7 @@ export const objects = () =>
       )
         .then((u) => (u ? gz(u) : null))
         .catch(() => null));
-// Everyday places for "What's nearby", see nearby.js: {updated, kinds}. null where nobody made the file. Asked again after a failure.
+// Everyday places for "What's nearby", see nearby.ts: {updated, kinds}. null where nobody made the file. Asked again after a failure.
 let everyday = null;
 export const nearby = () =>
   (everyday ??= (

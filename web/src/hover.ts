@@ -1,7 +1,7 @@
 // A light outline around the home under the mouse, so people see that it can be clicked. It follows the mouse and not the ride: with the
 // mouse at rest it fades, so flying past does not light up one home after another. Loaded with the first move of a mouse.
 import * as T from '../vendor/three.module.min.js';
-import { S, hgt } from './tile-mesh.js';
+import { S, hgt } from './tile-mesh.ts';
 export const REST = 1500,
   FADE = 500,
   EVERY = 70,

@@ -1,5 +1,5 @@
 // Small buildings with a glass front: petrol station store, fast food, bank. And the supermarket, a big box with a tall entrance.
-import * as block from '../buildings/block.js';
+import * as block from '../buildings/block.ts';
 import {
   K,
   WHITE,
@@ -20,7 +20,7 @@ import {
   letter,
   roadSign,
   drawRoadSign,
-} from './common.js';
+} from './common.ts';
 
 export function plan(P, e, n, tile) {
   const type = e[4],

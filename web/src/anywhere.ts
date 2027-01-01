@@ -1,9 +1,9 @@
 // A full address anywhere in the US: "12 Main St, Smallville, GA 30000". The zip code, or the town and state, says which county
 // to look in; that county's house numbers say where. Some zip codes cross a border, so the counties around come next.
-import { addressIndex, parse, spellOut, streetKey, fit, nearestNumber } from './addresses.js';
-import { link } from './cities.js';
-import { normalize } from './search.js';
-import { streetOf } from './streets.js';
+import { addressIndex, parse, spellOut, streetKey, fit, nearestNumber } from './addresses.ts';
+import { link } from './cities.ts';
+import { normalize } from './search.ts';
+import { streetOf } from './streets.ts';
 const TRIES = 5;
 // Where to start looking: {number, street, zip, at: [county, lat, lon]}. null when this is not a full address, or not one we can place.
 export function fullAddress(q, { zips = {}, towns = [] }) {

@@ -2,7 +2,7 @@
 // the small map all ask passes(record) and colourOf(month). A new filter, or a field of a new source, is one more line in FILTERS.
 // A record is a plain object: {of: 'sold', price in $1000, month: '2026-07', home: 0 house, 1 condo, 2 two to four homes}. A field that its
 // source never has is left out, and filters on it then let the record through. null means this one record does not say, and is not let through.
-import { ui, onConfig } from './config.js';
+import { ui, onConfig } from './config.ts';
 export const money = (k) =>
   k >= 1000 ? '$' + (k / 1000).toFixed(k < 10000 ? 2 : 1).replace(/\.?0+$/, '') + 'M' : '$' + k + 'K';
 export const months = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));

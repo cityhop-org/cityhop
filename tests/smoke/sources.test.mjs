@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { SOURCES, sourceOf } from '../../web/src/sources.js';
+import { SOURCES, sourceOf } from '../../web/src/sources.ts';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
     '.html': 'text/html',

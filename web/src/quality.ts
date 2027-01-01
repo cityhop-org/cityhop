@@ -1,7 +1,7 @@
 // How good the aerial photo is at each spot, and an overlay that colours the ground by it. It adds no detail itself.
 import * as T from '../vendor/three.module.min.js';
-import { tiles, world, groundOf } from './world.js';
-import { S } from './tile-mesh.js';
+import { tiles, world, groundOf } from './world.ts';
+import { S } from './tile-mesh.ts';
 export const LEVELS = [
   { name: 'Basic photo, 2 m', color: '#e08a1e' },
   { name: 'Sharp photo, 0.5 m', color: '#0f9d8a' },

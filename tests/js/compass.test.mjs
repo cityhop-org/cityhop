@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marks, degrees } from '../../web/src/compass.js';
+import { marks, degrees } from '../../web/src/compass.ts';
 const at = (deg, name) => marks(deg).find((m) => m.name === name)?.at;
 test('what you face is in the middle, right is right and left is left', () => {
   assert.equal(at(0, 'N'), 0.5);

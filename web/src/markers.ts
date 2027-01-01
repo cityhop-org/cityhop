@@ -1,10 +1,10 @@
 // Place markers: a small icon for the type of place, with its name when there is room. Drawn as HTML over the 3D view,
 // so text stays sharp and nearer places can push away farther ones instead of piling up.
 import * as T from '../vendor/three.module.min.js';
-import { lookUp } from './links.js';
-import { zipAt } from './geo.js';
-import { layerPlaces } from './layers.js';
-import { TYPES, typeOf } from './place-types.js';
+import { lookUp } from './links.ts';
+import { zipAt } from './geo.ts';
+import { layerPlaces } from './layers.ts';
+import { TYPES, typeOf } from './place-types.ts';
 export { TYPES, typeOf };
 const ALL = { ...TYPES, layer: ['Layer', '#ffd166', TYPES.civic[2]] };
 // Choose what to show, nearest first. Boxes are [x, y, name width] in pixels; a name that would overlap is dropped to its icon, an icon that would overlap is hidden.

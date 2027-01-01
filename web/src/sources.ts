@@ -1,4 +1,4 @@
-// Every source of the city, one line each: the loaders (files.js, square.js), the switches (sourcepanel.js) and the P key all go
+// Every source of the city, one line each: the loaders (files.ts, square.ts), the switches (sourcepanel.ts) and the P key all go
 // by this list. What is off is never asked for.
 //   file    its kind and ending among a county's files, as in docs/storage.md. Without one it comes inside the squares or is made here.
 //   town    its file in a town of its own, such as New York. No town: towns have none, or have it inside the squares.
@@ -7,7 +7,7 @@
 //   without what to take out of a square's numbers when it is off, where it comes inside them.
 //   extra   P switches these together.
 //   needs   it only makes sense where this other one is.
-import { ui, setConfig, onConfig } from './config.js';
+import { ui, setConfig, onConfig } from './config.ts';
 export const SOURCES = [
   { id: 'osm', name: 'Streets and buildings', by: 'OpenStreetMap', base: true },
   {

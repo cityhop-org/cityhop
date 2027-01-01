@@ -1,6 +1,6 @@
 // Every texture and material. All drawn in code, so they cost no download.
 import * as T from '../vendor/three.module.min.js';
-import { none, time } from './water.js';
+import { none, time } from './water.ts';
 
 // What a building surface is. The shader draws bricks, boards, shingles and glass from this number.
 export const K = {
@@ -30,7 +30,7 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 // vS = kind, light seed, frame painted (far view), style. c = colour, gB = bump slope along u and v (what a normal map would hold),
 // gG = how glassy, gL = window light at night. Fine patterns fade out before they get smaller than a pixel.
 const night = { value: 0 };
-// 1 when the estimated details close by are on, see garden.js: then bricks differ more, walls are darker at the foot, and asphalt is unevenly worn.
+// 1 when the estimated details close by are on, see garden.ts: then bricks differ more, walls are darker at the foot, and asphalt is unevenly worn.
 export const rich = { value: 1 };
 export const mBuild = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 mBuild.onBeforeCompile = (s) => {
@@ -266,7 +266,7 @@ mTree.onBeforeCompile = (s) => {
     );
 };
 
-// Materials all tiles share. world.js must not dispose these when a tile goes away.
+// Materials all tiles share. world.ts must not dispose these when a tile goes away.
 export const mSold = new T.MeshBasicMaterial({
   vertexColors: true,
   transparent: true,

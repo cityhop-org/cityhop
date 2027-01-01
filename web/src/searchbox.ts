@@ -1,15 +1,15 @@
 // The search box and its list. Type, then click a result or press Enter to go there. The list of homes and places is
 // only downloaded when someone first uses the box, so it never slows the start.
-import { gz } from './net.js';
-import { findable, numbers, numbersOf, streetPiece } from './files.js';
-import { DATA, TOWNS, town, county } from './town.js';
-import { addressIndex, parse, streetKey, fit } from './addresses.js';
-import { cityMatches, zipPoint, link, nationwide } from './cities.js';
-import { fullAddress, lookFor } from './anywhere.js';
-import { suggest } from './streets.js';
-import { searchIndex, withoutNumber } from './search.js';
-import { hopTo } from './hop.js';
-import { say } from './share.js';
+import { gz } from './net.ts';
+import { findable, numbers, numbersOf, streetPiece } from './files.ts';
+import { DATA, TOWNS, town, county } from './town.ts';
+import { addressIndex, parse, streetKey, fit } from './addresses.ts';
+import { cityMatches, zipPoint, link, nationwide } from './cities.ts';
+import { fullAddress, lookFor } from './anywhere.ts';
+import { suggest } from './streets.ts';
+import { searchIndex, withoutNumber } from './search.ts';
+import { hopTo } from './hop.ts';
+import { say } from './share.ts';
 // Places in the city you are in are a ride, all others a link. The list measures Manhattan from the built-in New York, so in Manhattan's
 // county map, which counts from another point, those stay links too.
 export function own(places, home, county) {
@@ -167,7 +167,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
     }, 250);
     return { busy: true };
   };
-  // Places, streets and states anywhere in the US, see names.js: asked once typing pauses, and kept for each question.
+  // Places, streets and states anywhere in the US, see names.ts: asked once typing pauses, and kept for each question.
   let names = null,
     later = 0;
   const home = county || (town === 'nyc' ? '36061' : ''),
@@ -219,7 +219,7 @@ export function searchBox(form, { streets, extra, me, special, go, metric }) {
       }));
   let usHere = null;
   const loadOthers = () => {
-    usHere = Promise.all([gz('us-places.json.gz'), import('./names.js').catch(() => null)])
+    usHere = Promise.all([gz('us-places.json.gz'), import('./names.ts').catch(() => null)])
       .then(([d, m]) => {
         us = d;
         names = m;

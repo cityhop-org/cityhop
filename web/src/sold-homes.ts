@@ -1,11 +1,11 @@
 // Homes sold, outside New York: a soft glow around the house and a price pin over it. The data is one file per county, see
 // docs/housing.md. A sale's position is often the street in front, so each one looks for the building it most likely means.
 import * as T from '../vendor/three.module.min.js';
-import { money, when, facing, hulls, alike, MANY, tint } from './sold.js';
-import { months, passes, records, record, colourOf, inkOf, learn, version } from './filter.js';
+import { money, when, facing, hulls, alike, MANY, tint } from './sold.ts';
+import { months, passes, records, record, colourOf, inkOf, learn, version } from './filter.ts';
 export { months };
-import { sides } from './addresses.js';
-import { mGlow } from './materials.js';
+import { sides } from './addresses.ts';
+import { mGlow } from './materials.ts';
 const S = 512,
   FAR = 45,
   SMALL = 35,
@@ -181,7 +181,7 @@ const middle = (P) => {
   );
   return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 };
-// Homes ahead whose pin may show, nearest first; sold.js leaves out the hidden ones. From the air you see farther.
+// Homes ahead whose pin may show, nearest first; sold.ts leaves out the hidden ones. From the air you see farther.
 export const homesReach = (me) => Math.min(700, 190 + (me.z || 0) * 4);
 export function homesNear(tiles, me) {
   const far = homesReach(me),

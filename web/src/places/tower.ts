@@ -1,6 +1,6 @@
 // Office tower: the shared glass tower, plus a tall lobby and its name at the top.
-import * as block from '../buildings/block.js';
-import { K, STEEL, DARK, WHITE, rgb, board, wallQuad, shell, letter } from './common.js';
+import * as block from '../buildings/block.ts';
+import { K, STEEL, DARK, WHITE, rgb, board, wallQuad, shell, letter } from './common.ts';
 
 export function plan(P, e, n, tile) {
   const S = block.plan(P, [Math.max(e[0], 245), 0, e[2], 0, []], n, tile),

@@ -1,8 +1,8 @@
 // What the place files share: outlines, which side faces the street, lettering, small parts.
 import * as T from '../../vendor/three.module.min.js';
-import { K } from '../materials.js';
-import { area, box, nearest, rects } from '../buildings/footprint.js';
-import { rgb, rng, plane, at, wall, wallQuad, board, opening } from '../buildings/kit.js';
+import { K } from '../materials.ts';
+import { area, box, nearest, rects } from '../buildings/footprint.ts';
+import { rgb, rng, plane, at, wall, wallQuad, board, opening } from '../buildings/kit.ts';
 
 export const WHITE = rgb('#eceae3'),
   CONCRETE = rgb('#b5b0a5'),

@@ -14,12 +14,12 @@ import {
   passes,
   records,
   version,
-} from '../../web/src/filter.js';
-import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.js';
-import { legend, tally } from '../../web/src/filterpanel.js';
-import { soldFloors, soldNear, recolour } from '../../web/src/sold.js';
-import { soldHomes } from '../../web/src/sold-homes.js';
-import { tiles } from '../../web/src/world.js';
+} from '../../web/src/filter.ts';
+import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.ts';
+import { legend, tally } from '../../web/src/filterpanel.ts';
+import { soldFloors, soldNear, recolour } from '../../web/src/sold.ts';
+import { soldHomes } from '../../web/src/sold-homes.ts';
+import { tiles } from '../../web/src/world.ts';
 const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home }),
   set = (filter) => setConfig({ filter }),
   square = (x, y, s) => [

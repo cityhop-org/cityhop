@@ -1,7 +1,7 @@
 // The drawing kit every building uses: quads, boxes, balls, walls with real openings, pitched roofs.
-// One Kit becomes one mesh with one material (mBuild). What a surface looks like up close is its "kind", see materials.js.
+// One Kit becomes one mesh with one material (mBuild). What a surface looks like up close is its "kind", see materials.ts.
 import * as T from '../../vendor/three.module.min.js';
-import { K, mBuild } from '../materials.js';
+import { K, mBuild } from '../materials.ts';
 
 export const rgb = (hex) => new T.Color(hex);
 export const rng = (seed) => {

@@ -1,8 +1,8 @@
 // Moving between cities: the view you leave blurs and melts into the one you arrive in. The last picture of the old city
 // travels in sessionStorage, and index.html puts it on screen before anything else loads.
-import { world } from './world.js';
-import { net } from './net.js';
-import { TOWNS, town } from './town.js';
+import { world } from './world.ts';
+import { net } from './net.ts';
+import { TOWNS, town } from './town.ts';
 const box = globalThis.document?.getElementById?.('hop'),
   KEY = 'city-ride-view',
   MOST = 15000;

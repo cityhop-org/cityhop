@@ -1,5 +1,5 @@
 // Quick rocket controls in the side panel. They change the same settings as the Customize window.
-import { ui, setConfig, onConfig } from './config.js';
+import { ui, setConfig, onConfig } from './config.ts';
 export const FLIGHT = {
   climb: [
     'Climb and dive',

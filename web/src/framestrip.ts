@@ -1,5 +1,5 @@
 // The rolling graph of frame times at the bottom of the readout, for while you ride. G shows and hides it.
-import { frames, health } from './frames.js';
+import { frames, health } from './frames.ts';
 const N = 240,
   H = 26,
   TOP = 50; // frames shown, height in px, and the ms at the top edge

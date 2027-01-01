@@ -1,9 +1,9 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { photos, place, roofs, water } from './files.js';
-import { part, raw, unzip, webp } from './net.js';
-import { on, SOURCES } from './sources.js';
-import { county, DATA } from './town.js';
+import { photos, place, roofs, water } from './files.ts';
+import { part, raw, unzip, webp } from './net.ts';
+import { on, SOURCES } from './sources.ts';
+import { county, DATA } from './town.ts';
 // What came for a square stays, still packed, for as long as the square does: some KB each. So a switch asks for nothing twice.
 const kept = new Map();
 export const forget = (k) => kept.delete(k);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { activity, route, position, pedestrians } from '../../web/src/pedestrians.js';
+import { activity, route, position, pedestrians } from '../../web/src/pedestrians.ts';
 
 test('walks follow bends, skip duplicate points and turn back at endpoints', () => {
   const p = route([

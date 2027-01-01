@@ -118,7 +118,7 @@ const B = [
     'Fetch',
     '',
     0,
-    'web/src/net.js',
+    'web/src/net.ts',
     'Downloads files and counts every byte you see in the corner.',
   ],
   [
@@ -130,7 +130,7 @@ const B = [
     'World',
     '',
     0,
-    'web/src/world.js',
+    'web/src/world.ts',
     'Decides which squares to load, looks ahead in the direction you are riding, and drops what is far behind.',
   ],
   [
@@ -142,7 +142,7 @@ const B = [
     'Mesh builder',
     '',
     0,
-    'web/src/tile-mesh.js',
+    'web/src/tile-mesh.ts',
     'Turns the short description of each building into triangles: walls, roofs, roads, trees.',
   ],
   [
@@ -154,7 +154,7 @@ const B = [
     'Graphics chip',
     '',
     0,
-    'web/src/materials.js',
+    'web/src/materials.ts',
     'Draws the frame. Windows, siding and grass are made here in code, so they cost no download.',
   ],
 ];

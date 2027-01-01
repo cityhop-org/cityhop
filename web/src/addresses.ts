@@ -1,6 +1,6 @@
 // Finding a house number. Census data gives the numbers at both ends of each piece of street (see pipeline/addresses.py),
 // and the house is taken to be the same share of the way along.
-import { normalize } from './search.js';
+import { normalize } from './search.ts';
 const DIRECTION = {
   n: 'north',
   s: 'south',

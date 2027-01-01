@@ -2,14 +2,14 @@
 // One entry: {"kind":"rent"|"sale"|"sold","x":..,"y":..,"a":..,"text":"$2,400, 3 bed","source":"..."} in metres and radians.
 // A pin of a home sold opens its card.
 // Each home gets a soft glow in the 3D scene and a price pin: HTML over the view, on a thin stem down to its roof.
-import { ask } from './net.js';
-import { DATA } from './town.js';
+import { ask } from './net.ts';
+import { DATA } from './town.ts';
 import * as T from '../vendor/three.module.min.js';
-import { at } from './world.js';
-import { lookUp } from './links.js';
-import { zipAt } from './geo.js';
-import { soldNear } from './sold.js';
-import { targetNear } from './target.js';
+import { at } from './world.ts';
+import { lookUp } from './links.ts';
+import { zipAt } from './geo.ts';
+import { soldNear } from './sold.ts';
+import { targetNear } from './target.ts';
 const COL = { rent: '#12a150', sale: '#1f6feb', sold: '#8b93a1' },
   WORD = { rent: 'For rent', sale: 'For sale', sold: 'Sold', unit: 'Sold', here: 'You looked up' },
   ROOF = 9,

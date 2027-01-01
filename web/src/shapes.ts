@@ -1,6 +1,6 @@
 // Hands squares to the worker and back. Without a worker, or while it is still starting, the answer is null and the game does the work
 // itself when it builds the square.
-import { paved } from './materials.js';
+import { paved } from './materials.ts';
 // What the worker needs of a square. Sales, records and places stay here.
 const part = (o) => ({
   base: o.base,
@@ -83,7 +83,7 @@ export const shapes = desk(
   () =>
     new Worker(
       new URL(
-        `./worker.js${globalThis.location?.search.includes('town=') ? '?town=' + new URLSearchParams(location.search).get('town') : ''}`,
+        `./worker.ts${globalThis.location?.search.includes('town=') ? '?town=' + new URLSearchParams(location.search).get('town') : ''}`,
         import.meta.url,
       ),
       { type: 'module' },

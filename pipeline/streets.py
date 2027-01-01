@@ -30,7 +30,7 @@ FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000  # letters, letters more each time,
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
     script = (
-        "import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
+        "import {streetKey} from './web/src/addresses.ts';let s='';for await(const c of process.stdin)s+=c;"
         "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))"
     )
     done = subprocess.run(

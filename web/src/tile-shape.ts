@@ -1,17 +1,17 @@
 // The heavy part of building a square: from the map's numbers to the corners and triangles of everything on it. It makes no meshes and
-// touches nothing outside, so it can run in a worker (worker.js) or, where there is none, right here. tile-mesh.js turns the result
+// touches nothing outside, so it can run in a worker (worker.ts) or, where there is none, right here. tile-mesh.ts turns the result
 // into meshes.
 import * as T from '../vendor/three.module.min.js';
-import * as house from './buildings/house.js';
-import * as townhouse from './buildings/townhouse.js';
-import * as block from './buildings/block.js';
-import * as place from './places/index.js';
-import { lots } from './places/lots.js';
-import { grow } from './buildings/trees.js';
-import { farShape } from './buildings/detail.js';
-import { inside } from './buildings/footprint.js';
-import { hasSea, seaLevel } from './water.js';
-import { planted } from './planting.js';
+import * as house from './buildings/house.ts';
+import * as townhouse from './buildings/townhouse.ts';
+import * as block from './buildings/block.ts';
+import * as place from './places/index.ts';
+import { lots } from './places/lots.ts';
+import { grow } from './buildings/trees.ts';
+import { farShape } from './buildings/detail.ts';
+import { inside } from './buildings/footprint.ts';
+import { hasSea, seaLevel } from './water.ts';
+import { planted } from './planting.ts';
 export const S = 512;
 export function hgt(t, x, y) {
   // same triangle split as the ground mesh, so roads sit on it
@@ -165,7 +165,7 @@ export function plans(t, o) {
   };
   return { ctx, plan, parked, drives, lawns, outlines };
 }
-// wet says for each of 256 x 256 spots whether it is water, see water.js.
+// wet says for each of 256 x 256 spots whether it is water, see water.ts.
 export function shape(o, wet = null) {
   const H = new Float32Array(1089),
     t = { H };

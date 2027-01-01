@@ -15,8 +15,8 @@ import {
   loc,
   flatRoof,
   nearest,
-} from './common.js';
-import { roof } from '../buildings/kit.js';
+} from './common.ts';
+import { roof } from '../buildings/kit.ts';
 
 const BRICK = ['#8a5240', '#96604a', '#84503f', '#9c6a52'].map(rgb),
   SHINGLE = ['#47474a', '#4d4a48', '#3f4246'].map(rgb),
@@ -122,7 +122,7 @@ export function plan(P, e, n, tile) {
     a = loc(N, -L / 2 + 1, y),
     b = loc(N, L / 2 - 1, y);
   if (!tile.blocked(a, b, n) && !nearest(tile.streets, ...loc(N, 0, y), 5)) tile.drives.push([[a, b], 1.5]);
-  // Where plants may stand, see garden.js: the front beside the porches, both ends, the back.
+  // Where plants may stand, see garden.ts: the front beside the porches, both ends, the back.
   S.beds = [0, 1, 2, 3].map((i) => {
     const q = S.sides[i],
       o = loc(N, q.W.x, q.W.y);

@@ -1,7 +1,7 @@
 // Searching beyond the city you are in: the cities themselves, and streets, places, homes and zip codes in the others.
-import { TOWNS, FIRST, town } from './town.js';
-import { normalize } from './search.js';
-import { streetKey } from './addresses.js';
+import { TOWNS, FIRST, town } from './town.ts';
+import { normalize } from './search.ts';
+import { streetKey } from './addresses.ts';
 const ALSO = { nyc: 'nyc manhattan new york city' };
 export const link = (id, point) => {
   const q = new URLSearchParams();

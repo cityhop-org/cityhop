@@ -165,7 +165,7 @@ async function take(name) {
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
   await page.evaluate(
     ([bare, rider]) =>
-      import('/src/rider.js').then(({ bike }) => {
+      import('/src/rider.ts').then(({ bike }) => {
         bike.visible = !!rider || !bare;
         document.body.classList.toggle('bare', !!bare);
         document.getElementById('help').style.display = 'none';

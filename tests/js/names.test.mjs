@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameKey, namesFor, places, streets, states, everywhere, blend } from '../../web/src/names.js';
-import { closest, wishedStreet } from '../../web/src/cities.js';
-import worker from '../../worker/index.js';
+import { nameKey, namesFor, places, streets, states, everywhere, blend } from '../../web/src/names.ts';
+import { closest, wishedStreet } from '../../web/src/cities.ts';
+import worker from '../../worker/index.ts';
 const us = {
   names: 'n',
   streets: 's',
@@ -152,7 +152,7 @@ test('a list that could not be had is told apart from one with nothing in it', a
   assert.equal(good.failed, false);
 });
 test('places here are a ride, but the county map of Manhattan counts from another point, so there they stay a link', async () => {
-  const { own } = await import('../../web/src/searchbox.js'),
+  const { own } = await import('../../web/src/searchbox.ts'),
     two = () => [
       { county: '36061', point: [1, 2, 3], href: 'a' },
       { county: '08031', point: [4, 5, 6], href: 'b' },

@@ -1,15 +1,15 @@
 // Which tiles are loaded around the rider, and questions about them (height, street name).
-import { pic, net } from './net.js';
-import { openIndex, begin as began, homes, sales } from './files.js';
-import { square, forget } from './square.js';
-import { DATA } from './town.js';
-import { SOURCES, on, onSource } from './sources.js';
-import { soldHomes } from './sold-homes.js';
-import { build, hgt, S } from './tile-mesh.js';
-import { shapes } from './shapes.js';
-import { mask } from './water.js';
-import { shared, paved } from './materials.js';
-import { timed } from './frames.js';
+import { pic, net } from './net.ts';
+import { openIndex, begin as began, homes, sales } from './files.ts';
+import { square, forget } from './square.ts';
+import { DATA } from './town.ts';
+import { SOURCES, on, onSource } from './sources.ts';
+import { soldHomes } from './sold-homes.ts';
+import { build, hgt, S } from './tile-mesh.ts';
+import { shapes } from './shapes.ts';
+import { mask } from './water.ts';
+import { shared, paved } from './materials.ts';
+import { timed } from './frames.ts';
 export const VIEW = 1150,
   tiles = new Map(),
   world = { idx: null, firstMs: 0, firstBytes: 0, got: 0, need: 0 };

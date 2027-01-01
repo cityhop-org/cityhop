@@ -1,9 +1,9 @@
 // One switch for each source this place has, and what it really downloaded. In "What covers this place", and in the small panel that stays open while riding.
-import { net } from './net.js';
-import { objects, sourcesHere } from './files.js';
-import { me } from './rider.js';
-import { onConfig } from './config.js';
-import { on, turn, bones, everything } from './sources.js';
+import { net } from './net.ts';
+import { objects, sourcesHere } from './files.ts';
+import { me } from './rider.ts';
+import { onConfig } from './config.ts';
+import { on, turn, bones, everything } from './sources.ts';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
@@ -11,7 +11,7 @@ const el = (t, p = {}, ...k) => {
 };
 export const size = (n) =>
   !n ? '' : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
-// How far the closest thing on the street is, in metres: {squares} as in street-objects.js. Infinity when there is none.
+// How far the closest thing on the street is, in metres: {squares} as in street-objects.ts. Infinity when there is none.
 export const closest = ({ squares }, x, y, side = 512) =>
   Object.entries(squares).reduce((best, [key, list]) => {
     const [i, j] = key.split('_').map(Number);

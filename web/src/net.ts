@@ -1,8 +1,8 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
-import { sourceOf } from './sources.js';
-import { county, DATA } from './town.js';
-// by: bytes for each source, see sources.js.
+import { sourceOf } from './sources.ts';
+import { county, DATA } from './town.ts';
+// by: bytes for each source, see sources.ts.
 export const net = { bytes: 0, files: 0, log: [], waits: [], from: '', by: {} };
 // Cloudflare names the data centre that answered at the end of its cf-ray header, such as ...-SIN for Singapore.
 const seen = (r) => {

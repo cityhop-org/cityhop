@@ -20,7 +20,7 @@ import {
   nearest,
   roadSign,
   drawRoadSign,
-} from './common.js';
+} from './common.ts';
 
 const ROWS = ['Regular  - - -', 'Plus  - - -', 'Diesel  - - -']; // never a real price
 

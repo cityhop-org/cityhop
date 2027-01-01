@@ -1,7 +1,7 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pose, draw, apart, LAYERS, LAST, DROP, END } from '../../web/src/stack.js';
+import { pose, draw, apart, LAYERS, LAST, DROP, END } from '../../web/src/stack.ts';
 test('a layer falls into place on top of the ones before it', () => {
   for (let k = 0; k < LAST; k++) {
     const a = pose(k, 0),

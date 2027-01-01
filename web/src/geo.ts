@@ -1,5 +1,5 @@
 // Local metres to latitude/longitude and back, and which zip code a point is in.
-import { world } from './world.js';
+import { world } from './world.ts';
 const R = 6378137,
   rad = Math.PI / 180;
 const o = ([la, lo] = world.idx.origin) => {

@@ -1,5 +1,5 @@
 // Car parks. Every parking aisle gets asphalt wide enough for the cars on both sides, stall lines, and paving up to the shops it serves.
-import { T, nearest } from './common.js';
+import { T, nearest } from './common.ts';
 
 const HALF = 8.5,
   STALL = 2.7,
@@ -13,7 +13,7 @@ export function lots(aisles, tile, put, busy) {
       for (const p of [a, b, c, a, c, d]) put(p[0], p[1], up, col);
       for (const p of [a, b, c, d]) busy(p[0], p[1]);
     };
-  tile.stalls = []; // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.js
+  tile.stalls = []; // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.ts
   const open = (x, y) =>
     !tile.solid(x, y) &&
     !tile.streets.some((s) => {

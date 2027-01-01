@@ -1,6 +1,6 @@
 // A link to exactly where you are, looking the same way: ?town=nyc&spot=latitude,longitude,heading,height. Heading is in
 // whole degrees, clockwise from north. Height is in metres above the ground, and left out when you stand on it.
-import { CEILING } from './physics.js';
+import { CEILING } from './physics.ts';
 const DEG = 180 / Math.PI;
 export const spotLink = (id, [lat, lon], a = 0, z = 0) =>
   `?town=${id}&spot=${[lat.toFixed(6), lon.toFixed(6), ((Math.round(a * DEG) % 360) + 360) % 360, ...(z >= 1 ? [Math.round(z)] : [])].join(',')}`;

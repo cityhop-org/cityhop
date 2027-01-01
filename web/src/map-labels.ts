@@ -1,10 +1,10 @@
 // Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
-import { homes } from './files.js';
-import { onSource } from './sources.js';
-import { S } from './tile-mesh.js';
-import { money, when, alike, MANY } from './sold.js';
-import { typeOf, isSchool } from './place-types.js';
-import { passes, record, version } from './filter.js';
+import { homes } from './files.ts';
+import { onSource } from './sources.ts';
+import { S } from './tile-mesh.ts';
+import { money, when, alike, MANY } from './sold.ts';
+import { typeOf, isSchool } from './place-types.ts';
+import { passes, record, version } from './filter.ts';
 export const MOST = 12,
   FEW = 4,
   SAME = 60,

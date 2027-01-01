@@ -1,12 +1,12 @@
-// Turns one tile's shape into meshes: ground, roads, buildings, trees, pins. The heavy work is done in tile-shape.js, in a worker.
+// Turns one tile's shape into meshes: ground, roads, buildings, trees, pins. The heavy work is done in tile-shape.ts, in a worker.
 import * as T from '../vendor/three.module.min.js';
-import { ground, mRoad, mBuild, mLine, mPool } from './materials.js';
-import { signs } from './buildings/signs.js';
-import { trees } from './buildings/trees.js';
-import { soldFloors } from './sold.js';
-import { soldHomes } from './sold-homes.js';
-import { mask } from './water.js';
-import { S, hgt, un, plans, shape, unpack } from './tile-shape.js';
+import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
+import { signs } from './buildings/signs.ts';
+import { trees } from './buildings/trees.ts';
+import { soldFloors } from './sold.ts';
+import { soldHomes } from './sold-homes.ts';
+import { mask } from './water.ts';
+import { S, hgt, un, plans, shape, unpack } from './tile-shape.ts';
 export { S, hgt };
 export function label(n, color = '#b3235a') {
   const c = document.createElement('canvas'),
