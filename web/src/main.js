@@ -9,7 +9,7 @@ import {S} from './tile-mesh.js';
 import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
-import {landing,nearSpot,closest} from './cities.js';
+import {landing,nearSpot,closest,wishedStreet} from './cities.js';
 import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
 import {arriveIn,hopTo,notReady} from './hop.js';
@@ -66,11 +66,13 @@ const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),listed=soon(l
 // What each source covers here, loaded when asked for.
 let covers=null;$('cover').onclick=$('cover2').onclick=async e=>{e.target.blur();if(covers&&!covers.failed())return covers.open();covers?.remove();covers=await import('./coverage.js').then(m=>m.coverage()).catch(()=>{say('A new version is out. Reload the page to go on.');return null})};
 // The filter panel, see filter.js and filterpanel.js. Its button says how many filters are on.
-let filters;$('filt').onclick=()=>(filters??=import('./filterpanel.js').then(m=>m.filterPanel($('filt')))).then(p=>p.toggle()).catch(()=>{filters=null;say('A new version is out. Reload the page to go on.')});
+let filters,layered;$('filt').onclick=()=>(filters??=import('./filterpanel.js').then(m=>m.filterPanel($('filt')))).then(p=>{layered?.then(l=>l.toggle(false));p.toggle()}).catch(()=>{filters=null;say('A new version is out. Reload the page to go on.')});
+// Map layers: every source on or off while riding, see sourcepanel.js. Its button says how many are off.
+$('lay').onclick=()=>(layered??=import('./sourcepanel.js').then(m=>m.layerPanel($('lay')))).then(p=>{filters?.then(f=>f.toggle(false));p.toggle()}).catch(()=>{layered=null;say('A new version is out. Reload the page to go on.')});onConfig(offCount);function offCount(){const n=ui.off.length,b=$('lay').querySelector('b');b.hidden=!n;b.textContent=n}offCount();
 onConfig(u=>{const n=active(u.filter).length,b=$('filt').lastElementChild;b.hidden=!n;b.textContent=n;$('filt').setAttribute('aria-label',n?`Filter homes, ${n} on`:'Filter homes')});
 settings($('cust'));await loadConfig();
 flight($('flight'));flight($('float'),BUNNY);
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='b')homes3d().then(c=>c.spot());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='p')say(quick()?'Street details on':'Street details off');if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='b')homes3d().then(c=>c.spot());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='l')$('lay').click();if(k==='p')say(quick()?'Street details on':'Street details off');if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
 await opening.catch(e=>{notReady();throw e});const homes=await listed;
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
@@ -87,7 +89,7 @@ if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aeri
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await spawn;
-const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const looked=!shared&&new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await wishing.then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const onStreet=wishedStreet(location.search),looked=!shared&&new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await wishing.then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)),onStreet)).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
 if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 // Read before the address is tidied up, see testride.js.

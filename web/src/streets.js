@@ -7,7 +7,7 @@ export const start=(key,letters)=>key.slice(0,letters).padEnd(letters,'_').repla
 // The piece for a street name: {names: {name: [[county, zip, low, high], ...]}, more}. more: a few more letters would find more.
 export async function pieceFor(key,get){if(key.length<FIRST)return{names:{},more:true};for(let n=FIRST,more=false;;){more||=key.length<n;const names=await get(start(key,n));if(!names[''])return{names,more};n=names['']}}
 // What was typed after the street, such as "san diego" or "ca", must fit the county, its state or a town in it.
-function fits(rest,{towns=[],counties={}}){if(!rest)return()=>true;const short=rest.split(' ').at(-1),state=/^[a-z]{2}$/.test(short)&&Object.values(counties).some(c=>c.endsWith(', '+short.toUpperCase()))?short.toUpperCase():'',name=state?rest.slice(0,-3).trim():rest,held=new Set(name?towns.filter(t=>normalize(t[0]).startsWith(name)&&(!state||t[1]===state)).map(t=>t[2]):[]);
+export function fits(rest,{towns=[],counties={}}){if(!rest)return()=>true;const short=rest.split(' ').at(-1),state=/^[a-z]{2}$/.test(short)&&Object.values(counties).some(c=>c.endsWith(', '+short.toUpperCase()))?short.toUpperCase():'',name=state?rest.slice(0,-3).trim():rest,held=new Set(name?towns.filter(t=>normalize(t[0]).startsWith(name)&&(!state||t[1]===state)).map(t=>t[2]):[]);
  return code=>{const label=counties[code]||'';return held.has(code)||normalize(label).startsWith(rest)||!!state&&label.endsWith(', '+state)&&(!name||normalize(label).startsWith(name))}}
 // {rows, more} for "3003 caminito" or "3003 caminito arenoso san diego". Whole names first, then this county, this state, and the
 // counties with the most zip codes. here: the county the rider is in.
