@@ -3,6 +3,7 @@
 import {gz,county,town,placeOf} from './net.js';
 import {age} from './howdata.js';
 import {LINKS} from './project.js';
+import {switches} from './sourcepanel.js';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(k=>k!=null));return e},count=n=>n.toLocaleString('en-US'),many=(n,unit)=>`${count(n)} ${n===1?unit.replace(/s\b/,''):unit}`,COUNTY=/^\d{5}$/;
 export const SUGGEST=LINKS.source+'/issues/new?template=source.md';
 export const linkTo=code=>COUNTY.test(code)?'?town='+code:'./';
@@ -40,9 +41,9 @@ function chooser(data,go){const list=Object.entries(data.places).filter(([c])=>C
  state.onchange=fill;const now=data.places[county]?.state;if(now)state.value=now;fill();if(county)place.value=county;return el('div',{className:'pick'},state,place,el('button',{type:'button',textContent:'Go there',onclick:()=>go(place.value)}))}
 const head=(...t)=>el('thead',{},el('tr',{},...t.map(textContent=>el('th',{scope:'col',textContent})))),cell=(label,...k)=>{const e=el('td',{},...k);e.dataset.label=label;return e},away=(textContent,href)=>el('a',{textContent,href,target:'_blank',rel:'noopener noreferrer'});
 export async function coverage(go=code=>{location.href=linkTo(code)}){const d=el('dialog',{id:'covers'}),title=el('h2',{textContent:'What covers this place',tabIndex:-1,id:'cot'}),body=el('div',{className:'in'},el('p',{textContent:'Loading'}));d.setAttribute('aria-labelledby','cot');
- d.append(el('header',{},title,el('button',{type:'button',textContent:'Back to the ride',onclick:()=>d.close()})),body);d.onclick=e=>{if(e.target===d)d.close()};document.body.append(d);let map=null;
- const open=()=>{if(!d.open)d.showModal();title.focus();d.scrollTop=0;map?.paint()};open();
- try{const[data,f]=await Promise.all([gz('coverage.json.gz'),county?placeOf(county):null]),me=county||town,known=data.places[me];
+ d.append(el('header',{},title,el('button',{type:'button',textContent:'Back to the ride',onclick:()=>d.close()})),body);d.onclick=e=>{if(e.target===d)d.close()};document.body.append(d);let map=null,panel=null;
+ const open=()=>{if(!d.open)d.showModal();title.focus();d.scrollTop=0;map?.paint();panel?.update()};open();
+ try{const[data,f]=await Promise.all([gz('coverage.json.gz'),county?placeOf(county):null]),shown=await switches(()=>d.open),me=county||town,known=data.places[me];
   // Online the list of live files has the last word. On the computer that builds the map there is no such list.
   const live=part=>{if(!f)return null;const u=f(part,'x');return u===null?false:u.startsWith('us/')?true:null},list=rows(data,me,live),n=list.filter(r=>r.there).length;
   const here=el('table',{className:'cover'},head('Source','How much','Data from','Last updated'),el('tbody',{},...list.map(r=>el('tr',{className:r.there?'yes':'no'},el('th',{scope:'row'},el('span',{className:'mark',textContent:r.there?'\u2713':'\u2013',ariaHidden:true}),el('b',{textContent:r.name}),el('small',{},away(r.by,r.url),'. '+r.about)),
@@ -50,8 +51,8 @@ export async function coverage(go=code=>{location.href=linkTo(code)}){const d=el
   const pressed=new Map,pick=i=>{pressed.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));map.show(i)},button=(i,t)=>{const b=el('button',{type:'button',textContent:t,onclick:()=>pick(i)});pressed.set(i,b);return b};
   map=usMap(data,known?.in||me,go);const all=totals(data),us=el('table',{className:'cover us'},head('Show on the map','Counties','In all','Newest data'),el('tbody',{},...all.map(t=>el('tr',{className:t.counties||t.towns.length?'yes':'no'},el('th',{scope:'row'},t.counties?button(t.i,t.name):el('b',{textContent:t.name})),
    cell('Counties',t.counties?`${count(t.counties)} of ${count(t.of)}`:t.towns.length?'Only '+t.towns.join(', '):t.planned?'Planned':'None yet'),cell('In all',t.sum?many(t.sum,t.unit):'\u2013'),cell('Newest data',t.counties||t.towns.length?t.newest:'\u2013')))));
-  body.replaceChildren(el('section',{},el('h3',{textContent:known?`${known.name}${known.name.includes(known.state)||me==='nyc'?'':', '+known.state}`:'This place'}),el('p',{textContent:known?`${n} of ${list.length} sources. \u201cData from\u201d is how old the facts are. \u201cLast updated\u201d is the day we last made the file from them.`:'This place is not in our list, so we cannot say what covers it.'}),known?here:null),
+  body.replaceChildren(el('section',{},el('h3',{textContent:known?`${known.name}${known.name.includes(known.state)||me==='nyc'?'':', '+known.state}`:'This place'}),el('p',{textContent:known?`${n} of ${list.length} sources. \u201cData from\u201d is how old the facts are. \u201cLast updated\u201d is the day we last made the file from them.`:'This place is not in our list, so we cannot say what covers it.'}),known?here:null),shown.root,
    el('section',{},el('h3',{textContent:'The whole US'}),el('p',{textContent:'The stronger the colour, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.'}),el('div',{className:'pick'},button(-1,'All sources')),map.root,chooser(data,go),us,
     el('p',{className:'per',textContent:`Counted on ${date(data.made)} from the files that are online.`}),el('p',{},away('Know a source? Tell us',SUGGEST))));
-  pick(-1)}catch(e){console.warn(e);body.replaceChildren(el('p',{textContent:'The list did not load. Close this and try again.'}));d.dataset.failed='yes'}
+  pick(-1);panel=shown}catch(e){console.warn(e);body.replaceChildren(el('p',{textContent:'The list did not load. Close this and try again.'}));d.dataset.failed='yes'}
  return{open,failed:()=>!!d.dataset.failed,remove:()=>d.remove()}}
