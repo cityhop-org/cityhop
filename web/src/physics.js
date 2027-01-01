@@ -6,6 +6,8 @@ export const G=9.8,CEILING=300,JUMP={feet:3.6,wheels:2.6,car:0,bunny:13};
 export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hover=false,pull=1,floor=0}){
  // With gravity off the bunny goes where it is told and stays there. With it on, it hops over houses.
  if(kind==='bunny'&&hover){s.vz+=((up?1:down?-1:0)*climb*3-s.vz)*Math.min(1,dt*6);s.z=Math.min(CEILING,Math.max(0,s.z+s.vz*dt));if(s.z===0||s.z===CEILING)s.vz=0;return s}
+ // Wings: up by flapping, down in a dive, and with neither a glide that loses little height.
+ if(kind==='bird'){s.vz+=((up?16:s.z<=floor?0:down?-45:-1.5)-s.vz)*Math.min(1,dt*3);s.z=Math.min(CEILING,Math.max(floor,s.z+s.vz*dt));if(s.z===CEILING||s.z===floor&&!up)s.vz=0;return s}
  const rocket=kind==='rocket',ease=Math.min(1,dt*3);
  if(rocket&&up)s.vz+=(climb-s.vz)*ease;                                   // thrust
  else if(rocket&&down&&s.z>floor)s.vz+=(-climb*1.5-s.vz)*ease;                // powered dive

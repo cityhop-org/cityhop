@@ -5,15 +5,18 @@ import {S} from './tile-mesh.js';
 import {ui,onConfig} from './config.js';
 import {fall,lift,onHill} from './physics.js';
 import {around,slide,roofUnder} from './walls.js';
+import {falcon} from './rides/falcon.js';
 import {ownCar} from './traffic.js';
 import {press as presses} from './tap.js';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
 export const RIDES=[{name:'Run',mph:12,top:5.4,run:2,kind:'feet',hill:1.5,cam:[3.9,2.15,1.35]},{name:'Bike',mph:15,top:6.7,run:1.6,kind:'wheels',hill:3,cam:[5.2,2.7,1.5]},{name:'E-bike',mph:28,top:12.5,run:1.6,kind:'wheels',hill:1.2,cam:[5.2,2.7,1.5]},{name:'Moto',mph:60,top:26.8,run:1.6,kind:'wheels',hill:0,cam:[5.2,2.7,1.5]},{name:'Car',mph:70,top:31.3,run:1.4,kind:'car',hill:0,cam:[7.4,3,1.2]},{name:'Rocket',mph:150,top:67,run:1.6,kind:'rocket',hill:0,cam:[5.2,2.7,1.5]},
  // Everyone starts as the bunny. It hops at 100 mph on the ground and flies as fast as you choose, with gravity on or off.
- {name:'Bunny',mph:1000,top:45,run:2,kind:'bunny',hill:0,cam:[5.6,2.9,1.5]}];
+ {name:'Bunny',mph:1000,top:45,run:2,kind:'bunny',hill:0,cam:[5.6,2.9,1.5]},
+ // Walks on the ground, cruises at 90 mph and dives at 240, like a real peregrine.
+ {name:'Falcon',mph:240,top:3,cruise:40,dive:107,run:1.4,kind:'bird',hill:0,cam:[5,2.1,1]}];
 export const DEFAULT=RIDES.findIndex(r=>r.kind==='bunny');let ride=RIDES[DEFAULT];
-export const pick=i=>{ride=RIDES[i]||RIDES[0];pedal.visible=ride.kind==='wheels';rocket.visible=ride.kind==='rocket';person.visible=ride.kind==='feet';auto.g.visible=ride.kind==='car';bunny.visible=ride.kind==='bunny'};
-const top=()=>me.z-me.floor>8?({rocket:ui.air,bunny:ui.fast})[ride.kind]??ride.top:ride.top;
+export const pick=i=>{ride=RIDES[i]||RIDES[0];pedal.visible=ride.kind==='wheels';rocket.visible=ride.kind==='rocket';person.visible=ride.kind==='feet';auto.g.visible=ride.kind==='car';bunny.visible=ride.kind==='bunny';bird.g.visible=ride.kind==='bird'};
+const top=()=>ride.kind==='bird'?me.z-me.floor<.5?ride.top:keys.n?ride.dive:ride.cruise:me.z-me.floor>8?({rocket:ui.air,bunny:ui.fast})[ride.kind]??ride.top:ride.top;
 export const topSpeed=()=>top()*(keys.x?ride.run:1);
 // z is height above the ground, vz the true vertical speed. See physics.js.
 // floor is the roof they stand on, in metres above the ground, or 0.
@@ -51,6 +54,7 @@ const bunny=new T.Group(),hop=new T.Group(),ears=[],feet4=[];let beat=0;bunny.ad
   for(const[z,w]of[[-.18,.24],[.5,.3]]){const f=new T.Group();f.position.set(s*.27,.34,z);box(f,soft,w,.34,z>0?.5:.3,0,-.17,-.05);hop.add(f);feet4.push([f,z>0?1:-1])}}}
 const bounce=dt=>{const fast=Math.min(1,Math.abs(me.v)/120),air=me.z-me.floor>.3;beat+=dt*(air?3:Math.min(14,4+Math.abs(me.v)*.5));const going=Math.abs(me.v)>.4,up=air?0:going?Math.abs(Math.sin(beat)):0;hop.position.y=up*.45;hop.rotation.x=air?0:going?Math.cos(beat*2)*.12:0;hop.scale.set(1-.1*fast,1-.06*fast,1+.3*fast);
  for(const e of ears)e.rotation.x=(air?.25:0)+fast*1.05+Math.sin(beat*2)*.06;for(const[f,s]of feet4)f.rotation.x=air?-s*(.5+fast*.7):going?Math.sin(beat*2)*.5*s:0};
+const bird=falcon();bike.add(bird.g);
 const flicker=()=>{const p=Math.min(1,Math.abs(me.v)/60+Math.max(0,me.vz)/30);for(const f of flames){const w=.7+.5*p;f.scale.set(w,w,.35+2.6*p+Math.random()*(.12+.4*p))}};
 pick(DEFAULT);
 const map={ArrowUp:'f',w:'f',W:'f',ArrowDown:'b',s:'b',S:'b',ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',Shift:'x',' ':'u',c:'n',C:'n'};
@@ -64,7 +68,7 @@ export function controls(canvas,aim,tapped){let under;canvas.onpointerdown=e=>{d
 export function jump(n){const s=world.idx.streets[n];if(!s)return false;[me.x,me.y,me.a]=s;me.v=me.vz=me.z=0;me.h=null;return true}
 const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let slope=0;
 export function step(dt,cam){const drag=finger.drives(performance.now());if(me.held&&(drag||keys.f||keys.b||keys.u||keys.n))me.held=false;const air=me.z-me.floor>.3,f=(keys.f||drag?1:0)-(keys.b?1:0),max=topSpeed()*(air?1:onHill(slope,ride.hill)),feet=ride.kind==='feet';
- me.v+=((f>0?max:f<0?-Math.min(6,ride.top*1.2):0)-me.v)*Math.min(1,dt*(ride.kind==='bunny'?2.5:feet?6:f<0?3:f?Math.max(.45,1.1-ride.top/90):air?.25:.8));
+ me.v+=((f>0?max:f<0?-Math.min(6,ride.top*1.2):0)-me.v)*Math.min(1,dt*(ride.kind==='bunny'?2.5:ride.kind==='bird'?1.6:feet?6:f<0?3:f?Math.max(.45,1.1-ride.top/90):air?.25:.8));
  const tr=((keys.r?1:0)-(keys.l?1:0)+(touch.d||0))*ui.turn;const steer=ride.kind==='car'?Math.max(-1,Math.min(1,me.v/6))*.6:1;me.a+=tr*steer*dt*(2.8-1.2*Math.min(1,Math.abs(me.v)/50)); // radians per second: quick when slow, steadier when fast
  let nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
  // Buildings are solid, except for the bunny while nothing pulls on it. A wall takes the speed that went into it.
@@ -73,7 +77,7 @@ export function step(dt,cam){const drag=finger.drives(performance.now());if(me.h
  if(at(nx,ny)!==null){me.dist+=Math.hypot(nx-me.x,ny-me.y);me.x=nx;me.y=ny}else if(world.idx.set.has(Math.floor(nx/S)+'_'+Math.floor(ny/S))===false)me.v=0;
  const h=at(me.x,me.y),old=me.h;if(h!==null)me.h=old===null?h:old+(h-old)*Math.min(1,dt*10);const H=me.h??300,rise=old===null||h===null||!dt?0:Math.min(30,Math.max(-30,(H-old)/dt));
  slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);const roof=list.length?roofUnder(me.x,me.y,list,H+me.z):null;me.floor=roof===null?0:Math.max(0,roof-H);fall(me,dt,{rise,floor:me.floor,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:(ride.kind==='bunny'?ui.float:ui.hover)||me.held,pull:ui.gravity});
- if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);if(bunny.visible)bounce(dt);
+ if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);if(bunny.visible)bounce(dt);if(bird.g.visible)bird.move(dt,{v:me.v,vz:me.vz,air:me.z-me.floor>.3,dive:!!keys.n,turn:tr});
  const tilt=feet?0:me.floor?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
  bike.position.set(me.x,H+.16+me.z,-me.y);bike.rotation.set(bike.rotation.x+(tilt-bike.rotation.x)*Math.min(1,dt*8),-me.a,feet||ride.kind==='car'?0:-tr*.18*Math.min(1,me.v/6),'YXZ');
  const raise=me.z<30?lift(bike.position.y,bike.rotation.x,d=>at(me.x+Math.sin(me.a)*d,me.y+Math.cos(me.a)*d)):0,base=H+raise;bike.position.y+=raise;
