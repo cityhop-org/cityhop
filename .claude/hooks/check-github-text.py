@@ -28,6 +28,11 @@ SECRET_VALUE = re.compile(
     re.I | re.M,
 )
 BIGGEST = 1_000_000
+# Text that is only being written down, such as code about posting. Not when a shell reads it.
+WRITTEN_DOWN = re.compile(
+    r"^(?P<line>[^\n]*<<-?\s*['\"]?(?P<end>\w+)['\"]?[^\n]*)\n.*?^\s*(?P=end)[ \t]*$", re.S | re.M
+)
+SHELL = re.compile(r"\b(?:ba|z|da|k)?sh\b|\b(?:eval|source|ssh)\b")
 
 
 def stop(why):
@@ -42,7 +47,7 @@ def texts(command, cwd):
         known[name] = value.strip("\"'")
     fill = lambda s: re.sub(r"\$\{?(\w+)\}?", lambda m: known.get(m[1], m[0]), s)
     path = lambda s: os.path.join(cwd, os.path.expanduser(fill(s.strip("\"'"))))
-    written = {path(w) for w in re.findall(r"""(?:>>?|\btee(?:\s+-a)?)\s*("[^"]*"|'[^']*'|[^\s;|&)<]+)""", command)}
+    written = {path(w) for w in re.findall(r"""(?=(?:>>?|\btee(?:\s+-a)?)\s*("[^"]*"|'[^']*'|[^\s;|&)<]+))""", command)}
     for name in BODY_FILE.findall(command):
         if "=" in name and not os.path.exists(path(name)):
             name = name.split("=", 1)[1]  # gh api -F field=value, or field=@file
@@ -74,7 +79,8 @@ def texts(command, cwd):
 def main():
     call = json.load(sys.stdin)
     command = call.get("tool_input", {}).get("command", "")
-    if not (POSTS.search(command) or API.search(command)):
+    runs = WRITTEN_DOWN.sub(lambda m: m[0] if SHELL.search(m["line"]) else m["line"], command)
+    if not (POSTS.search(runs) or API.search(runs)):
         return
     if SECRET_VALUE.search(command):
         stop(

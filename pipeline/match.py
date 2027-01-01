@@ -1,7 +1,7 @@
 """Does an extra file belong to this version of a square? python -m pipeline.match stamp 06073 [--us FOLDER]
 
 Roof heights and photo colours list buildings by their place in a square. After a county is built again that place may belong to another
-building. So each square in such a file carries the fingerprint of the buildings it was made for, and both the page (net.js) and the
+building. So each square in such a file carries the fingerprint of the buildings it was made for, and both the page (square.js) and the
 uploader (sync.py) leave out what does not fit. Files from before this have none, and only their number of buildings is compared.
 
 "stamp" adds fingerprints to older files that were made after the map beside them, which is the only time we can be sure."""
@@ -20,7 +20,7 @@ KINDS = {"roofs": (3, lambda e: e[0]), "photo": (3, lambda e: e[1] // 3)}
 
 def print_of(buildings):
     """A number that changes when a building is added, left out, moved or listed elsewhere. Not when its height, type or colour does.
-    printOf in web/src/net.js does the same."""
+    printOf in web/src/square.js does the same."""
     h = 2166136261
     for b in buildings:
         shape = b[3][:5] if b[1] == 2 else b[3]

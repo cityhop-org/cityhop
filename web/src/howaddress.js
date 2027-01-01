@@ -2,7 +2,8 @@
 import { figure, part } from './howdata.js';
 import { addressIndex, parse, streetKey } from './addresses.js';
 import { suggest, start } from './streets.js';
-import { gz, net, numbersOf, streetPiece } from './net.js';
+import { gz, net } from './net.js';
+import { numbersOf, streetPiece } from './files.js';
 const el = (t, p = {}, ...k) => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);

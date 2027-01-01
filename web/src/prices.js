@@ -1,5 +1,7 @@
 // Typical home values and rents where the rider is. These describe an area; they are not prices of actual homes.
-import { gz, DATA, county, around } from './net.js';
+import { gz } from './net.js';
+import { around } from './files.js';
+import { DATA, county } from './town.js';
 import { world } from './world.js';
 import { on } from './sources.js';
 import { unpack } from './minimap.js';

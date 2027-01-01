@@ -1,7 +1,8 @@
 // The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
 // filter.js, so a new filter needs no code here.
 import { ui, setConfig, onConfig } from './config.js';
-import { homes, county, TOWNS, town } from './net.js';
+import { homes } from './files.js';
+import { county, TOWNS, town } from './town.js';
 import { tiles } from './world.js';
 import { onSource } from './sources.js';
 import { TYPES } from './place-types.js';

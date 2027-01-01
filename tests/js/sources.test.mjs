@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SOURCES, on, turn, bones, everything, quick, onSource, sourceOf, here } from '../../web/src/sources.js';
 import { setConfig, ui } from '../../web/src/config.js';
-import { floor } from '../../web/src/net.js';
+import { floor } from '../../web/src/square.js';
 
 test('a source can be switched off and on, and only its own listeners hear it', () => {
   everything();

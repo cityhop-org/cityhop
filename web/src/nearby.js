@@ -1,6 +1,6 @@
 // "What's nearby": the closest grocery store, school, park and so on from a home or from where you stand. The lists come from
 // pipeline/nearby.py, one file per county, and are fetched when someone opens this for the first time. Loaded with the home card.
-import { nearby as fetchPlaces } from './net.js';
+import { nearby as fetchPlaces } from './files.js';
 import { tiles, world } from './world.js';
 import { S } from './tile-mesh.js';
 import { toLatLon } from './geo.js';

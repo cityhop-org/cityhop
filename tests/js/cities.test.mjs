@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import { joined, recolour } from '../../web/src/net.js';
+import { joined } from '../../web/src/net.js';
+import { recolour } from '../../web/src/square.js';
 import { progress } from '../../web/src/hop.js';
 import { cityMatches, zipPoint, link, landing, nationwide, nearSpot, closest } from '../../web/src/cities.js';
 test('a city is found by any word of its name, except the one you are in and one of your own', () => {
