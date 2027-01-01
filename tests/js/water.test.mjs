@@ -1,9 +1,9 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { hasSea, seaLevel, mask, SEA, WATER, SAND } = await import('../../web/src/water.ts');
+const { hasSea, mask, SEA, WATER, SAND } = await import('../../web/src/water.ts');
 const { withoutNumber, searchIndex } = await import('../../web/src/search.ts');
-test('only the sea counts as sea, and its floor comes up to zero', () => {
+test('only the sea counts as sea', () => {
   assert.ok(
     hasSea([
       [WATER, []],
@@ -16,9 +16,6 @@ test('only the sea counts as sea, and its floor comes up to zero', () => {
       [SAND, []],
     ]) && !hasSea(undefined),
   );
-  const H = [-30, -0.1, 0, 4];
-  seaLevel(H);
-  assert.deepEqual(H, [0, 0, 0, 4]);
 });
 test('water without a readable canvas is dry land, not an error', () =>
   assert.equal(mask([[WATER, [0, 0, 9, 0, 9, 9]]]).spots[3 * 256 + 3], 0));

@@ -7,7 +7,7 @@ import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toLocal } from '../../web/src/geo.ts';
 import { awayFrom, unpack } from '../../web/src/county.ts';
-import { over, sortOut, under } from '../../web/src/lines.ts';
+import { over, seas, sortOut, under } from '../../web/src/lines.ts';
 import { inBox, merge, reaches } from '../../web/src/seam.ts';
 import {
   back,
@@ -25,6 +25,7 @@ import { absent, goOn } from '../../web/src/horizon.ts';
 import { joinedObjects } from '../../web/src/files.ts';
 import { heights, shape, un } from '../../web/src/tile-shape.ts';
 import { isSquare } from '../../web/src/formats.ts';
+import { onePlane } from '../one-plane.mjs';
 
 const DIR = new URL('../fixtures/lines/', import.meta.url),
   read = (f) => JSON.parse(gunzipSync(readFileSync(new URL(f, DIR)))),
@@ -186,7 +187,13 @@ test('a square on the line holds what is on both sides, each thing once', () => 
     // Streets end at the edge, or they would hang in the air over the next square.
     for (const [, , , line] of o.r)
       for (const [x, y] of un(line)) assert.ok(x > -1 && y > -1 && x < S + 1 && y < S + 1, `${x}, ${y}`);
-    assert.ok(shape(o).far, 'and it can be drawn');
+    const { far, items } = shape(o);
+    assert.ok(far, 'and it can be drawn');
+    const position = far.parts.find((p) => p[0] === 'position')[1],
+      drawn = [];
+    for (let n = 0; n < items.length; n += 6)
+      drawn.push({ n: items[n], position, index: far.index.subarray(items[n + 4], items[n + 4] + items[n + 5]) });
+    assert.deepEqual(onePlane(drawn), [], 'with no two walls in one place');
   }
   assert.equal(twice, 0);
 });
@@ -202,6 +209,61 @@ test('the ground of squares side by side meets, also where the county changes', 
     H.forEach((h, n) => close(h, own[n], 3, `${k} at ${n}`));
   }
   assert.ok(met >= 33);
+});
+test('New York calls the East River sea and Brooklyn does not, yet the water and the shore meet', () => {
+  const NYC = new URL('../../public-data/nyc/', import.meta.url),
+    town = (f) => JSON.parse(gunzipSync(readFileSync(new URL(f + '.json.gz', NYC)))),
+    index = town('index'),
+    K = read('36047.json.gz'),
+    both = [
+      {
+        by: shiftOf(index.origin, index.origin),
+        border: town('minimap').counties[0][2].map(unpack),
+        squares: Object.fromEntries(index.tiles.map((k) => [k, 1])),
+        water: town('water').squares,
+        get: town,
+      },
+      {
+        by: shiftOf(K.origin, index.origin),
+        border: read('36047.around.json.gz').map.counties[0][2].map(unpack),
+        squares: K.squares,
+        water: read('36047.water.json.gz').squares,
+        get: (k) => square('36047', K.squares[k]),
+      },
+    ],
+    at = new Map();
+  for (const k of Object.keys(K.squares))
+    for (const [i, j] of over(both[1].by, ...k.split('_').map(Number))) {
+      const list = both
+        .map(({ by, border, squares, water, get }) => ({
+          by,
+          border,
+          parts: under(by, squares, i, j).map(([a, b]) => ({
+            i: a,
+            j: b,
+            o: { ...get(`${a}_${b}`), water: water[`${a}_${b}`] },
+          })),
+        }))
+        .filter((q) => q.parts.length);
+      const o = { ...merge(i, j, list), b: [], beside: seas(both, i, j) };
+      at.set(`${i}_${j}`, { raw: heights(o), H: shape(o).H, sea: o.beside.length });
+    }
+  let met = 0,
+    wet = 0;
+  for (const [k, { raw, H, sea }] of at) {
+    const [i, j] = k.split('_').map(Number);
+    if (sea) wet++;
+    for (const [next, mine, theirs] of [
+      [at.get(`${i + 1}_${j}`), (n) => n * 33 + 32, (n) => n * 33],
+      [at.get(`${i}_${j + 1}`), (n) => 32 * 33 + n, (n) => n],
+    ])
+      for (let n = 0; next && n < 33; n++) {
+        if (Math.abs(raw[mine(n)] - next.raw[theirs(n)]) > 0.11) continue; // the ground itself does not meet where the pieces end
+        close(H[mine(n)], next.H[theirs(n)], 0.11, `${k} at ${n}`);
+        met++;
+      }
+  }
+  assert.ok(wet >= 3 && met > 300, `${wet} squares by the sea, ${met} corners`);
 });
 test('beyond the last square the land goes on as it ended', () => {
   const H = new Float32Array(1089).fill(40),

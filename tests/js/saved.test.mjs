@@ -23,6 +23,7 @@ const facts = (o = {}) => ({ ...BLANK, title: '12 Maple St', kind: 'House', ...o
   sale = (price, o = {}) => ({ price, month: 'Sep 2025', unit: '', doubt: false, ...o }),
   home = (n = 0, o = {}) => ({
     at: [40 + n / 1000, -100],
+    flat: '',
     stand: null,
     town: '20135',
     county: 'Ness County, KS',
@@ -84,6 +85,9 @@ test('damaged storage: what is good stays', () => {
   assert.deepEqual(read(good), [good]);
   assert.deepEqual(read(null, 3, {}, { ...good, at: [400, 0] }, { ...good, id: '<b>' }, { ...good, town: '../x' }), []);
   assert.equal(read(good, good).length, 1, 'the same one twice');
+  const { flat, ...before } = { ...good, flat: '12 1 C' };
+  assert.equal(read({ ...before, flat })[0].flat, '12 1 C');
+  assert.equal(read(before)[0].flat, '', 'a list from before flats had a place of their own');
   const [mended] = read({
     ...good,
     note: 'n'.repeat(900),
