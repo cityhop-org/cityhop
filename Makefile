@@ -14,11 +14,11 @@ prices:         ## free typical home values and rents, updated monthly
 
 CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs" eslint.config.mjs
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
-	npx prettier --log-level warn --write $(CODE)
+	pnpm exec prettier --log-level warn --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
 
 format-check:   ## the same question CI asks: is everything laid out that way?
-	npx prettier --check $(CODE)
+	pnpm exec prettier --check $(CODE)
 	uv run ruff format --check pipeline tests .claude/hooks
 
 serve: node_modules     ## the game on this computer, New York first. Change the code and load the page again
@@ -83,8 +83,8 @@ upload:         ## the same again and again while counties are built, with the k
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 
-public: node    ## assemble the public website in dist/, as GitHub does on every push
-	npm run build
+public: node_modules ## assemble the public website in dist/, as GitHub does on every push
+	pnpm run build
 
 share: node_modules     ## let other devices on this Wi-Fi play the code as it is now; Ctrl+C stops it. Apple's Python, because the macOS firewall may block Homebrew's
 	@node tools/share.mjs local/share
@@ -116,8 +116,8 @@ test:           ## fast: no network, no browser
 	@$(MAKE) --no-print-directory -j3 lint test-py test-js
 
 lint: node_modules      ## types and rules: tsc, then ESLint. What old code may still do is in eslint-suppressions.json
-	npx tsc
-	npx eslint . --max-warnings 0
+	pnpm exec tsc
+	pnpm exec eslint . --max-warnings 0
 
 test-py: node_modules
 	uv run pytest -q
@@ -128,9 +128,11 @@ test-js: node_modules
 smoke: node_modules     ## needs Google Chrome
 	node --test --test-reporter=spec tests/smoke/*.test.mjs
 
-node_modules: package.json package-lock.json | node
-	npm ci --no-audit --no-fund
+node_modules: package.json pnpm-lock.yaml | node
+	@test ! -L node_modules || { echo "node_modules is a link to another checkout, and installing would change that one. Run: rm node_modules"; exit 1; }
+	pnpm install --frozen-lockfile
 	@touch node_modules
 
-node:           # a clear message when Node is too old
+node:           # a clear message when Node is too old or pnpm is missing
 	@node tools/need-node.mjs
+	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm"; exit 1; }
