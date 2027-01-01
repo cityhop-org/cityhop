@@ -84,7 +84,7 @@ bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
 
-hooks:          ## check every commit for keys and passwords before it is made; needs gitleaks
+hooks:          ## check every commit and every push for keys and passwords; needs gitleaks
 	git config core.hooksPath .githooks
 
 test:           ## fast: no network, no browser
