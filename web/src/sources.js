@@ -19,7 +19,7 @@ export const SOURCES=[
  {id:'sold',name:'Homes sold',by:'Public sale records',file:['sold','sold.json.gz'],town:'sold',square:true,without:o=>{delete o.s}},
  {id:'objects',name:'Street lights, signs and bins',by:'Mapillary',file:['objects','objects.json.gz'],town:'objects.json.gz',extra:true},
  {id:'wires',name:'Wires between poles',by:'Estimated',extra:true,needs:'objects'},
- {id:'plants',name:'Hedges, trees, parked cars',by:'Estimated',extra:true},
+ {id:'plants',name:'Hedges, trees, parked cars, lights',by:'Estimated',extra:true},
  {id:'surfaces',name:'Worn brick and asphalt',by:'Estimated',extra:true},
  {id:'layers',name:'Schools and restrooms',by:'NYC Open Data',town:'layers.json.gz',own:true}];
 const switched=SOURCES.filter(s=>!s.base);

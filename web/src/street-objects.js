@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {at} from './world.js';
 import {on,onSource} from './sources.js';
-const S=512,MOST=120,STEP=12;export const REACH={light:220,pole:220,signal:200},NEAR=130,HIGH=180;     // metres, and the height from which none is drawn
+const S=512,MOST=120,STEP=12;export const REACH={light:330,pole:330,signal:250},NEAR=130,HIGH=180;     // metres, and the height from which none is drawn
 // Signs share one picture of 4 x 4 cells. The first is plain white: everything that is not a sign takes its colour from the model.
 const CELLS=['plain','stop','yield','no entry'];for(let v=15;v<70;v+=5)CELLS.push('speed '+v);
 function picture(){const N=128,c=document.createElement('canvas');c.width=c.height=N*4;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,N*4,N*4);g.textAlign='center';g.textBaseline='middle';
@@ -63,8 +63,9 @@ export const photosAt=([lat,lon])=>`https://www.mapillary.com/app/?lat=${lat.toF
 const TALL={light:8.6,pole:10,signal:6,bin:1,hydrant:.8},SEEN=90;
 export function pointedAt({from,way},here,ground){let best=null;for(const[type,list]of Object.entries(here))if(type!=='can')for(const[x,y]of list){const g=ground(x,y);if(g===null)continue;const flat=way[0]**2+way[1]**2;if(flat<1e-6)continue;
   const s=((x-from[0])*way[0]+(y-from[1])*way[1])/flat;if(s<1||s>SEEN||best&&s>best.far)continue;const off=Math.hypot(from[0]+way[0]*s-x,from[1]+way[1]*s-y),z=from[2]+way[2]*s-g,room=.35+s*.008;if(off<room&&z>-room&&z<(TALL[type]||3)+room)best={type,x,y,far:s}}return best}
+export const paint=()=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:picture()});
 export function streetObjects(scene,data){let drawn={};const lines=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#24272a',transparent:true,opacity:.75})),tint=new T.Color;lines.frustumCulled=false;lines.visible=false;scene.add(lines);
-const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:picture()}),sets=new Map,M=new T.Matrix4,q=new T.Quaternion,up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),v=new T.Vector3;let px=1e9,py=1e9,missing=true,high=false;
+const material=paint(),sets=new Map,M=new T.Matrix4,q=new T.Quaternion,up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),v=new T.Vector3;let px=1e9,py=1e9,missing=true,high=false;
  const mesh=type=>{if(!sets.has(type)){const g=model(type)?.geometry(),m=g&&new T.InstancedMesh(g,material,MOST);if(m){m.frustumCulled=false;m.count=0;scene.add(m)}sets.set(type,m||null)}return sets.get(type)};
  const update=me=>{const up_=me.z>HIGH;if(!missing&&up_===high&&Math.hypot(me.x-px,me.y-py)<STEP)return;px=me.x;py=me.y;high=up_;missing=false;const here=drawn=high?{}:near(data,px,py),poles=here.pole||[];here.can=poles.filter(([x,y])=>looks(x,y).can);const feet=poles.map(([x,y])=>at(x,y)),w=on('wires')?wires(poles,feet):[];lines.visible=w.length>0;if(w.length){lines.geometry.dispose();lines.geometry=new T.BufferGeometry();lines.geometry.setAttribute('position',new T.Float32BufferAttribute(w,3))}
   for(const type of new Set([...sets.keys(),...Object.keys(here)])){const m=mesh(type);if(!m)continue;let n=0;for(const[x,y,h]of here[type]||[]){const z=at(x,y);if(z===null){missing=true;continue}const wood=type==='pole'||type==='can'?looks(x,y):null;if(wood)one.set(1,wood.tall,1);else one.set(1,1,1);if(type==='pole')m.setColorAt(n,wood.grey?tint.setRGB(1.15*wood.shade+.25,1.25*wood.shade+.3,1.4*wood.shade+.35):tint.setRGB(wood.shade+.25,wood.shade+.22,wood.shade+.2));m.setMatrixAt(n++,M.compose(v.set(x,z+.1,-y),q.setFromAxisAngle(up,-h*Math.PI/180),one))}if(m.instanceColor)m.instanceColor.needsUpdate=true;m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true}};update.hit=ray=>on('objects')?pointedAt(ray,drawn,at):null;onSource('wires',()=>{missing=true});

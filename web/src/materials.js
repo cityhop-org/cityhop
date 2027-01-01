@@ -12,7 +12,7 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 // vS = kind, light seed, frame painted (far view), style. c = colour, gB = bump slope along u and v (what a normal map would hold),
 // gG = how glassy, gL = window light at night. Fine patterns fade out before they get smaller than a pixel.
 const night = {value: 0};
-// 1 when the estimated details close by are on, see garden.js: then bricks differ more, walls are darker at the foot, and asphalt has cracks and patches.
+// 1 when the estimated details close by are on, see garden.js: then bricks differ more, walls are darker at the foot, and asphalt is unevenly worn.
 export const rich = {value: 1};
 export const mBuild = new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide});
 mBuild.onBeforeCompile = s => {
@@ -73,11 +73,8 @@ mRoad.onBeforeCompile = s => { s.uniforms.uRich = rich; // grain on asphalt and 
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform float uRich;${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
 {float d=length(vViewPosition),n=1.-smoothstep(10.,45.,d),grass=step(1.12*diffuseColor.r,diffuseColor.g);diffuseColor.rgb*=1.+(ns(vG*1.3)-.5)*mix(.12,.4,grass)+(ns(vG*vec2(38.,31.))-.5)*n*mix(.16,.75,grass)+(ns(vG.yx*83.)-.5)*n*mix(.12,.5,grass);
-if(uRich>0.&&diffuseColor.r<.22&&abs(diffuseColor.r-diffuseColor.b)<.04){float f=1.-smoothstep(25.,70.,d);vec2 p=vG/vec2(6.3,4.1),i=floor(p),e=abs(fract(p)-.5);float patch_=step(.9,h2(i+3.))*step(e.x,.38)*step(e.y,.3);
-// Cracks run where a noise crosses its middle. Divided by its slope, that is a distance in metres, so they are equally thin everywhere.
-float px=length(fwidth(vG))*.6,a=ns(vG*.34+ns(vG*1.9)*.35)-.5,b=ns(vG.yx*.95+17.+ns(vG*3.1)*.3)-.5,worn=smoothstep(.5,.72,ns(vG*.09+5.)),w=max(.012,px*.7),thin=min(1.,.03/px);
-float crack=max((1.-smoothstep(w*.5,w*1.5,abs(a)*px/max(fwidth(a),1e-5)))*smoothstep(.42,.6,ns(vG*.07+31.)),(1.-smoothstep(w*.4,w*1.2,abs(b)*px/max(fwidth(b),1e-5)))*worn)*thin*(1.-patch_)*f;
-diffuseColor.rgb*=1.+uRich*((ns(vG*.13)-.45)*.5+worn*.12);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.68,patch_*uRich);diffuseColor.rgb*=1.-.26*crack*uRich;}}`);
+// Worn asphalt: broad lighter and darker areas, nothing with an edge.
+if(uRich>0.&&diffuseColor.r<.22&&abs(diffuseColor.r-diffuseColor.b)<.04)diffuseColor.rgb*=1.+uRich*((ns(vG*.13)-.45)*.32+(ns(vG*.6+3.)-.5)*.12);}`);
 };
 
 // 1 in a dense city: paved between the buildings, where a suburb has lawns.

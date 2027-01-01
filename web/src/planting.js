@@ -1,4 +1,5 @@
-// Where planting and small things stand that no map has: hedges, flowering trees, pines, car park islands, lamp posts, parked cars.
+// Where planting and small things stand that no map has: hedges, flowering trees, pines, car park islands, lamp posts,
+// parked cars, street lights and stop signs.
 // They are estimated. Rules place them, always in the same spot, and keep them off roads, driveways, paths and doors. Worked out with the
 // rest of a square, in a worker. garden.js draws what is close by.
 import {at} from './buildings/kit.js';
@@ -12,7 +13,7 @@ const dice = (x, y, n = 0) => { const v = Math.sin(Math.round(x * 2) * 12.9898 +
 export const row = s => s.homes && s.F ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const x = a * s.reach, y = b * s.F; return [s.x + x * s.u[0] - y * s.u[1], s.y + x * s.u[1] + y * s.u[0]]; }) : null;
 // What stands where in one tile: {kind: [[x, y, turn, size, tint], ...]} in tile metres. c is what tile-mesh.js knows about the tile.
 export function plan(c, specs, {south = true, city = false} = {}) {
-  const out = {bed: [], hedge: [], shrub: [], island: [], lamp: [], sedan: [], suv: [], bloom: [], pine: []}, drives = pieces(c.drives);
+  const out = {bed: [], hedge: [], shrub: [], island: [], lamp: [], sedan: [], suv: [], bloom: [], pine: [], streetlight: [], stopsign: []}, drives = pieces(c.drives);
   const rows = specs.map(row).filter(Boolean), solid = (x, y, me) => c.solid(x, y, me) || rows.some(P => inside(P, x, y));
   const ways = [...c.streets, ...c.lanes, ...drives, ...c.paths], off = (x, y, r) => !ways.some(s => { const f = Math.max(0, Math.min(1, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.l2)), a = x - s.x - s.dx * f, b = y - s.y - s.dy * f; return a * a + b * b < (s.w / 2 + r) ** 2; });
   // Free ground: inside the tile, r metres from every way and building, and off the car parks.
@@ -31,12 +32,13 @@ export function plan(c, specs, {south = true, city = false} = {}) {
       if (front && s.beds) for (const a of [1, l - 1, ...(l > 30 ? [l / 2] : [])]) { const [x, y] = at(W, a, 0, 6.6); if (dice(x, y, 7) < .75) tree('bloom', x, y, 1); }
     }
     // A house: sometimes a flowering tree in front and, in the South, tall pines behind it.
-    const home = s.u && s.reach, fx = home ? s.u[1] * (s.F ? -1 : 1) : 0, fy = home ? -s.u[0] * (s.F ? -1 : 1) : 0, d = s.F ? s.F : s.reach;
+    const home = s.u && s.reach, fx = home ? s.u[1] : 0, fy = home ? -s.u[0] : 0, d = s.homes ? s.F : s.reach;       // townhouses know how deep they are, and both look towards -y
     if (home && dice(cx, cy, 8) < .3) tree('bloom', cx + fx * (d + 3) - fy * 4, cy + fy * (d + 3) + fx * 4, 1.2);
     if (south && (home || s.beds)) { const N = s.N, bx = home ? -fx : -N.uy, by = home ? -fy : N.ux, b = home ? d : N.D / 2, w = home ? s.reach : N.L / 2, n = Math.round(dice(cx, cy, 9) * (s.beds ? 6 : 3)); for (let i = 0; i < n; i++) { const o = (dice(cx, cy, 10 + i) * 2 - 1) * w, q = b + 3 + dice(cx, cy, 20 + i) * 7; tree('pine', cx + bx * q - by * o, cy + by * q + bx * o, 1.5); } }
     // Lamp posts along the lanes beside small offices.
     if (s.beds) for (const e of c.lanes) { const l = Math.sqrt(e.l2); for (let a = 12; a < l; a += 26) { const x = e.x + e.dx * a / l - e.dy / l * (e.w / 2 + .9), y = e.y + e.dy * a / l + e.dx / l * (e.w / 2 + .9); if (Math.hypot(x - cx, y - cy) < s.reach + 30 && free(x, y, .35) && !out.lamp.some(q => Math.hypot(q[0] - x, q[1] - y) < 18)) out.lamp.push([x, y, 0, 1, 0]); } }
   }
+  if (!city) streets(c.roads || [], free, out);
   // Car parks: a planted island at the end of a row, cars in about four stalls of ten.
   const taken = [], room = (x, y, ox, oy) => !taken.some(q => { const a = x - q[0], b = y - q[1], d = Math.hypot(a, b); return d < 2.5 || d < 4.9 && Math.abs(a * ox + b * oy) > Math.abs(a * oy - b * ox); });
   for (const [x, y, ox, oy, end] of stalls) if (end && !city && room(x, y, ox, oy)) { taken.push([x, y]); out.island.push([x, y, Math.atan2(oy, ox), 1, 0]); const k = dice(x, y, 1); if (k < .3) out.lamp.push([x, y, 0, 1.25, 0]); else if (k < .75) out.bloom.push([x, y, k * 9, .1 + k * .5, dice(x, y, 5)]); else out.shrub.push([x, y, 0, 1.2, k]); }
@@ -44,10 +46,30 @@ export function plan(c, specs, {south = true, city = false} = {}) {
   return out;
 }
 
+// Street lights along streets, and stop signs where a small street meets a wider one. Both stand on the verge, right of the traffic they
+// face. garden.js leaves out those near a real one. roads: [line, width] of streets with a name or wider than a lane.
+const LIGHTS = 55, BIG = 11;
+function streets(roads, free, out) {
+  const beside = (kind, x, y, ux, uy, w, apart) => { for (const o of [1.3, 2.2, 3.2]) { const a = x + uy * (w / 2 + o), b = y - ux * (w / 2 + o); if (free(a, b, .5) && !out[kind].some(q => Math.hypot(q[0] - a, q[1] - b) < apart)) { out[kind].push([a, b, -Math.atan2(ux, uy), 1, 0]); return; } } };
+  for (const [P, w] of roads) {
+    let left = LIGHTS / 2;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [x, y] = P[i], l = Math.hypot(P[i + 1][0] - x, P[i + 1][1] - y), ux = (P[i + 1][0] - x) / l, uy = (P[i + 1][1] - y) / l; if (l < .1) continue;
+      for (; left < l; left += LIGHTS) beside('streetlight', x + ux * left, y + uy * left, ux, uy, w, LIGHTS * .6);
+      left -= l;
+    }
+    if (w >= BIG) continue;
+    P.forEach(([x, y], i) => {
+      const main = roads.reduce((m, [Q, v]) => v > w && v > m && nearest(pieces([[Q, v]]), x, y, 1.5) ? v : m, 0); if (!main) return;
+      for (const q of [P[i - 1], P[i + 1]]) { if (!q) continue; const l = Math.hypot(x - q[0], y - q[1]), back = main / 2 + 2.5; if (l < back + 1) continue; const ux = (x - q[0]) / l, uy = (y - q[1]) / l; beside('stopsign', x - ux * back, y - uy * back, ux, uy, w, 6); }
+    });
+  }
+}
+
 // The same as rows of six numbers for each kind, x, y, ground, turn, size and tint, which pass between threads without a copy.
 const pieces = list => list.flatMap(([P, w]) => P.slice(1).map((q, i) => ({x: P[i][0], y: P[i][1], dx: q[0] - P[i][0], dy: q[1] - P[i][1], l2: (q[0] - P[i][0]) ** 2 + (q[1] - P[i][1]) ** 2, w}))).filter(s => s.l2 > .01);
-export function planted(ctx, specs, paths) {
-  const all = plan({...ctx, paths: pieces(paths)}, specs, {south: here === null, city: !!paved.value}), out = {};
+export function planted(ctx, specs, paths, roads = []) {
+  const all = plan({...ctx, paths: pieces(paths), roads}, specs, {south: here === null, city: !!paved.value}), out = {};
   for (const [kind, list] of Object.entries(all)) if (list.length) out[kind] = Float32Array.from(list.flatMap(([x, y, a, size, tint]) => [x, y, ctx.ground(x, y), a, size, tint]));
   return out;
 }
