@@ -2,15 +2,14 @@
 // those of which only the floor is known. flat-rules.ts reads the names, flat-walls.ts knows the walls, sold.ts draws the pieces.
 import type { Building, FlatRecord } from './formats.ts';
 import type { Hull, Point } from './types.ts';
-import { named, sideOf } from './flat-rules.ts';
+import { named } from './flat-rules.ts';
 import type { Named } from './flat-rules.ts';
-import { around, awayFrom, linesOf, overlap, pathOf, planOf } from './flat-walls.ts';
+import { around, linesOf, overlap, pathOf, planOf } from './flat-walls.ts';
 import type { Lines, Path, Span } from './flat-walls.ts';
 
 const FOOT = 0.13, // shares of a floor: where a lit flat starts and ends, and the line under it, which lies over no window
   HEAD = 0.93,
-  LINE = 0.09,
-  CLOSE = 0.6; // metres from a piece that still count as a click on it
+  LINE = 0.09;
 export interface Piece {
   key: string; // the same on every visit
   kind: 'flat' | 'floor';
@@ -94,33 +93,4 @@ export function piecesOf({ q, entry, floors, around: near, street }: House, flat
     });
   }
   return pieces;
-}
-// The piece at a spot on the walls, z metres above the sea.
-export function pieceAt(pieces: Piece[], x: number, y: number, z: number, ok: (p: Piece) => boolean): Piece | null {
-  const near = pieces.filter((p) => z > p.low - 0.1 && z < p.high + 0.1 && ok(p)),
-    far = (p: Piece) => Math.min(...p.paths.map((path) => awayFrom(path, x, y)));
-  const at = (kind: Piece['kind']) => near.find((p) => p.kind === kind && far(p) < CLOSE);
-  return at('flat') ?? at('floor') ?? null;
-}
-// Where the piece is, for the card, and why it is a guess. Short, so that the mark behind it stays on the same line.
-export function whereabouts({ kind, at, lines }: Piece): { text: string; why: string } {
-  const one = at.storeys > 1 ? `Floors ${at.floor} and ${at.floor + at.storeys - 1}` : `Floor ${at.floor}`,
-    floor = at.top ? 'Top floor' : one,
-    side = at.lines.length === 1 ? sideOf(at.lines[0], lines.plan.perFloor) : undefined,
-    unknown = `${floor}, side not known`;
-  if (kind === 'floor')
-    return {
-      text: unknown,
-      why: 'The sale does not say clearly which part of the floor it is, so a line marks the whole floor',
-    };
-  const many = lines.perFloor,
-    wide =
-      `It is drawn as wide as one of about ${many} ${many > 1 ? 'flats' : 'flat'} on a floor, a number ` +
-      (lines.seen ? 'from the other flats sold here' : 'from the size of the floor');
-  if (side) return { text: `${floor}, perhaps the ${side}`, why: `${at.lines[0]} may stand for ${side}. ${wide}` };
-  const joined = at.lines.length > 1 ? `. ${at.lines.join(' and ')} look like flats made into one` : '';
-  return {
-    text: unknown,
-    why: `The place on the wall is a guess. Flats with the same letter or number are usually above each other, but no public record says on which side. ${wide}${joined}`,
-  };
 }

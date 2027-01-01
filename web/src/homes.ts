@@ -8,7 +8,7 @@ import { inside } from './buildings/footprint.ts';
 import { row } from './buildings/townhouse.ts';
 import { facing, money, when, alike, MANY } from './sold.ts';
 import { passes } from './filter.ts';
-import { pieceAt, whereabouts } from './lit-flats.ts';
+import { pieceAt, whereabouts } from './flat-card.ts';
 import type { Piece } from './lit-flats.ts';
 import { parse } from './addresses.ts';
 import { area, match } from './sold-homes.ts';

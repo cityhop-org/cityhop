@@ -91,6 +91,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/flat-rules.ts  what the name of a flat says: 12C is line C on floor 12
     web/src/flat-walls.ts  which windows of a building belong to a line
     web/src/lit-flats.ts   the pieces of wall to light, one for each flat, or a line around the floor
+    web/src/flat-card.ts   which lit flat was clicked, and what the card says about its place
     web/src/buildings/bays.ts   how many windows a wall has, for the walls and for the flats
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it

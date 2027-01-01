@@ -74,14 +74,8 @@ export function named(unit: string, floor: number, levels: number): Named | null
 }
 // In a building with few flats, letters far down the alphabet are not the sixth or the twentieth flat but a side: front and rear, or a
 // point of the compass.
-export type Side = 'front' | 'rear' | 'north' | 'south' | 'east' | 'west';
-const SIDES: Record<string, Side | undefined> = {
-  F: 'front',
-  R: 'rear',
-  N: 'north',
-  S: 'south',
-  E: 'east',
-  W: 'west',
-};
+const SIDES = { F: 'front', R: 'rear', N: 'north', S: 'south', E: 'east', W: 'west' } as const;
+export type Side = (typeof SIDES)[keyof typeof SIDES];
+const isSide = (line: string): line is keyof typeof SIDES => line in SIDES;
 export const sideOf = (line: string, perFloor: number): Side | undefined =>
-  indexOf(line) >= 2 * perFloor ? SIDES[line] : undefined;
+  isSide(line) && indexOf(line) >= 2 * perFloor ? SIDES[line] : undefined;

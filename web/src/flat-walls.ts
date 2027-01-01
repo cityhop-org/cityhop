@@ -18,6 +18,7 @@ const FLAT = 90, // square metres of a floor for each flat, with its share of st
 interface Bay {
   a: Point;
   b: Point;
+  first: boolean; // of its wall
   window: boolean;
   up: number;
 }
@@ -65,6 +66,7 @@ function baysAlong([a, b]: Wall, count: (l: number) => number, near: Hull[], low
     return {
       a: on(i),
       b: on(i + 1),
+      first: !i,
       window: n > 0,
       up: near.length
         ? against(near, a[0] + dx * u + (dy / l) * TOUCH, a[1] + dy * u - (dx / l) * TOUCH, low)
@@ -153,7 +155,7 @@ export function planOf(own: Hull, entry: Building, around: (Hull | null)[], stre
     runs: all,
     arcs: windows ? arcsOf(all, perFloor) : [],
     perFloor,
-    ring: outer.map((l) => l.walls.map(([a]) => a)),
+    ring: walls.map((w) => w.filter((b) => b.first).map((b) => b.a)),
     centre: [(own.x0 + own.x1) / 2, (own.y0 + own.y1) / 2],
     street,
   };
@@ -245,23 +247,7 @@ export interface Path {
   points: Point[];
   closed: boolean;
 }
-const SAME = 0.02, // metres
-  GAP = 0.2;
-// The corners of a path, without the spots in the middle of a straight wall.
-function corners(points: Point[], closed: boolean): Point[] {
-  const apart = points.filter((p, i) => {
-      const q = i || closed ? points.at(i - 1) : null;
-      return !q || Math.hypot(p[0] - q[0], p[1] - q[1]) > SAME;
-    }),
-    n = apart.length;
-  return apart.filter((p, i) => {
-    if (!closed && (!i || i === n - 1)) return true;
-    const a = apart[(i + n - 1) % n],
-      b = apart[(i + 1) % n],
-      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / l > SAME;
-  });
-}
+const GAP = 0.2; // metres
 // Both ends of a path a little shorter, so that two flats side by side are two pieces.
 function shorter(points: Point[]): Point[] {
   const cut = ([x, y]: Point, [u, v]: Point): Point => {
@@ -270,7 +256,7 @@ function shorter(points: Point[]): Point[] {
       return [x + (u - x) * k, y + (v - y) * k];
     },
     n = points.length;
-  return n < 2 ? points : [cut(points[0], points[1]), ...points.slice(1, -1), cut(points[n - 1], points[n - 2])];
+  return [cut(points[0], points[1]), ...points.slice(1, -1), cut(points[n - 1], points[n - 2])];
 }
 // The walls of a span, or null when a neighbour stands in front of most of it at this height.
 export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number): Path | null {
@@ -278,10 +264,19 @@ export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number):
     lit = at.slice(from, to),
     part = bays.slice(lit[0], lit[lit.length - 1] + 1);
   if (lit.filter((i) => bays[i].up > height).length * 2 > lit.length) return null;
-  return { points: shorter(corners([part[0].a, ...part.map((b) => b.b)], false)), closed: false };
+  return {
+    points: shorter([
+      part[0].a,
+      ...part
+        .slice(1)
+        .filter((b) => b.first)
+        .map((b) => b.a),
+      part[part.length - 1].b,
+    ]),
+    closed: false,
+  };
 }
-export const around = (plan: Plan): Path[] =>
-  plan.ring.map((points) => ({ points: corners(points, true), closed: true })).filter((p) => p.points.length > 2);
+export const around = (plan: Plan): Path[] => plan.ring.map((points) => ({ points, closed: true }));
 // The same path `out` metres in front of the wall. Corners are mitred, so the piece bends with the wall, and its ends stay where they are.
 export function before({ points, closed }: Path, out: number): Point[] {
   const n = points.length,
@@ -299,43 +294,17 @@ export function before({ points, closed }: Path, out: number): Point[] {
     return [x + (u[0] + v[0]) * k, y + (u[1] + v[1]) * k];
   });
 }
-// The spot of a path to point at for someone at (x, y): its middle if that wall looks their way, else the nearest wall that does. Null from behind.
-export function seenFrom({ points, closed }: Path, x: number, y: number): Point | null {
-  const walls = points.slice(0, closed ? undefined : -1).map((a, i): Wall => [a, points[(i + 1) % points.length]]),
-    size = ([a, b]: Wall) => Math.hypot(b[0] - a[0], b[1] - a[1]),
-    faces = ([a, b]: Wall) => (x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0]) > 0;
-  let left = walls.reduce((s, w) => s + size(w), 0) / 2,
-    best: Point | null = null,
-    far = Infinity;
-  for (const w of walls) {
-    const [a, b] = w,
-      l = size(w),
-      here = left >= 0 && left <= l;
-    left -= l;
-    if (!faces(w)) continue;
-    if (here) {
-      const u = (left + l) / (l || 1);
-      return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-    }
-    const m: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-      d = Math.hypot(m[0] - x, m[1] - y);
-    if (d < far) {
-      far = d;
-      best = m;
-    }
+// The spot of a path to point at for someone at (x, y): the middle of its longest wall that looks their way. Null from behind.
+export function seenFrom({ points }: Path, x: number, y: number): Point | null {
+  let best: Point | null = null,
+    most = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = points[i - 1],
+      [c, d] = points[i],
+      l = Math.hypot(c - a, d - b);
+    if (l <= most || (x - a) * (d - b) < (y - b) * (c - a)) continue;
+    most = l;
+    best = [(a + c) / 2, (b + d) / 2];
   }
-  return best;
-}
-// How far (x, y) is from a path.
-export function awayFrom({ points, closed }: Path, x: number, y: number) {
-  let best = Infinity;
-  points.forEach(([a, b], i) => {
-    if (!closed && i === points.length - 1) return;
-    const [c, d] = points[(i + 1) % points.length],
-      dx = c - a,
-      dy = d - b,
-      u = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(a + dx * u - x, b + dy * u - y));
-  });
   return best;
 }

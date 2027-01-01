@@ -124,6 +124,18 @@ export const un = (a: Line) => {
   }
   return o;
 };
+// A line as its straight pieces, w metres wide.
+export function segments(P: Point[], w: number) {
+  const out: Segment[] = [];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [x, y] = P[i],
+      dx = P[i + 1][0] - x,
+      dy = P[i + 1][1] - y,
+      l2 = dx * dx + dy * dy;
+    if (l2 > 0.01) out.push({ x, y, dx, dy, l2, w });
+  }
+  return out;
+}
 export const pack = (g: T.BufferGeometry | null): Packed | null =>
   g && {
     parts: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]),
@@ -172,13 +184,7 @@ export function plans(t: Heights, o: Sent) {
     if (path === 1) continue;
     const P = un(d);
     if (path === 2) parked.push(P);
-    for (let i = 0; i + 1 < P.length; i++) {
-      const [x, y] = P[i],
-        dx = P[i + 1][0] - x,
-        dy = P[i + 1][1] - y,
-        l2 = dx * dx + dy * dy;
-      if (l2 <= 0.01) continue;
-      const s = { x, y, dx, dy, l2, w: w / 10 };
+    for (const s of segments(P, w / 10)) {
       (w >= 70 && (o.names[n] || w >= 80) ? streets : lanes).push(s);
       if (path === 2) aisles.push(s);
     }

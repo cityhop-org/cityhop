@@ -8,7 +8,7 @@ import { before } from '../../web/src/flat-walls.ts';
 import { baysOf, loops } from '../../web/src/buildings/bays.ts';
 import { plan } from '../../web/src/buildings/block.ts';
 import { inside } from '../../web/src/buildings/footprint.ts';
-import { whereabouts } from '../../web/src/lit-flats.ts';
+import { whereabouts } from '../../web/src/flat-card.ts';
 import { soldFloors, soldNear, sheet } from '../../web/src/sold.ts';
 import { buildings, facts, hit } from '../../web/src/homes.ts';
 import { words } from '../../web/src/home-words.ts';
@@ -25,14 +25,14 @@ const round = (x, y, r, n) =>
     return [x + r * Math.cos(a), y + r * Math.sin(a)];
   });
 // The first building is the one with sales; the others stand around it. Each is [outline, height in m, type].
-function town(sales, [own, ...others], { floors = 20, more = {} } = {}) {
+function town(sales, [own, ...others], { floors = 20, roads = [] } = {}) {
   const all = [own, ...others],
     b = all.map(([, h = 60, type]) => [h * 10, type ? 4 : 0, 0, [], type]),
     outlines = all.map(([P]) => P),
-    t = { i: 0, j: 0, H: new Float32Array(1089).fill(5), entries: b, outlines };
+    t = { i: 0, j: 0, H: new Float32Array(1089).fill(5), entries: b, outlines, roads };
   const mesh = soldFloors(
     t,
-    { b, s: [[0, floors, sales.map(([unit, floor, month = '2026-05'], i) => [unit, floor, 900 + i, month])]], ...more },
+    { b, s: [[0, floors, sales.map(([unit, floor, month = '2026-05'], i) => [unit, floor, 900 + i, month])]] },
     outlines,
     () => 5,
   );
@@ -279,7 +279,15 @@ test('without a letter a line, without a floor nothing', () => {
 test('in a small building F and R are front and rear, and W is west', () => {
   assert.equal(sideOf('F', 2), 'front');
   assert.equal(sideOf('F', 12), undefined, 'the sixth flat of a floor');
-  const street = { names: ['Made-up Street'], r: [[120, 0, 0, [0, 800, 5000, 0]]] }, // along y = 80, south of the building
+  const roads = [
+      [
+        'Made-up Street',
+        [
+          [0, 80],
+          [500, 80],
+        ],
+      ],
+    ], // south of the building
     { pieces } = town(
       [
         ['2F', 2],
@@ -288,7 +296,7 @@ test('in a small building F and R are front and rear, and W is west', () => {
         ['3E', 3],
       ],
       [[block(100, 100, 14)]],
-      { more: street },
+      { roads },
     ),
     middle = (unit) => {
       const all = spots(of(pieces, unit));

@@ -9,7 +9,7 @@ import * as T from '../vendor/three.module.min.js';
 import { tiles } from './world.ts';
 import { mSold } from './materials.ts';
 import { inside, nearest } from './buildings/footprint.ts';
-import { un } from './tile-shape.ts';
+import { segments } from './tile-shape.ts';
 import { piecesOf } from './lit-flats.ts';
 import { before, seenFrom } from './flat-walls.ts';
 import { homesNear, homesReach } from './sold-homes.ts';
@@ -125,40 +125,25 @@ export function sheet(path: Path, low: number, high: number) {
   });
   return p;
 }
-// The way to the closest street from a spot in a square. Its roads are only read when someone asks.
-function streetsOf({ r = [], names = [] }: Partial<Pick<Square, 'r' | 'names'>>) {
+// The way to the closest street from a spot in a square. Its roads are only cut up when someone asks.
+function streetsOf({ roads = [] }: Tile) {
   let all: Segment[] | null = null;
-  const read = () => {
-    const out: Segment[] = [];
-    for (const [w, n, path, line] of r) {
-      if (path || !names[n]) continue;
-      const P = un(line);
-      for (let i = 0; i + 1 < P.length; i++) {
-        const [x, y] = P[i],
-          dx = P[i + 1][0] - x,
-          dy = P[i + 1][1] - y,
-          l2 = dx * dx + dy * dy;
-        if (l2 > 0.01) out.push({ x, y, dx, dy, l2, w: w / 10 });
-      }
-    }
-    return out;
-  };
   return ([x, y]: Point): Point | undefined => {
-    const s = nearest((all ??= read()), x, y, 120);
+    const s = nearest((all ??= roads.flatMap(([, P]) => segments(P, 0))), x, y, 120);
     return s ? [s.x - x, s.y - y] : undefined;
   };
 }
 // Called once per tile while it is built. Returns the mesh of what is lit, or nothing.
 export function soldFloors(
   t: Tile,
-  entries: Pick<Square, 'b' | 's'> & Partial<Pick<Square, 'r' | 'names'>>,
+  entries: Pick<Square, 'b' | 's'>,
   outlines: (Point[] | null)[],
   ground: Ground,
   material = mSold,
 ) {
   const all = (t.hulls = hulls(entries.b, outlines, ground)),
     sold: SoldBuilding[] = (t.sold = []),
-    street = streetsOf(entries),
+    street = streetsOf(t),
     p: number[] = [],
     parts: Lit['parts'] = [];
   for (const [n, floors, sales] of entries.s ?? []) {
