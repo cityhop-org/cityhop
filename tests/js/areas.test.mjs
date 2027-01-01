@@ -58,7 +58,7 @@ test('cut into squares of the map, the same lines come out', () => {
   for (const k of KINDS) assert.ok(Math.abs(sum[k] - long(whole, k)) < 3, `${k}: ${sum[k]} and ${long(whole, k)}`);
 });
 test('both sides are named, with all that ends there', () => {
-  assert.deepEqual(sides(made, [40, 500], [-40, 500], all), ['Elm County, outside Acorn', 'Oak County, Acorn']);
+  assert.deepEqual(sides(made, [40, 500], [-40, 500], all), ['Elm County\noutside Acorn', 'Oak County\nAcorn']);
   assert.deepEqual(sides(made, [440, 500], [360, 500], all), ['Zip 00002', 'Zip 00001']);
   assert.deepEqual(
     sides(made, [40, 500], [-40, 500], (k) => k === 'zips'),

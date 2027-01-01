@@ -149,8 +149,10 @@ const along = (p: Piece, q: Piece) => {
 // Pieces by where they are, to find one that lies on another.
 class Laid {
   declare cells: Map<string, Piece[]>;
-  constructor() {
+  declare size: number; // of a cell, no less than the longest piece
+  constructor(size: number) {
     this.cells = new Map();
+    this.size = size;
   }
   put(p: Piece) {
     const k = this.cell((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2),
@@ -159,7 +161,7 @@ class Laid {
     else this.cells.set(k, [p]);
   }
   cell(x: number, y: number) {
-    return `${Math.floor(x / CELL)}_${Math.floor(y / CELL)}`;
+    return `${Math.floor(x / this.size)}_${Math.floor(y / this.size)}`;
   }
   // Whether a piece lies along one that is there already, and so means the same line.
   has(p: Piece) {
@@ -167,7 +169,7 @@ class Laid {
       y = (p.a[1] + p.b[1]) / 2;
     for (let i = -1; i < 2; i++)
       for (let j = -1; j < 2; j++)
-        for (const q of this.cells.get(this.cell(x + i * CELL, y + j * CELL)) ?? [])
+        for (const q of this.cells.get(this.cell(x + i * this.size, y + j * this.size)) ?? [])
           if (along(p, q) && off(q, x, y) < (q.kind === p.kind ? TWICE : MEANT)) return true;
     return false;
   }
@@ -192,9 +194,10 @@ function eachEdge(P: Point[], [x0, y0, x1, y1]: Box, f: (a: Point, b: Point, fro
 }
 // The borders inside a box, each once. piece: how finely they are cut, in metres.
 export function dividing(areas: Areas, [x0, y0, x1, y1]: Box, on: (k: Kind) => boolean, piece = PIECE): Run[] {
-  const laid = new Laid(),
+  const cell = Math.max(CELL, piece),
+    laid = new Laid(cell),
     out: Run[] = [],
-    room = 2 * CELL, // what lies just outside counts too, or a line would be drawn twice at the edge of the box
+    room = 2 * cell, // what lies just outside counts too, or a line would be drawn twice at the edge of the box
     reaches = ({ box: b }: Area, r: number) => b[0] < x1 + r && b[2] > x0 - r && b[1] < y1 + r && b[3] > y0 - r,
     wide: Box = [x0 - room - BESIDE, y0 - room - BESIDE, x1 + room + BESIDE, y1 + room + BESIDE],
     near = (k: Kind) => areas[k]?.filter((a) => reaches(a, room + BESIDE)) ?? [],
@@ -271,8 +274,8 @@ export const called = (k: Kind, a: Area | null, other: Area | null): string => {
   if (k === 'highs') return ''; // the district for all grades says it
   return other ? `outside ${called(k, other, null)}` : '';
 };
-// What lies on the two sides of a line, as words: [there, here]. Each kind that is the same on both sides is left out. here: the spot of the two
-// that counts as this side.
+// What lies on the two sides of a line, as words, one line for each kind: [there, here]. Each kind that is the same on both sides is left
+// out. here: the spot of the two that counts as this side.
 export function sides(
   areas: Areas,
   there: Point,
@@ -288,5 +291,5 @@ export function sides(
     words[0].push(called(k, a, b));
     words[1].push(called(k, b, a));
   }
-  return [words[0].filter(Boolean).join(', '), words[1].filter(Boolean).join(', ')];
+  return [words[0].filter(Boolean).join('\n'), words[1].filter(Boolean).join('\n')];
 }
