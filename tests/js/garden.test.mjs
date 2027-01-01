@@ -1,7 +1,8 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {plan,shade,row,model,KINDS} from '../../web/src/garden.js';
+import {plan,planted,row} from '../../web/src/planting.js';
+import {shade,model,KINDS} from '../../web/src/garden.js';
 import {lots} from '../../web/src/places/lots.js';
 import * as office from '../../web/src/places/index.js';
 import {inside} from '../../web/src/buildings/footprint.js';
@@ -17,3 +18,4 @@ test('cars stand in the marked bays only, two never share one, and rows end in a
 test('a dense city gets parked cars and no gardens, and only the South gets tall pines',()=>{const{c,specs}=town(),p=plan(c,specs,{city:true});assert.ok(p.sedan.length);assert.equal(p.hedge.length+p.pine.length+p.island.length+p.bloom.length,0);assert.equal(plan(c,specs,{south:false}).pine.length,0)});
 test('the shade lies outside the wall and fades to nothing',()=>{for(const P of[box(0,0,10,8),box(0,0,10,8).reverse()]){const{p,c}=shade([P,null],()=>3);for(let i=0;i<p.length/3;i++){const x=p[i*3],y=-p[i*3+2];assert.ok(!inside(P,x,y)||x%10===0||y%8===0);assert.equal(c[i*4+3]>0,x>=0&&x<=10&&y>=0&&y<=8)}}});
 test('every model is small and stands on the ground',()=>{for(const k of['bed','hedge','shrub','island','lamp','sedan','suv']){const g=model(k),n=(g.index?.count||g.attributes.position.count)/3;assert.ok(n<700,`${k} ${n}`);assert.ok(KINDS[k][1]>0)}});
+test('between threads it travels as six numbers each, with the ground under it',()=>{const{c,specs}=town(),q=planted(c,specs,[[[[160,0],[160,200]],1.8]]);assert.ok(q.hedge instanceof Float32Array);assert.equal(q.hedge.length%6,0);assert.equal(q.hedge[2],5)});

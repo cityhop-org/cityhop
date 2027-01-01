@@ -1,10 +1,9 @@
 // Car parks. Every parking aisle gets asphalt wide enough for the cars on both sides, stall lines, and paving up to the shops it serves.
 import {T, nearest} from './common.js';
-import {mLine} from '../materials.js';
 
 const HALF = 8.5, STALL = 2.7, ASPHALT = new T.Color('#5f6164'), WALK = new T.Color('#b0aa9d');
 
-// aisles: [[x, y], ...] lines. put(x, y, lift, colour) adds a road vertex, busy(x, y) keeps trees away. Returns the stall lines as one mesh, or null.
+// aisles: [[x, y], ...] lines. put(x, y, lift, colour) adds a road vertex, busy(x, y) keeps trees away. Returns the shape of the stall lines, or null.
 export function lots(aisles, tile, put, busy) {
   const pos = [], quad = (a, b, c, d, up, col) => { for (const p of [a, b, c, a, c, d]) put(p[0], p[1], up, col); for (const p of [a, b, c, d]) busy(p[0], p[1]); };
   tile.stalls = [];      // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.js
@@ -43,5 +42,5 @@ export function lots(aisles, tile, put, busy) {
     });
   });
   if (!pos.length) return null;
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return new T.Mesh(g, mLine);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeBoundingSphere(); return g;
 }

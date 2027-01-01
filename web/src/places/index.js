@@ -1,6 +1,5 @@
 // Places people recognise by shape (kind 4 in the tiles). One file per family; each has plan() and draw() like buildings/.
 import {T, accent, mainRect, loc} from './common.js';
-import {mPool} from '../materials.js';
 import * as canopy from './canopy.js';
 import * as shops from './shops.js';
 import * as church from './church.js';
@@ -31,7 +30,7 @@ function nearCanopy(P, tile) { // the pump roof a station's store belongs to
   return best;
 }
 
-// One mesh per tile with the light under its lit roofs. A spec asks for it with pool: {R, L, D}, a rectangle in tile metres.
+// The shape of the light under its lit roofs. A spec asks for it with pool: {R, L, D}, a rectangle in tile metres.
 export function pools(specs, ground) {
   const pos = [], col = [], idx = [];
   for (const {pool} of specs) if (pool) {
@@ -43,6 +42,5 @@ export function pools(specs, ground) {
     }
   }
   if (!idx.length) return null;
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  return new T.Mesh(g, mPool);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }

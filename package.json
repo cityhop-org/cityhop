@@ -12,6 +12,7 @@
     "build": "npm test && python3 -m pipeline.site"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "^1.66.1"
   }
 }

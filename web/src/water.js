@@ -5,7 +5,7 @@ const N=256,S=512;export const WATER=0,SAND=1,SEA=2;
 // Red is water, green is sand. Sand comes last: the two sources disagree a little on where the tide is, and a beach should show.
 export function mask(shapes){const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d',{willReadFrequently:true}),k=N/S;g.fillStyle='#000';g.fillRect(0,0,N,N);
  for(const kind of[WATER,SAND])for(const[what,...rings]of shapes){if((what===SAND)!==(kind===SAND))continue;g.fillStyle=what===SAND?'#0f0':'#f00';g.beginPath();for(const r of rings){for(let i=0;i<r.length;i+=2)g[i?'lineTo':'moveTo'](r[i]*k,N-r[i+1]*k);g.closePath()}g.fill('evenodd')}
- const px=g.getImageData(0,0,N,N).data,t=new T.CanvasTexture(c);t.minFilter=T.LinearFilter;t.generateMipmaps=false;return{texture:t,wet:(x,y)=>!!px&&px[((N-1-Math.min(N-1,y*k|0))*N+Math.min(N-1,x*k|0))*4]>127}}
+ const px=g.getImageData(0,0,N,N).data,t=new T.CanvasTexture(c);t.minFilter=T.LinearFilter;t.generateMipmaps=false;const spots=new Uint8Array(N*N);if(px)for(let b=0;b<N;b++)for(let a=0;a<N;a++)spots[b*N+a]=px[((N-1-b)*N+a)*4]>127?1:0;return{texture:t,spots}}
 export const none=new T.DataTexture(new Uint8Array(4),1,1);none.needsUpdate=true;
 export const time={value:0};
 export const hasSea=shapes=>!!shapes?.some(s=>s[0]===SEA);

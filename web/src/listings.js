@@ -2,7 +2,7 @@
 // One entry: {"kind":"rent"|"sale"|"sold","x":..,"y":..,"a":..,"text":"$2,400, 3 bed","source":"..."} in metres and radians.
 // A pin of a home sold opens its card.
 // Each home gets a soft glow in the 3D scene and a price pin: HTML over the view, on a thin stem down to its roof.
-import {DATA} from './net.js';
+import {ask,DATA} from './net.js';
 import * as T from '../vendor/three.module.min.js';
 import {at} from './world.js';
 import {lookUp} from './links.js';
@@ -10,7 +10,7 @@ import {zipAt} from './geo.js';
 import {soldNear} from './sold.js';
 import {targetNear} from './target.js';
 const COL={rent:'#12a150',sale:'#1f6feb',sold:'#8b93a1'},WORD={rent:'For rent',sale:'For sale',sold:'Sold',unit:'Sold',here:'You looked up'},ROOF=9,HIGH=26,STEMS=[30,64,98];let all=[];
-export async function loadListings(scene){const r=await fetch(DATA+'listings.json').catch(()=>null);if(!r?.ok)return 0;
+export async function loadListings(scene){const r=await ask(DATA+'listings.json').catch(()=>null);if(!r?.ok)return 0;
  all=(await r.json()).map(d=>{const glow=new T.Mesh(new T.BoxGeometry(d.w||7.4,13,d.d||13),new T.MeshBasicMaterial({color:COL[d.kind]||COL.rent,transparent:true,opacity:.24,depthWrite:false}));
   glow.rotation.y=-(d.a||0);glow.visible=false;scene.add(glow);
   const[price,...rest]=String(d.text).split(', ').reduce((a,s)=>/^\d{3}\D*$/.test(s)&&a.length===1&&/\d$/.test(a[0])&&!/bed/.test(s)?[a[0]+','+s]:[...a,s],[]);

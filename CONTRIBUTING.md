@@ -33,6 +33,8 @@ The first build downloads the original data into `raw/`. Later ones reuse it.
 
 Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-check` does that and suggests improvements.
 
+**Golden pictures.** GitHub compares eight pictures with the approved ones in `tests/golden/`. If the job `golden` fails, open the pictures in its artifact. Not what you meant? Fix it. Meant to change? Push your commit, wait for the job, run `make golden-accept`, and commit the new pictures. The pull request then shows before and after. More in [golden pictures](docs/golden.md).
+
 Once merged to `main`, it goes live by itself after the tests pass.
 
 ## Add a city
