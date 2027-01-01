@@ -119,6 +119,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
+    pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
