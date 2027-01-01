@@ -144,3 +144,8 @@ export function here(file: Address | null, county: string | null, local: boolean
     (s, _, all) => !s.needs || all.some((o) => o.id === s.needs),
   );
 }
+// The other ones: what we have somewhere, and not in this place. So nobody has to wonder whether it was forgotten.
+export function notHere(file: Address | null, county: string | null, local: boolean) {
+  const have = new Set(here(file, county, local));
+  return SOURCES.filter((s) => !have.has(s));
+}

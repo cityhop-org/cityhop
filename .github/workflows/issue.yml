@@ -1,0 +1,19 @@
+name: issue
+# Every pull request belongs to an issue. Runs again when its text is changed, without running the other checks again.
+on: {pull_request: {types: [opened, edited, reopened, synchronize]}}
+concurrency: {group: "issue-${{ github.ref }}", cancel-in-progress: true}
+permissions:
+  contents: read
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: node tools/pr-issue.mjs
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
