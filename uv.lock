@@ -202,6 +202,7 @@ dependencies = [
     { name = "osmium" },
     { name = "pillow" },
     { name = "pyshp" },
+    { name = "urllib3" },
 ]
 
 [package.dev-dependencies]
@@ -222,6 +223,7 @@ requires-dist = [
     { name = "osmium", specifier = ">=4.4.0" },
     { name = "pillow" },
     { name = "pyshp", specifier = ">=3.2.1" },
+    { name = "urllib3", specifier = ">=2.8.1" },
 ]
 
 [package.metadata.requires-dev]

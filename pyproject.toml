@@ -10,6 +10,7 @@ dependencies = [
     "osmium>=4.4.0",
     "pillow",
     "pyshp>=3.2.1",
+    "urllib3>=2.8.1",
 ]
 
 [dependency-groups]

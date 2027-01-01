@@ -3,6 +3,8 @@
 python -m pipeline.openaddresses survey <folder with the OpenAddresses repository>   which sources may be used. Downloads nothing
 python -m pipeline.openaddresses <source.json> [county code]                         one county, into us/<code>.points.*
 python -m pipeline.openaddresses measure <county code> ...                           how far off the Census ranges are there
+A whole state at once: whole_states.py.
+
 With --out <folder> first, the new files go there and not into us/.
 
 OpenAddresses (https://github.com/openaddresses/openaddresses) keeps a description of each official source: where it is, which column
@@ -24,11 +26,10 @@ import os
 import re
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
 import numpy as np
+import urllib3
 
 from . import sources, tiles
 from .geo import Projection
@@ -136,6 +137,13 @@ def needed(conform, there):
     return [known[f] for f in want]
 
 
+# One connection is kept for all requests to a server. When it is busy, we wait as long as it says.
+SERVERS = urllib3.PoolManager(
+    ssl_context=sources.CERTIFICATES,
+    timeout=120,
+    retries=urllib3.Retry(4, connect=0, read=0, backoff_factor=3, status_forcelist=sources.BUSY, allowed_methods=None),
+)
+FORM = {"Content-Type": "application/x-www-form-urlencoded", "Accept-Encoding": "gzip"}
 came = collections.Counter()  # bytes downloaded by this run
 
 
@@ -144,13 +152,13 @@ def ask(url, **query):
     body = urllib.parse.urlencode({"f": "json", **query}).encode()
     for attempt in range(1, 6):
         try:
-            data = sources.download(urllib.request.Request(url, body, AGENT), timeout=120)
-            came["bytes"] += len(data)
-            answer = json.loads(data)
+            reply = SERVERS.request("POST", url, body=body, headers={**AGENT, **FORM})
+            came["bytes"] += int(reply.headers.get("Content-Length") or len(reply.data))
+            answer = reply.json()
             if "error" not in answer:
                 return answer
             problem = RuntimeError(f"{url}: {answer['error'].get('message')}")
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, urllib3.exceptions.HTTPError) as error:
             problem = error
         time.sleep(PAUSE * 4**attempt / 2)
     raise problem
@@ -236,7 +244,8 @@ def title(name):
     if name != name.upper():
         return name
     return " ".join(
-        w if re.fullmatch(r"N|S|E|W|NE|NW|SE|SW|[IVX]{2,}", w) else w[:1] + w[1:].lower() for w in name.split(" ")
+        w if re.fullmatch(r"N|S|E|W|NE|NW|SE|SW|[IVX]{2,}|FM|RM|CR|US|SH|IH", w) else w[:1] + w[1:].lower()
+        for w in name.split(" ")
     )
 
 
@@ -388,33 +397,47 @@ def county(path, code=None, trial=False):
         sys.exit(
             f"{path}: OpenAddresses says {kind}, the publisher's own page does not. It says: {about['terms'][:400] or 'nothing'}"
         )
-    projection, zips = Projection(*load(f"{US}/{code}.json.gz")["origin"]), load(f"{US}/{code}.around.json.gz")["zips"]
     (west, south), (east, north) = ring.min(0) - 0.05, ring.max(0) + 0.05
     near = [r for r in rows if west < r[3] < east and south < r[4] < north]
     if box:  # a state's list: the box also holds some of the neighbours
         near = within(near, [np.array(r) for polygon in borders[code]["polygons"] for r in polygon])
-    streets, left = gather(near, projection, zips)
-    left["outside the county"] = len(rows) - len(near)
-    from .streets import spelled
+    return write(code, near, source_of(layer, kind, why, about["edited"], borders[code]), len(rows) - len(near))
 
-    data, index = pack(streets, spelled(sorted({n for n, _ in streets})))
+
+def source_of(layer, kind, link, edited, border):
+    """Who made the points and under which licence, for the index."""
     said = layer["license"] if isinstance(layer["license"], dict) else {}
-    source = {
-        "name": said.get("attribution name") or f"{borders[code]['name']}, {borders[code]['state']}",
+    return {
+        "name": said.get("attribution name") or f"{border['name']}, {border['state']}",
         "url": layer.get("website") or layer["data"],
         "licence": kind,
-        "licence_url": why,
-        "edited": time.strftime("%Y-%m-%d", time.gmtime(about["edited"] / 1000)) if about["edited"] else "",
+        "licence_url": link,
+        "edited": edited
+        if isinstance(edited, str)
+        else time.strftime("%Y-%m-%d", time.gmtime((edited or 0) / 1000))
+        if edited
+        else "",
     }
+
+
+def write(code, rows, source, outside=0):
+    """Makes the two files of one county from its rows (number, street, zip, lon, lat)."""
+    from .streets import spelled
+
+    projection, zips = Projection(*load(f"{US}/{code}.json.gz")["origin"]), load(f"{US}/{code}.around.json.gz")["zips"]
+    streets, left = gather(rows, projection, zips)
+    left["outside the county"] = outside
+    data, index = pack(streets, spelled(sorted({n for n, _ in streets})))
     with open(f"{OUT}/{code}.points.pack.part", "wb") as f:
         f.write(data)
     os.replace(f"{OUT}/{code}.points.pack.part", f"{OUT}/{code}.points.pack")
     count = sum(map(len, streets.values()))
     size = tiles.write_json(f"{OUT}/{code}.points.json.gz", {"source": source, "count": count, "pieces": index})
-    lengths = sorted(n for _, n in index.values())
+    lengths = sorted(n for _, n in index.values()) or [0]
     print(
         f"{code} {source['name']}: {len(rows)} rows, {count} addresses on {len(streets)} streets. Pack {len(data) / 1e3:.0f} KB in {len(index)} pieces, "
-        f"middle {lengths[len(lengths) // 2] / 1e3:.1f} KB, largest {lengths[-1] / 1e3:.0f} KB, index {size / 1e3:.1f} KB. {kind}. Left out: {dict(+left)}. Downloaded {came['bytes'] / 1e6:.0f} MB"
+        f"middle {lengths[len(lengths) // 2] / 1e3:.1f} KB, largest {lengths[-1] / 1e3:.0f} KB, index {size / 1e3:.1f} KB. {source['licence']}. Left out: {dict(+left)}. Downloaded {came['bytes'] / 1e6:.0f} MB",
+        flush=True,
     )
     return code
 

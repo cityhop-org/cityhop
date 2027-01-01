@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: points-state points node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -64,6 +64,9 @@ addresses: node ## house numbers for every finished county, from the Census
 
 points:         ## exact house numbers of one county from an OpenAddresses source: make points SOURCE=<its .json>. See docs/tile-format.md
 	uv run python -m pipeline.openaddresses $(SOURCE) $(COUNTY)
+
+points-state:   ## the same for every county of a state: make points-state STATE=tx. One is in pipeline/points/. Hours for a large one
+	nice uv run python -m pipeline.whole_states pipeline/points/$(STATE).json
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
