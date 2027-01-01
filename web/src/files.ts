@@ -1,6 +1,6 @@
 // Where each kind of file lives, and the loaders for the ones that come whole. Each asks once, and not at all while its source is off.
 import { ask, gz } from './net.ts';
-import { here, on } from './sources.ts';
+import { here, notHere, on } from './sources.ts';
 import { COUNTIES, county, DATA, town, TOWNS } from './town.ts';
 import {
   isAround,
@@ -228,3 +228,4 @@ export const around = (): Promise<AroundFile> =>
     .catch(() => ({})));
 // The sources this place has, for the switches. Asks for nothing but the list of files.
 export const sourcesHere = async () => here(county ? await place() : null, county, town === 'local');
+export const sourcesMissing = async () => notHere(county ? await place() : null, county, town === 'local');
