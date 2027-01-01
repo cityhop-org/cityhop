@@ -21,7 +21,7 @@ import {showLinks} from './links.js';
 import {ui,setConfig,loadConfig,onConfig} from './config.js';
 import {markers} from './markers.js';
 import {settings} from './settings.js';
-import {flight} from './flight.js';
+import {flight,BUNNY} from './flight.js';
 import {minimap} from './minimap.js';
 import {compass} from './compass.js';
 import {sea} from './water.js';
@@ -41,7 +41,7 @@ const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),ca
 $('time').oninput=clock;clock();
 // Ride picker: four buttons that act as one radio group.
 const rides=RIDES.map((r,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';b.setAttribute('role','radio');b.append(r.name,m);b.onclick=()=>{ride(i);b.blur()};return{b,m,r}});
-function ride(i){pick(i);$('fly').hidden=!['rocket','bunny'].includes(RIDES[i].kind);$('flight').hidden=RIDES[i].kind!=='rocket';rides.forEach(({b},j)=>{b.setAttribute('aria-checked',i===j);b.tabIndex=i===j?0:-1})}
+function ride(i){pick(i);$('fly').hidden=!['rocket','bunny'].includes(RIDES[i].kind);$('flight').hidden=RIDES[i].kind!=='rocket';$('float').hidden=RIDES[i].kind!=='bunny';rides.forEach(({b},j)=>{b.setAttribute('aria-checked',i===j);b.tabIndex=i===j?0:-1})}
 for(const[id,k]of[['up','u'],['down','n']]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k,true)};b.onpointerup=b.onpointercancel=()=>press(k,false)}
 $('ride').append(...rides.map(r=>r.b));$('ride').onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const i=(rides.findIndex(r=>r.b===document.activeElement)+d+rides.length)%rides.length;ride(i);rides[i].b.focus()};ride(DEFAULT);
 // Move the rider to a spot; returns what went wrong, if anything.
@@ -57,13 +57,13 @@ setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
 settings($('cust'));await loadConfig();
-flight($('flight'));
-addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover})});
+flight($('flight'));flight($('float'),BUNNY);
+addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
 await opening.catch(e=>{notReady();throw e});const homes=await loadListings(scene);
 // The + and - in the corner of the readout and the map.
 const expand=(id,name,isOpen,toggle)=>{const b=$(id);b.onclick=()=>{toggle();b.blur()};onConfig(u=>{const o=isOpen(u);b.textContent=o?'\u2013':'+';b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',(o?'Shrink ':'Expand ')+name);b.title=o?'Shrink':'Expand'})};
 expand('hudx','the readout',u=>u.hud==='full',()=>setConfig({hud:ui.hud==='full'?'compact':'full'}));expand('mapx','the map',u=>u.bigMap,()=>setConfig({bigMap:!ui.bigMap}));
-onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>m.textContent=u.units==='mph'?r.mph+' mph':Math.round(r.mph*1.609)+' km/h');$('ll').hidden=!u.position;$('compass').hidden=!u.compass;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
+onConfig(u=>{$('map').classList.toggle('big',u.bigMap);document.documentElement.dataset.theme=u.theme;document.documentElement.dataset.hud=u.hud;$('photo').hidden=!u.photos;$('homes').hidden=!u.links&&(!homes||!u.listings);rides.forEach(({m,r})=>{const mph=r.kind==='bunny'?Math.round(u.fast*2.237):r.mph;m.textContent=u.units==='mph'?mph.toLocaleString('en-US')+' mph':Math.round(mph*1.609).toLocaleString('en-US')+' km/h'});$('ll').hidden=!u.position;$('compass').hidden=!u.compass;$('sp').hidden=!u.speed;$('data').hidden=!u.data;$('links').hidden=!u.links;$('key').hidden=!homes||!u.listings;$('tr').hidden=!u.traffic;document.documentElement.style.setProperty('--k',u.scale);carParts.forEach(o=>o.visible=u.traffic);if(u.traffic)clock()});
 const testing=new URLSearchParams(location.search).has('test'),extra={};
 // Cities to switch between, and which credits apply.
 document.title='Cityhop: '+TOWNS[town].name;for(const[k,t]of Object.entries(TOWNS)){const a=document.createElement('a');a.href=k===FIRST?'./':'?town='+k;a.textContent=t.name;if(k===town)a.setAttribute('aria-current','page');a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();if(k!==town)hopTo(a.href)};$('towns').append(a)}

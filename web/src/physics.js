@@ -1,10 +1,10 @@
 // Up and down: gravity, jumping, rocket thrust and leaving the ground over a crest. No graphics here, so it can be tested.
-export const G=9.8,CEILING=300,JUMP={feet:3.6,wheels:2.6,car:0};
+export const G=9.8,CEILING=300,JUMP={feet:3.6,wheels:2.6,car:0,bunny:13};
 // pull multiplies gravity: 1 is real, but real falls feel slow on a screen, so the default setting is stronger.
 // s = {z, vz}: height above the ground, and true vertical speed. rise is how fast the ground under the rider is going up (m/s).
 export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hover=false,pull=1}){
- // The bunny goes where it is told and stays there. Nothing pulls on it.
- if(kind==='bunny'){s.vz+=((up?1:down?-1:0)*climb*3-s.vz)*Math.min(1,dt*6);s.z=Math.min(CEILING,Math.max(0,s.z+s.vz*dt));if(s.z===0||s.z===CEILING)s.vz=0;return s}
+ // With gravity off the bunny goes where it is told and stays there. With it on, it hops over houses.
+ if(kind==='bunny'&&hover){s.vz+=((up?1:down?-1:0)*climb*3-s.vz)*Math.min(1,dt*6);s.z=Math.min(CEILING,Math.max(0,s.z+s.vz*dt));if(s.z===0||s.z===CEILING)s.vz=0;return s}
  const rocket=kind==='rocket',ease=Math.min(1,dt*3);
  if(rocket&&up)s.vz+=(climb-s.vz)*ease;                                   // thrust
  else if(rocket&&down&&s.z>0)s.vz+=(-climb*1.5-s.vz)*ease;                // powered dive
@@ -15,5 +15,9 @@ export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hov
  if(s.z<=0){const hit=rise-s.vz;s.z=0;s.vz=hit>7?rise+hit*.18:rise*(kind==='feet'?0:.8)} // a hard landing bounces a little
  if(s.z>CEILING){s.z=CEILING;s.vz=Math.min(0,s.vz)}
  return s}
+// The height a ride follows is smoothed, so a fast one would run into a hill. This is how much to raise it so that no part is under the
+// ground: y is its height, tilt how far its front points up, ground(d) the height of the ground d metres ahead, null where unknown.
+const ENDS=[-1,0,1],CLEAR=.03;
+export const lift=(y,tilt,ground)=>Math.max(0,...ENDS.map(d=>{const g=ground(d);return g===null?0:g+CLEAR-y-Math.sin(tilt)*d}));
 // Hills slow a person down and speed them up. slope is rise over run; effort is how much this ride feels it.
 export const onHill=(slope,effort)=>Math.min(1.5,Math.max(.35,1-slope*effort));

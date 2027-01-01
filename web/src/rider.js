@@ -3,16 +3,16 @@ import * as T from '../vendor/three.module.min.js';
 import {at,world} from './world.js';
 import {S} from './tile-mesh.js';
 import {ui,onConfig} from './config.js';
-import {fall,onHill} from './physics.js';
+import {fall,lift,onHill} from './physics.js';
 import {ownCar} from './traffic.js';
 import {press as presses} from './tap.js';
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
 export const RIDES=[{name:'Run',mph:12,top:5.4,run:2,kind:'feet',hill:1.5,cam:[3.9,2.15,1.35]},{name:'Bike',mph:15,top:6.7,run:1.6,kind:'wheels',hill:3,cam:[5.2,2.7,1.5]},{name:'E-bike',mph:28,top:12.5,run:1.6,kind:'wheels',hill:1.2,cam:[5.2,2.7,1.5]},{name:'Moto',mph:60,top:26.8,run:1.6,kind:'wheels',hill:0,cam:[5.2,2.7,1.5]},{name:'Car',mph:70,top:31.3,run:1.4,kind:'car',hill:0,cam:[7.4,3,1.2]},{name:'Rocket',mph:150,top:67,run:1.6,kind:'rocket',hill:0,cam:[5.2,2.7,1.5]},
- // For exploring and testing: as fast as it gets, and nothing pulls it down.
- {name:'Bunny',mph:1000,top:447,run:2,kind:'bunny',hill:0,cam:[5.6,2.9,1.5]}];
-export const DEFAULT=RIDES.findIndex(r=>r.kind==='rocket');let ride=RIDES[DEFAULT];
+ // Everyone starts as the bunny. It hops at 100 mph on the ground and flies as fast as you choose, with gravity on or off.
+ {name:'Bunny',mph:1000,top:45,run:2,kind:'bunny',hill:0,cam:[5.6,2.9,1.5]}];
+export const DEFAULT=RIDES.findIndex(r=>r.kind==='bunny');let ride=RIDES[DEFAULT];
 export const pick=i=>{ride=RIDES[i]||RIDES[0];pedal.visible=ride.kind==='wheels';rocket.visible=ride.kind==='rocket';person.visible=ride.kind==='feet';auto.g.visible=ride.kind==='car';bunny.visible=ride.kind==='bunny'};
-const top=()=>ride.kind==='rocket'&&me.z>8?ui.air:ride.top;
+const top=()=>me.z>8?({rocket:ui.air,bunny:ui.fast})[ride.kind]??ride.top:ride.top;
 export const topSpeed=()=>top()*(keys.x?ride.run:1);
 // z is height above the ground, vz the true vertical speed. See physics.js.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
@@ -67,10 +67,11 @@ export function step(dt,cam){const drag=finger.drives(performance.now());if(me.h
  const nx=me.x+Math.sin(me.a)*me.v*dt,ny=me.y+Math.cos(me.a)*me.v*dt;
  if(at(nx,ny)!==null){me.dist+=Math.hypot(nx-me.x,ny-me.y);me.x=nx;me.y=ny}else if(world.idx.set.has(Math.floor(nx/S)+'_'+Math.floor(ny/S))===false)me.v=0;
  const h=at(me.x,me.y),old=me.h;if(h!==null)me.h=old===null?h:old+(h-old)*Math.min(1,dt*10);const H=me.h??300,rise=old===null||h===null||!dt?0:Math.min(30,Math.max(-30,(H-old)/dt));
- slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);fall(me,dt,{rise,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:ui.hover||me.held,pull:ui.gravity});
+ slope+=((Math.abs(me.v)>.5?rise/me.v:0)-slope)*Math.min(1,dt*4);fall(me,dt,{rise,up:keys.u,down:keys.n,kind:ride.kind,climb:ui.climb,hover:(ride.kind==='bunny'?ui.float:ui.hover)||me.held,pull:ui.gravity});
  if(rocket.visible)flicker();if(ride.kind==='car')auto.brake(keys.b);if(feet)swing(dt);if(bunny.visible)bounce(dt);
  const tilt=feet?0:me.z>.3?Math.max(-.5,Math.min(.5,me.vz*.012)):Math.max(-.35,Math.min(.35,Math.atan(slope)));
  bike.position.set(me.x,H+.16+me.z,-me.y);bike.rotation.set(bike.rotation.x+(tilt-bike.rotation.x)*Math.min(1,dt*8),-me.a,feet||ride.kind==='car'?0:-tr*.18*Math.min(1,me.v/6),'YXZ');
- const[d,hi,look]=ride.cam,bx=me.x-Math.sin(me.a)*d,by=me.y-Math.cos(me.a)*d;cam.position.set(bx,Math.max(H+me.z,at(bx,by)??H)+hi+me.z*.012,-by);cam.lookAt(me.x+Math.sin(me.a)*8,H+look+me.z-Math.min(2.2,me.z*.03),-(me.y+Math.cos(me.a)*8));
+ const raise=me.z<30?lift(bike.position.y,bike.rotation.x,d=>at(me.x+Math.sin(me.a)*d,me.y+Math.cos(me.a)*d)):0,base=H+raise;bike.position.y+=raise;
+ const[d,hi,look]=ride.cam,bx=me.x-Math.sin(me.a)*d,by=me.y-Math.cos(me.a)*d;cam.position.set(bx,Math.max(base+me.z,at(bx,by)??H)+hi+me.z*.012,-by);cam.lookAt(me.x+Math.sin(me.a)*8,base+look+me.z-Math.min(2.2,me.z*.03),-(me.y+Math.cos(me.a)*8));
  // High up, a farther near plane keeps road paint and kerbs from flickering through each other. A wider view adds a sense of speed.
  const near=.4+Math.min(2,me.z*.05),fov=62+(calm?.matches?0:Math.min(20,Math.abs(me.v)*.09));if(Math.abs(near-cam.near)>.02||Math.abs(fov-cam.fov)>.1){cam.near=near;cam.fov=fov;cam.updateProjectionMatrix()}}
