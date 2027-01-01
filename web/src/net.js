@@ -91,6 +91,8 @@ const pieces=new Map();export const streetPiece=(mark,start,folder='streets')=>{
 export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
 // Things on the street, see street-objects.js: {types, squares, source, url, licence}. null where nobody made the file, which is nearly everywhere.
 let found=null;export const objects=()=>!on('objects')?Promise.resolve(null):found??=(county?place().then(f=>f('objects','objects.json.gz')):Promise.resolve(town==='local'?null:DATA+'objects.json.gz')).then(u=>u?gz(u):null).catch(()=>null);
+// Everyday places for "What's nearby", see nearby.js: {updated, kinds}. null where nobody made the file. Asked again after a failure.
+let everyday=null;export const nearby=()=>everyday??=(county?place().then(f=>f('near','near.json.gz')):Promise.resolve(town==='local'?null:DATA+'near.json.gz')).then(u=>u?gz(u):null).catch(()=>{everyday=null;return null});
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 let near=null;export const around=()=>near??=place().then(f=>f('around','around.json.gz')).then(u=>u?gz(u):{}).catch(()=>({}));
 // The sources this place has, for the switches. Asks for nothing but the list of files.

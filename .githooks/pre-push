@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a push when one of its commits contains a key or password, also when the commit itself skipped the check. Turn on with: make hooks
+command -v gitleaks >/dev/null || { echo "gitleaks is not installed: https://github.com/gitleaks/gitleaks"; exit 1; }
+while read -r _ new _ _; do
+  case "$new" in *[!0]*) ;; *) continue ;; esac       # all zeros: a branch is being deleted
+  # Only commits that no remote branch has yet.
+  gitleaks git --redact --no-banner --log-opts="$new --not --remotes=$1" || { echo "Push stopped: a commit has a key or password in it. Take it out of that commit, a new commit on top is not enough. If it was real, replace the key."; exit 1; }
+done

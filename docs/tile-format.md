@@ -77,3 +77,14 @@ The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `shar
 - `listings.json`: homes to highlight, format in `web/src/listings.js`.
 
 The viewer works without either.
+
+## `near.json.gz`, everyday places
+
+One per county (`us/<code>.near.json.gz`) and one for New York, fetched when someone opens "What's nearby". Made by `pipeline/nearby.py`.
+
+| Key | Value |
+|---|---|
+| `updated` | date of the OpenStreetMap file |
+| `kinds` | `{kind: [[x, y, name], ...]}`, whole metres from the origin. The kinds are `grocery`, `pharmacy`, `cafe`, `restaurant`, `gym`, `park`, `playground`, `school`, `daycare`, `doctor`, `hospital`, `train`, `bus` |
+
+A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.
