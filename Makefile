@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: lanes live nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -11,6 +11,15 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
+
+CODE = "web/src/**/*.js" "worker/**/*.js" "tools/**/*.mjs" "tests/**/*.mjs"
+format:         ## lays out all our code the same way. Run before a commit; CI checks it
+	npx prettier --log-level warn --write $(CODE)
+	uv run ruff format -q pipeline tests .claude/hooks
+
+format-check:   ## the same question CI asks: is everything laid out that way?
+	npx prettier --check $(CODE)
+	uv run ruff format --check pipeline tests .claude/hooks
 
 serve:
 	python3 -m http.server $(PORT) --bind 127.0.0.1 -d web

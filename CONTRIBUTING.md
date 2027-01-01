@@ -11,6 +11,7 @@ Thanks for helping. Small fixes are welcome without asking first. For something 
 You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
 
     make hooks    # once: checks each commit and push for keys and passwords
+    make format   # lays out the code the same way everywhere; CI checks it
     make test     # Python and JavaScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
