@@ -21,7 +21,17 @@ const LATER = [
   ...['second.ts', 'searchbox.ts', 'anywhere.ts', 'streets.ts', 'names.ts', 'minimap.ts', 'map-labels.ts'],
   ...['traffic.ts', 'traffic-model.ts', 'pedestrians.ts', 'markers.ts', 'listings.ts', 'layers.ts', 'links.ts'],
   ...['settings.ts', 'flight.ts', 'compass.ts', 'framestrip.ts', 'project.ts', 'quality.ts'],
-  ...['home-card.ts', 'homes.ts', 'nearby.ts', 'hover.ts', 'garden.ts', 'street-objects.ts', 'about.ts'],
+  ...[
+    'home-card.ts',
+    'homes.ts',
+    'nearby.ts',
+    'hover.ts',
+    'saved-home.ts',
+    'saved-panel.ts',
+    'garden.ts',
+    'street-objects.ts',
+    'about.ts',
+  ],
   ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'testride.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];

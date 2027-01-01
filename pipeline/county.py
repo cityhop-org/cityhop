@@ -35,6 +35,7 @@ MARGIN = 2  # squares that strips overlap on each side
 GROUND = 128  # pixels across a square's ground picture
 ROOFS = [(112, 104, 98), (92, 88, 86), (124, 104, 86), (100, 104, 110), (134, 124, 114), (84, 78, 74), (118, 92, 78)]
 FLAT = [(168, 166, 160), (150, 148, 144), (176, 172, 164), (128, 126, 122)]
+TYPICAL = {True: 100, False: 165}  # how bright the roof of a house is, and any other
 PAINT = [  # (tag, values, colour), later ones on top
     ("landuse", {"residential"}, (118, 126, 84)),
     ("landuse", {"commercial", "retail", "industrial", "railway"}, (150, 147, 138)),
@@ -263,11 +264,11 @@ def build(code, county, most=AT_ONCE):
     path = f"{RAW}/counties/{code}.osm.pbf"
     projection = Projection(*middle(county))
     count = math.ceil(os.path.getsize(path) / most)
-    index, streets, lanes, search, starts, features, fit = {}, {}, {}, [], [], 0, set()
+    index, streets, lanes, search, starts, features = {}, {}, {}, [], [], 0
     os.makedirs(OUT, exist_ok=True)
     with open(f"{OUT}/{code}.part", "wb") as pack, tempfile.TemporaryDirectory(dir=RAW) as folder:
         if count == 1:
-            features = add(code, path, projection, None, pack, index, streets, lanes, search, starts, fit)
+            features = add(code, path, projection, None, pack, index, streets, lanes, search, starts)
         else:
             for n, (first, after) in enumerate(strips(county, projection, count)):
                 cut_strip(path, projection, first, after, f"{folder}/strip.osm.pbf")
@@ -282,7 +283,6 @@ def build(code, county, most=AT_ONCE):
                     lanes,
                     search,
                     starts,
-                    fit,
                 )
                 print(
                     f"{code}: strip {n + 1} of {count}, {len(index)} squares, {time.time() - start:.0f} s",
@@ -290,6 +290,7 @@ def build(code, county, most=AT_ONCE):
                     flush=True,
                 )
         at = pack.tell()
+    kept = match.carried(OUT, code, index)  # asks the map this one replaces
     os.replace(f"{OUT}/{code}.part", f"{OUT}/{code}.pack")
     buildings = sum(n for *_, n in index.values())
     tile_files.write_json(
@@ -307,7 +308,8 @@ def build(code, county, most=AT_ONCE):
             "squares": {k: v[:3] for k, v in index.items()},
         },
     )
-    match.refit(OUT, code, fit)
+    for part, data in kept.items():
+        tile_files.write_json(f"{OUT}/{code}.{part}.json.gz", data)
     return {
         "code": code,
         "name": f"{county['name']}, {county['state']}",
@@ -319,10 +321,17 @@ def build(code, county, most=AT_ONCE):
     }
 
 
-def scanned(code, squares, fit):
+def made_up(b):
+    """A roof colour for a building nobody has a photo of: always the same one, because it is picked with the map's id."""
+    relation, _, part = str(b.id).removeprefix("r").partition("/")
+    colours = ROOFS if b.kind == HOUSE else FLAT
+    return colours[(int(relation) + int(part or 1) - 1) % 1009 % len(colours)]
+
+
+def scanned(code, squares):
     """Measured walls and roofs of an earlier laser run, see laser.py, as a function of the building: (metres or 0, whether the roof slopes
     or None). That file lists buildings by their place in the square, so it counts only where the map it was made for, still in the folder, has the
-    same buildings in the same order. Those squares are added to fit."""
+    same buildings in the same order."""
     try:
         found = match.read(f"{OUT}/{code}.roofs.json.gz")["squares"]
         before = dict(match.buildings(OUT, code, found))
@@ -336,10 +345,9 @@ def scanned(code, squares, fit):
             entry
             and old is not None
             and (len(entry) < 4 or entry[3] == match.print_of(old))
-            and match.same(old, [(b.centre[0] - i * TILE, b.centre[1] - j * TILE) for b in tile.buildings])
+            and match.same(old, [tile_files.encode_building(b, i * TILE, j * TILE) for b in tile.buildings])
         ):
             heights, roofs = entry[1:3]
-            fit.add(key)
             # laser.py leaves the slope out (0) for what is drawn flat anyway, and writes 1 for a roof that is flat
             known.update(
                 (id(b), (h / 10, None if not h else r > 1 if r else None if b.kind == HOUSE else True))
@@ -348,7 +356,7 @@ def scanned(code, squares, fit):
     return lambda b: known.get(id(b), (0, None))
 
 
-def add(code, path, projection, columns, pack, index, streets, lanes, search, starts, fit):
+def add(code, path, projection, columns, pack, index, streets, lanes, search, starts):
     """Read one map file and append its squares to the pack, only those in these columns if any are given."""
     elements = read(path)
     elements += relations.of(code, elements)
@@ -364,13 +372,12 @@ def add(code, path, projection, columns, pack, index, streets, lanes, search, st
     for i, j in keys if columns is None else list(squares):  # a strip also needs the types of its neighbours' buildings
         roads = [r for t in tile_files.neighbours(squares, i, j) for r in t.roads]
         for b in squares[i, j].buildings:
-            rng = b.id % 1009
-            classify(b, ROOFS[rng % len(ROOFS)] if b.kind == HOUSE else FLAT[rng % len(FLAT)], roads)
+            classify(b, made_up(b), roads, brightness=TYPICAL[b.kind == HOUSE])
     places.finish(squares)
     kinds.settle(
         [b for t in squares.values() for b in t.buildings],
         lambda b: [r for t in tile_files.neighbours(squares, *tile_of(*b.centre)) for r in t.roads],
-        scanned(code, squares, fit),
+        scanned(code, squares),
     )
     starts.append(start_point(squares, keys))
     for i, j in keys:

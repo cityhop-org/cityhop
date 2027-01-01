@@ -190,7 +190,15 @@ export function second(hands: Hands) {
       priced = true;
       return minimap($('map'), saleMarkers());
     })
-    .then((f) => (drawMap = f));
+    .then((f) => (drawMap = f))
+    .then(() => {
+      if (localStorage.getItem('cityhop-homes'))
+        return import('./saved-home.ts').then((m) => {
+          m.showSaved();
+        });
+      return undefined;
+    })
+    .catch(() => {}); // storage may be switched off
   return {
     cars: cars.sim,
     chip,
