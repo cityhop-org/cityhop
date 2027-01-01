@@ -6,7 +6,6 @@ import {row} from './buildings/townhouse.js';
 import {K, mBuild, mLeaf, mTree, shared} from './materials.js';
 import {Kit, rgb} from './buildings/kit.js';
 import {nearTree, farTree} from './buildings/trees.js';
-import {sedan, suv, PAINT} from './traffic.js';
 import {on, onSource} from './sources.js';
 import {model as street, near as real, paint as signs} from './street-objects.js';
 
@@ -29,8 +28,8 @@ export function shade(outlines, ground) {
 
 const GREEN = rgb('#4b6632'), SOIL = rgb('#6b4a35'), KERB = rgb('#c3beb2'), BLACK = rgb('#1d2023');
 // The models, standing on the ground at 0, x along the wall, y away from the street.
-export function model(kind) {
-  if (kind === 'streetlight') return street('light').geometry(); if (kind === 'stopsign') return street('stop').geometry(); if (kind === 'sedan') return sedan(); if (kind === 'suv') return suv();
+export function model(kind, cars = {}) {
+  if (kind === 'streetlight') return street('light').geometry(); if (kind === 'stopsign') return street('stop').geometry(); if (cars[kind]) return cars[kind]();
   const k = new Kit(256); k.frame(0, 0, 0, 1, 0);
   if (kind === 'bed') { k.ink(SOIL, K.MULCH); k.box(-.62, .62, -.72, .72, -.4, .07); }
   if (kind === 'hedge') { k.ink(GREEN, K.LEAF); const a = .62, b = .42, h = .82; k.shade(.62); k.quad([-a, -b, 0], [a, -b, 0], [a, -b + .05, h], [-a, -b + .05, h], 0, 0, 1.2, .8); k.quad([a, b, 0], [-a, b, 0], [-a, b - .05, h], [a, b - .05, h], 0, 0, 1.2, .8); k.quad([a, -b, 0], [a, b, 0], [a, b - .05, h], [a, -b + .05, h], 0, 0, .8, .8); k.quad([-a, b, 0], [-a, -b, 0], [-a, -b + .05, h], [-a, b - .05, h], 0, 0, .8, .8); k.shade(1.1); k.quad([-a, -b + .05, h], [a, -b + .05, h], [a, b - .05, h], [-a, b - .05, h], 0, 0, 1.2, .8); }
@@ -47,16 +46,16 @@ const BLOSSOM = ['#ffffff', '#ffe9f2', '#f5b8d2', '#e58bb4', '#ffffff'].map(rgb)
 
 // An estimated street light or stop sign gives way to a real one this close, in metres, of any of these kinds.
 const REAL = {streetlight: [45, ['light']], stopsign: [30, ['stop', 'signal', 'yield']]};
-// objects() gives what street photos show, see street-objects.js, or null.
-export function garden(scene, tiles, objects = async () => null) {
+// cars: the shapes and colours of traffic.js, handed over so that this file loads on its own. objects() gives what street photos show, see street-objects.js, or null.
+export function garden(scene, tiles, objects = async () => null, cars = {PAINT: ['#ffffff'].map(rgb)}) {
   const sheet = signs(), paint = new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide}), sets = {}, M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), tint = new T.Color(), known = new WeakMap();
   const mShade = new T.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -90, side: T.DoubleSide}), group = new T.Group(); scene.add(group); shared.add(mShade);
-  for (const [kind, [, most]] of Object.entries(KINDS)) { const [g, m] = TREES[kind] ? TREES[kind]() : [model(kind), REAL[kind] ? sheet : kind === 'sedan' || kind === 'suv' ? paint : mBuild], o = sets[kind] = new T.InstancedMesh(g, m, most); o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3); o.count = 0; o.visible = false; o.frustumCulled = false; group.add(o); }
+  for (const [kind, [, most]] of Object.entries(KINDS)) { const [g, m] = TREES[kind] ? TREES[kind]() : [model(kind, cars), REAL[kind] ? sheet : kind === 'sedan' || kind === 'suv' ? paint : mBuild], o = sets[kind] = new T.InstancedMesh(g, m, most); o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3); o.count = 0; o.visible = false; o.frustumCulled = false; group.add(o); }
   let px = 1e9, py = 1e9, high = false, squares = 0;
   mShade.visible = on('surfaces'); onSource('surfaces', yes => { mShade.visible = yes; }); let photos = null; const ask = () => objects().then(d => { photos = d; px = 1e9; }); ask(); onSource('objects', ask); onSource('plants', yes => { group.visible = yes; px = 1e9; });
   const gap = (t, me) => Math.hypot(Math.max(0, t.i * SIZE - me.x, me.x - (t.i + 1) * SIZE), Math.max(0, t.j * SIZE - me.y, me.y - (t.j + 1) * SIZE));
   const size = (kind, z, r) => kind.startsWith('pine') ? [3 + z * 1.5, 20 + z * 9, 3 + z * 1.5] : kind.startsWith('bloom') ? [1.7 + z * .9, 4.2 + z * 2, 1.7 + z * .9] : kind === 'hedge' ? [1, z, 1] : [z, z, z];
-  const colour = (kind, r) => kind.startsWith('bloom') ? tint.copy(BLOSSOM[r * 5 | 0]).multiplyScalar(kind === 'bloom' ? 2.8 : 1.5) : kind === 'sedan' || kind === 'suv' ? tint.copy(PAINT[r * PAINT.length | 0]) : kind === 'hedge' || kind === 'shrub' ? tint.setRGB(.8 + r * .5, .85 + r * .3, .8) : kind.startsWith('pine') ? tint.setRGB(.8 + r * .4, .85 + r * .25, .8) : tint.setRGB(1, 1, 1);
+  const colour = (kind, r) => kind.startsWith('bloom') ? tint.copy(BLOSSOM[r * 5 | 0]).multiplyScalar(kind === 'bloom' ? 2.8 : 1.5) : kind === 'sedan' || kind === 'suv' ? tint.copy(cars.PAINT[r * cars.PAINT.length | 0]) : kind === 'hedge' || kind === 'shrub' ? tint.setRGB(.8 + r * .5, .85 + r * .3, .8) : kind.startsWith('pine') ? tint.setRGB(.8 + r * .4, .85 + r * .25, .8) : tint.setRGB(1, 1, 1);
   const update = me => {
     const was = high; high = me.z > HIGH; group.visible = on('plants') && !high; if (high) return;
     for (const t of tiles.values()) { if (!t.g) continue; const k = known.get(t) || {}, near = on('surfaces') && gap(t, me) < SHADE; known.set(t, k); if (near && !k.foot) { const {p, c} = shade([...t.outlines, ...t.entries.filter(b => b[1] === 2).map(b => corners(b[3]))], (x, y) => hgt(t, x, y)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.computeBoundingSphere(); k.foot = new T.Mesh(g, mShade); k.foot.renderOrder = -1; t.g.add(k.foot); break; } if (k.foot) k.foot.visible = near; }

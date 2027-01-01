@@ -17,6 +17,7 @@ import {refine} from './buildings/detail.js';
 import {levelAt,showQuality,LEVELS} from './quality.js';
 import {showLinks} from './links.js';
 import {on,onSource,quick} from './sources.js';
+import {frameStrip,chipClock} from './framestrip.js';
 import {rich} from './materials.js';
 import {ui,setConfig,loadConfig,onConfig} from './config.js';
 import {markers} from './markers.js';
@@ -31,7 +32,7 @@ import {sky} from './sky.js';
 import {recheck} from './sold-homes.js';
 import {aim} from './target.js';
 import {pedestrians} from './pedestrians.js';
-import {traffic} from './traffic.js';
+import {traffic,sedan,suv,PAINT} from './traffic.js';
 // Lights, poles and signs on the street, once they are there. See street-objects.js.
 let furnish=null,wordFor,photosAt;
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
@@ -103,15 +104,14 @@ function gauges(){const mi=ui.units==='mph',set=(id,v,u)=>{$(id).textContent=v;$
 // Typical prices: the zip's from Zillow, the immediate area's from the Census.
 function cost(z){const show=prices&&ui.prices&&on('prices');$('cost').hidden=!show;if(!show)return;const q=prices.zips[z]||{},a=areaAt(me.x,me.y);$('ph').textContent=dollars(q.value);$('pr').textContent=q.rent?dollars(q.rent)+'/mo':'\u2013';$('pa').textContent=dollars(a?.value);
  $('ph').title=$('pr').title=`Typical for zip ${z}, Zillow Research, ${prices.month}`;$('pa').title=`Typical home value in this neighbourhood, US Census, ${prices.years}`}
-// The frame graph is fetched when first switched on.
-let chip=null,drawPace=null,paced=null;onConfig(u=>{$('pace').hidden=!u.graph;if(u.graph)paced??=import('./framestrip.js').then(m=>{chip=m.chipClock(R.getContext());drawPace=m.frameStrip($('pace'),!!chip)}).catch(()=>paced=null)});
+const chip=chipClock(R.getContext()),drawPace=frameStrip($('pace'),!!chip);onConfig(u=>$('pace').hidden=!u.graph);
 // Lights, poles and signs come well after the first picture: the squares around the rider need the connection more.
 const LATER=3000;let thinging=false;const things=(wait=LATER)=>!on('objects')||furnish||thinging?0:world.firstMs?(thinging=true,setTimeout(async()=>{const d=await objects();thinging=false;if(!d)return;const made=await import('./street-objects.js').catch(()=>null);if(!made)return;const{streetObjects}=made;({wordFor,photosAt}=made);furnish=streetObjects(scene,d);$('credit').append(' Street lights, signs and bins: ',Object.assign(document.createElement('a'),{href:d.url,textContent:d.source,target:'_blank',rel:'noopener noreferrer'}),` (${d.licence}).`)},wait)):setTimeout(things,500);things();onSource('objects',yes=>yes?things(0):furnish?.clear());
 // What we estimate close by, see garden.js. It comes as late, and not at all while both are off.
-let plant=null,sowing=false;const estimated=()=>on('plants')||on('surfaces'),planting=(wait=LATER)=>!estimated()||plant||sowing?0:world.firstMs?(sowing=true,setTimeout(async()=>{const m=await import('./garden.js').catch(()=>null);sowing=false;if(m)plant=m.garden(scene,tiles,objects)},wait)):setTimeout(planting,500);planting();for(const id of['plants','surfaces'])onSource(id,yes=>yes&&planting(0));onConfig(()=>rich.value=on('surfaces')?1:0);
+let plant=null,sowing=false;const estimated=()=>on('plants')||on('surfaces'),planting=(wait=LATER)=>!estimated()||plant||sowing?0:world.firstMs?(sowing=true,setTimeout(async()=>{const m=await import('./garden.js').catch(()=>null);sowing=false;if(m)plant=m.garden(scene,tiles,objects,{sedan,suv,PAINT})},wait)):setTimeout(planting,500);planting();for(const id of['plants','surfaces'])onSource(id,yes=>yes&&planting(0));onConfig(()=>rich.value=on('surfaces')?1:0);
 let drawMap=()=>{};const turnCompass=compass($('compass').firstChild);
 function frame(now){const gap=now-last,dt=Math.min(.05,gap/1000);last=now;begin(now,net.files);const from=performance.now();test?.(dt,gap);step(dt,cam);if(ui.traffic)cars.step(dt,me);walkers.step(dt,me,+$('time').value,ui.pedestrians);sea(scene,tiles,me,now);places.move();prices3d.move();light.follow(me);openGates(me);timed('detail on nearby houses',()=>refine(tiles,me));fr++;if(now-ft>1000){fps=Math.round(fr*1000/(now-ft));fr=0;ft=now}
- turnCompass(me.a);if(tick%8===0)drawMap();if(ui.graph&&tick%6===3)drawPace?.();if(tick++%15===0||!world.firstMs){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
+ turnCompass(me.a);if(tick%8===0)drawMap();if(ui.graph&&tick%6===3)drawPace();if(tick++%15===0||!world.firstMs){stream(me);timed('traffic for new streets',()=>cars.sync());walkers.sync(me);showListings(me,ui.listings);places.pick(me,ui,prices3d.pick(me,ui),isListed);showQuality(ui.photos);$('ql').textContent=levelAt(me.x,me.y)?.name||'Loading';$('st').textContent=where(me)||'Unnamed road or path';{const[la,lo]=toLatLon(me.x,me.y),z=zipAt(me.x,me.y);showLinks($('links'),z);cost(z);$('ll').textContent=`${la.toFixed(5)}, ${lo.toFixed(5)}${z?`  zip ${z}`:''}`}gauges();$('net').textContent=`${(net.bytes/1e6).toFixed(2)} MB  ${latency()??0} ms  ${fps} fps`}
  if(ui.graph)chip?.start(frames.at);if(furnish&&on('objects')&&tick%15===7)timed('things on the street',()=>furnish(me));if(plant&&tick%15===11)timed('hedges, trees and parked cars',()=>plant(me));if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 try{sessionStorage.removeItem('city-ride-retry')}catch{}

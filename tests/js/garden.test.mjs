@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {plan,planted,row} from '../../web/src/planting.js';
 import {shade,model,KINDS} from '../../web/src/garden.js';
+import {sedan,suv} from '../../web/src/traffic.js';
 import {lots} from '../../web/src/places/lots.js';
 import * as office from '../../web/src/places/index.js';
 import {inside} from '../../web/src/buildings/footprint.js';
@@ -17,7 +18,7 @@ test('nothing stands on a road, a path, a driveway, in a building or in front of
 test('cars stand in the marked bays only, two never share one, and rows end in an island',()=>{const{c,specs}=town(),p=plan(c,specs),cars=[...p.sedan,...p.suv];assert.ok(c.stalls.length>60);assert.ok(cars.length>c.stalls.length*.25&&cars.length<c.stalls.length*.6);assert.equal(p.island.length,4);for(const q of cars)assert.ok(c.stalls.some(s=>s[0]===q[0]&&s[1]===q[1]));const t=[...cars,...p.island];t.forEach((a,i)=>t.slice(i+1).forEach(b=>assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>2.5)))});
 test('a dense city gets parked cars and no gardens, and only the South gets tall pines',()=>{const{c,specs}=town(),p=plan(c,specs,{city:true});assert.ok(p.sedan.length);assert.equal(p.hedge.length+p.pine.length+p.island.length+p.bloom.length,0);assert.equal(plan(c,specs,{south:false}).pine.length,0)});
 test('the shade lies outside the wall and fades to nothing',()=>{for(const P of[box(0,0,10,8),box(0,0,10,8).reverse()]){const{p,c}=shade([P,null],()=>3);for(let i=0;i<p.length/3;i++){const x=p[i*3],y=-p[i*3+2];assert.ok(!inside(P,x,y)||x%10===0||y%8===0);assert.equal(c[i*4+3]>0,x>=0&&x<=10&&y>=0&&y<=8)}}});
-test('every model is small and stands on the ground',()=>{for(const k of['bed','hedge','shrub','island','lamp','sedan','suv']){const g=model(k),n=(g.index?.count||g.attributes.position.count)/3;assert.ok(n<700,`${k} ${n}`);assert.ok(KINDS[k][1]>0)}});
+test('every model is small and stands on the ground',()=>{for(const k of['bed','hedge','shrub','island','lamp','sedan','suv']){const g=model(k,{sedan,suv}),n=(g.index?.count||g.attributes.position.count)/3;assert.ok(n<700,`${k} ${n}`);assert.ok(KINDS[k][1]>0)}});
 test('between threads it travels as six numbers each, with the ground under it',()=>{const{c,specs}=town(),q=planted(c,specs,[[[[160,0],[160,200]],1.8]]);assert.ok(q.hedge instanceof Float32Array);assert.equal(q.hedge.length%6,0);assert.equal(q.hedge[2],5)});
 test('street lights stand beside streets, stop signs on the small street before the wider one, both right of the traffic',()=>{const{c}=town(),small=[[[250,100],[250,20]],8],wide=[[[0,20],[500,20]],12],w=[...c.streets,seg(250,100,0,-80,8)],p=plan({...c,streets:w,roads:[small,wide]},[]);
  assert.ok(p.streetlight.length>=8);for(const[x,y]of[...p.streetlight,...p.stopsign]){assert.ok(Math.abs(y-20)>4.5,'on the wide street');assert.ok(Math.abs(x-250)>4||y>100||y<20,'on the small street')}
