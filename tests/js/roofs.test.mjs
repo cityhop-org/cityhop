@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import worker from '../../worker/index.js';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { measured, printOf, recolour } from '../../web/src/net.js';
+import { measured, printOf, recolour } from '../../web/src/square.js';
 import { plan, scanned } from '../../web/src/buildings/house.js';
 test('measured heights go into the buildings, and not sure keeps the estimate', () => {
   const o = {

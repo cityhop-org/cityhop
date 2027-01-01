@@ -11,6 +11,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/town.js        which town or county this is, and where its files are
     web/src/net.js         fetching and the byte counter
+    web/src/square.js      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.js     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.js the switches for them, in "What covers this place"
     web/src/world.js       which tiles are loaded, height and street lookups
