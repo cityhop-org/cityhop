@@ -1,5 +1,5 @@
 {
-  // The website: static files assembled by `npm run build`, and a small Worker that reads US counties from R2.
+  // The website: static files assembled by `pnpm run build`, and a small Worker that reads US counties from R2.
   "name": "cityhop",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",

@@ -8,7 +8,7 @@ Thanks for helping. Small fixes are welcome without asking first. For something 
 
 ## Set up
 
-You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
+You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](https://pnpm.io) (`npm install -g pnpm`; it switches to the version in `package.json` by itself), [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
 
     make hooks    # once: checks each commit and push for keys and passwords
     make format   # lays out the code the same way everywhere; CI checks it
