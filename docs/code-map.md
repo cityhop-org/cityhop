@@ -51,6 +51,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel
+    web/src/map-labels.js  prices and names on the small map
     web/src/minimap.js     the small map: near, city, county
     web/src/sky.js         time of day
     web/src/traffic.js     simulated cars; the driving rules are in traffic-model.js
