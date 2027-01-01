@@ -237,7 +237,8 @@ def server(rows, most=2, count=None):
             return {"count": count or len(rows)}
         if "returnIdsOnly" in query:
             after = int(query["where"].split(">")[1]) if ">" in query["where"] else 0
-            return {"objectIds": [n for n in sorted(rows) if n > after][:most] or None}
+            order = sorted if query.get("orderByFields") == "ID" else list
+            return {"objectIds": [n for n in order(rows) if n > after][:most] or None}
         assert query["outFields"] == "BUILT"
         some = [int(n) for n in query["objectIds"].split(",")]
         return {"features": [{"attributes": {"BUILT": n}, "geometry": {"rings": []}} for n in some if n in rows]}

@@ -8,7 +8,8 @@
  "date": "2026",
  "table": {
   "item": "136b28bd0d874076b702ca55b9aafffc",
-  "where": "YEAR_BUILT > 1600"
+  "where": "YEAR_BUILT > 1600",
+  "page": 500
  },
  "columns": {
   "address": [

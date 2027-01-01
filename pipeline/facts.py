@@ -161,7 +161,8 @@ def numbers(at, about):
     where, ids = at.get("where", "1=1"), []
     while True:
         after = f"({where}) AND {row} > {ids[-1]}" if ids else where
-        more = ask(f"{at['address']}/query", where=after, returnIdsOnly="true").get("objectIds")
+        # In order, or the first million is any million.
+        more = ask(f"{at['address']}/query", where=after, returnIdsOnly="true", orderByFields=row).get("objectIds")
         if not more:
             break
         ids += sorted(more)
@@ -175,7 +176,7 @@ def numbers(at, about):
 def arcgis(at, columns):
     """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows."""
     about = ask(at["address"])
-    size = min(about.get("maxRecordCount") or 1000, 2000)
+    size = min(about.get("maxRecordCount") or 1000, at.get("page", 2000))  # fewer at once for a server that is slow
     ids = numbers(at, about)
     for start in range(0, len(ids), size):
         time.sleep(PAUSE)
