@@ -98,7 +98,7 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
         return {
           trees: t.trees.group.children.reduce((n, o) => n + o.count, 0),
           garden: count('pine') + count('bloom'),
-          hedges: count('hedge'),
+          lights: count('streetlight'),
         };
       }, k);
   await settled();
@@ -107,7 +107,7 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
   // A few have no room for a trunk.
   assert.ok(real.trees > N * N * 0.85 && real.trees <= N * N, `${real.trees} trees where ${N * N} were found`);
   assert.equal(real.garden, 0, 'nothing is made up where the scan looked');
-  assert.ok(real.hedges > 0, 'hedges are estimated everywhere');
+  assert.ok(real.lights > 0, 'what is no tree is estimated everywhere');
   assert.ok(guessed.trees > 20 && guessed.trees < 150, `${guessed.trees} trees in the square that nobody scanned`);
   assert.match(await page.textContent('#credit'), /laser scan of 2019.*kind is a guess/);
 

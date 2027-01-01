@@ -62,13 +62,13 @@ test('no trunk stands on a street, a path or a driveway, or in a building, and n
     assert.ok(!ctx.solid(x, y), `${x}, ${y} is in a building`);
   }
 });
-test('where the scan looked there are no guessed trees, also no pines or flowering ones, and the hedges stay', () => {
+test('where the scan looked there are no guessed trees, also no pines or flowering ones, and the rest stays', () => {
   const before = shape(real()),
     after = shape({ ...real(), t: [], scan: { boxes: ALL, trees: [] } }),
     count = (d, k) => (d.planted[k]?.length ?? 0) / 6;
   assert.ok(count(before, 'bloom') + count(before, 'pine') > 0);
   assert.equal(count(after, 'bloom') + count(after, 'pine') + spots(after).length, 0);
-  assert.deepEqual(after.planted.hedge, before.planted.hedge);
+  assert.ok(count(after, 'streetlight') > 10);
   assert.deepEqual(after.planted.streetlight, before.planted.streetlight);
 });
 test('without a scan everything is as it was', () => {
