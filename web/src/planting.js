@@ -107,13 +107,13 @@ export function plan(c, specs, { south = true, city = false } = {}) {
             if (dice(x, y, 7) < 0.75) tree('bloom', x, y, 1);
           }
       }
-      // A house: sometimes a flowering tree in front and, in the South, tall pines behind it.
+      // A house: sometimes a flowering tree in front and, in the South, tall pines behind it. Rows of townhouses stand too close for those.
       const home = s.u && s.reach,
         fx = home ? s.u[1] : 0,
         fy = home ? -s.u[0] : 0,
         d = s.homes ? s.F : s.reach; // townhouses know how deep they are, and both look towards -y
       if (home && dice(cx, cy, 8) < 0.3) tree('bloom', cx + fx * (d + 3) - fy * 4, cy + fy * (d + 3) + fx * 4, 1.2);
-      if (south && (home || s.beds)) {
+      if (south && !s.homes && (home || s.beds)) {
         const N = s.N,
           bx = home ? -fx : -N.uy,
           by = home ? -fy : N.ux,
