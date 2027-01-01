@@ -9,7 +9,7 @@ import {S} from './tile-mesh.js';
 import {loadLayers,layerSwitches} from './layers.js';
 import {projectLinks,cornerLinks} from './project.js';
 import {searchBox} from './searchbox.js';
-import {landing,nearSpot,closest} from './cities.js';
+import {landing,nearSpot,closest,wishedStreet} from './cities.js';
 import {sharedSpot,spotLink,shareButton,say} from './share.js';
 import {begin,end,timed,health,frames} from './frames.js';
 import {frameStrip,chipClock} from './framestrip.js';
@@ -85,7 +85,7 @@ if(county){$('credit').textContent=Object.keys(world.idx.shots||{}).length?'Aeri
 searchBox($('go'),{streets:world.idx.streets,extra,me,special,go:(p,home)=>{const bad=arrive(p);if(!bad&&home)aim(home,p);return bad},metric:()=>ui.units!=='mph'});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home=await spawn;
-const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const looked=!shared&&new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await wishing.then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)))).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
+const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(location.search);let spot=shared?[...toLocal(shared.lat,shared.lon),shared.a]:landing(location.search);const onStreet=wishedStreet(location.search),looked=!shared&&new URLSearchParams(location.search).get('home');if(spot&&looked)aim(looked,spot);const wish=!shared&&county&&nearSpot(location.search);if(wish)spot=await wishing.then(f=>closest(f.streets,toLocal(...wish),p=>world.idx.set.has(Math.floor(p[0]/S)+'_'+Math.floor(p[1]/S)),onStreet)).catch(()=>null);if(spot||asked)history.replaceState(null,'',location.pathname+(town===FIRST?'':'?town='+town));
 const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
 if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 // Read before the address is tidied up, see testride.js.

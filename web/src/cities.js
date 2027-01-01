@@ -1,6 +1,7 @@
 // Searching beyond the city you are in: the cities themselves, and streets, places, homes and zip codes in the others.
 import {TOWNS,FIRST,town} from './net.js';
 import {normalize} from './search.js';
+import {streetKey} from './addresses.js';
 const ALSO={nyc:'nyc manhattan new york city'};
 export const link=(id,point)=>{const q=new URLSearchParams;if(id!==FIRST)q.set('town',id);if(point)q.set('at',point.map(v=>+v.toFixed(2)).join(','));const s=q.toString();return s?'?'+s:'./'};
 // Cities whose name has a word starting with what was typed, the current one left out.
@@ -22,4 +23,6 @@ export function nationwide({towns=[],zips={},counties={}},query,most=6,known=[])
  return out.slice(0,most)}
 // "near" in the address bar: latitude and longitude of a town or zip code. The rider lands on the closest named street.
 export function nearSpot(search){const v=(new URLSearchParams(search).get('near')||'').split(',').map(Number);return v.length===2&&v.every(Number.isFinite)&&Math.abs(v[0])<=90&&Math.abs(v[1])<=180?v:null}
-export function closest(streets,[x,y],built=()=>true){let best=null,far=Infinity;for(const s of Object.values(streets)){const d=Math.hypot(s[0]-x,s[1]-y);if(d<far&&built(s)){far=d;best=s}}return best}
+// "on" names the street they asked for, and that one is taken when it is there.
+export const wishedStreet=search=>new URLSearchParams(search).get('on')||'';
+export function closest(streets,[x,y],built=()=>true,on=''){let best=null,far=Infinity;const key=streetKey(on),same=on?Object.entries(streets).filter(([n,s])=>streetKey(n)===key&&built(s)).map(([,s])=>s):[];for(const s of same.length?same:Object.values(streets)){const d=Math.hypot(s[0]-x,s[1]-y);if(d<far&&built(s)){far=d;best=s}}return best}
