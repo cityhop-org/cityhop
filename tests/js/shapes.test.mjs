@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { shape, hgt, plans, buffers, pack, unpack } from '../../web/src/tile-shape.js';
 import { build } from '../../web/src/tile-mesh.js';
 import { desk } from '../../web/src/shapes.js';
-import { measured } from '../../web/src/net.js';
+import { measured } from '../../web/src/square.js';
 import { solids } from '../../web/src/walls.js';
 import { buildings } from '../../web/src/homes.js';
 import { edges } from '../../web/src/hover.js';

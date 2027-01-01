@@ -1,6 +1,7 @@
 // Extra data drawn over the city, such as school results. Each layer describes itself, so a new one needs no code here.
 // data/layers.json.gz: [{id, name, about, source, url, license, updated, updated_by, on, records: [[x, y, name, value], ...]}, ...]
-import { gz, DATA } from './net.js';
+import { gz } from './net.js';
+import { DATA } from './town.js';
 import { at } from './world.js';
 import { on } from './sources.js';
 import { ui, setConfig } from './config.js';

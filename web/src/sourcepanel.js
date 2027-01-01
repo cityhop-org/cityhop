@@ -1,5 +1,6 @@
 // One switch for each source this place has, and what it really downloaded. In "What covers this place", and in the small panel that stays open while riding.
-import { net, objects, sourcesHere } from './net.js';
+import { net } from './net.js';
+import { objects, sourcesHere } from './files.js';
 import { me } from './rider.js';
 import { onConfig } from './config.js';
 import { on, turn, bones, everything } from './sources.js';

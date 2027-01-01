@@ -1,4 +1,4 @@
-// Every source of the city, one line each: the loader (net.js, world.js), the switches (sourcepanel.js) and the P key all go
+// Every source of the city, one line each: the loaders (files.js, square.js), the switches (sourcepanel.js) and the P key all go
 // by this list. What is off is never asked for.
 //   file    its kind and ending among a county's files, as in docs/storage.md. Without one it comes inside the squares or is made here.
 //   town    its file in a town of its own, such as New York. No town: towns have none, or have it inside the squares.

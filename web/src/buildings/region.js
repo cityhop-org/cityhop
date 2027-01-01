@@ -1,7 +1,7 @@
 // What homes usually look like in each part of the country, as chances. Not what a certain house looks like: that needs photos.
 // brick, stucco: share of homes with those walls, the rest have boards. hip: roofs that slope on all sides. pitch: lowest and
 // range of the slope. shutters: share with them. tile: clay tile roofs, used where no aerial photo gives the colour.
-import { county } from '../net.js';
+import { county } from '../town.js';
 const AREAS = {
   southwest: {
     states: ['04', '06', '32', '35'],

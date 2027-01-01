@@ -1,5 +1,5 @@
 // Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
-import { homes } from './net.js';
+import { homes } from './files.js';
 import { onSource } from './sources.js';
 import { S } from './tile-mesh.js';
 import { money, when, alike, MANY } from './sold.js';

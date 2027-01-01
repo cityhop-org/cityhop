@@ -2,7 +2,8 @@
 // One entry: {"kind":"rent"|"sale"|"sold","x":..,"y":..,"a":..,"text":"$2,400, 3 bed","source":"..."} in metres and radians.
 // A pin of a home sold opens its card.
 // Each home gets a soft glow in the 3D scene and a price pin: HTML over the view, on a thin stem down to its roof.
-import { ask, DATA } from './net.js';
+import { ask } from './net.js';
+import { DATA } from './town.js';
 import * as T from '../vendor/three.module.min.js';
 import { at } from './world.js';
 import { lookUp } from './links.js';

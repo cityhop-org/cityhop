@@ -1,7 +1,8 @@
 // The card about one home, and the light around it in the 3D view. Loaded with the first click. homes.js decides what it says.
 // open(home) takes a building from homes.js; openAt(x, y) finds the one at a spot, in metres, and says whether there was one.
 import * as T from '../vendor/three.module.min.js';
-import { homes as homesSold, numbers, numbersOf, originOf, county, town } from './net.js';
+import { homes as homesSold, numbers, numbersOf, originOf } from './files.js';
+import { county, town } from './town.js';
 import { at, tiles } from './world.js';
 import { S, hgt } from './tile-mesh.js';
 import { zipAt, toLatLon, toLocal } from './geo.js';

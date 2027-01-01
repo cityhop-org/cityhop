@@ -1,7 +1,9 @@
 // The small map: near you, the town you are in, or the county, with prices, homes sold or places laid over it. North is up.
 // Click a spot to go there.
 import { ui, setConfig, onConfig, OVER } from './config.js';
-import { gz, DATA, county, around, homes } from './net.js';
+import { gz } from './net.js';
+import { around, homes } from './files.js';
+import { DATA, county } from './town.js';
 import { world, tiles } from './world.js';
 import { TYPES, typeOf } from './markers.js';
 import { isSchool } from './place-types.js';
