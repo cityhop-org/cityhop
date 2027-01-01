@@ -22,6 +22,10 @@ flowchart LR
 
 Solid lines run today, for the places that have aerial photos. Dotted lines are planned.
 
+Street objects run in two test areas: ten blocks around Madison Square in New York, and Solana Beach, where the file is not online yet.
+`pipeline/mapillary.py` makes them. It keeps lights, poles, signals, bins, hydrants and the signs we can draw, moves those that the camera saw over the roadway to the kerb,
+turns them along the nearest street and leaves out what was last seen too long ago. One-way signs are left out: the data does not say which street they mean.
+
 ## Three kinds of building
 
 | | For | What is sent |

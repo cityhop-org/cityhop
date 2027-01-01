@@ -32,6 +32,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/framestrip.js  the same as a rolling graph on screen, G shows it
     web/src/testride.js    ?test in the address: flies by itself and counts late frames
     web/src/compass.js     the direction strip under the search box
+    web/src/street-objects.js   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
