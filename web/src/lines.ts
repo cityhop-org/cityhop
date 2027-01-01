@@ -396,7 +396,15 @@ export async function lines({ say, learnAround }: Tools) {
     told = true;
     return false;
   }
-  now.beyond = { move, codes: () => lands.map((l) => l.code), at, square, forget, end };
+  now.beyond = {
+    move,
+    codes: () => lands.map((l) => l.code),
+    at,
+    of: (k) => made.get(k) ?? first,
+    square,
+    forget,
+    end,
+  };
   let looked = false;
   // Called about twice a second.
   return (me: Rider) => {

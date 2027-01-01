@@ -34,7 +34,7 @@ const LATER = [
     'street-objects.ts',
     'about.ts',
   ],
-  ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'testride.ts'],
+  ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'debug-panel.ts', 'xray.ts', 'origins.ts', 'testride.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];
 test('the start needs nothing that can come later', () => {

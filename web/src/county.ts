@@ -19,6 +19,7 @@ export interface Beyond {
   move: Mover;
   codes: () => string[]; // the counties that are here, the first one first
   at: (x: number, y: number) => string | null; // which of them a spot is in
+  of: (k: string) => string; // the counties a square is made of, with commas
   square: (k: string) => Promise<[Square, Texture]>;
   forget: (k: string) => void;
   end: (x: number, y: number) => boolean; // the rider got to where no square is. True when one is still to come

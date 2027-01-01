@@ -358,7 +358,12 @@ export const isSoldFile: Check<SoldFile> = mending(
 // One height and one roof for each building it says there are. square.ts compares that number, and the print, with the square itself.
 const isMeasuredParts: Check<Measured> = tuple(isCount, list(isHeight), list(isCount), maybe(isNumber));
 const isMeasured = (x: unknown): x is Measured => isMeasuredParts(x) && x[1].length === x[0] && x[2].length === x[0];
-export const isRoofsFile: Check<{ squares?: Record<string, Measured> }> = mending(
+// flown: the year of the scan, for whoever shows it. It is looked at there.
+export interface RoofsFile {
+  squares?: Record<string, Measured>;
+  flown?: unknown;
+}
+export const isRoofsFile: Check<RoofsFile> = mending(
   fields({ squares: maybe(table(isMeasured)) }),
   mendFields({ squares: sift(isMeasured) }),
 );
