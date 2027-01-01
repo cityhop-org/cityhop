@@ -44,6 +44,13 @@ test('street objects are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('street networks are map files too, and nothing beside them', async () => {
+  const env = { MAPS: { get: async () => ({ body: 'x' }) } },
+    code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
+  assert.equal(await code('ways/36029/0123456789.ways.json.gz'), 200);
+  for (const p of ['ways/36029/0123456789.ways.json', 'ways/36029/', 'ways/3602/0123456789.ways.json.gz'])
+    assert.equal(await code(p), 404);
+});
 test('ranges', () => {
   assert.deepEqual(wanted('bytes=0-9', Infinity), { offset: 0, length: 10 });
   assert.equal(wanted('items=0-9', 99), null);

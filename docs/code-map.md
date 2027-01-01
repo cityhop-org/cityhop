@@ -63,6 +63,8 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
     pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
+    pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
+    web/src/ways-file.ts   what is in that file, and the check for it
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows

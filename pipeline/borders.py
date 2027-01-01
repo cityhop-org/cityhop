@@ -9,8 +9,8 @@ COUNTIES, STATES = "raw/us/counties.geojson.zip", "raw/us/states.zip"
 SKIP = {"60", "66", "69", "72", "78"}  # islands that are not in the US map file
 
 
-def read(path, name):
-    """{Census code: {name, state, polygons}}, coordinates as [lon, lat]."""
+def read(path, name, only=None):
+    """{Census code: {name, state, polygons}}, coordinates as [lon, lat]. only: these codes, which is a lot faster."""
     with zipfile.ZipFile(path) as z:
         parts = {
             n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))
@@ -18,7 +18,7 @@ def read(path, name):
     out = {}
     for item in shapefile.Reader(**parts).iterShapeRecords():
         r = item.record.as_dict()
-        if r["STATEFP"] in SKIP:
+        if r["STATEFP"] in SKIP or only and r["GEOID"] not in only:
             continue
         shape = item.shape.__geo_interface__
         polygons = shape["coordinates"] if shape["type"] == "MultiPolygon" else [shape["coordinates"]]
