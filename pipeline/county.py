@@ -2,7 +2,8 @@
 
 raw/us/counties/<code>.osm.pbf in, us/<code>.pack and us/<code>.json.gz out. The pack is every square's two files glued
 together; the index says where each one starts, so a browser can ask for just the bytes it needs. There are no aerial photos
-here: roof colours are made up, and the ground is painted from the map (woods, water, grass, paving)."""
+here: roof colours are made up, and the ground is painted from the map (woods, water, grass, paving).
+Heights come from the 10 m model of USGS, see elevation.py."""
 
 import gc
 import gzip
@@ -15,13 +16,12 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import osmium
 from PIL import Image, ImageDraw
 
-from . import kinds, match, places, relations, sources
+from . import elevation, kinds, match, places, relations, sources
 from . import tiles as tile_files
 from .borders import middle
 from .buildings import HOUSE, big_city, classify
@@ -29,7 +29,6 @@ from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
 
 RAW, OUT = "raw/us", "us"
-TERRAIN_ZOOM = 12  # about 30 m per pixel, like the source data in most of the US
 AT_ONCE = 60e6  # bytes of map file read in one go; a larger county is built in strips
 MARGIN = 2  # squares that strips overlap on each side
 GROUND = 128  # pixels across a square's ground picture
@@ -73,32 +72,20 @@ def read(path):
     return out
 
 
-class Terrain(sources.Terrain):
-    """Coarser heights than for a single town, shared between counties."""
+class Coarse(sources.Terrain):
+    """AWS terrain tiles, for what lies outside the model of USGS: Canada and Mexico beside a county on the border."""
+
+    zoom = 12  # about 30 m per pixel
 
     def fetch(self, tx, ty):
         path = f"{self.raw}/{tx}_{ty}.png"
         if not os.path.exists(path):  # neighbouring counties build at the same time: never show a half-written file
             mine = f"{path}.{os.getpid()}"
             sources.fetch_image(
-                f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png", mine
+                f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{self.zoom}/{tx}/{ty}.png", mine
             )
             os.replace(mine, path)
         return path
-
-    def fetch_for(self, squares):
-        """Everything these squares need, many at a time: one by one, waiting for them took longer than the building."""
-        need = set()
-        for i, j in squares:
-            left, top = self.projection.to_pixel(i * TILE, (j + 1) * TILE, TERRAIN_ZOOM)
-            right, bottom = self.projection.to_pixel((i + 1) * TILE, j * TILE, TERRAIN_ZOOM)
-            need |= {
-                (x, y)
-                for x in (int(left - 2) // 256, int(right + 2) // 256)
-                for y in (int(top - 2) // 256, int(bottom + 2) // 256)
-            }
-        with ThreadPoolExecutor(16) as pool:
-            list(pool.map(lambda t: self.fetch(*t), sorted(need)))
 
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
@@ -106,29 +93,35 @@ class Terrain(sources.Terrain):
             self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
         return self.tiles[tx, ty]
 
+
+class Terrain:
+    """Ground heights of a county's squares. What is taken for a point depends on where on earth it is and on nothing else, so two
+    counties agree along the line between them."""
+
+    def __init__(self, raw, projection):
+        self.projection = projection
+        self.model, self.coarse = elevation.Model(f"{raw}/elevation"), Coarse(f"{raw}/terrain", projection)
+
+    def places(self, xs, ys):
+        """Latitude and longitude of every crossing of these lines, rows to the north."""
+        lats = [self.projection.to_latlon(0, y)[0] for y in ys]
+        lons = [self.projection.to_latlon(x, 0)[1] for x in xs]
+        return np.meshgrid(lats, lons, indexing="ij")
+
+    def fetch_for(self, squares):
+        """Everything these squares need, a few requests at a time. A block is larger than a square, so the corners say which ones."""
+        corners = [self.places((i * TILE, (i + 1) * TILE), (j * TILE, (j + 1) * TILE)) for i, j in squares]
+        if corners:
+            self.model.fetch_for(*np.array(corners).swapaxes(0, 1))
+
     def grid(self, i, j):
         """Heights at the 33 x 33 points of a square, as a function of x, y."""
         n = tile_files.GRID
-        rows = []
-        left, top = self.projection.to_pixel(i * TILE, (j + 1) * TILE, TERRAIN_ZOOM)
-        right, bottom = self.projection.to_pixel((i + 1) * TILE, j * TILE, TERRAIN_ZOOM)
-        x0, y0 = math.floor(left - 1), math.floor(top - 1)
-        w, h = math.ceil(right + 1) - x0 + 1, math.ceil(bottom + 1) - y0 + 1
-        sheet = np.empty((h, w), np.float32)
-        for ty in range(y0 // 256, (y0 + h - 1) // 256 + 1):
-            for tx in range(x0 // 256, (x0 + w - 1) // 256 + 1):
-                a, b = max(x0, tx * 256), max(y0, ty * 256)
-                c, d = min(x0 + w, tx * 256 + 256), min(y0 + h, ty * 256 + 256)
-                sheet[b - y0 : d - y0, a - x0 : c - x0] = self.tile(tx, ty)[
-                    b - ty * 256 : d - ty * 256, a - tx * 256 : c - tx * 256
-                ]
-        px = left - 0.5 - x0 + np.arange(33) * (right - left) / 32
-        py = bottom - 0.5 - y0 + np.arange(33) * (top - bottom) / 32
-        ix, iy = np.floor(px).astype(int), np.floor(py).astype(int)
-        fx, fy = (px - ix)[None, :], (py - iy)[:, None]
-        rows = (sheet[np.ix_(iy, ix)] * (1 - fx) + sheet[np.ix_(iy, ix + 1)] * fx) * (1 - fy) + (
-            sheet[np.ix_(iy + 1, ix)] * (1 - fx) + sheet[np.ix_(iy + 1, ix + 1)] * fx
-        ) * fy
+        xs, ys = (k * TILE + np.arange(TILE // n + 1) * n for k in (i, j))
+        rows = self.model.heights(*self.places(xs, ys))
+        for r, c in np.argwhere(np.isnan(rows)):
+            # These tiles know the floor of the sea. In the model the sea is 0.
+            rows[r, c] = max(0, self.coarse.height(xs[c], ys[r]))
         return lambda x, y: float(rows[int(y - j * TILE) // n, int(x - i * TILE) // n])
 
 
@@ -367,7 +360,7 @@ def add(code, path, projection, columns, pack, index, streets, lanes, search, st
     keys = [k for k in worth_keeping(squares) if columns is None or k[0] in columns]
     for kept, found in zip((streets, lanes), named):
         kept.update((n, at) for n, at in found.items() if columns is None or at[0] // TILE in columns)
-    terrain = Terrain(f"{RAW}/terrain", projection)
+    terrain = Terrain(RAW, projection)
     terrain.fetch_for(keys)
     for i, j in keys if columns is None else list(squares):  # a strip also needs the types of its neighbours' buildings
         roads = [r for t in tile_files.neighbours(squares, i, j) for r in t.roads]

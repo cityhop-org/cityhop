@@ -9,6 +9,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
     pipeline/sources.py    downloads, kept in raw/
+    pipeline/elevation.py  ground heights of the counties, from the 10 m model of USGS
     pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
     pipeline/buildings.py  decides house, townhouse row or commercial
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape

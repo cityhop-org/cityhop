@@ -14,7 +14,7 @@ from made_up_town import elements, projection, rect, way
 from osmium.osm.mutable import Node, Way
 from PIL import Image
 
-from pipeline import around, borders, county, cut, gazetteer, lanes, match, photos, tiles, us
+from pipeline import around, borders, county, cut, elevation, gazetteer, lanes, match, photos, tiles, us
 from pipeline.geo import TILE
 
 
@@ -104,6 +104,7 @@ def usa(tmp_path, monkeypatch):
     slope = np.zeros((256, 256, 3), np.uint8)
     slope[..., 0], slope[..., 1] = 129, 44  # 300 m everywhere
     monkeypatch.setattr(county.sources, "fetch_image", lambda url, path: Image.fromarray(slope).save(path, "PNG"))
+    monkeypatch.setattr(elevation, "fetch", lambda url, first, size: None)  # the better model knows nothing here
     return tmp_path
 
 
