@@ -24,3 +24,7 @@ Once merged, the monthly update fetches it again by itself (New York only for no
 **Please don't suggest** listing sites, Google, or anything behind a login or a robot check. Their terms forbid it, whatever the code can do.
 
 Not ready to write the file? [Open an issue](https://github.com/cityhop-org/cityhop/issues/new?template=source.md) with the link and someone may do it.
+
+## Mapillary
+
+`python -m pipeline.mapillary nyc` asks Mapillary's API for what it found in street photos. It needs a token in `MAPILLARY_TOKEN`, free from [their developer page](https://www.mapillary.com/developer). Keep it in a password manager that passes it to the command, as for uploads. Answers are kept in `raw/mapillary/`, so a second run asks for nothing. New areas go in `AREAS` in `pipeline/mapillary.py`. Use the API and nothing else: their terms do not allow scraping.

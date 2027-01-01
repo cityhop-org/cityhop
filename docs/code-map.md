@@ -35,6 +35,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/framestrip.js  the same as a rolling graph on screen, G shows it
     web/src/testride.js    ?test in the address: flies by itself and counts late frames
     web/src/compass.js     the direction strip under the search box
+    web/src/street-objects.js   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
@@ -48,9 +49,11 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/searchbox.js   the search box and its list (search.js does the matching)
     web/src/links.js       buttons to Zillow and Redfin for the zip you are in
     web/src/quality.js     how good the data is at each spot, and the overlay for it
+    web/src/hover.js       the light outline around the home under the mouse
     web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel
+    web/src/map-labels.js  prices and names on the small map
     web/src/minimap.js     the small map: near, city, county
     web/src/sky.js         time of day
     web/src/traffic.js     simulated cars; the driving rules are in traffic-model.js
