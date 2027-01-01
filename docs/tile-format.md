@@ -142,6 +142,10 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
 
+## `beside.json.gz`, which counties are next door
+
+One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.

@@ -10,6 +10,7 @@ import {
   isFind,
   isHouses,
   isIndex,
+  isMap,
   isNamePiece,
   isNear,
   isObjects,
@@ -27,6 +28,7 @@ import type {
   Houses,
   Index,
   IndexFile,
+  MapFile,
   Measured,
   NamePiece,
   NearFile,
@@ -96,7 +98,7 @@ export const fileOf = async (kind: string, end: string, code = county ?? '') => 
 };
 // What a file of another county says, in the metres of this page.
 const ours = <D>(code: string, d: D, move: (m: Mover) => (code: string, d: D) => D): D =>
-  now.beyond && code !== county ? move(now.beyond.move)(code, d) : d;
+  now.beyond && code && code !== county ? move(now.beyond.move)(code, d) : d;
 // Homes sold only add a glow, so they wait until the ride has begun: world.ts calls begin(), and adds them to the squares with sales(k).
 let go: () => void;
 export const started = new Promise<void>((ok) => (go = ok));
@@ -258,6 +260,10 @@ export const around = each((code) =>
     .then((d) => ours(code, d, (m) => m.around))
     .catch((): AroundFile => ({})),
 );
+// The small map of a county or of a town of its own. null when there is none.
+export const smallMap = each(async (code): Promise<MapFile | null> =>
+  code ? ((await around(code)).map ?? null) : gz(DATA + 'minimap.json.gz', isMap).catch(() => null),
+);
 // Several counties' things on the street as one list. Each file has its own list of types.
 export function joinedObjects(all: ObjectsFile[]): ObjectsFile {
   const types = [...new Set(all.flatMap((d) => d.types))],
@@ -269,7 +275,10 @@ export function joinedObjects(all: ObjectsFile[]): ObjectsFile {
 }
 // The sources this place has, for the switches: those of every county that is here. Asks for nothing but the list of files.
 export const sourcesHere = async () => {
-  if (!county) return here(null, null, town === 'local');
-  const all = (await Promise.all(counties().map(async (c) => here(await placeOf(c), c, false)))).flat();
+  const all = (
+    await Promise.all(
+      counties().map(async (c) => (c ? here(await placeOf(c), c, false) : here(null, null, town === 'local'))),
+    )
+  ).flat();
   return SOURCES.filter((s) => all.includes(s));
 };

@@ -204,7 +204,7 @@ export function nearbyPart([x, y]: Point, { me, go, open = wide }: Trip) {
     if (asked) return;
     asked = true;
     say.textContent = 'Looking\u2026';
-    const d = await fetchPlaces(countyAt(x, y) ?? '');
+    const d = await fetchPlaces(countyAt(x, y));
     if (!d) {
       asked = false;
       say.textContent = 'There is no list of places for this area yet.';

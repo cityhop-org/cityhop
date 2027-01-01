@@ -191,6 +191,14 @@ function free(t: Tile) {
 }
 // From higher up you can see farther, so load farther.
 export const reach = (z: number) => Math.min(800, Math.max(0, z) * 6);
+// Whether the map ends within view: a square there is on no list, or did not come.
+export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
+  const far = VIEW + reach(z),
+    { set } = index();
+  for (let i = Math.floor((x - far) / S); i <= Math.floor((x + far) / S); i++)
+    for (let j = Math.floor((y - far) / S); j <= Math.floor((y + far) / S); j++) if (!set.has(`${i}_${j}`)) return true;
+  return false;
+}
 // The squares that have to be there and are not, nearest first, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
   const ahead = Math.max(-300, Math.min(650, me.v * 4)),

@@ -1,14 +1,16 @@
 // Watches how far the line of the first county is. Only when it is close does the code for riding over it come, lines.ts, and with it the
 // lists of the counties behind it. Away from a line nothing is asked for.
 import type { Point, Rider } from './types.ts';
-import { around } from './files.ts';
+import { smallMap } from './files.ts';
+import { town } from './town.ts';
 import { awayFrom, now } from './county.ts';
-import { world } from './world.ts';
+import { reach, world } from './world.ts';
 import { unpack } from './minimap.ts';
-// A line this close is worth getting ready for, in metres: more than twice as far as anyone sees. And some seconds of the way ahead.
-export const CLOSE = 3000,
+// A line this close is worth getting ready for, in metres: farther than anyone sees from the ground. From the air they see more. And some
+// seconds of the way ahead.
+export const CLOSE = 1500,
   AHEAD = 6;
-export const reachOf = (me: Pick<Rider, 'v'>) => CLOSE + Math.abs(me.v) * AHEAD;
+export const reachOf = (me: Pick<Rider, 'v' | 'z'>) => CLOSE + reach(me.z) + Math.abs(me.v) * AHEAD;
 let rings: Point[][] | null = null,
   watch: ((me: Rider) => void) | null = null,
   asked = false,
@@ -16,7 +18,7 @@ let rings: Point[][] | null = null,
 // Called from the frame loop; looks once in a while.
 export function border(me: Rider) {
   const t = performance.now();
-  if (!now.county || !world.firstMs || t - last < 500) return;
+  if (town === 'local' || !world.firstMs || t - last < 500) return;
   last = t;
   if (watch) {
     watch(me);
@@ -25,8 +27,8 @@ export function border(me: Rider) {
   if (!rings) {
     if (asked) return;
     asked = true;
-    void around().then((a) => {
-      rings = (a.map?.counties[0][2] ?? []).map(unpack);
+    void smallMap(now.county ?? '').then((m) => {
+      rings = (m?.counties[0][2] ?? []).map(unpack);
     });
     return;
   }

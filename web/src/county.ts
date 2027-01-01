@@ -25,8 +25,10 @@ export interface Beyond {
 }
 // name: of that county, once the page has to say it.
 export const now: { county: string | null; name: string; beyond: Beyond | null } = { county, name: '', beyond: null };
-export const countyAt = (x: number, y: number) => now.beyond?.at(x, y) ?? now.county;
-export const counties = (): string[] => now.beyond?.codes() ?? (county ? [county] : []);
+// '' in a town of its own.
+export const countyAt = (x: number, y: number) => now.beyond?.at(x, y) ?? now.county ?? '';
+// Their codes. '' is a town of its own, such as New York.
+export const counties = (): string[] => now.beyond?.codes() ?? [county ?? ''];
 // What an address of this page calls the place the rider is in.
 export const placeNow = () => now.county ?? town;
 const entered: (() => void)[] = [],
@@ -40,7 +42,7 @@ export const onJoin = (f: () => void) => {
   joined.push(f);
 };
 export function enter(code: string, name: string) {
-  now.county = code;
+  now.county = code || null;
   now.name = name;
   for (const f of entered) f();
 }

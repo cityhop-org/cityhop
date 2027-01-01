@@ -164,6 +164,7 @@ class Seam {
   declare o: Square;
   declare walls: string;
   declare tops: unknown[];
+  declare years: number[];
   declare seen: Seen[];
   declare roads: Map<string, Point[][]>;
   declare used: Set<string>;
@@ -175,6 +176,7 @@ class Seam {
     this.o = { ...land(around, this.X, this.Y), b: [], r: [], names: [], p: [], t: [] };
     this.walls = '';
     this.tops = [];
+    this.years = [];
     this.seen = [];
     this.roads = new Map();
     this.used = new Set();
@@ -201,6 +203,7 @@ class Seam {
       this.water(o, side.by, part);
       for (const u of o.used?.split(',') ?? []) if (u) this.used.add(u);
       if (o.photo) this.o.photo = true;
+      if (isSame(side.by)) this.keep(o);
     }
     // Only what another county brought can be the same thing twice.
     this.seen.push(...fresh.seen);
@@ -231,6 +234,11 @@ class Seam {
       this.walls += o.w?.[n] ?? '0';
       this.tops.push(o.roofs?.[n] ?? 0);
     });
+  }
+  // What only a town of its own knows. Its buildings came first, so they kept their places in the list.
+  keep(o: Square) {
+    Object.assign(this.o, o.s && { s: o.s }, o.g && { g: o.g });
+    this.years = o.y ?? [];
   }
   // Cut at the edge of this square, as the pipeline does, so that each piece follows the ground it lies on.
   streets(o: Square, at: (x: number, y: number) => Point, fresh: [string, Point[]][]) {
@@ -288,6 +296,7 @@ class Seam {
   done(): Square {
     const { o, walls, tops } = this;
     if (/[^0]/.test(walls)) o.w = walls;
+    if (this.years.length) o.y = o.b.map((_, n) => this.years[n] ?? 0);
     if (tops.some((t) => t !== 0)) o.roofs = tops;
     o.used = [...this.used].sort().join();
     return o;
@@ -336,9 +345,10 @@ export function merge(i: number, j: number, sides: Side[], around = sides): Squa
   });
   return s.done();
 }
+const shot = (p: Part) => !!p.o.used?.split(',').includes('photo');
 // The picture of its ground, each side's from its own pictures. An aerial photo shows both sides of a line, so it is not cut there.
 export function ground(i: number, j: number, sides: Side[]): T.Texture {
-  const fine = sides.some((s) => s.parts.some((p) => p.o.photo)),
+  const fine = sides.some((s) => s.parts.some(shot)),
     N = fine ? 512 : 256,
     k = N / S,
     c = document.createElement('canvas'),
@@ -349,7 +359,7 @@ export function ground(i: number, j: number, sides: Side[]): T.Texture {
   g.fillRect(0, 0, N, N);
   const X = (x: number) => (x - i * S) * k,
     Y = (y: number) => N - (y - j * S) * k;
-  // Pictures lie upside down in memory, as the graphics chip wants them: see texture() in net.ts.
+  // Pictures lie upside down in memory, as the graphics chip wants them: see texture() in net.ts. One painted here, as in square.ts, does not.
   const lay = (side: Side, p: Part) => {
     const image: unknown = p.x?.image,
       [x0, y0] = put(side.by, p.i * S, p.j * S),
@@ -358,6 +368,7 @@ export function ground(i: number, j: number, sides: Side[]): T.Texture {
       b = Math.ceil(X(x1)),
       top = Math.floor(Y(y1)),
       low = Math.ceil(Y(y0));
+    if (image instanceof HTMLCanvasElement) g.drawImage(image, a, top, b - a, low - top);
     if (!(image instanceof ImageBitmap)) return;
     g.save();
     g.translate(0, low);
@@ -382,7 +393,7 @@ export function ground(i: number, j: number, sides: Side[]): T.Texture {
       for (const p of s.parts) lay(s, p);
       g.restore();
     }
-  for (const s of sides) for (const p of s.parts) if (p.o.photo) lay(s, p);
+  for (const s of sides) for (const p of s.parts) if (shot(p)) lay(s, p);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 8;

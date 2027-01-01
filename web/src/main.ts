@@ -8,6 +8,7 @@ import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { Found } from './search.ts';
 import type { garden } from './garden.ts';
+import type { horizon } from './horizon.ts';
 import type { layerPanel } from './sourcepanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
@@ -18,7 +19,7 @@ import { objects, homes as homesSold, numbers, findable } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
-import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -703,6 +704,19 @@ for (const id of ['plants', 'surfaces'])
     if (yes) planting(0);
   });
 onConfig(() => (rich.value = on('surfaces') ? 1 : 0));
+// The land where the map has no square, see horizon.ts. Fetched once such a place is in view.
+let beyond: ReturnType<typeof horizon> | null = null,
+  looking = false;
+function lookFar() {
+  if (looking || !world.firstMs || !ends(me)) return;
+  looking = true;
+  import('./horizon.ts')
+    .then((m) => (beyond = m.horizon(scene, tiles)))
+    .catch((e: unknown) => {
+      console.warn('The land ends where the map does', e);
+      setTimeout(() => (looking = false), 5000);
+    });
+}
 let drawMap = () => {};
 const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
 // Frames a second, worked out once a second.
@@ -717,6 +731,7 @@ function count(now: number) {
 function lookAround() {
   stream(me);
   border(me);
+  lookFar();
   timed('traffic for new streets', () => {
     cars.sync();
   });
@@ -763,6 +778,7 @@ function frame(now: number) {
   if (ui.traffic) cars.step(dt, me);
   walkers.step(dt, me, +time.value, ui.pedestrians);
   sea(scene, tiles, me, now);
+  beyond?.(me);
   places.move();
   prices3d.move();
   light.follow(me);
@@ -805,6 +821,11 @@ window.ride = {
   health,
   frames,
   cars: cars.sim,
+  // What is at a spot: a square that stands, the plain land beyond, or nothing.
+  ground: (x: number, y: number) => {
+    if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';
+    return beyond?.at(x, y) ? 'plain' : null;
+  },
 };
 requestAnimationFrame(frame);
 let listing = false;

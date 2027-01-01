@@ -504,9 +504,12 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     );
     if (rows[0].similar && !was) mark(-1);
   }
+  // New York has its streets from the start, in its list of squares.
+  const ofTown = { ...streets };
   // In another county its own places, streets and numbers are at hand.
   onEnter(() => {
     for (const k of Object.keys(streets)) Reflect.deleteProperty(streets, k);
+    if (!now.county) Object.assign(streets, ofTown);
     all = {};
     find = house = loading = asking = null;
     for (const m of [asked, guesses, wider]) m.clear();

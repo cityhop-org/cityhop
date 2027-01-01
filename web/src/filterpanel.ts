@@ -4,7 +4,7 @@ import type { SaleRecord } from './formats.ts';
 import type { Choice, Range as Span } from './filter.ts';
 import { ui, setConfig, onConfig } from './config.ts';
 import { homes } from './files.ts';
-import { county, TOWNS, town } from './town.ts';
+import { TOWNS, town } from './town.ts';
 import { now, onEnter } from './county.ts';
 import { tiles } from './world.ts';
 import { onSource } from './sources.ts';
@@ -30,20 +30,18 @@ const fill = () =>
     all = Object.values(d.squares || {}).flatMap((l) => records(l));
     tell();
   });
-if (county) {
-  void fill();
-  onSource('sold', () => void fill());
-  onEnter(() => void fill());
-}
+if (now.county) void fill();
+onSource('sold', () => void fill());
+onEnter(() => void fill());
 const known = (): SaleRecord[] =>
-  county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
+  now.county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
 export const tally = (n: number, of: number, where: string) =>
   !of ? '' : `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
 // How many of these sales show, or why none do.
 function inWords(list: SaleRecord[]) {
   if (!list.length) return 'No public sales records here yet.';
   if (!ui.listings) return 'Homes sold are hidden.';
-  const where = county ? `in ${now.name || TOWNS[town].name}` : 'in the streets around you';
+  const where = now.county ? `in ${now.name || TOWNS[town].name}` : 'in the streets around you';
   return tally(list.filter((r) => passes(r)).length, list.length, where);
 }
 // The first month of each step of the scale that this place has sales in: [[colour, "Sep 2026 on"], ...].
@@ -209,13 +207,13 @@ export function filterPanel(button: HTMLElement) {
     const list = known(),
       filters = offered(list),
       none = !list.length,
-      now = JSON.stringify(filters.map((f) => [f.id, f.kind === 'choice' ? f.options.length : null]));
-    if (now !== shape) {
-      shape = now;
+      kinds = JSON.stringify(filters.map((f) => [f.id, f.kind === 'choice' ? f.options.length : null]));
+    if (kinds !== shape) {
+      shape = kinds;
       controls = [];
       form.replaceChildren(...filters.map((f) => (f.kind === 'range' ? range(f) : choice(f))));
     }
-    const waiting = county && !all,
+    const waiting = now.county && !all,
       newest = newestSale();
     sold.checked = ui.listings;
     show.hidden = none;

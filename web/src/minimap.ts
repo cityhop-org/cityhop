@@ -1,14 +1,11 @@
 // The small map: near you, the town you are in, or the county, with prices, homes sold or places laid over it. North is up.
 // Click a spot to go there.
-import { isMap } from './formats.ts';
 import type { Border, MapFile, SaleRecord } from './formats.ts';
 import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
-import { gz } from './net.ts';
-import { around, homes } from './files.ts';
-import { DATA } from './town.ts';
+import { homes, smallMap } from './files.ts';
 import { now, onEnter } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
@@ -221,11 +218,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     root.hidden = !u.minimap;
     readColors();
   });
-  const ask = async () => {
-      const code = now.county;
-      return code ? (await around(code)).map : gz(DATA + 'minimap.json.gz', isMap).catch(() => null);
-    },
-    first = await ask();
+  const first = await smallMap();
   if (!first) {
     root.style.display = 'none';
     return () => {};
@@ -607,6 +600,8 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     if (!view && on('prices')) areas(null);
     if (view && m.whole) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
     if (m.home) drawTown(m.home);
+    // No town is known here, or there is none: then the county has to do.
+    else if (view) stroke(m.counties[0].p, ink('text'), 1.4, 0.8);
     if (m.whole) drawStreets();
   };
   // In pixels: dots and words.
@@ -653,7 +648,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   // Over a county line: the map of the county the rider is in now. The old one stays until it is here.
   onEnter(() => {
     const code = now.county;
-    void Promise.all([ask(), loadPrices()]).then(([data]) => {
+    void Promise.all([smallMap(), loadPrices()]).then(([data]) => {
       if (!data || code !== now.county) return;
       m = sheetOf(data);
       last = null;

@@ -9,7 +9,8 @@ import type { Point, Rider } from './types.ts';
 import type { Mover } from './county.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { gz } from './net.ts';
-import { around, homes, listOf, release } from './files.ts';
+import { TOWNS, town } from './town.ts';
+import { around, homes, listOf, release, smallMap } from './files.ts';
 import { awayFrom, enter, join, now } from './county.ts';
 import { reachOf } from './border.ts';
 import { AGAIN, index, tiles } from './world.ts';
@@ -56,7 +57,7 @@ interface Land extends Outline {
   code: string;
   title: string;
   by: Shift;
-  squares: Record<string, Where>;
+  squares: Record<string, Where | undefined>;
   known: boolean; // whether what lies around it has been looked at
 }
 const key = (i: number, j: number) => `${i}_${j}`;
@@ -93,7 +94,7 @@ const covers = ({ by, squares }: Pick<Land, 'by' | 'squares'>, i: number, j: num
 // The counties that come so near that they are wanted, and those that are so far that they can go. mine: the one the rider is in.
 export function sortOut(
   known: Iterable<[code: string, rings: Point[][]]>,
-  me: Pick<Rider, 'x' | 'y' | 'v'>,
+  me: Pick<Rider, 'x' | 'y' | 'v' | 'z'>,
   here: string[],
   mine: string | null,
 ) {
@@ -114,8 +115,9 @@ const [COAST, STUCK] = [
 ];
 
 export async function lines() {
-  const first = now.county;
-  if (!first) throw Error('This town is not a county');
+  // '' is New York, whose map is not that of a county. It lies in the same way among the counties around it.
+  const first = now.county ?? '',
+    firstZips = first ? {} : { ...index().zips };
   const beside = await gz('beside.json.gz', isBeside),
     outlines = new Map<string, Outline>(),
     lands: Land[] = [],
@@ -138,10 +140,10 @@ export async function lines() {
   };
   // Takes over what a county's small map says about itself and the counties around it.
   const learn = async (code: string) => {
-    const a = await around(code);
-    learnAround(a);
-    [code, ...(beside[code] ?? [])].forEach((c, n) => {
-      const b = a.map?.counties.at(n);
+    const map = await smallMap(code);
+    if (code) learnAround(await around(code));
+    [code, ...(beside[code || town] ?? [])].forEach((c, n) => {
+      const b = map?.counties.at(n);
       if (b && !outlines.has(c)) outlines.set(c, { name: b[0], rings: b[2].map(unpack) });
     });
   };
@@ -244,7 +246,7 @@ export async function lines() {
           got.map((s) => s.l),
         ),
       );
-    if (!l.code.startsWith(first?.slice(0, 2) ?? '')) o.county = l.code;
+    if (l.code.slice(0, 2) !== first.slice(0, 2)) o.county = l.code;
     return [o, ground(i, j, list)];
   }
   function forget(k: string) {
@@ -293,7 +295,7 @@ export async function lines() {
     }
     index().at = index().at?.filter(([k]) => set.has(k));
     release(code);
-    index().zips = {};
+    index().zips = { ...firstZips };
     for (const m of lands) if (m.known) void around(m.code).then(learnAround);
     join();
   };
@@ -312,7 +314,9 @@ export async function lines() {
       known: false,
     };
     if (on('sold')) await homes(code);
-    lands.push(land);
+    // The squares of this page are its own, so what they say comes first: see merge().
+    if (isSame(land.by)) lands.unshift(land);
+    else lands.push(land);
     await enlist(land);
     dirty = true;
     join();
@@ -340,13 +344,16 @@ export async function lines() {
   };
   // The first county is here already.
   await learn(first);
-  const list = await listOf(first),
+  const here = index(),
+    list = first
+      ? await listOf(first)
+      : { origin: here.origin, squares: Object.fromEntries(here.tiles.map((k) => [k, undefined])) },
     own = outlines.get(first);
   shifts.set(first, shiftOf(list.origin, list.origin));
   lands.push({
     code: first,
     name: own?.name ?? '',
-    title: `${list.name}, ${list.state}`,
+    title: TOWNS[town].name,
     rings: own?.rings ?? [],
     by: shift(first),
     squares: list.squares,
@@ -378,10 +385,10 @@ export async function lines() {
         known,
         me,
         lands.map((l) => l.code),
-        now.county,
+        now.county ?? '',
       );
     near.forEach(fetchSoon);
-    far.forEach(leave);
+    for (const code of far) if (code) leave(code);
     if (dirty) renew();
     const here = lands.find((l) => awayFrom(l.rings, me.x, me.y).far === 0);
     for (const l of lands)
@@ -389,6 +396,7 @@ export async function lines() {
         looked = l.known = true;
         void learn(l.code).then(() => (looked = false));
       }
-    if (here && here.code !== now.county && awayFrom(here.rings, me.x, me.y).edge > OVER) enter(here.code, here.title);
+    if (here && here.code !== (now.county ?? '') && awayFrom(here.rings, me.x, me.y).edge > OVER)
+      enter(here.code, here.title);
   };
 }
