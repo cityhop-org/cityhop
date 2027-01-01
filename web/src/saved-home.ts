@@ -1,0 +1,208 @@
+// Where saved homes meet the game: the button on the home card, the count in the top bar, the marks on the small map, and going back to one.
+// Loaded with the first card, or soon after the start for someone who has saved homes.
+import type { Facts } from './homes.ts';
+import type { Home, Point, Spot } from './types.ts';
+import type { SavedFacts, SavedHome } from './saved.ts';
+import { add, KEY, onSaved, refresh, remove, removed, reread, restore, savedHomes } from './saved.ts';
+import { closestOf, onStreet } from './nearby.ts';
+import type { Go } from './nearby.ts';
+import { homes as homesSold, listOf, nearby, sales } from './files.ts';
+import { counties, countyAt } from './county.ts';
+import { inside } from './buildings/footprint.ts';
+import { FIRST, town, TOWNS } from './town.ts';
+import { toLatLon, toLocal, zipAt } from './geo.ts';
+import { tiles } from './world.ts';
+import { S } from './tile-mesh.ts';
+import { loadPrices } from './prices.ts';
+import { onMap } from './minimap.ts';
+import { el } from './home-parts.ts';
+import { dress } from './saved-look.ts';
+import { words } from './home-words.ts';
+const DEG = 180 / Math.PI,
+  SAME = 3, // metres the middle of a building may move when its map is built again
+  FAST = 15000; // how long to wait for the map around a home
+const fixed = (v: number) => +v.toFixed(6);
+async function factsOf(q: Home, f: Facts): Promise<SavedFacts> {
+  const { title } = words(f),
+    deal = f.rows.find((r) => r.deal)?.deal,
+    row = (label: string) => f.rows.find((r) => r.label === label)?.value ?? '',
+    list = await nearby(countyAt(...q.at));
+  return {
+    title: f.title ? title.text : '', // else it only says what it is
+    about: !!f.address && !!title.why,
+    kind: f.what.word ?? '',
+    guess: !!f.what.guess,
+    sale: deal ? { price: deal.price, month: deal.month, unit: deal.unit, doubt: !!deal.doubt } : null,
+    typical: f.typical?.value ?? '',
+    rent: f.typical?.rent ?? '',
+    built: row('Year built'),
+    beds: row('Bedrooms'),
+    size: row('Size'),
+    zip: zipAt(...q.at),
+    near:
+      list &&
+      Object.fromEntries(
+        closestOf(list, ...q.at).flatMap((p) => (p.far === undefined ? [] : [[p.kind, Math.round(p.far)]])),
+      ),
+  };
+}
+// The county a home stands in, which need not be the one this page was opened with, or the one the rider is in. Else a town of its own.
+async function placeOfHome(q: Home) {
+  const code = countyAt(...q.at);
+  if (!code || code === town) return { town, county: TOWNS[town].name };
+  const county = await listOf(code)
+    .then((i) => `${i.name}, ${i.state}`)
+    .catch(() => '');
+  return { town: code, county };
+}
+// Whether its map is part of this page now, so that going there is a ride.
+export const isHere = (h: SavedHome) => (/^\d/.test(h.town) ? counties().includes(h.town) : h.town === town);
+// Whether this is the building that was saved.
+const isIt = (q: Home, h: SavedHome) => {
+  const [x, y] = toLocal(...h.at);
+  return Math.hypot(x - q.at[0], y - q.at[1]) < SAME || inside(q.P, x - q.t.i * S, y - q.t.j * S);
+};
+export const savedOf = (q: Home) => savedHomes().find((h) => isIt(q, h));
+const ICON = 'M6 4h12v16l-6-4.500L6 20z';
+function ribbon() {
+  const NS = 'http://www.w3.org/2000/svg',
+    s = document.createElementNS(NS, 'svg'),
+    p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', ICON);
+  s.append(p);
+  return s;
+}
+// The button on the card. know() hands it the facts once the card has all of them, which also brings a saved home up to date.
+export function saveButton(q: Home) {
+  let facts: Facts | null = null;
+  const text = el('span'),
+    button = el('button', { type: 'button', className: 'save', disabled: true }, ribbon(), text),
+    list = el('button', {
+      type: 'button',
+      className: 'list',
+      hidden: true,
+      onclick: () => {
+        document.getElementById('saves')?.click();
+      },
+    }),
+    note = el('p', { className: 'say' }),
+    root = el('div', { className: 'keep' }, button, list, note);
+  note.setAttribute('role', 'status');
+  const draw = () => {
+    const is = !!savedOf(q),
+      n = savedHomes().length;
+    text.textContent = is ? 'Saved' : 'Save this home';
+    button.title = is ? 'Take it off your list' : 'Keep it in this browser, to compare later';
+    button.classList.toggle('on', is);
+    list.hidden = !is;
+    list.textContent = n > 1 ? `Compare ${n} saved homes` : 'See your list';
+  };
+  async function save(f: Facts) {
+    const last = removed();
+    if (last && isIt(q, last) && restore()) {
+      note.textContent = 'Saved again, with your note.';
+      return;
+    }
+    const s = onStreet(...q.at),
+      [lat, lon] = toLatLon(...q.at),
+      [a, b] = s ? toLatLon(s[0], s[1]) : [0, 0];
+    const bad = add({
+      at: [fixed(lat), fixed(lon)],
+      stand: s && [fixed(a), fixed(b), Math.round(s[2] * DEG)],
+      ...(await placeOfHome(q)),
+      facts: await factsOf(q, f),
+    });
+    note.textContent = bad || 'Saved in this browser only.';
+  }
+  button.onclick = () => {
+    const h = savedOf(q);
+    if (h) {
+      remove(h.id);
+      note.textContent = 'Removed. Press again to undo.';
+      draw();
+    } else if (facts) {
+      button.disabled = true;
+      void save(facts).then(() => {
+        button.disabled = false;
+        draw();
+      });
+    }
+  };
+  draw();
+  return {
+    root,
+    draw,
+    know(f: Facts) {
+      facts = f;
+      button.disabled = false;
+      const h = savedOf(q);
+      if (h) void factsOf(q, f).then((now) => refresh(h.id, now));
+    },
+  };
+}
+// The link to a saved home. It names only the place in this list and not the address, and what follows # is never sent.
+export const linkTo = ({ town: id, id: n }: SavedHome) => `${id === FIRST ? './' : `?town=${id}`}#saved=${n}`;
+export const linked = (hash: string) => savedHomes().find((h) => h.id === /^#saved=([a-z0-9]{1,20})$/.exec(hash)?.[1]);
+export function standAt({ at, stand }: SavedHome): Spot {
+  return stand ? [...toLocal(stand[0], stand[1]), stand[2] / DEG] : toLocal(...at);
+}
+const until = async (ready: () => boolean) => {
+  const end = performance.now() + FAST;
+  while (!ready() && performance.now() < end) await new Promise((r) => setTimeout(r, 100));
+};
+let trip = 0;
+// Opens the card of a saved home once its square, the prices and the sales are there. Says whether a home stands there.
+export async function openSaved(h: SavedHome, go: Go, card: { openAt: (x: number, y: number) => Promise<boolean> }) {
+  const mine = ++trip,
+    [x, y] = toLocal(...h.at),
+    k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;
+  await until(() => !!tiles.get(k)?.g);
+  await Promise.all([homesSold(countyAt(x, y)), loadPrices()]);
+  if (sales(k)) await until(() => !!tiles.get(k)?.homes);
+  if (mine !== trip) return true;
+  const street = h.stand ? null : onStreet(x, y);
+  if (street) go(street);
+  return card.openAt(x, y);
+}
+// On the small map: a small ribbon, like the button that saves a home. The prices there keep clear of it.
+function ribbons(g: CanvasRenderingContext2D, at: Point[], ink: (name: string) => string) {
+  g.fillStyle = ink('text');
+  g.strokeStyle = ink('panel');
+  g.lineWidth = 2.5;
+  for (const [x, y] of at) {
+    g.beginPath();
+    g.moveTo(x - 4, y - 6);
+    g.lineTo(x + 4, y - 6);
+    g.lineTo(x + 4, y + 6);
+    g.lineTo(x, y + 2.5);
+    g.lineTo(x - 4, y + 6);
+    g.closePath();
+    g.stroke();
+    g.fill();
+  }
+}
+// Keeps the count in the top bar and the marks on the small map right.
+let shown = false;
+export function showSaved() {
+  if (shown) return;
+  shown = true;
+  dress();
+  const button = document.getElementById('saves'),
+    count = button?.querySelector('b');
+  const tell = () => {
+    const n = savedHomes().length;
+    if (!count) return;
+    count.hidden = !n;
+    count.textContent = String(n);
+    button?.setAttribute('aria-label', n ? `Saved homes, ${n}` : 'Saved homes');
+  };
+  onMap.draw = ribbons;
+  onMap.homes = () => savedHomes().map((h): Point => toLocal(...h.at));
+  onSaved(tell);
+  addEventListener('storage', (e) => {
+    if (e.key === KEY || e.key === null) reread();
+  });
+  tell();
+}
