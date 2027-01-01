@@ -1,11 +1,13 @@
 {
  "name": "New York, NY",
  "origin": [40.7484, -73.9857],
- "box": [40.7300, -74.0080, 40.7625, -73.9720],
+ "osm_area": "[\"name\"=\"Manhattan\"][\"boundary\"=\"administrative\"][\"admin_level\"=\"7\"]",
+ "box": [40.6980, -74.0220, 40.8820, -73.9060],
+ "county": "36061",
  "city": true,
  "trees": true,
  "towers": true,
- "sales": {"zips": ["10001","10003","10009","10010","10011","10014","10016","10017","10018","10019","10020","10022","10036"]},
+ "sales": {"borough": 1},
  "start": [40.74244, -73.98894, 28.3],
  "dates": [
   {"what": "Streets, buildings, shops", "source": "OpenStreetMap", "from": "osm"},

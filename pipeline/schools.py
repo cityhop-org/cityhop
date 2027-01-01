@@ -1,4 +1,4 @@
-"""Public schools in our part of New York with the city's own results: python -m pipeline.schools <github name>
+"""Public schools in Manhattan with the city's own results: python -m pipeline.schools <github name>
 
 Writes layers/nyc/schools.json. Only whole-school figures are asked for, never results by race, sex or disability."""
 import json
@@ -40,6 +40,7 @@ def main(who):
     south, west, north, east = json.load(open("pipeline/towns/nyc.json"))["box"]
     places = new_york("raw/nyc", "school_places", PLACES, f"latitude between '{south}' and '{north}' and longitude between '{east}' and '{west}'",
                       "system_code,latitude,longitude")
+    places = [p for p in places if p["system_code"].strip()[2:3] == "M"]        # M is Manhattan; the box also holds its neighbours
     codes = ",".join(f"'{p['system_code'].strip()}'" for p in places)
     metrics = ",".join(f"'{m}'" for m in METRICS)
     results = new_york("raw/nyc", "school_results", RESULTS, f"report_year=2025 and metric_variable_name in({metrics}) and dbn in({codes})",

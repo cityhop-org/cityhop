@@ -15,10 +15,34 @@
    "value": "Graduation 100%"
   },
   {
+   "lat": 40.8185,
+   "lon": -73.949929,
+   "name": "A. Philip Randolph Campus High School",
+   "value": "Graduation 77%"
+  },
+  {
    "lat": 40.735361,
    "lon": -73.987064,
    "name": "Academy for Software Engineering",
    "value": "Graduation 92%"
+  },
+  {
+   "lat": 40.790932,
+   "lon": -73.943904,
+   "name": "Amber Charter School East Harlem",
+   "value": "Reading 3.0, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.866381,
+   "lon": -73.923818,
+   "name": "Amistad Dual Language School",
+   "value": "Reading 3.1, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.759248,
+   "lon": -73.967204,
+   "name": "Art and Design High School",
+   "value": "Graduation 97%"
   },
   {
    "lat": 40.738521,
@@ -27,12 +51,24 @@
    "value": "Reading 3.7, math 3.6 of 4.5"
   },
   {
+   "lat": 40.718276,
+   "lon": -73.976093,
+   "name": "Bard High School Early College",
+   "value": "Graduation 97%"
+  },
+  {
    "lat": 40.741888,
    "lon": -73.985723,
    "name": "Baruch College Campus High School",
    "value": "Graduation 100%"
   },
   {
+   "lat": 40.706384,
+   "lon": -74.017456,
+   "name": "Battery Park City School",
+   "value": "Reading 3.6, math 3.7 of 4.5"
+  },
+  {
    "lat": 40.760858,
    "lon": -73.996262,
    "name": "Beacon High School",
@@ -43,6 +79,228 @@
    "lon": -73.996262,
    "name": "Beacon High School",
    "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.723911,
+   "lon": -74.004692,
+   "name": "Broome Street Academy Charter High School",
+   "value": "Graduation 67%"
+  },
+  {
+   "lat": 40.763655,
+   "lon": -73.990318,
+   "name": "Business Of Sports School",
+   "value": "Graduation 77%"
+  },
+  {
+   "lat": 40.793098,
+   "lon": -73.951367,
+   "name": "Capital Preparatory Harlem Charter School",
+   "value": "Reading 2.9, math 2.6 of 4.5, Graduation 82%"
+  },
+  {
+   "lat": 40.841032,
+   "lon": -73.938701,
+   "name": "Castle Bridge School",
+   "value": "Reading 3.1, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.793649,
+   "lon": -73.948488,
+   "name": "Central Park East High School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.793649,
+   "lon": -73.948488,
+   "name": "Central Park East I",
+   "value": "Reading 3.6, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.785559,
+   "lon": -73.940919,
+   "name": "Central Park East II",
+   "value": "Reading 2.5, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.72463,
+   "lon": -74.005058,
+   "name": "Chelsea Career and Technical Education High School",
+   "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.860951,
+   "lon": -73.930082,
+   "name": "City College Magnet School of the Arts",
+   "value": "Reading 2.9, math 2.7 of 4.5, Graduation 95%"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "Columbia Secondary School",
+   "value": "Reading 3.6, math 3.5 of 4.5, Graduation 97%"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "Columbia Secondary School",
+   "value": "Reading 3.6, math 3.5 of 4.5, Graduation 97%"
+  },
+  {
+   "lat": 40.791395,
+   "lon": -73.971011,
+   "name": "Community Action School - MS 258",
+   "value": "Reading 2.7, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.833695,
+   "lon": -73.942074,
+   "name": "Community Health Academy of the Heights",
+   "value": "Reading 2.5, math 2.6 of 4.5, Graduation 82%"
+  },
+  {
+   "lat": 40.836982,
+   "lon": -73.937263,
+   "name": "Community Math & Science Prep",
+   "value": "Reading 2.4, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.789174,
+   "lon": -73.945101,
+   "name": "DREAM Charter School East Harlem",
+   "value": "Reading 3.5, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.813532,
+   "lon": -73.938347,
+   "name": "Democracy Preparatory Charter School",
+   "value": "Reading 3.1, math 3.1 of 4.5, Graduation 87%"
+  },
+  {
+   "lat": 40.814598,
+   "lon": -73.945,
+   "name": "Democracy Preparatory Harlem Charter School",
+   "value": "Reading 2.9, math 2.7 of 4.5, Graduation 70%"
+  },
+  {
+   "lat": 40.850561,
+   "lon": -73.933964,
+   "name": "Dos Puentes Elementary School",
+   "value": "Reading 3.2, math 3.3 of 4.5"
+  },
+  {
+   "lat": 40.817228,
+   "lon": -73.947151,
+   "name": "Eagle Academy for Young Men of Harlem",
+   "value": "Reading 2.5, math 2.4 of 4.5, Graduation 90%"
+  },
+  {
+   "lat": 40.72313,
+   "lon": -73.981597,
+   "name": "Earth School",
+   "value": "Reading 3.0, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.79001,
+   "lon": -73.942482,
+   "name": "East Harlem Scholars Academy Charter School",
+   "value": "Reading 2.8, math 2.6 of 4.5, Graduation 71%"
+  },
+  {
+   "lat": 40.793649,
+   "lon": -73.948488,
+   "name": "East Harlem Scholars Academy Charter School II",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.729152,
+   "lon": -73.982472,
+   "name": "East Side Community School",
+   "value": "Reading 3.0, math 3.0 of 4.5, Graduation 98%"
+  },
+  {
+   "lat": 40.763883,
+   "lon": -73.963861,
+   "name": "East Side Elementary School, PS 267",
+   "value": "Reading 3.9, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.780452,
+   "lon": -73.947379,
+   "name": "East Side Middle School",
+   "value": "Reading 3.7, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.770288,
+   "lon": -73.953276,
+   "name": "Eleanor Roosevelt High School",
+   "value": "Graduation 99%"
+  },
+  {
+   "lat": 40.765638,
+   "lon": -73.959777,
+   "name": "Ella Baker School",
+   "value": "Reading 3.3, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.792556,
+   "lon": -73.942285,
+   "name": "Esperanza Preparatory Academy",
+   "value": "Reading 2.5, math 2.4 of 4.5, Graduation 84%"
+  },
+  {
+   "lat": 40.717329,
+   "lon": -73.989329,
+   "name": "Essex Street Academy",
+   "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.765474,
+   "lon": -73.9927,
+   "name": "Facing History School, The",
+   "value": "Reading 2.2, math 1.9 of 4.5, Graduation 88%"
+  },
+  {
+   "lat": 40.774202,
+   "lon": -73.985976,
+   "name": "Fiorello H. LaGuardia High School of Music & Art and Performing Arts",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.765474,
+   "lon": -73.9927,
+   "name": "Food and Finance High School",
+   "value": "Graduation 93%"
+  },
+  {
+   "lat": 40.786134,
+   "lon": -73.974483,
+   "name": "Frank McCourt High School",
+   "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.823988,
+   "lon": -73.935746,
+   "name": "Frederick Douglass Academy",
+   "value": "Reading 2.6, math 2.4 of 4.5, Graduation 88%"
+  },
+  {
+   "lat": 40.80261,
+   "lon": -73.954152,
+   "name": "Frederick Douglass Academy II Secondary School",
+   "value": "Reading 2.6, math 2.4 of 4.5, Graduation 88%"
+  },
+  {
+   "lat": 40.806055,
+   "lon": -73.948385,
+   "name": "Future Leaders Institute Charter School",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.81698,
+   "lon": -73.934951,
+   "name": "Global Community Charter School",
+   "value": "Reading 3.1, math 2.8 of 4.5"
   },
   {
    "lat": 40.735361,
@@ -51,16 +309,160 @@
    "value": "Graduation 98%"
   },
   {
+   "lat": 40.719676,
+   "lon": -73.991859,
+   "name": "Great Oaks Kathleen Sherry Charter School",
+   "value": "Reading 3.0, math 2.9 of 4.5, Graduation 87%"
+  },
+  {
+   "lat": 40.8381,
+   "lon": -73.9383,
+   "name": "Gregorio Luperon High School for Science and Mathematics",
+   "value": "Graduation 90%"
+  },
+  {
+   "lat": 40.82051,
+   "lon": -73.952023,
+   "name": "Hamilton Grange Middle School",
+   "value": "Reading 2.7, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.795404,
+   "lon": -73.944449,
+   "name": "Harbor Science and Arts Charter School",
+   "value": "Reading 3.0, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.811882,
+   "lon": -73.947317,
+   "name": "Harlem Children's Zone Promise Academy Charter School",
+   "value": "Reading 3.2, math 3.1 of 4.5, Graduation 98%"
+  },
+  {
+   "lat": 40.807019,
+   "lon": -73.938714,
+   "name": "Harlem Children's Zone Promise Academy II Charter School",
+   "value": "Reading 3.0, math 2.8 of 4.5, Graduation 93%"
+  },
+  {
+   "lat": 40.798461,
+   "lon": -73.950146,
+   "name": "Harlem Link Charter School",
+   "value": "Reading 3.1, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.801547,
+   "lon": -73.935335,
+   "name": "Harlem Prep Charter School",
+   "value": "Reading 3.0, math 2.7 of 4.5, Graduation 73%"
+  },
+  {
+   "lat": 40.799265,
+   "lon": -73.93374,
+   "name": "Harlem Village Academy East Charter School",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.821208,
+   "lon": -73.941111,
+   "name": "Harlem Village Academy North Charter School",
+   "value": "Reading 3.6, math 3.6 of 4.5, Graduation 96%"
+  },
+  {
+   "lat": 40.80669,
+   "lon": -73.945603,
+   "name": "Harlem Village Academy West Charter School",
+   "value": "Reading 3.7, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.865556,
+   "lon": -73.925464,
+   "name": "Harold O. Levy School",
+   "value": "Reading 2.5, math 2.4 of 4.5"
+  },
+  {
    "lat": 40.736416,
    "lon": -73.995731,
    "name": "Harvest Collegiate High School",
    "value": "Graduation 86%"
   },
   {
+   "lat": 40.791966,
+   "lon": -73.946879,
+   "name": "Heritage School, The",
+   "value": "Graduation 91%"
+  },
+  {
+   "lat": 40.717329,
+   "lon": -73.989329,
+   "name": "High School for Dual Language and Asian Studies",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.767848,
+   "lon": -73.98861,
+   "name": "High School for Environmental Studies",
+   "value": "Graduation 92%"
+  },
+  {
+   "lat": 40.767848,
+   "lon": -73.98861,
+   "name": "High School for Environmental Studies",
+   "value": "Graduation 92%"
+  },
+  {
+   "lat": 40.856532,
+   "lon": -73.92606,
+   "name": "High School for Health Careers and Sciences",
+   "value": "Graduation 94%"
+  },
+  {
    "lat": 40.732665,
    "lon": -73.98259,
    "name": "High School for Health Professions and Human Services",
    "value": "Graduation 94%"
+  },
+  {
+   "lat": 40.856532,
+   "lon": -73.92606,
+   "name": "High School for Law and Public Service",
+   "value": "Graduation 94%"
+  },
+  {
+   "lat": 40.774891,
+   "lon": -73.985608,
+   "name": "High School for Law, Advocacy and Community Justice",
+   "value": "Graduation 77%"
+  },
+  {
+   "lat": 40.820208,
+   "lon": -73.950354,
+   "name": "High School for Mathematics, Science and Engineering at City College",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.856532,
+   "lon": -73.92606,
+   "name": "High School for Media and Communications",
+   "value": "Graduation 90%"
+  },
+  {
+   "lat": 40.774891,
+   "lon": -73.985608,
+   "name": "High School of Arts and Technology",
+   "value": "Graduation 87%"
+  },
+  {
+   "lat": 40.70927,
+   "lon": -74.012328,
+   "name": "High School of Economics and Finance",
+   "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.765474,
+   "lon": -73.9927,
+   "name": "High School of Hospitality Management",
+   "value": "Graduation 74%"
   },
   {
    "lat": 40.743407,
@@ -75,6 +477,24 @@
    "value": "Graduation 90%"
   },
   {
+   "lat": 40.71701,
+   "lon": -74.013967,
+   "name": "I.S. 289",
+   "value": "Reading 3.3, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.850683,
+   "lon": -73.934676,
+   "name": "I.S. 528 Bea Fuller Rodgers School",
+   "value": "Reading 2.9, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.785107,
+   "lon": -73.942154,
+   "name": "Innovation Charter High School",
+   "value": "Graduation 84%"
+  },
+  {
    "lat": 40.732665,
    "lon": -73.98259,
    "name": "Institute for Collaborative Education",
@@ -87,10 +507,46 @@
    "value": "Graduation 88%"
   },
   {
+   "lat": 40.865508,
+   "lon": -73.918591,
+   "name": "Inwood Academy for Leadership Charter School",
+   "value": "Reading 2.8, math 2.9 of 4.5, Graduation 87%"
+  },
+  {
+   "lat": 40.865556,
+   "lon": -73.925464,
+   "name": "Inwood Early College for Health and Information Technologies",
+   "value": "Graduation 83%"
+  },
+  {
+   "lat": 40.794184,
+   "lon": -73.932868,
+   "name": "Isaac Newton Middle School for Math & Science",
+   "value": "Reading 2.9, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.8007,
+   "lon": -73.96327,
+   "name": "J.H.S. 054 Booker T. Washington",
+   "value": "Reading 3.6, math 3.8 of 4.5"
+  },
+  {
    "lat": 40.735879,
    "lon": -73.981034,
    "name": "J.H.S. 104 Simon Baruch",
    "value": "Reading 3.7, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.849311,
+   "lon": -73.930991,
+   "name": "J.H.S. 143 Eleanor Roosevelt",
+   "value": "Reading 2.5, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.771541,
+   "lon": -73.957827,
+   "name": "J.H.S. 167 Robert F. Wagner",
+   "value": "Reading 3.6, math 3.7 of 4.5"
   },
   {
    "lat": 40.757626,
@@ -99,10 +555,88 @@
    "value": "Graduation 86%"
   },
   {
+   "lat": 40.797205,
+   "lon": -73.941598,
+   "name": "James Weldon Johnson",
+   "value": "Reading 2.7, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.819793,
+   "lon": -73.956814,
+   "name": "KIPP Infinity Charter School",
+   "value": "Reading 3.3, math 3.3 of 4.5"
+  },
+  {
+   "lat": 40.839139,
+   "lon": -73.935815,
+   "name": "KIPP NYC Washington Heights Academy Charter School",
+   "value": "Reading 3.1, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "KIPP S.T.A.R. College Preparatory Charter School",
+   "value": "Reading 3.4, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "KIPP S.T.A.R. College Preparatory Charter School",
+   "value": "Reading 3.4, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.791395,
+   "lon": -73.971011,
+   "name": "Lafayette Academy",
+   "value": "Reading 3.4, math 3.2 of 4.5"
+  },
+  {
    "lat": 40.743407,
    "lon": -74.00254,
    "name": "Landmark High School",
    "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.708971,
+   "lon": -74.012465,
+   "name": "Leadership and Public Service High School",
+   "value": "Graduation 84%"
+  },
+  {
+   "lat": 40.717329,
+   "lon": -73.989329,
+   "name": "Lower Manhattan Arts Academy",
+   "value": "Graduation 81%"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Lower Manhattan Community Middle School",
+   "value": "Reading 3.6, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Lower Manhattan Community Middle School",
+   "value": "Reading 3.6, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.716231,
+   "lon": -73.993607,
+   "name": "M.S. 131",
+   "value": "Reading 2.7, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.785107,
+   "lon": -73.942154,
+   "name": "M.S. 224 Manhattan East School for Arts & Academics",
+   "value": "Reading 3.0, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.785234,
+   "lon": -73.974256,
+   "name": "M.S. 243 Center School",
+   "value": "Reading 3.5, math 3.6 of 4.5"
   },
   {
    "lat": 40.735328,
@@ -123,10 +657,46 @@
    "value": "Reading 2.8, math 2.6 of 4.5"
   },
   {
+   "lat": 40.839139,
+   "lon": -73.935815,
+   "name": "M.S. 319 - Maria Teresa",
+   "value": "Reading 2.6, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.839139,
+   "lon": -73.935815,
+   "name": "M.S. 324 - Patria Mirabal",
+   "value": "Reading 2.5, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.780536,
+   "lon": -73.977602,
+   "name": "M.S. M245 The Computer School",
+   "value": "Reading 3.6, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.780536,
+   "lon": -73.977602,
+   "name": "M.S. M247 Dual Language Middle School",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.774891,
+   "lon": -73.985608,
+   "name": "Manhattan / Hunter Science High School",
+   "value": "Graduation 100%"
+  },
+  {
    "lat": 40.74651,
    "lon": -73.98107,
    "name": "Manhattan Academy For Arts & Language",
    "value": "Graduation 73%"
+  },
+  {
+   "lat": 40.765474,
+   "lon": -73.9927,
+   "name": "Manhattan Bridges High School",
+   "value": "Graduation 95%"
   },
   {
    "lat": 40.743407,
@@ -135,16 +705,88 @@
    "value": "Graduation 98%"
   },
   {
+   "lat": 40.794184,
+   "lon": -73.932868,
+   "name": "Manhattan Center for Science and Mathematics",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.718121,
+   "lon": -73.984116,
+   "name": "Manhattan Charter School",
+   "value": "Reading 2.9, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.713362,
+   "lon": -73.986051,
+   "name": "Manhattan Charter School II",
+   "value": "Reading 2.6, math 2.1 of 4.5"
+  },
+  {
+   "lat": 40.711441,
+   "lon": -74.000851,
+   "name": "Manhattan Early College School for Advertising",
+   "value": "Graduation 92%"
+  },
+  {
+   "lat": 40.765638,
+   "lon": -73.959777,
+   "name": "Manhattan International High School",
+   "value": "Graduation 84%"
+  },
+  {
    "lat": 40.741963,
    "lon": -73.991966,
    "name": "Manhattan Village Academy",
    "value": "Graduation 98%"
   },
   {
+   "lat": 40.860951,
+   "lon": -73.930082,
+   "name": "Middle School 322",
+   "value": "Reading 2.5, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.704697,
+   "lon": -74.011202,
+   "name": "Millennium High School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.796098,
+   "lon": -73.944546,
+   "name": "Mosaic Preparatory Academy",
+   "value": "Reading 2.5, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.817228,
+   "lon": -73.947151,
+   "name": "Mott Hall High School",
+   "value": "Graduation 86%"
+  },
+  {
+   "lat": 40.802653,
+   "lon": -73.965949,
+   "name": "Mott Hall II",
+   "value": "Reading 2.9, math 2.6 of 4.5"
+  },
+  {
    "lat": 40.74651,
    "lon": -73.98107,
    "name": "Murray Hill Academy",
    "value": "Graduation 85%"
+  },
+  {
+   "lat": 40.711441,
+   "lon": -74.000851,
+   "name": "Murry Bergtraum High School for Business Careers",
+   "value": "Graduation 63%"
+  },
+  {
+   "lat": 40.866381,
+   "lon": -73.923818,
+   "name": "Muscota",
+   "value": "Reading 3.6, math 3.5 of 4.5"
   },
   {
    "lat": 40.742512,
@@ -159,10 +801,82 @@
    "value": "Graduation 100%"
   },
   {
+   "lat": 40.72463,
+   "lon": -74.005058,
+   "name": "NYC iSchool",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.823676,
+   "lon": -73.945427,
+   "name": "Neighborhood Charter School of Harlem",
+   "value": "Reading 3.2, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.717329,
+   "lon": -73.989329,
+   "name": "New Design High School",
+   "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.819793,
+   "lon": -73.956814,
+   "name": "New Design Middle School",
+   "value": "Reading 2.4, math 2.1 of 4.5"
+  },
+  {
+   "lat": 40.719416,
+   "lon": -73.979581,
+   "name": "New Explorations into Science, Technology and Math High School",
+   "value": "Reading 4.1, math 4.2 of 4.5, Graduation 99%"
+  },
+  {
+   "lat": 40.82884,
+   "lon": -73.945368,
+   "name": "New Heights Academy Charter School",
+   "value": "Reading 3.0, math 3.0 of 4.5, Graduation 91%"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "New York City Charter School of the Arts",
+   "value": "Reading 3.4, math 3.1 of 4.5"
+  },
+  {
    "lat": 40.742512,
    "lon": -74.002222,
    "name": "New York City Lab Middle School for Collaborative Studies",
    "value": "Reading 3.7, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.807537,
+   "lon": -73.954228,
+   "name": "New York French-American Charter School",
+   "value": "Reading 3.1, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.801573,
+   "lon": -73.955583,
+   "name": "Opportunity Charter School",
+   "value": "Reading 2.4, math 2.1 of 4.5, Graduation 91%"
+  },
+  {
+   "lat": 40.713362,
+   "lon": -73.986051,
+   "name": "Orchard Collegiate Academy",
+   "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.71255,
+   "lon": -73.997478,
+   "name": "P.S. 001 Alfred E. Smith",
+   "value": "Reading 2.8, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.712907,
+   "lon": -73.991523,
+   "name": "P.S. 002 Meyer London",
+   "value": "Reading 3.0, math 3.2 of 4.5"
   },
   {
    "lat": 40.732603,
@@ -171,16 +885,94 @@
    "value": "Reading 3.4, math 3.3 of 4.5"
   },
   {
+   "lat": 40.834877,
+   "lon": -73.941594,
+   "name": "P.S. 004 Duke Ellington",
+   "value": "Reading 2.9, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.857633,
+   "lon": -73.922277,
+   "name": "P.S. 005 Ellen Lurie",
+   "value": "Reading 2.5, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.777737,
+   "lon": -73.960427,
+   "name": "P.S. 006 Lillie D. Blake",
+   "value": "Reading 3.9, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.800616,
+   "lon": -73.939374,
+   "name": "P.S. 007 Samuel Stern",
+   "value": "Reading 2.6, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.839235,
+   "lon": -73.936614,
+   "name": "P.S. 008 Luis Belliard",
+   "value": "Reading 2.5, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.785234,
+   "lon": -73.974256,
+   "name": "P.S. 009 Sarah Anderson",
+   "value": "Reading 3.8, math 3.8 of 4.5"
+  },
+  {
    "lat": 40.744186,
    "lon": -74.000743,
    "name": "P.S. 011: The Sarah J. Garnet Elementary School",
    "value": "Reading 3.7, math 3.7 of 4.5"
   },
   {
+   "lat": 40.722075,
+   "lon": -73.978747,
+   "name": "P.S. 015 Roberto Clemente",
+   "value": "Reading 3.2, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.871456,
+   "lon": -73.911732,
+   "name": "P.S. 018 Park Terrace",
+   "value": "Reading 2.6, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.721305,
+   "lon": -73.986312,
+   "name": "P.S. 020 Anna Silver",
+   "value": "Reading 2.6, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.83163,
+   "lon": -73.942023,
+   "name": "P.S. 028 Wright Brothers",
+   "value": "Reading 2.8, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.805653,
+   "lon": -73.935461,
+   "name": "P.S. 030 Hernandez/Hughes",
+   "value": "Reading 3.1, math 2.6 of 4.5"
+  },
+  {
    "lat": 40.749014,
    "lon": -74.000238,
    "name": "P.S. 033 Chelsea Prep",
    "value": "Reading 3.3, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.726008,
+   "lon": -73.975058,
+   "name": "P.S. 034 Franklin D. Roosevelt",
+   "value": "Reading 2.6, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.810705,
+   "lon": -73.957409,
+   "name": "P.S. 036 Margaret Douglas",
+   "value": "Reading 2.8, math 2.8 of 4.5"
   },
   {
    "lat": 40.735328,
@@ -201,10 +993,118 @@
    "value": "Reading 3.8, math 3.8 of 4.5"
   },
   {
+   "lat": 40.716126,
+   "lon": -73.990826,
+   "name": "P.S. 042 Benjamin Altman",
+   "value": "Reading 3.4, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.8304,
+   "lon": -73.9363,
+   "name": "P.S. 046 Arthur Tappan",
+   "value": "Reading 2.8, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.853193,
+   "lon": -73.933629,
+   "name": "P.S. 048 P.O. Michael J. Buczek",
+   "value": "Reading 2.5, math 2.6 of 4.5"
+  },
+  {
    "lat": 40.761487,
    "lon": -73.995825,
    "name": "P.S. 051 Elias Howe",
    "value": "Reading 2.9, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.759248,
+   "lon": -73.967204,
+   "name": "P.S. 059 Beekman Hill International",
+   "value": "Reading 3.7, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.72313,
+   "lon": -73.981597,
+   "name": "P.S. 064 Robert Simon",
+   "value": "Reading 2.8, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.795109,
+   "lon": -73.973996,
+   "name": "P.S. 075 Emily Dickinson",
+   "value": "Reading 3.0, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.806534,
+   "lon": -73.951451,
+   "name": "P.S. 076 A. Philip Randolph",
+   "value": "Reading 2.6, math 2.2 of 4.5"
+  },
+  {
+   "lat": 40.793363,
+   "lon": -73.941955,
+   "name": "P.S. 083 Luis Munoz Rivera",
+   "value": "Reading 3.4, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.789479,
+   "lon": -73.968419,
+   "name": "P.S. 084 Lillian Weber",
+   "value": "Reading 3.5, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.78171,
+   "lon": -73.97802,
+   "name": "P.S. 087 William Sherman",
+   "value": "Reading 3.7, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.814917,
+   "lon": -73.945838,
+   "name": "P.S. 092 Mary McLeod Bethune",
+   "value": "Reading 2.9, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.79969,
+   "lon": -73.937179,
+   "name": "P.S. 096 Joseph Lanzetta",
+   "value": "Reading 2.4, math 2.3 of 4.5"
+  },
+  {
+   "lat": 40.867741,
+   "lon": -73.917814,
+   "name": "P.S. 098 Shorac Kappock",
+   "value": "Reading 2.6, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.795,
+   "lon": -73.938418,
+   "name": "P.S. 102 Jacques Cartier",
+   "value": "Reading 2.7, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.795032,
+   "lon": -73.947855,
+   "name": "P.S. 108 Assemblyman Angelo Del Toro Educational Complex",
+   "value": "Reading 2.5, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.7162,
+   "lon": -73.9798,
+   "name": "P.S. 110 Florence Nightingale",
+   "value": "Reading 3.3, math 3.3 of 4.5"
+  },
+  {
+   "lat": 40.76588,
+   "lon": -73.989776,
+   "name": "P.S. 111 Adolph S. Ochs",
+   "value": "Reading 3.0, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.846116,
+   "lon": -73.93514,
+   "name": "P.S. 115 Alexander Humboldt",
+   "value": "Reading 2.7, math 2.9 of 4.5"
   },
   {
    "lat": 40.744511,
@@ -213,10 +1113,346 @@
    "value": "Reading 3.1, math 2.9 of 4.5"
   },
   {
+   "lat": 40.820216,
+   "lon": -73.944551,
+   "name": "P.S. 123 Mahalia Jackson",
+   "value": "Reading 2.6, math 2.3 of 4.5"
+  },
+  {
+   "lat": 40.715097,
+   "lon": -73.996017,
+   "name": "P.S. 124 Yung Wing",
+   "value": "Reading 3.8, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "P.S. 125 Ralph Bunche",
+   "value": "Reading 3.7, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.810793,
+   "lon": -73.955722,
+   "name": "P.S. 125 Ralph Bunche",
+   "value": "Reading 3.7, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.710651,
+   "lon": -73.99742,
+   "name": "P.S. 126 Jacob August Riis",
+   "value": "Reading 3.4, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.841032,
+   "lon": -73.938701,
+   "name": "P.S. 128 Audubon",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.814914,
+   "lon": -73.95202,
+   "name": "P.S. 129 John H. Finley",
+   "value": "Reading 2.6, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.71866,
+   "lon": -73.998326,
+   "name": "P.S. 130 Hernando De Soto",
+   "value": "Reading 3.5, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.850561,
+   "lon": -73.933964,
+   "name": "P.S. 132 Juan Pablo Duarte",
+   "value": "Reading 2.9, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.809665,
+   "lon": -73.939178,
+   "name": "P.S. 133 Fred R Moore",
+   "value": "Reading 3.0, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.714248,
+   "lon": -73.983854,
+   "name": "P.S. 134 Henrietta Szold",
+   "value": "Reading 2.5, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.719148,
+   "lon": -73.983769,
+   "name": "P.S. 140 Nathan Straus",
+   "value": "Reading 2.4, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.718121,
+   "lon": -73.984116,
+   "name": "P.S. 142 Amalia Castro",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.799098,
+   "lon": -73.965611,
+   "name": "P.S. 145, The Bloomingdale School",
+   "value": "Reading 2.6, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.789535,
+   "lon": -73.938727,
+   "name": "P.S. 146 Ann M. Short",
+   "value": "Reading 2.4, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.802649,
+   "lon": -73.948088,
+   "name": "P.S. 149 Sojourner Truth",
+   "value": "Reading 2.7, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.71953,
+   "lon": -74.01088,
+   "name": "P.S. 150",
+   "value": "Reading 3.9, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.859804,
+   "lon": -73.927578,
+   "name": "P.S. 152 Dyckman Valley",
+   "value": "Reading 2.9, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.826514,
+   "lon": -73.947599,
+   "name": "P.S. 153 Adam Clayton Powell",
+   "value": "Reading 2.5, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.810499,
+   "lon": -73.948902,
+   "name": "P.S. 154 Harriet Tubman",
+   "value": "Reading 2.8, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.797507,
+   "lon": -73.935895,
+   "name": "P.S. 155 William Paca",
+   "value": "Reading 2.4, math 2.3 of 4.5"
+  },
+  {
+   "lat": 40.770215,
+   "lon": -73.950745,
+   "name": "P.S. 158 Bayard Taylor",
+   "value": "Reading 3.8, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.817719,
+   "lon": -73.952476,
+   "name": "P.S. 161 Pedro Albizu Campos",
+   "value": "Reading 2.8, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.795163,
+   "lon": -73.96847,
+   "name": "P.S. 163 Alfred E. Smith",
+   "value": "Reading 3.0, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.802653,
+   "lon": -73.965949,
+   "name": "P.S. 165 Robert E. Simon",
+   "value": "Reading 3.1, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.788925,
+   "lon": -73.972557,
+   "name": "P.S. 166 The Richard Rodgers School of The Arts and Technology",
+   "value": "Reading 4.0, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.792302,
+   "lon": -73.951425,
+   "name": "P.S. 171 Patrick Henry",
+   "value": "Reading 3.8, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.814388,
+   "lon": -73.942706,
+   "name": "P.S. 175 Henry H Garnet",
+   "value": "Reading 2.7, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.80757,
+   "lon": -73.955861,
+   "name": "P.S. 180 Hugo Newman",
+   "value": "Reading 2.8, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.763804,
+   "lon": -73.957731,
+   "name": "P.S. 183 Robert L. Stevenson",
+   "value": "Reading 3.9, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.711125,
+   "lon": -73.985438,
+   "name": "P.S. 184m Shuang Wen",
+   "value": "Reading 3.6, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.719888,
+   "lon": -73.97738,
+   "name": "P.S. 188 The Island School",
+   "value": "Reading 2.9, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.853045,
+   "lon": -73.928048,
+   "name": "P.S. 189",
+   "value": "Reading 3.0, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.82051,
+   "lon": -73.952023,
+   "name": "P.S. 192 Jacob H. Schiff",
+   "value": "Reading 3.1, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.821208,
+   "lon": -73.941111,
+   "name": "P.S. 194 Countee Cullen",
+   "value": "Reading 2.4, math 2.3 of 4.5"
+  },
+  {
+   "lat": 40.813532,
+   "lon": -73.938347,
+   "name": "P.S. 197 John B. Russwurm",
+   "value": "Reading 2.6, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.785018,
+   "lon": -73.95042,
+   "name": "P.S. 198 Isidor E. Ida Straus",
+   "value": "Reading 3.6, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.777603,
+   "lon": -73.984423,
+   "name": "P.S. 199 Jessie Isador Straus",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.823988,
+   "lon": -73.935746,
+   "name": "P.S. 200- The James McCune Smith School",
+   "value": "Reading 2.6, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.796889,
+   "lon": -73.930528,
+   "name": "P.S. 206 Jose Celso Barbosa",
+   "value": "Reading 2.8, math 2.7 of 4.5"
+  },
+  {
    "lat": 40.761327,
    "lon": -73.988665,
    "name": "P.S. 212 Midtown West",
    "value": "Reading 3.0, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.71953,
+   "lon": -74.01088,
+   "name": "P.S. 234 Independence School",
+   "value": "Reading 3.8, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.806055,
+   "lon": -73.948385,
+   "name": "P.S. 242 - The Young Diplomats Magnet Academy",
+   "value": "Reading 2.5, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.775181,
+   "lon": -73.952777,
+   "name": "P.S. 290 Manhattan New School",
+   "value": "Reading 4.0, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.791395,
+   "lon": -73.971011,
+   "name": "P.S. 333 Manhattan School for Children",
+   "value": "Reading 3.2, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.788668,
+   "lon": -73.944762,
+   "name": "P.S. 38 Roberto Clemente",
+   "value": "Reading 2.6, math 2.3 of 4.5"
+  },
+  {
+   "lat": 40.771603,
+   "lon": -73.987515,
+   "name": "P.S. 452",
+   "value": "Reading 3.5, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.780652,
+   "lon": -73.947856,
+   "name": "P.S. 527 - East Side School for Social Action",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.785018,
+   "lon": -73.95042,
+   "name": "P.S. 77 Lower Lab School",
+   "value": "Reading 4.2, math 4.2 of 4.5"
+  },
+  {
+   "lat": 40.71701,
+   "lon": -74.013967,
+   "name": "P.S. 89",
+   "value": "Reading 3.9, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.845459,
+   "lon": -73.939785,
+   "name": "P.S./I.S. 173 Fort Washington School in the Heights",
+   "value": "Reading 2.5, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.856239,
+   "lon": -73.93684,
+   "name": "P.S./I.S. 187 Hudson Cliffs",
+   "value": "Reading 3.6, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.830004,
+   "lon": -73.944666,
+   "name": "P.S./I.S. 210 - Twenty-first Century Academy for Community Leadership",
+   "value": "Reading 2.9, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.753598,
+   "lon": -73.956435,
+   "name": "P.S./I.S. 217 Roosevelt Island",
+   "value": "Reading 3.5, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.716231,
+   "lon": -73.993607,
+   "name": "Pace High School",
+   "value": "Graduation 78%"
+  },
+  {
+   "lat": 40.790191,
+   "lon": -73.944092,
+   "name": "Park East High School",
+   "value": "Graduation 99%"
+  },
+  {
+   "lat": 40.871673,
+   "lon": -73.912339,
+   "name": "Paula Hedbavny School",
+   "value": "Reading 2.9, math 2.9 of 4.5"
   },
   {
    "lat": 40.761327,
@@ -225,10 +1461,22 @@
    "value": "Reading 3.4, math 3.3 of 4.5, Graduation 100%"
   },
   {
+   "lat": 40.85924,
+   "lon": -73.928301,
+   "name": "Professor Juan Bosch Public School",
+   "value": "Reading 3.1, math 3.2 of 4.5"
+  },
+  {
    "lat": 40.743407,
    "lon": -74.00254,
    "name": "Quest to Learn",
    "value": "Reading 2.7, math 2.5 of 4.5, Graduation 87%"
+  },
+  {
+   "lat": 40.797507,
+   "lon": -73.935895,
+   "name": "Renaissance School of the Arts",
+   "value": "Reading 2.7, math 2.5 of 4.5"
   },
   {
    "lat": 40.756089,
@@ -237,12 +1485,54 @@
    "value": "Graduation 100%"
   },
   {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Richard R. Green High School of Teaching",
+   "value": "Graduation 93%"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Richard R. Green High School of Teaching",
+   "value": "Graduation 93%"
+  },
+  {
+   "lat": 40.799265,
+   "lon": -73.93374,
+   "name": "River East Elementary",
+   "value": "Reading 3.0, math 2.9 of 4.5"
+  },
+  {
+   "lat": 40.801573,
+   "lon": -73.955583,
+   "name": "STEM Institute of Manhattan",
+   "value": "Reading 2.5, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.72004,
+   "lon": -73.986038,
+   "name": "School for Global Leaders",
+   "value": "Reading 2.9, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.848864,
+   "lon": -73.936073,
+   "name": "School in the Square Public Charter School",
+   "value": "Reading 3.0, math 2.8 of 4.5"
+  },
+  {
    "lat": 40.739121,
    "lon": -73.985323,
    "name": "School of the Future High School",
    "value": "Reading 3.2, math 3.0 of 4.5, Graduation 99%"
   },
   {
+   "lat": 40.802096,
+   "lon": -73.951357,
+   "name": "Sisulu-Walker Charter School of Harlem",
+   "value": "Reading 3.3, math 3.2 of 4.5"
+  },
+  {
    "lat": 40.739145,
    "lon": -73.995534,
    "name": "Sixth Avenue Elementary School",
@@ -253,6 +1543,78 @@
    "lon": -73.995534,
    "name": "Sixth Avenue Elementary School",
    "value": "Reading 3.7, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.775256,
+   "lon": -73.982976,
+   "name": "Special Music School",
+   "value": "Reading 4.1, math 4.2 of 4.5, Graduation 100%"
+  },
+  {
+   "lat": 40.711321,
+   "lon": -74.005473,
+   "name": "Spruce Street School",
+   "value": "Reading 3.7, math 3.7 of 4.5"
+  },
+  {
+   "lat": 40.814917,
+   "lon": -73.945838,
+   "name": "St. HOPE Leadership Academy Charter School",
+   "value": "Reading 2.8, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.763655,
+   "lon": -73.990318,
+   "name": "Stephen T. Mather Building Arts & Craftsmanship High School",
+   "value": "Graduation 85%"
+  },
+  {
+   "lat": 40.807581,
+   "lon": -73.937717,
+   "name": "Storefront Academy Harlem Charter School",
+   "value": "Reading 2.7, math 2.6 of 4.5"
+  },
+  {
+   "lat": 40.718025,
+   "lon": -74.013921,
+   "name": "Stuyvesant High School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.802649,
+   "lon": -73.948088,
+   "name": "Success Academy Charter School - Harlem 1",
+   "value": "Reading 3.8, math 3.9 of 4.5, Graduation 93%"
+  },
+  {
+   "lat": 40.805653,
+   "lon": -73.935461,
+   "name": "Success Academy Charter School - Harlem 2",
+   "value": "Reading 3.8, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.785107,
+   "lon": -73.942154,
+   "name": "Success Academy Charter School - Harlem 3",
+   "value": "Reading 3.8, math 4.1 of 4.5"
+  },
+  {
+   "lat": 40.801573,
+   "lon": -73.955583,
+   "name": "Success Academy Charter School - Harlem 4",
+   "value": "Reading 3.7, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.820216,
+   "lon": -73.944551,
+   "name": "Success Academy Charter School - Harlem 5",
+   "value": "Reading 3.7, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.763655,
+   "lon": -73.990318,
+   "name": "Success Academy Charter School - Hell's Kitchen",
+   "value": "Reading 3.9, math 4.1 of 4.5"
   },
   {
    "lat": 40.758759,
@@ -267,10 +1629,58 @@
    "value": "Reading 3.9, math 4.0 of 4.5"
   },
   {
+   "lat": 40.786134,
+   "lon": -73.974483,
+   "name": "Success Academy Charter School - Upper West",
+   "value": "Reading 3.9, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.85765,
+   "lon": -73.935231,
+   "name": "Success Academy Charter School - Washington Heights",
+   "value": "Reading 3.6, math 3.9 of 4.5"
+  },
+  {
+   "lat": 40.792556,
+   "lon": -73.942285,
+   "name": "Tag Young Scholars",
+   "value": "Reading 4.1, math 4.0 of 4.5"
+  },
+  {
+   "lat": 40.765638,
+   "lon": -73.959777,
+   "name": "Talent Unlimited High School",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.812428,
+   "lon": -73.953317,
+   "name": "Teachers College Community School",
+   "value": "Reading 3.2, math 3.0 of 4.5"
+  },
+  {
    "lat": 40.738374,
    "lon": -73.981329,
    "name": "The 47 American Sign Language & English Lower School",
    "value": "Reading 2.8, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.780536,
+   "lon": -73.977602,
+   "name": "The Anderson School",
+   "value": "Reading 4.1, math 4.1 of 4.5"
+  },
+  {
+   "lat": 40.793363,
+   "lon": -73.941955,
+   "name": "The Bilingual Bicultural School",
+   "value": "Reading 3.1, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.727537,
+   "lon": -73.978254,
+   "name": "The Children's Workshop School",
+   "value": "Reading 3.4, math 3.1 of 4.5"
   },
   {
    "lat": 40.736526,
@@ -279,10 +1689,40 @@
    "value": "Reading 3.7, math 3.6 of 4.5, Graduation 99%"
   },
   {
+   "lat": 40.856532,
+   "lon": -73.92606,
+   "name": "The College Academy",
+   "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.727537,
+   "lon": -73.978254,
+   "name": "The East Village Community School",
+   "value": "Reading 3.5, math 3.4 of 4.5"
+  },
+  {
+   "lat": 40.856532,
+   "lon": -73.92606,
+   "name": "The Equity Project Charter School",
+   "value": "Reading 3.0, math 3.2 of 4.5"
+  },
+  {
+   "lat": 40.786134,
+   "lon": -73.974483,
+   "name": "The Global Learning Collaborative",
+   "value": "Graduation 96%"
+  },
+  {
    "lat": 40.735361,
    "lon": -73.987064,
    "name": "The High School For Language And Diplomacy",
    "value": "Graduation 83%"
+  },
+  {
+   "lat": 40.783286,
+   "lon": -73.945933,
+   "name": "The High School for Climate Justice",
+   "value": "Graduation 74%"
   },
   {
    "lat": 40.745677,
@@ -291,10 +1731,88 @@
    "value": "Graduation 94%"
   },
   {
+   "lat": 40.791444,
+   "lon": -73.94745,
+   "name": "The Lexington Academy",
+   "value": "Reading 2.6, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.798461,
+   "lon": -73.950146,
+   "name": "The Locke School of Arts and Engineering",
+   "value": "Reading 3.0, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.816626,
+   "lon": -73.951292,
+   "name": "The Mott Hall School",
+   "value": "Reading 3.4, math 3.1 of 4.5"
+  },
+  {
+   "lat": 40.708774,
+   "lon": -74.002407,
+   "name": "The Peck Slip School",
+   "value": "Reading 3.2, math 3.1 of 4.5"
+  },
+  {
    "lat": 40.744288,
    "lon": -73.972592,
    "name": "The River School",
    "value": "Reading 3.8, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.7722,
+   "lon": -73.990902,
+   "name": "The Riverside School for Makers and Artists",
+   "value": "Reading 2.3, math 2.2 of 4.5"
+  },
+  {
+   "lat": 40.72444,
+   "lon": -73.986214,
+   "name": "The STAR Academy - P.S.63",
+   "value": "Reading 2.7, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.711441,
+   "lon": -74.000851,
+   "name": "The Urban Assembly Early College High School of Emergency Medicine",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.807019,
+   "lon": -73.938714,
+   "name": "The Urban Assembly School for Global Commerce",
+   "value": "Graduation 74%"
+  },
+  {
+   "lat": 40.786134,
+   "lon": -73.974483,
+   "name": "The Urban Assembly School for Green Careers",
+   "value": "Graduation 86%"
+  },
+  {
+   "lat": 40.826514,
+   "lon": -73.947599,
+   "name": "The William Lynch School",
+   "value": "Reading 2.8, math 3.0 of 4.5"
+  },
+  {
+   "lat": 40.825831,
+   "lon": -73.937833,
+   "name": "Thurgood Marshall Academy Lower School",
+   "value": "Reading 3.0, math 2.8 of 4.5"
+  },
+  {
+   "lat": 40.815237,
+   "lon": -73.944299,
+   "name": "Thurgood Marshall Academy for Learning and Social Change",
+   "value": "Reading 2.8, math 2.9 of 4.5, Graduation 86%"
+  },
+  {
+   "lat": 40.72313,
+   "lon": -73.981597,
+   "name": "Tompkins Square Middle School",
+   "value": "Reading 3.0, math 2.8 of 4.5"
   },
   {
    "lat": 40.735361,
@@ -307,6 +1825,132 @@
    "lon": -73.98107,
    "name": "Unity Center for Urban Technologies",
    "value": "Graduation 95%"
+  },
+  {
+   "lat": 40.712269,
+   "lon": -73.984128,
+   "name": "University Neighborhood High School",
+   "value": "Graduation 100%"
+  },
+  {
+   "lat": 40.713362,
+   "lon": -73.986051,
+   "name": "University Neighborhood Middle School",
+   "value": "Reading 2.8, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.815747,
+   "lon": -73.95552,
+   "name": "Urban Assembly Academy for Future Leaders",
+   "value": "Reading 2.8, math 2.4 of 4.5"
+  },
+  {
+   "lat": 40.717329,
+   "lon": -73.989329,
+   "name": "Urban Assembly Academy of Government and Law, The",
+   "value": "Graduation 81%"
+  },
+  {
+   "lat": 40.763655,
+   "lon": -73.990318,
+   "name": "Urban Assembly Gateway School for Technology",
+   "value": "Graduation 98%"
+  },
+  {
+   "lat": 40.711441,
+   "lon": -74.000851,
+   "name": "Urban Assembly Maker Academy",
+   "value": "Graduation 97%"
+  },
+  {
+   "lat": 40.774891,
+   "lon": -73.985608,
+   "name": "Urban Assembly School for Media Studies, The",
+   "value": "Graduation 89%"
+  },
+  {
+   "lat": 40.815747,
+   "lon": -73.95552,
+   "name": "Urban Assembly School for the Performing Arts",
+   "value": "Graduation 87%"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Urban Assembly School of Business for Young Women, the",
+   "value": "Graduation 89%"
+  },
+  {
+   "lat": 40.705688,
+   "lon": -74.013303,
+   "name": "Urban Assembly School of Business for Young Women, the",
+   "value": "Graduation 89%"
+  },
+  {
+   "lat": 40.765474,
+   "lon": -73.9927,
+   "name": "Urban Assembly School of Design and Construction, The",
+   "value": "Graduation 86%"
+  },
+  {
+   "lat": 40.765638,
+   "lon": -73.959777,
+   "name": "Vanguard High School",
+   "value": "Graduation 88%"
+  },
+  {
+   "lat": 40.836982,
+   "lon": -73.937263,
+   "name": "WHIN Music Community Charter School",
+   "value": "Reading 2.9, math 2.7 of 4.5"
+  },
+  {
+   "lat": 40.80261,
+   "lon": -73.954152,
+   "name": "Wadleigh Secondary School for the Performing & Visual Arts",
+   "value": "Reading 2.8, math 2.3 of 4.5, Graduation 98%"
+  },
+  {
+   "lat": 40.865575,
+   "lon": -73.921631,
+   "name": "Washington Heights Academy",
+   "value": "Reading 3.5, math 3.6 of 4.5"
+  },
+  {
+   "lat": 40.849311,
+   "lon": -73.930991,
+   "name": "Washington Heights Expeditionary Learning School",
+   "value": "Reading 2.8, math 2.6 of 4.5, Graduation 86%"
+  },
+  {
+   "lat": 40.772608,
+   "lon": -73.988338,
+   "name": "West End Secondary School",
+   "value": "Reading 3.6, math 3.4 of 4.5, Graduation 99%"
+  },
+  {
+   "lat": 40.799098,
+   "lon": -73.965611,
+   "name": "West Prep Academy",
+   "value": "Reading 2.8, math 2.5 of 4.5"
+  },
+  {
+   "lat": 40.777948,
+   "lon": -73.947287,
+   "name": "Yorkville Community School",
+   "value": "Reading 3.5, math 3.5 of 4.5"
+  },
+  {
+   "lat": 40.770215,
+   "lon": -73.950745,
+   "name": "Yorkville East Middle School",
+   "value": "Reading 3.6, math 3.8 of 4.5"
+  },
+  {
+   "lat": 40.853517,
+   "lon": -73.932869,
+   "name": "Zeta Charter Schools - Inwood",
+   "value": "Reading 3.8, math 3.9 of 4.5"
   }
  ]
 }

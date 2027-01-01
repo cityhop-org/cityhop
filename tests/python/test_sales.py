@@ -69,3 +69,19 @@ def test_only_standing_living_trees_are_used(monkeypatch):
     monkeypatch.setattr(sources, "new_york", lambda *_: [tree(10, 20), tree(1, 1, tpstructure="Stump"), tree(2, 2, tpcondition="Dead"), {}])
     (point,) = sources.city_trees("raw", (0, 0, 1, 1), P)
     assert point == pytest.approx((10, 20), abs=.01) and place_trees([(530, 21)], 1, 0) == [9, 10]
+
+
+def test_large_city_tables_come_in_pages(tmp_path, monkeypatch):
+    import json
+    import urllib.parse
+
+    from pipeline import sources
+    asked = []
+
+    def download(url, timeout=0):
+        at = int(urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["$offset"][0])
+        asked.append(at)
+        return json.dumps([{"n": n} for n in range(at, min(at + 3, 7))]).encode()
+    monkeypatch.setattr(sources, "download", download)
+    monkeypatch.setattr(sources, "PAGE", 3)
+    assert [r["n"] for r in sources.new_york(str(tmp_path), "t", "x", "1=1", "n")] == list(range(7)) and asked == [0, 3, 6]

@@ -23,6 +23,7 @@ AERIAL_ZOOM = 16        # about 2 m per pixel
 CERTIFICATES = ssl.create_default_context(cafile=certifi.where())      # macOS's own list is missing some current ones
 
 
+PAGE = 50000            # rows of New York open data in one request
 BUSY = {429, 503}       # "too many requests" and "try again later"
 
 
@@ -82,12 +83,20 @@ def osm_elements(raw, area, box=None):
     return fetch_json(f"{raw}/osm.json", "elements", "https://overpass-api.de/api/interpreter", data, 180)
 
 
-def zip_features(raw, elements):
-    """Census zip areas (ZCTA) that touch the town."""
+def extent(elements, box=None):
+    """South, west, north, east of the town: its box, or else that of everything on its map."""
+    if box:
+        return box
     points = [p for e in elements if e["type"] == "way" for p in e.get("geometry", [])]
     lats, lons = [p["lat"] for p in points], [p["lon"] for p in points]
+    return min(lats), min(lons), max(lats), max(lons)
+
+
+def zip_features(raw, elements, box=None):
+    """Census zip areas (ZCTA) that touch the town."""
+    south, west, north, east = extent(elements, box)
     url = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query"
-           f"?where=1%3D1&geometry={min(lons)},{min(lats)},{max(lons)},{max(lats)}"
+           f"?where=1%3D1&geometry={west},{south},{east},{north}"
            "&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=*&maxAllowableOffset=0.00005&f=json")
     return fetch_json(f"{raw}/zips.json", "features", url)
 
@@ -209,10 +218,11 @@ def new_york(raw, name, dataset, where, columns):
     """Every matching row of a New York City open data table."""
     path = f"{raw}/{name}.json"
     if not os.path.exists(path):
-        query = urllib.parse.urlencode({"$select": columns, "$where": where, "$limit": 100000, "$order": ":id"})
-        data = json.loads(download(f"https://data.cityofnewyork.us/resource/{dataset}.json?{query}", timeout=120))
-        if len(data) >= 100000:
-            raise RuntimeError(f"{name}: more rows than one request returns")
+        data, page = [], None
+        while page is None or len(page) == PAGE:
+            query = urllib.parse.urlencode({"$select": columns, "$where": where, "$limit": PAGE, "$offset": len(data), "$order": ":id"})
+            page = json.loads(download(f"https://data.cityofnewyork.us/resource/{dataset}.json?{query}", timeout=180))
+            data += page
         with open(path, "w") as f:
             json.dump(data, f)
     with open(path) as f:

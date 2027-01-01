@@ -60,6 +60,8 @@ def main(report):
     print(summary(old, new, rows))
     if wrong:
         sys.exit("This does not look right, so nothing was changed:\n" + "\n".join(wrong))
+    if not os.path.exists(f"{NEW}/water.json.gz"):      # rivers do not change by the month, and their sources are large
+        shutil.copy(f"{OLD}/water.json.gz", NEW)
     shutil.rmtree(OLD)
     publish.copy_town(NEW, OLD)
 
