@@ -43,6 +43,13 @@ interface Waiting {
   wet: ReturnType<typeof mask> | null;
   old?: Tile; // the square this one takes the place of, see restyle
 }
+// A square that did not come is asked for again after these waits, in ms. One hiccup of the network must not leave a hole in the city.
+// After the last one it is left out for the rest of the visit.
+export const AGAIN = [500, 1500, 4000];
+const tries = new Map<string, { times: number; from: number }>();
+// How many squares wait for another try.
+export const missing = () => tries.size;
+const early = (k: string) => performance.now() < (tries.get(k)?.from ?? 0);
 const waiting: Waiting[] = [];
 let building = false;
 // Building a square takes a while, so do one per frame once the ride has begun, nearest first. Before that, all at once.
@@ -65,6 +72,7 @@ function buildSome() {
           if (h) w.o.homes = h;
           w.t.used = w.o.used;
           const g = build(w.t, w.o, w.x, w.made, w.wet);
+          tries.delete(w.k);
           if (w.old) swap(w.k, w.old, w.t);
           scene?.add(g);
         });
@@ -82,10 +90,18 @@ function buildSome() {
   }
 }
 const lost = (k: string, e: unknown) => {
+  const times = (tries.get(k)?.times ?? 0) + 1,
+    pause = AGAIN.at(times - 1);
+  tiles.delete(k);
+  if (times <= AGAIN.length && pause !== undefined) {
+    console.warn(`Square ${k} did not come, trying again`, e);
+    tries.set(k, { times, from: performance.now() + pause });
+    return;
+  }
   console.error(e);
+  tries.delete(k);
   index().set.delete(k);
   index().at = null;
-  tiles.delete(k);
 };
 export async function open(sc: T.Scene) {
   scene = sc;
@@ -179,13 +195,16 @@ export function stream(me: Rider, begin = true) {
     ly = me.y + Math.cos(me.a) * ahead,
     want: [far: number, key: string, i: number, j: number][] = [],
     idx = index();
+  let held = 0; // close by, and waiting for another try
   idx.at ??= [...idx.set].map((k) => {
     const [i, j] = k.split('_').map(Number);
     return [k, i, j];
   });
   for (const [k, i, j] of idx.at) {
     const d = Math.hypot(Math.max(i * S - lx, 0, lx - i * S - S), Math.max(j * S - ly, 0, ly - j * S - S));
-    if (d < VIEW - 350 + far && !tiles.has(k)) want.push([d, k, i, j]);
+    if (d >= VIEW - 350 + far || tiles.has(k)) continue;
+    if (!early(k)) want.push([d, k, i, j]);
+    else if (d < START) held++;
   }
   // At the start the close ones are asked for alone, or a county would send them in one long answer with the far ones. Those follow a frame later.
   want.sort((a, b) => a[0] - b[0]);
@@ -198,7 +217,7 @@ export function stream(me: Rider, begin = true) {
     load(k, t, d);
   }
   const close = [...tiles.values()].filter((t) => t.near),
-    later = want.filter(([d, k]) => d < START && !tiles.has(k)).length;
+    later = held + want.filter(([d, k]) => d < START && !tiles.has(k)).length;
   if (!world.firstMs) {
     world.got = close.filter((t) => t.g).length;
     world.need = close.length + later;
