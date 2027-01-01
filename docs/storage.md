@@ -19,6 +19,7 @@ roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser sc
 gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
+ways/36029/c9d0....ways.json.gz      streets and paths as a network, to work out how long a trip takes. Not used on screen yet
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 status/jobs.json                     the last ten runs of each job, see below
@@ -29,6 +30,8 @@ status/jobs.json                     the last ten runs of each job, see below
 ## Files that go by a building's place
 
 `roofs/` and `photo/` say something about each building of a square, in the order of the buildings. After a county is built again that order can be another, and heights would land on the wrong house. So each square in these files carries a fingerprint of the buildings it was made for (`pipeline/match.py`). The page leaves out a square that does not fit, and keeps the estimate. The uploader leaves out the whole file and says so: make it again with `pipeline.laser` or `pipeline.photos`.
+
+Most squares hold the same buildings in the same order after a county is built again. Their heights and colours are kept and get the new fingerprint. A square where a building came, went or moved loses them until laser heights go by the building's id ([world.md](world.md), step 4). For this both files must be in `us/`, beside the old map, **before** you build. Is one online and not in `us/`? Then the uploader does not send the new map of that county and says so.
 
 Files from before January 2027 have no fingerprint. There only the number of buildings is compared. `python -m pipeline.match stamp <county>` adds them to a file that is newer than the map beside it; upload it afterwards.
 
