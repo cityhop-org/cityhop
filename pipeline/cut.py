@@ -3,6 +3,7 @@
 Needs osmium-tool, raw/bulk/osm/us.osm.pbf and the two Census border files in raw/us/. Goes by way of states, because osmium
 keeps a list of every kept point for each piece: 3,000 at once would need far more memory than any laptop has.
 Finished steps are skipped, so it can be stopped and started again."""
+
 import json
 import os
 import subprocess
@@ -11,9 +12,11 @@ import time
 from . import borders
 
 RAW = "raw/us"
-KEEP = ("w/building w/highway w/natural w/landuse w/leisure w/amenity w/waterway=riverbank "
-        "n/natural=tree n/shop n/amenity n/office").split()
-AT_ONCE = 3             # states in one pass over the big file. Each needs 1 to 2 GB of memory
+KEEP = (
+    "w/building w/highway w/natural w/landuse w/leisure w/amenity w/waterway=riverbank "
+    "n/natural=tree n/shop n/amenity n/office"
+).split()
+AT_ONCE = 3  # states in one pass over the big file. Each needs 1 to 2 GB of memory
 
 
 def run(*command):
@@ -27,7 +30,13 @@ def say(*words):
 def extract(source, pieces, folder, name):
     """pieces: {file name: polygons}. Cut all of them out of source in one pass."""
     with open(f"{RAW}/{name}.json", "w") as f:
-        json.dump({"directory": os.path.abspath(folder), "extracts": [{"output": k, "multipolygon": v} for k, v in pieces.items()]}, f)
+        json.dump(
+            {
+                "directory": os.path.abspath(folder),
+                "extracts": [{"output": k, "multipolygon": v} for k, v in pieces.items()],
+            },
+            f,
+        )
     run("extract", "-s", "complete_ways", "-c", f"{RAW}/{name}.json", source)
 
 
@@ -45,14 +54,14 @@ def main():
     states = borders.read(borders.STATES, "NAME")
     left = [s for s in sorted(states) if not os.path.exists(f"{RAW}/states/{s}.done")]
     for n in range(0, len(left), AT_ONCE):
-        group = left[n:n + AT_ONCE]
+        group = left[n : n + AT_ONCE]
         need = [s for s in group if not os.path.exists(f"{RAW}/states/{s}.osm.pbf")]
         if need:
             extract(small, {f"{s}.part.osm.pbf": states[s]["polygons"] for s in need}, f"{RAW}/states", "cut_states")
             for s in need:
                 os.replace(f"{RAW}/states/{s}.part.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
             say("states out:", *(states[s]["state"] for s in need))
-        for s in group:     # small numbers instead of the map's own ids keep the lists of points short
+        for s in group:  # small numbers instead of the map's own ids keep the lists of points short
             run("renumber", "-o", f"{RAW}/states/compact.osm.pbf", f"{RAW}/states/{s}.osm.pbf")
             mine = {f"{c}.osm.pbf": counties[c]["polygons"] for c in counties if c.startswith(s)}
             extract(f"{RAW}/states/compact.osm.pbf", mine, f"{RAW}/counties", "cut_counties")

@@ -93,12 +93,15 @@ def test_apartments_row_becomes_townhouses():
     assert b.row[1:3] == (50, 12)
 
 
-@pytest.mark.parametrize("w,h,roof,tags", [
-    (40, 30, GREY, {}),                     # too deep
-    (24, 18, GREY, {}),                     # too short for its depth
-    (50, 12, WHITE, {}),                    # flat white roof
-    (50, 12, GREY, {"office": "company"}),
-])
+@pytest.mark.parametrize(
+    "w,h,roof,tags",
+    [
+        (40, 30, GREY, {}),  # too deep
+        (24, 18, GREY, {}),  # too short for its depth
+        (50, 12, WHITE, {}),  # flat white roof
+        (50, 12, GREY, {"office": "company"}),
+    ],
+)
 def test_other_apartments_stay_as_they_are(w, h, roof, tags):
     b = building(w, h, "apartments", **tags)
     classify(b, roof)
@@ -107,7 +110,7 @@ def test_other_apartments_stay_as_they_are(w, h, roof, tags):
 
 def test_garages_face_the_nearest_small_road():
     sides = []
-    for roads in ([road(-10)], [road(22)], [road(-10), road(20, width=14)]):    # wide roads do not count
+    for roads in ([road(-10)], [road(22)], [road(-10), road(20, width=14)]):  # wide roads do not count
         b = building(50, 12, "apartments")
         classify(b, GREY, roads)
         sides.append(b.row[4])
@@ -134,12 +137,15 @@ def test_reading_tags_and_shape():
 
 def test_big_city_trusts_heights_on_the_map():
     from pipeline.buildings import HOUSE, OFFICE, PLACE, SHOP, big_city, read_building
+
     ring = [(0, 0), (8, 0), (8, 20), (0, 20), (0, 0)]
+
     def made(kind, place="", **tags):
         b = read_building({"id": 1, "tags": {"building": "yes", **tags}}, list(ring))
         b.kind, b.place, b.height = kind, place, 5
         big_city(b)
         return b.kind, b.height
+
     assert made(HOUSE, height="16.4") == (OFFICE, 16.4)
     assert made(SHOP, height="60") == (OFFICE, 60)
     assert made(SHOP, height="5.5") == (SHOP, 5.5)
@@ -149,17 +155,38 @@ def test_big_city_trusts_heights_on_the_map():
 
 def test_nonsense_numbers_on_the_map_are_ignored():
     from pipeline.buildings import number
-    assert [number(t, 1000) for t in ("12.5", "12.5 ", None, "", "nan", "inf", "-3", "tall", "99999")] == [12.5, 12.5, 0, 0, 0, 0, 0, 0, 0]
+
+    assert [number(t, 1000) for t in ("12.5", "12.5 ", None, "", "nan", "inf", "-3", "tall", "99999")] == [
+        12.5,
+        12.5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ]
 
 
 def test_a_short_block_in_line_with_townhouses_is_one_too():
     def block(x, y, length, depth, n, turn=0, **tags):
         c, s = math.cos(turn), math.sin(turn)
-        ring = [(x + a * c - b * s, y + a * s + b * c) for a, b in ((0, 0), (length, 0), (length, depth), (0, depth), (0, 0))]
+        ring = [
+            (x + a * c - b * s, y + a * s + b * c)
+            for a, b in ((0, 0), (length, 0), (length, depth), (0, depth), (0, 0))
+        ]
         b = read_building({"id": n, "tags": {"building": "yes", **tags}}, ring)
         classify(b, (110, 105, 100))
         return b
-    row, short, turned, far, home = block(0, 0, 40, 15, 1), block(0, 25, 26, 16, 2), block(60, 0, 26, 16, 3, 1), block(0, 300, 26, 16, 4), block(44, 0, 15, 12, 5)
+
+    row, short, turned, far, home = (
+        block(0, 0, 40, 15, 1),
+        block(0, 25, 26, 16, 2),
+        block(60, 0, 26, 16, 3, 1),
+        block(0, 300, 26, 16, 4),
+        block(44, 0, 15, 12, 5),
+    )
     shop = block(0, 45, 26, 16, 6, shop="convenience")
     assert row.kind == TOWNHOUSES and short.kind == HOUSE
     assert join_rows([row, short, turned, far, home, shop], lambda b: []) == 1

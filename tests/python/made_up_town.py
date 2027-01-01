@@ -1,6 +1,7 @@
 """A tiny made-up town: fills a raw folder with fake downloads, so the real build runs without a network.
 
 Also used by the browser test: python tests/python/made_up_town.py <empty folder>"""
+
 import json
 import os
 import sys
@@ -12,9 +13,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 from pipeline import build, sources  # noqa: E402
 from pipeline.geo import TILE, Projection  # noqa: E402
 
-TOWN = {"name": "Testville", "origin": [40.0, -100.0], "osm_area": "[\"name\"=\"Testville\"]"}
-OVERRIDES = {"buildings": {"4": {"town": True, "garage": "N"}},
-             "props": [{"type": "gate", "x": 100, "y": 20, "a": 0, "w": 10}]}
+TOWN = {"name": "Testville", "origin": [40.0, -100.0], "osm_area": '["name"="Testville"]'}
+OVERRIDES = {
+    "buildings": {"4": {"town": True, "garage": "N"}},
+    "props": [{"type": "gate", "x": 100, "y": 20, "a": 0, "w": 10}],
+}
 TILES = [(i, j) for i in (-1, 0) for j in (-1, 0)]
 GREEN = 60, 90, 50
 projection = Projection(*TOWN["origin"])
@@ -26,8 +29,12 @@ def rect(x, y, w, h):
 
 def way(id, points, **tags):
     lat_lon = [projection.to_latlon(*p) for p in points]
-    return {"type": "way", "id": id, "geometry": [{"lat": a, "lon": b} for a, b in lat_lon],
-            "tags": {k.replace("__", ":"): v for k, v in tags.items()}}
+    return {
+        "type": "way",
+        "id": id,
+        "geometry": [{"lat": a, "lon": b} for a, b in lat_lon],
+        "tags": {k.replace("__", ":"): v for k, v in tags.items()},
+    }
 
 
 def elements():

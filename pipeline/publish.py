@@ -3,6 +3,7 @@
 Copies only the data files named in site.py, so a new private file can never slip out by itself.
 Left out: listings and the private start point, and county records without a licence (bedrooms, year built, wall type).
 Home values and addresses come from the county's Parcels table alone, which is CC BY 4.0."""
+
 import argparse
 import gzip
 import json
@@ -32,13 +33,13 @@ def copy_town(source, out):
             tiles.append((tuple(map(int, name.split(".")[0].split("_"))), tile))
         elif PHOTO.match(name) or name in SHARED:
             shutil.copyfile(f"{source}/{name}", f"{out}/{name}")
-    write_json(f"{out}/destinations.json.gz", destinations(tiles))      # places, streets and the addresses above
+    write_json(f"{out}/destinations.json.gz", destinations(tiles))  # places, streets and the addresses above
 
 
 def publish(data, out, towns=("nyc",)):
     if os.path.exists(out):
         shutil.rmtree(out)
-    for town in towns:      # the first town sits in the folder itself, the others in folders inside it
+    for town in towns:  # the first town sits in the folder itself, the others in folders inside it
         copy_town(f"{data}/{town}".rstrip("/"), f"{out}/{town}".rstrip("/"))
 
 

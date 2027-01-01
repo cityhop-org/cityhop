@@ -54,19 +54,21 @@ def test_delta_encoding():
 
 
 def test_delta_encoding_does_not_drift():
-    points = [(i * .333, -i * .777) for i in range(500)]
+    points = [(i * 0.333, -i * 0.777) for i in range(500)]
     for (x, y), (a, b) in zip(points, undo(delta_line(points))):
-        assert abs(x - a) <= .0501 and abs(y - b) <= .0501
+        assert abs(x - a) <= 0.0501 and abs(y - b) <= 0.0501
 
 
 def turned(w, h, angle, cx=50, cy=-20):
     c, s = math.cos(angle), math.sin(angle)
-    return [(cx + x * c - y * s, cy + x * s + y * c)
-            for x, y in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
+    return [
+        (cx + x * c - y * s, cy + x * s + y * c)
+        for x, y in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))
+    ]
 
 
 @pytest.mark.parametrize("w,h", [(30, 12), (12, 30)])
-@pytest.mark.parametrize("angle", [0, .4, 2.5])
+@pytest.mark.parametrize("angle", [0, 0.4, 2.5])
 def test_smallest_rect_of_a_turned_rectangle(w, h, angle):
     u, length, depth, centre = smallest_rect(turned(w, h, angle))
     assert (length, depth) == pytest.approx((30, 12))
@@ -75,17 +77,22 @@ def test_smallest_rect_of_a_turned_rectangle(w, h, angle):
     assert abs(u[0] * math.cos(along) + u[1] * math.sin(along)) == pytest.approx(1)
 
 
-@pytest.mark.parametrize("radius,corners", [
-    (10, 24),
-    (3, 60),        # every side is about 30 cm
-    (.2, 40),       # every side is under the 5 cm limit
-])
+@pytest.mark.parametrize(
+    "radius,corners",
+    [
+        (10, 24),
+        (3, 60),  # every side is about 30 cm
+        (0.2, 40),  # every side is under the 5 cm limit
+    ],
+)
 def test_smallest_rect_of_round_and_tiny_buildings(radius, corners):
-    ring = [(radius * math.cos(2 * math.pi * i / corners), radius * math.sin(2 * math.pi * i / corners))
-            for i in range(corners)]
+    ring = [
+        (radius * math.cos(2 * math.pi * i / corners), radius * math.sin(2 * math.pi * i / corners))
+        for i in range(corners)
+    ]
     _, length, depth, centre = smallest_rect(ring)
-    assert length == pytest.approx(2 * radius, rel=.02) and depth == pytest.approx(2 * radius, rel=.02)
-    assert centre == pytest.approx((0, 0), abs=.01 * radius)
+    assert length == pytest.approx(2 * radius, rel=0.02) and depth == pytest.approx(2 * radius, rel=0.02)
+    assert centre == pytest.approx((0, 0), abs=0.01 * radius)
 
 
 def test_smallest_rect_survives_repeated_points():

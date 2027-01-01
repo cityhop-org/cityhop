@@ -5,6 +5,7 @@ Writes us/streets/<print>/<start>.json.gz, where start is the first three letter
 anything that is not a letter or a digit: {name: [[county, zip, lowest number, highest number], ...]}. When that would be too much for
 one download the file holds only {"": n}: look again with the first n letters. <print> changes with the content and is also written
 to web/us-places.json.gz, so the page always asks for the list it was made with."""
+
 import collections
 import glob
 import gzip
@@ -19,14 +20,22 @@ import sys
 from . import tiles
 
 OUT, PLACES = "us/streets", "web/us-places.json.gz"
-FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000     # letters, letters more each time, and rows in one file
+FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000  # letters, letters more each time, and rows in one file
 
 
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
-    script = ("import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
-              "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))")
-    done = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(names), capture_output=True, text=True, check=True)
+    script = (
+        "import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
+        "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))"
+    )
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        input=json.dumps(names),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return dict(zip(names, json.loads(done.stdout)))
 
 
@@ -77,7 +86,9 @@ def main():
     with gzip.open(PLACES) as f:
         places = json.load(f)
     tiles.write_json(PLACES, {**places, "streets": mark})
-    print(f"{mark}: {len(names)} street names in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB")
+    print(
+        f"{mark}: {len(names)} street names in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB"
+    )
 
 
 if __name__ == "__main__":

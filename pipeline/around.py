@@ -3,6 +3,7 @@
 Zip code borders, typical home values and rents, and the small map (county, neighbours, towns), written as one small file per
 county, us/<code>.around.json.gz. All from national files in raw/us/census/, so it takes minutes and touches no map pack.
 Values are typical for an area (Zillow Research by zip, Census five-year averages by tract), not prices of actual homes."""
+
 import collections
 import io
 import json
@@ -25,7 +26,9 @@ YEARS = "2020 to 2024"
 def shapes(name):
     """[(attributes, [outer and inner rings as lon/lat arrays])] from a zipped Census file."""
     with zipfile.ZipFile(f"{RAW}/{name}.zip") as z:
-        parts = {n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))}
+        parts = {
+            n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))
+        }
     out = []
     for item in shapefile.Reader(**parts).iterShapeRecords():
         g = item.shape.__geo_interface__
@@ -64,8 +67,17 @@ class Counties:
 
     def near(self, b):
         """Counties whose box touches this one."""
-        found = {c for i in range(int(b[0] // 1), int(b[2] // 1) + 1) for j in range(int(b[1] // 1), int(b[3] // 1) + 1) for c in self.cells[i, j]}
-        return sorted(c for c in found if self.box[c][0] <= b[2] and b[0] <= self.box[c][2] and self.box[c][1] <= b[3] and b[1] <= self.box[c][3])
+        found = {
+            c
+            for i in range(int(b[0] // 1), int(b[2] // 1) + 1)
+            for j in range(int(b[1] // 1), int(b[3] // 1) + 1)
+            for c in self.cells[i, j]
+        }
+        return sorted(
+            c
+            for c in found
+            if self.box[c][0] <= b[2] and b[0] <= self.box[c][2] and self.box[c][1] <= b[3] and b[1] <= self.box[c][3]
+        )
 
     def holding(self, rings, most=40):
         """Counties that contain part of a shape, judged by points along its edge and its middle."""
@@ -114,15 +126,36 @@ def main():
     for code, county in found.items():
         projection = Projection(*borders.middle(county))
         local = lambda ring: [projection.to_local(lat, lon) for lon, lat in ring]
-        area = lambda n, rings: [n, [round(v) for v in projection.to_local(*[(b[0] + b[1]) / 2 for b in (lambda q: ((q[1], q[3]), (q[0], q[2])))(box(rings))])], [line(local(r)) for r in rings]]
+        area = lambda n, rings: [
+            n,
+            [
+                round(v)
+                for v in projection.to_local(
+                    *[(b[0] + b[1]) / 2 for b in (lambda q: ((q[1], q[3]), (q[0], q[2])))(box(rings))]
+                )
+            ],
+            [line(local(r)) for r in rings],
+        ]
         beside = [c for c in counties.near(counties.box[code]) if c != code]
         data = {
             "zips": {z: [[round(v) for p in local(r) for v in p] for r in rings] for z, rings in zips[code]},
-            "prices": {"zips": {z: typical[z] for z, _ in zips[code] if z in typical}, "month": min(months), "years": YEARS,
-                       "areas": [[v, r, [line(local(ring)) for ring in rings]] for v, r, rings in tracts[code]]},
-            "map": {"town": county["name"], "main": [], "side": [], "whole": True,
-                    "counties": [area(found[c]["name"].removesuffix(" County"), counties.rings[c]) for c in [code, *beside]],
-                    "cities": [area(n, rings) for n, rings in towns[code]]}}
+            "prices": {
+                "zips": {z: typical[z] for z, _ in zips[code] if z in typical},
+                "month": min(months),
+                "years": YEARS,
+                "areas": [[v, r, [line(local(ring)) for ring in rings]] for v, r, rings in tracts[code]],
+            },
+            "map": {
+                "town": county["name"],
+                "main": [],
+                "side": [],
+                "whole": True,
+                "counties": [
+                    area(found[c]["name"].removesuffix(" County"), counties.rings[c]) for c in [code, *beside]
+                ],
+                "cities": [area(n, rings) for n, rings in towns[code]],
+            },
+        }
         total += tiles.write_json(f"{OUT}/{code}.around.json.gz", data)
     print(f"{len(found)} counties, {total / 1e6:.0f} MB, {time.time() - start:.0f} s")
 

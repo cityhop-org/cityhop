@@ -6,6 +6,7 @@ far beyond the squares on screen. Writes us/<code>.near.json.gz, and public-data
 A county also holds the places just outside that are the nearest to some spot inside it. Those end with the code of their own county.
 A park ends with its outline instead of being one point, because its middle can be far from its gate: [x, y, name, county or 0, [x, y, step, ...]].
 Names and kinds only, nothing about people. Reads the whole US map file once, which takes a few minutes, and keeps what it found in raw/."""
+
 import collections
 import glob
 import gzip
@@ -25,30 +26,66 @@ from .geo import Projection
 
 SOURCE, FOUND = "raw/bulk/osm/us.osm.pbf", "raw/near.osm.pbf"
 US, TOWN = "us", "public-data/nyc"
-WANTED = ("nwr/shop=supermarket,grocery,wholesale,chemist", "nwr/amenity=restaurant,cafe,pharmacy,school,kindergarten,childcare,doctors,clinic,hospital,gym,bus_station",
-          "nwr/healthcare=hospital,doctor,clinic,pharmacy", "nwr/leisure=park,playground,fitness_centre", "nwr/highway=bus_stop",
-          "nwr/railway=station,halt,tram_stop")
+WANTED = (
+    "nwr/shop=supermarket,grocery,wholesale,chemist",
+    "nwr/amenity=restaurant,cafe,pharmacy,school,kindergarten,childcare,doctors,clinic,hospital,gym,bus_station",
+    "nwr/healthcare=hospital,doctor,clinic,pharmacy",
+    "nwr/leisure=park,playground,fitness_centre",
+    "nwr/highway=bus_stop",
+    "nwr/railway=station,halt,tram_stop",
+)
 # kind: metres within which two of the same name are one place, mapped twice
-KINDS = {"grocery": 150, "pharmacy": 150, "cafe": 60, "restaurant": 60, "gym": 100, "park": 0, "playground": 30, "school": 400, "daycare": 150,
-         "doctor": 100, "hospital": 600, "train": 300, "bus": 15}
-NAMELESS = ("playground", "park", "bus")        # what is useful without a name. A nameless shop is often one that closed
-PARK, OUTLINE = 1500, 24                        # m2 a park without a name must have, and points its outline may have
-REACH, DENSE, BEST = 40_000, 4000, 4            # metres to look past the border at first, spots tried in a county, places kept for each
+KINDS = {
+    "grocery": 150,
+    "pharmacy": 150,
+    "cafe": 60,
+    "restaurant": 60,
+    "gym": 100,
+    "park": 0,
+    "playground": 30,
+    "school": 400,
+    "daycare": 150,
+    "doctor": 100,
+    "hospital": 600,
+    "train": 300,
+    "bus": 15,
+}
+NAMELESS = ("playground", "park", "bus")  # what is useful without a name. A nameless shop is often one that closed
+PARK, OUTLINE = 1500, 24  # m2 a park without a name must have, and points its outline may have
+REACH, DENSE, BEST = (
+    40_000,
+    4000,
+    4,
+)  # metres to look past the border at first, spots tried in a county, places kept for each
 
 
 def kind_of(t):
     """The kind of place these tags describe, or None."""
     amenity, leisure, rail, health = (t.get(k) for k in ("amenity", "leisure", "railway", "healthcare"))
-    if t.get("access") in ("private", "no") or "historical" in t.get("name", "").lower() or t.get("disused") == "yes" or t.get("abandoned") == "yes":
+    if (
+        t.get("access") in ("private", "no")
+        or "historical" in t.get("name", "").lower()
+        or t.get("disused") == "yes"
+        or t.get("abandoned") == "yes"
+    ):
         return None
     if t.get("shop") in ("supermarket", "grocery", "wholesale"):
-        return None if t.get("shop") == "wholesale" and not re.search(r"costco|sam's|bj's", t.get("name", "").lower()) else "grocery"
+        return (
+            None
+            if t.get("shop") == "wholesale" and not re.search(r"costco|sam's|bj's", t.get("name", "").lower())
+            else "grocery"
+        )
     if amenity == "hospital" or health == "hospital":
         return "hospital"
     if amenity in ("doctors", "clinic") or health in ("doctor", "clinic"):
         return "doctor"
     # Mappers often call a CVS or Walgreens a chemist, which elsewhere is a shop without a pharmacist.
-    if amenity == "pharmacy" or health == "pharmacy" or t.get("shop") == "chemist" and re.search(r"cvs|walgreens|rite aid|duane reade|pharmac|drug", t.get("name", "").lower()):
+    if (
+        amenity == "pharmacy"
+        or health == "pharmacy"
+        or t.get("shop") == "chemist"
+        and re.search(r"cvs|walgreens|rite aid|duane reade|pharmac|drug", t.get("name", "").lower())
+    ):
         return "pharmacy"
     if amenity in ("kindergarten", "childcare"):
         return "daycare"
@@ -72,7 +109,13 @@ def simpler(ring, most=OUTLINE):
         p = p[:: len(p) // 400 + 1]
     while len(p) > max(3, most):
         n = len(p)
-        size = [abs((p[i][0] - p[i - 1][0]) * (p[(i + 1) % n][1] - p[i - 1][1]) - (p[(i + 1) % n][0] - p[i - 1][0]) * (p[i][1] - p[i - 1][1])) for i in range(n)]
+        size = [
+            abs(
+                (p[i][0] - p[i - 1][0]) * (p[(i + 1) % n][1] - p[i - 1][1])
+                - (p[(i + 1) % n][0] - p[i - 1][0]) * (p[i][1] - p[i - 1][1])
+            )
+            for i in range(n)
+        ]
         p.pop(size.index(min(size)))
     return p
 
@@ -91,9 +134,10 @@ def read(path):
     def add(kind, lon, lat, name, ring=None):
         if name or kind in NAMELESS:
             out[kind].append((lon, lat, name, ring))
+
     for o in osmium.FileProcessor(path).with_areas():
         if not o.tags or o.is_way() and o.is_closed() and o.tags.get("area") != "no" or o.is_relation():
-            continue        # closed ways and relations come again, as areas
+            continue  # closed ways and relations come again, as areas
         kind = kind_of(tags := dict(o.tags))
         if not kind:
             continue
@@ -109,7 +153,13 @@ def read(path):
                 if kind == "park" and not name and area(ring) < PARK:
                     continue
                 lons, lats = zip(*ring)
-                add(kind, (min(lons) + max(lons)) / 2, (min(lats) + max(lats)) / 2, name, simpler(ring) if kind == "park" else None)
+                add(
+                    kind,
+                    (min(lons) + max(lons)) / 2,
+                    (min(lats) + max(lats)) / 2,
+                    name,
+                    simpler(ring) if kind == "park" else None,
+                )
         elif o.is_way():
             at = [(n.lon, n.lat) for n in o.nodes if n.location.valid()]
             if at:
@@ -122,10 +172,15 @@ def once(places, near):
     if not near:
         return places
     kept, cells, cell = [], collections.defaultdict(list), near / 111_000 * 1.5
-    for p in sorted(places, key=lambda p: not p[2]):        # those with a name first
+    for p in sorted(places, key=lambda p: not p[2]):  # those with a name first
         key, i, j = re.sub(r"\W", "", p[2].lower()), int(p[0] // cell), int(p[1] // cell)
         k = math.cos(math.radians(p[1]))
-        if any((key == q or not key) and math.hypot((p[0] - a) * k, p[1] - b) * 111_000 < near for u in (i - 1, i, i + 1) for v in (j - 1, j, j + 1) for a, b, q in cells[u, v]):
+        if any(
+            (key == q or not key) and math.hypot((p[0] - a) * k, p[1] - b) * 111_000 < near
+            for u in (i - 1, i, i + 1)
+            for v in (j - 1, j, j + 1)
+            for a, b, q in cells[u, v]
+        ):
             continue
         cells[i, j].append((p[0], p[1], key))
         kept.append(p)
@@ -156,7 +211,9 @@ class Places:
             box = np.concatenate([np.asarray(r, float) for r in rings])
             (x0, y0), (x1, y1) = box.min(0), box.max(0)
             for k, at in self.at.items():
-                near = np.flatnonzero((at[:, 0] >= x0) & (at[:, 0] <= x1) & (at[:, 1] >= y0) & (at[:, 1] <= y1) & (self.code[k] == ""))
+                near = np.flatnonzero(
+                    (at[:, 0] >= x0) & (at[:, 0] <= x1) & (at[:, 1] >= y0) & (at[:, 1] <= y1) & (self.code[k] == "")
+                )
                 if len(near):
                     self.code[k][near[inside(rings, *at[near].T)]] = c
 
@@ -167,18 +224,22 @@ class Places:
         low, high = box.min(0), box.max(0)
         k = math.cos(math.radians((low[1] + high[1]) / 2)) * 111_320
         step = max(1000, math.sqrt((high[0] - low[0]) * k * (high[1] - low[1]) * 110_950 / DENSE))
-        lon, lat = np.meshgrid(np.arange(low[0], high[0] + step / k, step / k), np.arange(low[1], high[1] + step / 110_950, step / 110_950))
+        lon, lat = np.meshgrid(
+            np.arange(low[0], high[0] + step / k, step / k), np.arange(low[1], high[1] + step / 110_950, step / 110_950)
+        )
         spots = np.stack([lon.ravel(), lat.ravel()], 1)
         within = inside(rings, *spots.T)
-        edge = box[:: len(box) // 800 + 1]          # the border itself, where the next county matters most
+        edge = box[:: len(box) // 800 + 1]  # the border itself, where the next county matters most
         spots = np.concatenate([spots[within], edge])
         out = {}
         for kind, at in self.at.items():
             mine = np.flatnonzero(self.code[kind] == code)
             keep = {int(i): 0 for i in mine}
             for reach in (REACH, REACH * 5):
-                near = np.flatnonzero((np.abs(at[:, 0] - (low[0] + high[0]) / 2) * k < (high[0] - low[0]) * k / 2 + reach) &
-                                      (np.abs(at[:, 1] - (low[1] + high[1]) / 2) * 110_950 < (high[1] - low[1]) * 110_950 / 2 + reach))
+                near = np.flatnonzero(
+                    (np.abs(at[:, 0] - (low[0] + high[0]) / 2) * k < (high[0] - low[0]) * k / 2 + reach)
+                    & (np.abs(at[:, 1] - (low[1] + high[1]) / 2) * 110_950 < (high[1] - low[1]) * 110_950 / 2 + reach)
+                )
                 if len(near) >= BEST:
                     break
             if len(near):
@@ -206,9 +267,15 @@ class Places:
 def collect(source=SOURCE, found=FOUND):
     """The few kinds we want, out of the large file. Kept, because reading it takes minutes."""
     if not os.path.exists(found) or os.path.getmtime(found) < os.path.getmtime(source):
-        subprocess.run(["osmium", "tags-filter", "--no-progress", "-O", source, *WANTED, "-o", found + ".part.osm.pbf"], check=True)
+        subprocess.run(
+            ["osmium", "tags-filter", "--no-progress", "-O", source, *WANTED, "-o", found + ".part.osm.pbf"], check=True
+        )
         os.replace(found + ".part.osm.pbf", found)
-    stamp = subprocess.run(["osmium", "fileinfo", "-g", "header.option.osmosis_replication_timestamp", source], capture_output=True, text=True).stdout.strip()
+    stamp = subprocess.run(
+        ["osmium", "fileinfo", "-g", "header.option.osmosis_replication_timestamp", source],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     return found, stamp[:10] or time.strftime("%Y-%m-%d", time.gmtime(os.path.getmtime(source)))
 
 
@@ -228,7 +295,10 @@ def main(names, us=US, out=None, source=SOURCE, found=FOUND):
         data = places.of("36061" if town else name, Projection(*origin), updated)
         total.append(tiles.write_json(f"{TOWN}/near.json.gz" if town else f"{out or us}/{name}.near.json.gz", data))
         if len(names) < 20 or n % 200 == 0 or n == len(names):
-            print(f"{n} of {len(names)}: {name}, {total[-1] / 1e3:.0f} KB; {sum(total) / 1e6:.1f} MB in all, {time.time() - start:.0f} s", flush=True)
+            print(
+                f"{n} of {len(names)}: {name}, {total[-1] / 1e3:.0f} KB; {sum(total) / 1e6:.1f} MB in all, {time.time() - start:.0f} s",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

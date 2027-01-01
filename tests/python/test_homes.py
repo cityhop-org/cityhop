@@ -10,8 +10,17 @@ def rect(x, y, w, h):
 
 
 def record(ring, pid, assessed, year=1998, wall="2", beds=4):
-    return {"attributes": {"PARCELID": pid, "CNTASSDVAL": assessed, "YRBLT": year, "EXTWALL": wall, "RMBED": beds, "SITEADDRESS": "12  MAIN ST"},
-            "geometry": {"rings": [[[lon, lat] for lat, lon in (P.to_latlon(*p) for p in ring)]]}}
+    return {
+        "attributes": {
+            "PARCELID": pid,
+            "CNTASSDVAL": assessed,
+            "YRBLT": year,
+            "EXTWALL": wall,
+            "RMBED": beds,
+            "SITEADDRESS": "12  MAIN ST",
+        },
+        "geometry": {"rings": [[[lon, lat] for lat, lon in (P.to_latlon(*p) for p in ring)]]},
+    }
 
 
 def house(n, ring, tag="house"):
@@ -19,7 +28,9 @@ def house(n, ring, tag="house"):
 
 
 def test_value_is_market_value_and_prefers_the_later_table():
-    (_, a), (_, b) = homes.read([record(rect(0, 0, 40, 40), "A", 200000), record(rect(50, 0, 40, 40), "B", 200000)], {"B": 220000}, P)
+    (_, a), (_, b) = homes.read(
+        [record(rect(0, 0, 40, 40), "A", 200000), record(rect(50, 0, 40, 40), "B", 200000)], {"B": 220000}, P
+    )
     assert (a.value, b.value, a.year, a.beds, a.wall) == (500000, 550000, 1998, 4, 2)
     assert a.address == "12 Main St"
 
@@ -43,6 +54,12 @@ def test_condos_in_one_building_become_one_tag():
 
 def test_public_values_use_only_the_licensed_table():
     ring = [[lon, lat] for lat, lon in (P.to_latlon(*p) for p in rect(0, 0, 40, 40))]
-    row = lambda **a: {"attributes": {"TOTAPR1": 512100, "CNTASSDVAL": 1, "CLASSDSCRP": "R3", "SITEADDRES": "12  MAIN ST", **a}, "geometry": {"rings": [ring]}}
+    row = lambda **a: {
+        "attributes": {"TOTAPR1": 512100, "CNTASSDVAL": 1, "CLASSDSCRP": "R3", "SITEADDRES": "12  MAIN ST", **a},
+        "geometry": {"rings": [ring]},
+    }
     found = homes.read_open([row(), row(TOTAPR1=0, CNTASSDVAL=200000), row(CLASSDSCRP="C3")], P)
-    assert [(h.value, h.address, h.year, h.beds, h.wall) for _, h in found] == [(512100, "12 Main St", 0, 0, 0), (500000, "12 Main St", 0, 0, 0)]
+    assert [(h.value, h.address, h.year, h.beds, h.wall) for _, h in found] == [
+        (512100, "12 Main St", 0, 0, 0),
+        (500000, "12 Main St", 0, 0, 0),
+    ]

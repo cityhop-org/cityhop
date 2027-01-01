@@ -1,6 +1,7 @@
 """New York condo and co-op sales, by unit: city sales records matched to our buildings, with the floor read from the unit.
 
 Free city data (data.cityofnewyork.us): rolling sales for the last year, and tax lots (PLUTO) for addresses and floor counts."""
+
 import math
 import re
 from collections import defaultdict
@@ -9,19 +10,40 @@ from dataclasses import dataclass
 from .geo import inside
 from .sources import new_york as rows
 
-LOWEST = 100_000        # below this it is a family transfer, a parking space or a storage room
-NEAR = 30               # metres from a lot's centre to its building when the centre falls in a courtyard
-WORDS = {"FIRST": "1", "SECOND": "2", "THIRD": "3", "FOURTH": "4", "FIFTH": "5", "SIXTH": "6", "SEVENTH": "7", "EIGHTH": "8",
-         "NINTH": "9", "TENTH": "10", "ELEVENTH": "11", "TWELFTH": "12", "AVENUE": "AVE", "STREET": "ST", "PLACE": "PL",
-         "WEST": "W", "EAST": "E", "NORTH": "N", "SOUTH": "S", "SQUARE": "SQ", "ROAD": "RD", "DRIVE": "DR"}
+LOWEST = 100_000  # below this it is a family transfer, a parking space or a storage room
+NEAR = 30  # metres from a lot's centre to its building when the centre falls in a courtyard
+WORDS = {
+    "FIRST": "1",
+    "SECOND": "2",
+    "THIRD": "3",
+    "FOURTH": "4",
+    "FIFTH": "5",
+    "SIXTH": "6",
+    "SEVENTH": "7",
+    "EIGHTH": "8",
+    "NINTH": "9",
+    "TENTH": "10",
+    "ELEVENTH": "11",
+    "TWELFTH": "12",
+    "AVENUE": "AVE",
+    "STREET": "ST",
+    "PLACE": "PL",
+    "WEST": "W",
+    "EAST": "E",
+    "NORTH": "N",
+    "SOUTH": "S",
+    "SQUARE": "SQ",
+    "ROAD": "RD",
+    "DRIVE": "DR",
+}
 
 
 @dataclass
 class Sale:
     unit: str
-    floor: int      # 0 when the unit does not say
+    floor: int  # 0 when the unit does not say
     price: int
-    month: str      # 2026-07
+    month: str  # 2026-07
 
 
 def plain(address):
@@ -67,11 +89,17 @@ class Finder:
             if lot.get("address"):
                 self.by_address[plain(lot["address"])] = b
             self.levels[b.id] = max(self.levels.get(b.id, 0), float(lot.get("numfloors") or 0))
-        for e in elements:      # addresses drawn on the map are more exact than the middle of a lot, so they win
+        for e in elements:  # addresses drawn on the map are more exact than the middle of a lot, so they win
             tags = e.get("tags", {})
             if "addr:housenumber" not in tags or "addr:street" not in tags:
                 continue
-            b = by_id.get(e["id"]) if e["type"] == "way" else self.at(*projection.to_local(e["lat"], e["lon"])) if e["type"] == "node" else None
+            b = (
+                by_id.get(e["id"])
+                if e["type"] == "way"
+                else self.at(*projection.to_local(e["lat"], e["lon"]))
+                if e["type"] == "node"
+                else None
+            )
             if b:
                 self.by_address[plain(f"{tags['addr:housenumber']} {tags['addr:street']}")] = b
 
@@ -79,7 +107,11 @@ class Finder:
         found = [b for b in self.cells[int(x // 50), int(y // 50)] if inside((x, y), b.ring)]
         if found:
             return max(found, key=lambda b: b.area)
-        around = [b for i in (-1, 0, 1) for j in (-1, 0, 1) for b in self.cells[int(x // 50) + i, int(y // 50) + j]] if near else []
+        around = (
+            [b for i in (-1, 0, 1) for j in (-1, 0, 1) for b in self.cells[int(x // 50) + i, int(y // 50) + j]]
+            if near
+            else []
+        )
         best = min(around, key=lambda b: math.dist(b.centre, (x, y)), default=None)
         return best if best and math.dist(best.centre, (x, y)) <= near else None
 
@@ -101,9 +133,13 @@ def match(buildings, elements, lots, sales, projection):
         b = finder.by_address.get(plain(s["address"])) or finder.by_lot.get(lot)
         if not b:
             continue
-        unit = (s.get("apartment_number") or "").strip() or (s["address"].split(",")[-1].strip() if "," in s["address"] else "")
+        unit = (s.get("apartment_number") or "").strip() or (
+            s["address"].split(",")[-1].strip() if "," in s["address"] else ""
+        )
         levels = finder.floors(b)
-        found.setdefault(b.id, (round(levels), []))[1].append(Sale(unit, floor_of(unit, levels), price, s["sale_date"][:7]))
+        found.setdefault(b.id, (round(levels), []))[1].append(
+            Sale(unit, floor_of(unit, levels), price, s["sale_date"][:7])
+        )
     for _, sold in found.values():
         sold.sort(key=lambda s: s.month, reverse=True)
     return found, usable
@@ -111,8 +147,18 @@ def match(buildings, elements, lots, sales, projection):
 
 def load(raw, town, elements, buildings, projection):
     south, west, north, east = town["box"]
-    lots = rows(raw, "lots", "64uk-42ks", f"latitude between {south} and {north} and longitude between {west} and {east}",
-                "bbl,address,latitude,longitude,numfloors")
-    sales = rows(raw, "sales", "usep-8jbt", f"borough='{town['sales']['borough']}'",
-                 "borough,block,lot,address,apartment_number,building_class_category,sale_price,sale_date")
+    lots = rows(
+        raw,
+        "lots",
+        "64uk-42ks",
+        f"latitude between {south} and {north} and longitude between {west} and {east}",
+        "bbl,address,latitude,longitude,numfloors",
+    )
+    sales = rows(
+        raw,
+        "sales",
+        "usep-8jbt",
+        f"borough='{town['sales']['borough']}'",
+        "borough,block,lot,address,apartment_number,building_class_category,sale_price,sale_date",
+    )
     return match(buildings, elements, lots, sales, projection)

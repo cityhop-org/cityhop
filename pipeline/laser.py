@@ -6,6 +6,7 @@ Entwine copy of those scans, only the part a square needs, and writes us/<code>.
 A height is in 10 cm steps and means the same as in the square: top of the walls above the middle of the slope. 0: not sure, keep the estimate.
 A roof is 0 not known, 1 flat, else rise * 16 + 8 when hipped + the direction of the ridge in steps of 22.5 degrees from east.
 Needs laspy, which only this job uses: it is in the dependency group "scans"."""
+
 import argparse
 import collections
 import concurrent.futures
@@ -28,11 +29,11 @@ BUCKET = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/"
 # Which scan covers a county, and when it was flown. Buildings that are newer keep their estimate.
 SCANS = {"06073": ("CA_SanDiegoQL2_2014", "2014")}
 US, LAST = "us", "roofs.json.gz"
-AROUND = 8                      # metres around a square that are read too, for buildings on its edge
-GROUND = 2                      # class of the points that are ground
-FLAT, STEEP = 9, 60             # degrees: below is flat, above is a wall or a tree
-FEW = 25                        # fewer points than this is too little to say anything
-SHARE = .25                     # of a flat roof that one level must hold to count as the height of the building
+AROUND = 8  # metres around a square that are read too, for buildings on its edge
+GROUND = 2  # class of the points that are ground
+FLAT, STEEP = 9, 60  # degrees: below is flat, above is a wall or a tree
+FEW = 25  # fewer points than this is too little to say anything
+SHARE = 0.25  # of a flat roof that one level must hold to count as the height of the building
 
 
 def fetch(url):
@@ -51,7 +52,7 @@ class Scan:
         self.base = f"{BUCKET}{name}/"
         self.bounds = json.loads(fetch(self.base + "ept.json"))["bounds"]
         self.nodes, self.bytes = json.loads(fetch(self.base + "ept-hierarchy/0-0-0-0.json")), 0
-        self.kept = collections.OrderedDict()           # files read last: squares side by side share many
+        self.kept = collections.OrderedDict()  # files read last: squares side by side share many
 
     def wanted(self, box):
         """Names of the files that touch a box in web mercator."""
@@ -76,6 +77,7 @@ class Scan:
     def points(self, projection, x0, y0, x1, y1):
         """[x, y, z, is ground, is the last return of its pulse] of every point in a box of local metres."""
         import laspy
+
         a, b = projection.to_mercator(x0, y0), projection.to_mercator(x1, y1)
         box = (*a, *b)
 
@@ -90,8 +92,16 @@ class Scan:
             keep = (x >= box[0]) & (x <= box[2]) & (y >= box[1]) & (y <= box[3])
             noise = np.isin(np.asarray(las.classification), (7, 18))
             keep &= ~noise
-            return size, np.column_stack([(x[keep] - projection.x0) * projection.k, (y[keep] - projection.y0) * projection.k, np.asarray(las.z)[keep],
-                                               np.asarray(las.classification)[keep] == GROUND, (np.asarray(las.return_number) >= np.asarray(las.number_of_returns))[keep]]).astype("f4")
+            return size, np.column_stack(
+                [
+                    (x[keep] - projection.x0) * projection.k,
+                    (y[keep] - projection.y0) * projection.k,
+                    np.asarray(las.z)[keep],
+                    np.asarray(las.classification)[keep] == GROUND,
+                    (np.asarray(las.return_number) >= np.asarray(las.number_of_returns))[keep],
+                ]
+            ).astype("f4")
+
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             parts = list(pool.map(read, self.wanted(box)))
         self.bytes += sum(n for n, _ in parts)
@@ -146,7 +156,12 @@ def slopes(g):
         det = caa * cbb - cab * cab
         u, v = (caz * cbb - cbz * cab) / det, (cbz * caa - caz * cab) / det
         mid = sz / n
-        off = np.sqrt((has * (pads - (mid + u * (a[:, None, None] - sa / n) + v * (b[:, None, None] - sb / n)))**2 * 1.0).astype(float).sum(0, where=has) / n)
+        off = np.sqrt(
+            (has * (pads - (mid + u * (a[:, None, None] - sa / n) + v * (b[:, None, None] - sb / n))) ** 2 * 1.0)
+            .astype(float)
+            .sum(0, where=has)
+            / n
+        )
     bad = (n < 5) | (np.abs(det) < 1e-6) | np.isnan(g)
     return tuple(np.where(bad, np.nan, q) for q in (u, v, off))
 
@@ -160,7 +175,7 @@ def measure(ring, points, ground):
     if len(ground) < 3:
         return "no ground"
     corners = []
-    for c in ring:                          # the ground beside each corner
+    for c in ring:  # the ground beside each corner
         d = np.hypot(ground[:, 0] - c[0], ground[:, 1] - c[1])
         near = np.argsort(d)[:5]
         if d[near[0]] < 15:
@@ -169,58 +184,75 @@ def measure(ring, points, ground):
         return "no ground"
     level = (min(corners) + max(corners)) / 2
     p = p[inside(ring, p[:, 0], p[:, 1])]
-    p = p[to_edge(ring, p[:, 0], p[:, 1]) > .4]       # not the wall itself, nor the ground at its foot
+    p = p[to_edge(ring, p[:, 0], p[:, 1]) > 0.4]  # not the wall itself, nor the ground at its foot
     if len(p) < FEW:
         return "too few points"
-    roof = p[(p[:, 4] > 0) & (p[:, 3] == 0) & (p[:, 2] > level + 1.8)]      # trees let part of a pulse through, roofs do not
+    roof = p[
+        (p[:, 4] > 0) & (p[:, 3] == 0) & (p[:, 2] > level + 1.8)
+    ]  # trees let part of a pulse through, roofs do not
     if len(roof) < FEW:
-        return "nothing stood here" if (p[:, 3] > 0).mean() > .5 or np.median(p[:, 2]) < level + 1.8 else "too few points"
+        return (
+            "nothing stood here" if (p[:, 3] > 0).mean() > 0.5 or np.median(p[:, 2]) < level + 1.8 else "too few points"
+        )
     g, i0, j0 = grid(roof[:, 0], roof[:, 1], roof[:, 2])
     all_cells = np.count_nonzero(~np.isnan(grid(p[:, 0], p[:, 1], p[:, 2])[0]))
     u, v, off = slopes(g)
     tilt = np.degrees(np.arctan(np.hypot(u, v)))
-    smooth = (off < .25) & (tilt < STEEP)
+    smooth = (off < 0.25) & (tilt < STEEP)
     cells, good = np.count_nonzero(~np.isnan(g)), np.count_nonzero(smooth)
-    if cells < .5 * all_cells:
+    if cells < 0.5 * all_cells:
         return "nothing stood here"
-    if good < 8 or good < .35 * np.count_nonzero(~np.isnan(off)):
-        return "too rough"                   # a tree over it, or a roof full of things
+    if good < 8 or good < 0.35 * np.count_nonzero(~np.isnan(off)):
+        return "too rough"  # a tree over it, or a roof full of things
     z = g[smooth]
     flat = np.count_nonzero(tilt[smooth] < FLAT) / good
-    out = {"cells": int(cells), "flat": float(flat), "level": float(level), "top": float(np.percentile(g[~np.isnan(g)], 97) - level)}
-    if flat > .6:
+    out = {
+        "cells": int(cells),
+        "flat": float(flat),
+        "level": float(level),
+        "top": float(np.percentile(g[~np.isnan(g)], 97) - level),
+    }
+    if flat > 0.6:
         # A building is drawn with one height: the highest level that holds a fair share of the roof. Lift houses and tanks on it hold less,
         # and a low wing around a tower must not pull the tower down.
         low = np.sort(z[tilt[smooth] < FLAT])
-        n = np.searchsorted(low, low + 1.5, side="right") - np.arange(len(low))      # cells within 1.5 m above each
+        n = np.searchsorted(low, low + 1.5, side="right") - np.arange(len(low))  # cells within 1.5 m above each
         most = np.flatnonzero(n >= SHARE * len(low))
         first = most[-1] if len(most) else n.argmax()
-        level_cells = low[first:first + n[first]]
+        level_cells = low[first : first + n[first]]
         out.update(roof="flat", wall=float(np.median(level_cells) - level), rise=0.0, ridge=0.0)
         return out
     pitched = smooth & (tilt >= FLAT)
     pu, pv, pz = u[pitched], v[pitched], g[pitched]
     steep = np.hypot(pu, pv)
     i, j = np.nonzero(pitched)
-    edge = to_edge(ring, i + i0 + .5, j + j0 + .5)
+    edge = to_edge(ring, i + i0 + 0.5, j + j0 + 0.5)
     # Downhill directions, folded so that opposite sides of a roof count as one: two opposite sides are a gable, four are a hip.
     way = np.arctan2(-pv, -pu)
-    main = .5 * math.atan2(np.sin(2 * way).sum(), np.cos(2 * way).sum())
+    main = 0.5 * math.atan2(np.sin(2 * way).sum(), np.cos(2 * way).sum())
     fold = np.hypot(np.sin(2 * way).mean(), np.cos(2 * way).mean())
     along = np.abs(np.cos(way - main))
-    ends = np.count_nonzero(along < .5) / len(way)
+    ends = np.count_nonzero(along < 0.5) / len(way)
     # Where a side reaches the wall: follow it down from each cell.
     foot = pz - steep * edge
-    sides = along > .8
+    sides = along > 0.8
     eave = np.percentile(pz[edge < 2], 20) if np.count_nonzero(edge < 2) > 5 else np.percentile(pz, 5)
     foot = np.median(foot[sides & (edge < 2)]) if np.count_nonzero(sides & (edge < 2)) > 5 else eave
-    wall, ridge = min(eave, foot + .3), np.percentile(pz, 97)
-    out.update(roof="gable" if fold > .72 and ends < .2 else "hip" if ends >= .12 and fold < .9 else None, wall=float(wall - level), rise=float(ridge - wall), ridge=float((main + math.pi / 2) % math.pi), fold=float(fold), ends=float(ends))
+    wall, ridge = min(eave, foot + 0.3), np.percentile(pz, 97)
+    out.update(
+        roof="gable" if fold > 0.72 and ends < 0.2 else "hip" if ends >= 0.12 and fold < 0.9 else None,
+        wall=float(wall - level),
+        rise=float(ridge - wall),
+        ridge=float((main + math.pi / 2) % math.pi),
+        fold=float(fold),
+        ends=float(ends),
+    )
     return out
 
 
 class Near:
     """Points in cells of 16 m, so that a building looks at those around it only."""
+
     SIDE = 16
 
     def __init__(self, points):
@@ -232,7 +264,12 @@ class Near:
 
     def box(self, x0, y0, x1, y1):
         s = self.SIDE
-        found = [self.points[slice(*self.cells[i, j])] for i in range(int(x0 // s), int(x1 // s) + 1) for j in range(int(y0 // s), int(y1 // s) + 1) if (i, j) in self.cells]
+        found = [
+            self.points[slice(*self.cells[i, j])]
+            for i in range(int(x0 // s), int(x1 // s) + 1)
+            for j in range(int(y0 // s), int(y1 // s) + 1)
+            if (i, j) in self.cells
+        ]
         return np.concatenate(found) if found else np.zeros((0, 5))
 
 
@@ -243,11 +280,11 @@ class Standing:
         ground, last = points[points[:, 3] > 0], points[points[:, 4] > 0]
         self.i0 = self.j0 = -32
         n = TILE + 64
-        self.high = np.full((n, n), .5)         # half: no points there
+        self.high = np.full((n, n), 0.5)  # half: no points there
         if not len(ground) or not len(last):
             return
         rough, a, b = grid(ground[:, 0], ground[:, 1], ground[:, 2], 8)
-        while np.isnan(rough).any():            # spread the ground under the buildings
+        while np.isnan(rough).any():  # spread the ground under the buildings
             near = np.stack([np.roll(rough, d, axis) for d in (1, -1) for axis in (0, 1)])
             has = ~np.isnan(near)
             fill = np.where(has, near, 0).sum(0) / np.maximum(has.sum(0), 1)
@@ -261,24 +298,37 @@ class Standing:
 
     def at(self, xy):
         n = len(self.high) - 1
-        return self.high[np.clip(np.floor(xy[:, 0]).astype(int) - self.i0, 0, n), np.clip(np.floor(xy[:, 1]).astype(int) - self.j0, 0, n)]
+        return self.high[
+            np.clip(np.floor(xy[:, 0]).astype(int) - self.i0, 0, n),
+            np.clip(np.floor(xy[:, 1]).astype(int) - self.j0, 0, n),
+        ]
 
     def shift(self, rings, about=(0, 0), far=4.0):
         """(east, north) that lays these outlines best on what stands there: tall inside, low just outside."""
         inner, outer = [], []
         for ring in rings:
             r = np.asarray(ring, "f8")
-            x, y = (q.ravel() for q in np.meshgrid(np.arange(r[:, 0].min() - 2, r[:, 0].max() + 2), np.arange(r[:, 1].min() - 2, r[:, 1].max() + 2)))
+            x, y = (
+                q.ravel()
+                for q in np.meshgrid(
+                    np.arange(r[:, 0].min() - 2, r[:, 0].max() + 2), np.arange(r[:, 1].min() - 2, r[:, 1].max() + 2)
+                )
+            )
             hit, edge = inside(r, x, y), to_edge(r, x, y)
             inner.append(np.column_stack([x, y])[hit & (edge < 3)])
             outer.append(np.column_stack([x, y])[~hit & (edge < 2)])
         inner, outer = np.concatenate(inner), np.concatenate(outer)
         if len(inner) < 10 or len(outer) < 10:
             return about, 0.0
-        steps = np.arange(-far, far + .1, .5)
+        steps = np.arange(-far, far + 0.1, 0.5)
         # A small cost for moving, so that nothing moves without a reason.
-        score = {(about[0] + dx, about[1] + dy): self.at(inner + (about[0] + dx, about[1] + dy)).mean() - self.at(outer + (about[0] + dx, about[1] + dy)).mean() - .01 * math.hypot(dx, dy)
-                 for dx in steps for dy in steps}
+        score = {
+            (about[0] + dx, about[1] + dy): self.at(inner + (about[0] + dx, about[1] + dy)).mean()
+            - self.at(outer + (about[0] + dx, about[1] + dy)).mean()
+            - 0.01 * math.hypot(dx, dy)
+            for dx in steps
+            for dy in steps
+        }
         best = max(score, key=score.get)
         return best, score[best] - score[about[0], about[1]]
 
@@ -301,7 +351,7 @@ def packed(m, kind):
     if m["roof"] == "flat":
         return wall, 1
     rise = round(m["rise"] * 10)
-    if kind != 1 and m["rise"] > 0:         # these are drawn flat: half way up the slope looks closest
+    if kind != 1 and m["rise"] > 0:  # these are drawn flat: half way up the slope looks closest
         return round(wall + rise / 2), 0
     if m["roof"] is None or not 4 <= rise <= 60:
         return wall, 0
@@ -317,10 +367,16 @@ def square(buildings, points, newer=None):
     all_, _ = stands.shift([r for r in rings if r]) if any(rings) else ((0, 0), 0)
     for n, b in enumerate(buildings):
         if b[1] == 2 or b[1] == 4 and b[4] in FIXED or newer and newer[n]:
-            m = "row of townhouses" if b[1] == 2 else "open on all sides" if b[1] == 4 and b[4] in FIXED else "newer than the scan"
+            m = (
+                "row of townhouses"
+                if b[1] == 2
+                else "open on all sides"
+                if b[1] == 4 and b[4] in FIXED
+                else "newer than the scan"
+            )
         else:
             own, gain = stands.shift([rings[n]], all_, 1.5)
-            dx, dy = own if gain > .05 else all_
+            dx, dy = own if gain > 0.05 else all_
             ring = [(x + dx, y + dy) for x, y in rings[n]]
             x, y = [q[0] for q in ring], [q[1] for q in ring]
             box = min(x), min(y), max(x), max(y)
@@ -340,7 +396,7 @@ def main(code, wanted=(), us=US, say=print):
         index = json.load(f)
     projection, scan, total = Projection(*index["origin"]), Scan(name), collections.Counter()
     out, squares = {}, [k for k in index["squares"] if not wanted or k in wanted]
-    squares.sort(key=lambda k: [int(n) for n in k.split("_")])         # side by side, so files are shared
+    squares.sort(key=lambda k: [int(n) for n in k.split("_")])  # side by side, so files are shared
     with open(f"{us}/{code}.pack", "rb") as pack:
         for key in squares:
             at, size, *_ = index["squares"][key]
@@ -358,8 +414,20 @@ def main(code, wanted=(), us=US, say=print):
             total.update(why)
             if any(found[1]):
                 out[key] = found
-            say(f"{key}: {len(buildings)} buildings, {why.get('kept', 0)} measured, outlines moved {moved[0]:g}, {moved[1]:g} m, {scan.bytes / 1e6:.0f} MB read so far", flush=True)
-    size = tiles.write_json(f"{us}/{code}.{LAST}", {"source": "USGS 3DEP", "scan": name, "flown": flown, "updated": datetime.date.today().isoformat(), "squares": out})
+            say(
+                f"{key}: {len(buildings)} buildings, {why.get('kept', 0)} measured, outlines moved {moved[0]:g}, {moved[1]:g} m, {scan.bytes / 1e6:.0f} MB read so far",
+                flush=True,
+            )
+    size = tiles.write_json(
+        f"{us}/{code}.{LAST}",
+        {
+            "source": "USGS 3DEP",
+            "scan": name,
+            "flown": flown,
+            "updated": datetime.date.today().isoformat(),
+            "squares": out,
+        },
+    )
     say(f"{code}: {dict(total)}, {size / 1e3:.1f} KB, {scan.bytes / 1e6:.0f} MB read")
 
 

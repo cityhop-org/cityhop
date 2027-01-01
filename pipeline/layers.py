@@ -2,6 +2,7 @@
 
 layers/<town>/<name>.json describes itself (where it is from, whether it may be shared, when it was updated and by whom)
 and lists its places. All layers of a town become one layers.json.gz, which the viewer reads. See docs/how-it-works.md."""
+
 import datetime
 import json
 import os
@@ -26,7 +27,9 @@ def check(layer, path="layer"):
     if not layer.get("records"):
         raise ValueError(f"{path}: no records")
     for r in layer["records"]:
-        if not (-90 <= r["lat"] <= 90 and -180 <= r["lon"] <= 180 and r["name"].strip() and isinstance(r["value"], str)):
+        if not (
+            -90 <= r["lat"] <= 90 and -180 <= r["lon"] <= 180 and r["name"].strip() and isinstance(r["value"], str)
+        ):
             raise ValueError(f"{path}: bad record {r}")
 
 
@@ -39,8 +42,15 @@ def compile_town(folder, projection):
             layer = json.load(f)
         check(layer, f"{folder}/{name}")
         points = [(projection.to_local(r["lat"], r["lon"]), r) for r in layer["records"]]
-        out.append({"id": name[:-5], **{k: layer[k] for k in TEXT}, "share": True, "on": layer.get("on", True) is not False,
-                    "records": [[round(x), round(y), r["name"], r["value"]] for (x, y), r in points]})
+        out.append(
+            {
+                "id": name[:-5],
+                **{k: layer[k] for k in TEXT},
+                "share": True,
+                "on": layer.get("on", True) is not False,
+                "records": [[round(x), round(y), r["name"], r["value"]] for (x, y), r in points],
+            }
+        )
     return out
 
 

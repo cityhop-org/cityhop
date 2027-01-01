@@ -7,7 +7,11 @@ import pytest
 from pipeline import match, sync
 from tests.python.test_sync import Fake
 
-A, B, ROW = [56, 1, 1, [10, 20, 30, 0, 0, 40]], [90, 0, 2, [200, 20, 30, 0, 0, 40]], [90, 2, 3, [400, 50, 260, 150, -1.568, 1]]
+A, B, ROW = (
+    [56, 1, 1, [10, 20, 30, 0, 0, 40]],
+    [90, 0, 2, [200, 20, 30, 0, 0, 40]],
+    [90, 2, 3, [400, 50, 260, 150, -1.568, 1]],
+)
 
 
 def county(folder, squares, code="06073"):
@@ -29,8 +33,20 @@ def extra(folder, part, squares, code="06073"):
 
 def test_the_print_follows_order_and_shape_and_nothing_else():
     first = match.print_of([A, B, ROW])
-    assert first == match.print_of([[31, 4, 9, A[3]], B, [*ROW[:3], [*ROW[3][:5], -1, 3]]]), "height, type, colour and garage side may change"
-    assert len({first, match.print_of([B, A, ROW]), match.print_of([A, B]), match.print_of([A, [90, 0, 2, [201, *B[3][1:]]], ROW])}) == 4
+    assert first == match.print_of([[31, 4, 9, A[3]], B, [*ROW[:3], [*ROW[3][:5], -1, 3]]]), (
+        "height, type, colour and garage side may change"
+    )
+    assert (
+        len(
+            {
+                first,
+                match.print_of([B, A, ROW]),
+                match.print_of([A, B]),
+                match.print_of([A, [90, 0, 2, [201, *B[3][1:]]], ROW]),
+            }
+        )
+        == 4
+    )
 
 
 def test_a_file_for_another_version_is_found(tmp_path):
@@ -85,10 +101,15 @@ def test_a_rebuilt_county_gets_new_fingerprints_only_for_checked_squares(tmp_pat
     from pipeline import tiles
     import gzip
     import json
+
     data = [gzip.compress(json.dumps({"b": [[56, 1, 0, [100, 100, 100, 0, 0, 80]]]}).encode())] * 2
     (tmp_path / "1.pack").write_bytes(b"".join(data))
-    tiles.write_json(f"{tmp_path}/1.json.gz", {"squares": {"0_0": [0, len(data[0]), 0], "0_1": [len(data[0]), len(data[1]), 0]}})
-    tiles.write_json(f"{tmp_path}/1.roofs.json.gz", {"source": "x", "squares": {k: [1, [60], [1], 5] for k in ("0_0", "0_1", "9_9")}})
+    tiles.write_json(
+        f"{tmp_path}/1.json.gz", {"squares": {"0_0": [0, len(data[0]), 0], "0_1": [len(data[0]), len(data[1]), 0]}}
+    )
+    tiles.write_json(
+        f"{tmp_path}/1.roofs.json.gz", {"source": "x", "squares": {k: [1, [60], [1], 5] for k in ("0_0", "0_1", "9_9")}}
+    )
     assert match.refit(str(tmp_path), "1", {"0_0"}) == 1
     assert list(match.read(f"{tmp_path}/1.roofs.json.gz")["squares"]) == ["0_0"]
     assert match.unfit(str(tmp_path), "1", "roofs") == []

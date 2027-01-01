@@ -3,6 +3,7 @@
 sources/sold/<name>.json says where a state or county publishes its sales. This fetches them, checks them and writes one file
 per county, sold/<code>.sold.json.gz. Only the columns named in the settings are asked for, so names of buyers and sellers are
 never downloaded. A source without a licence is refused. See docs/housing.md."""
+
 import datetime
 import glob
 import gzip
@@ -21,13 +22,26 @@ from .sources import download
 
 OUT = "sold"
 SITE = "https://cityhop.cityhop.workers.dev/us"
-NEED = {"name", "source", "url", "license", "share", "kind", "address", "months", "counties", "columns", "types", "added_by"}
+NEED = {
+    "name",
+    "source",
+    "url",
+    "license",
+    "share",
+    "kind",
+    "address",
+    "months",
+    "counties",
+    "columns",
+    "types",
+    "added_by",
+}
 KINDS = ("house", "condo", "multi")
-LOWEST, HIGHEST = 20_000, 100_000_000       # outside this it is a family transfer, a parking space or a typing error
+LOWEST, HIGHEST = 20_000, 100_000_000  # outside this it is a family transfer, a parking space or a typing error
 PAGE = 50_000
-PAUSE = 1               # seconds between two requests to the same source
-MOST_CHANGE = {"count": .5, "middle": .3}   # how far a county may move between two runs, as a share of the old number
-FEW = 200                                   # counties with fewer sales than this jump around by themselves
+PAUSE = 1  # seconds between two requests to the same source
+MOST_CHANGE = {"count": 0.5, "middle": 0.3}  # how far a county may move between two runs, as a share of the old number
+FEW = 200  # counties with fewer sales than this jump around by themselves
 
 
 def check(s, path="source"):
@@ -40,7 +54,9 @@ def check(s, path="source"):
         raise ValueError(f"{path}: only Socrata tables are understood so far")
     if set(s["columns"]) != {"point", "address", "price", "date", "type"}:
         raise ValueError(f"{path}: columns must be point, address, price, date and type")
-    if PEOPLE.search(" ".join(s["columns"].values())) or re.search("buyer|seller|grant[eo]", " ".join(s["columns"].values()), re.I):
+    if PEOPLE.search(" ".join(s["columns"].values())) or re.search(
+        "buyer|seller|grant[eo]", " ".join(s["columns"].values()), re.I
+    ):
         raise ValueError(f"{path}: columns about people are not allowed")
     if not set(s["types"].values()) <= set(KINDS) or not all(re.fullmatch(r"\d{5}", c) for c in s["counties"]):
         raise ValueError(f"{path}: types must be {', '.join(KINDS)}, and counties five digits")
@@ -65,8 +81,14 @@ def rows(s):
     first = (datetime.date.fromisoformat(newest) - datetime.timedelta(days=round(s["months"] * 30.44))).isoformat()
     found = []
     while True:
-        page = ask(s["address"], select=",".join(sorted(set(c.values()))), where=f"({where}) AND {c['date']} > '{first}'",
-                   order=":id", limit=PAGE, offset=len(found))
+        page = ask(
+            s["address"],
+            select=",".join(sorted(set(c.values()))),
+            where=f"({where}) AND {c['date']} > '{first}'",
+            order=":id",
+            limit=PAGE,
+            offset=len(found),
+        )
         found += page
         if len(page) < PAGE:
             return found
@@ -96,7 +118,16 @@ def place(found, index):
         x, y = projection.to_local(lat, lon)
         i, j = tile_of(x, y)
         if f"{i}_{j}" in index["squares"]:
-            out.setdefault(f"{i}_{j}", []).append([round(x - i * TILE), round(y - j * TILE), round(price / 1000), day[:7], KINDS.index(kind), tidy(address)])
+            out.setdefault(f"{i}_{j}", []).append(
+                [
+                    round(x - i * TILE),
+                    round(y - j * TILE),
+                    round(price / 1000),
+                    day[:7],
+                    KINDS.index(kind),
+                    tidy(address),
+                ]
+            )
     return dict(sorted(out.items()))
 
 
@@ -117,7 +148,7 @@ def county(code, folder="us"):
     return json.loads(gzip.decompress(download(f"{SITE}/map/{code}/{mark}.json.gz")))
 
 
-def live(state, memory={}):     # noqa: B006, asked once per run
+def live(state, memory={}):  # noqa: B006, asked once per run
     if state not in memory:
         memory[state] = json.loads(download(f"{SITE}/versions/{state}.json"))
     return memory[state]
@@ -133,7 +164,11 @@ def problems(code, old, new):
     """What moved more than it should between two runs, in words."""
     if not old or old["count"] < FEW:
         return []
-    return [f"{code} {k}: {old[k]:,} before, {new[k]:,} now" for k, most in MOST_CHANGE.items() if abs(new[k] - old[k]) > most * old[k]]
+    return [
+        f"{code} {k}: {old[k]:,} before, {new[k]:,} now"
+        for k, most in MOST_CHANGE.items()
+        if abs(new[k] - old[k]) > most * old[k]
+    ]
 
 
 def make(path):
@@ -149,8 +184,15 @@ def make(path):
         squares = place(found, county(code))
         prices = [r[2] for rows in squares.values() for r in rows]
         if prices:
-            out[code] = {"source": s["source"], "url": s["url"], "license": s["license"], "newest": found[0][3], "count": len(prices),
-                         "middle": round(statistics.median(prices)), "squares": squares}
+            out[code] = {
+                "source": s["source"],
+                "url": s["url"],
+                "license": s["license"],
+                "newest": found[0][3],
+                "count": len(prices),
+                "middle": round(statistics.median(prices)),
+                "squares": squares,
+            }
     return out
 
 
