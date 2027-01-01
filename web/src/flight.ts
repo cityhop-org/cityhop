@@ -1,6 +1,11 @@
 // Quick rocket controls in the side panel. They change the same settings as the Customize window.
 import { ui, setConfig, onConfig } from './config.ts';
-export const FLIGHT = {
+import type { Config } from './config.ts';
+type Numbers = 'climb' | 'air' | 'fast';
+type Switches = 'hover' | 'float';
+type Options<V> = [title: string, options: [value: V, mi: string, km?: string][]];
+type Choices = Partial<Record<Numbers, Options<number>> & Record<Switches, Options<boolean>>>;
+export const FLIGHT: Record<'climb' | 'air', Options<number>> & Record<'hover', Options<boolean>> = {
   climb: [
     'Climb and dive',
     [
@@ -26,7 +31,7 @@ export const FLIGHT = {
   ],
 };
 // The same for the bunny, in metres per second.
-export const BUNNY = {
+export const BUNNY: Record<'fast', Options<number>> & Record<'float', Options<boolean>> = {
   fast: [
     'Top speed in the air',
     [
@@ -43,10 +48,16 @@ export const BUNNY = {
     ],
   ],
 };
-export function flight(root, choices = FLIGHT) {
-  const all = [];
-  for (const [k, [title, options]] of Object.entries(choices)) {
-    const t = document.createElement('div'),
+export function flight(root: HTMLElement, choices: Choices = FLIGHT) {
+  const all: [b: HTMLButtonElement, k: Numbers | Switches, v: number | boolean, mi: string, km: string][] = [];
+  const add = <V extends number | boolean>(
+    k: Numbers | Switches,
+    choice: Options<V> | undefined,
+    change: (v: V) => Partial<Config>,
+  ) => {
+    if (!choice) return;
+    const [title, options] = choice,
+      t = document.createElement('div'),
       g = document.createElement('div');
     t.className = 'mini';
     t.textContent = title;
@@ -57,18 +68,23 @@ export function flight(root, choices = FLIGHT) {
       const b = document.createElement('button');
       b.type = 'button';
       b.onclick = () => {
-        setConfig({ [k]: v });
+        setConfig(change(v));
         b.blur();
       };
       all.push([b, k, v, mi, km || mi]);
       g.append(b);
     }
     root.append(t, g);
-  }
-  onConfig(() =>
-    all.forEach(([b, k, v, mi, km]) => {
+  };
+  add('climb', choices.climb, (climb) => ({ climb }));
+  add('air', choices.air, (air) => ({ air }));
+  add('hover', choices.hover, (hover) => ({ hover }));
+  add('fast', choices.fast, (fast) => ({ fast }));
+  add('float', choices.float, (float) => ({ float }));
+  onConfig(() => {
+    for (const [b, k, v, mi, km] of all) {
       b.textContent = ui.units === 'mph' ? mi : km;
-      b.setAttribute('aria-pressed', ui[k] === v);
-    }),
-  );
+      b.setAttribute('aria-pressed', String(ui[k] === v));
+    }
+  });
 }

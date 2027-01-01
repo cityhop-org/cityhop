@@ -1,17 +1,24 @@
 // Searching beyond the city you are in: the cities themselves, and streets, places, homes and zip codes in the others.
+import type { Zip, UsPlaces } from './formats.ts';
+import type { Point, Spot } from './types.ts';
+import type { Found } from './search.ts';
 import { TOWNS, FIRST, town } from './town.ts';
 import { normalize } from './search.ts';
 import { streetKey } from './addresses.ts';
-const ALSO = { nyc: 'nyc manhattan new york city' };
-export const link = (id, point) => {
+const ALSO: Record<string, string | undefined> = { nyc: 'nyc manhattan new york city' };
+export const link = (id: string, point?: Spot) => {
   const q = new URLSearchParams();
   if (id !== FIRST) q.set('town', id);
-  if (point) q.set('at', point.map((v) => +v.toFixed(2)).join(','));
+  if (point) q.set('at', point.map((v = 0) => +v.toFixed(2)).join(','));
   const s = q.toString();
   return s ? '?' + s : './';
 };
 // Cities whose name has a word starting with what was typed, the current one left out.
-export function cityMatches(query, here = town, towns = TOWNS) {
+export function cityMatches(
+  query: string,
+  here = town,
+  towns: Record<string, { name: string; local?: boolean }> = TOWNS,
+): Found[] {
   const q = normalize(query);
   if (q.length < 2) return [];
   return Object.entries(towns)
@@ -27,10 +34,13 @@ export function cityMatches(query, here = town, towns = TOWNS) {
     .map(([id, t]) => ({ name: t.name, title: t.name, sub: 'City', kind: 'city', href: link(id) }));
 }
 // Where to land in a zip code: the named street nearest its middle. zips and streets as in index.json.
-export function zipPoint({ zips = {}, streets = {} }, code) {
+export function zipPoint(
+  { zips = {}, streets = {} }: { zips?: Record<string, number[][] | undefined>; streets?: Record<string, Spot> },
+  code: string,
+) {
   const rings = zips[code];
   if (!rings) return null;
-  const inside = (x, y) => {
+  const inside = (x: number, y: number) => {
     let hit = false;
     for (const r of rings)
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
@@ -40,29 +50,44 @@ export function zipPoint({ zips = {}, streets = {} }, code) {
   };
   const p = Object.values(streets).filter((s) => inside(s[0], s[1]));
   if (!p.length) return null;
-  const m = [0, 1].map((i) => p.reduce((t, s) => t + s[i], 0) / p.length),
-    d = (s) => Math.hypot(s[0] - m[0], s[1] - m[1]);
+  const m = [p.reduce((t, s) => t + s[0], 0) / p.length, p.reduce((t, s) => t + s[1], 0) / p.length],
+    d = (s: Spot) => Math.hypot(s[0] - m[0], s[1] - m[1]);
   return p.reduce((a, b) => (d(b) < d(a) ? b : a));
 }
 // "at" in the address bar, x,y,heading in local metres, as written by link().
-export function landing(search) {
-  const v = (new URLSearchParams(search).get('at') || '').split(',').map(Number);
-  return v.length === 3 && v.every(Number.isFinite) ? v : null;
+export function landing(search: string): [x: number, y: number, heading: number] | null {
+  const v = (new URLSearchParams(search).get('at') ?? '').split(',').map(Number);
+  return v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : null;
 }
 // Every US town, county and zip code, from us-places.json.gz.
-export function nationwide({ towns = [], zips = {}, counties = {} }, query, most = 6, known = []) {
+export function nationwide(
+  { towns = [], zips = {}, counties = {} }: UsPlaces,
+  query: string,
+  most = 6,
+  known: string[] = [],
+): Found[] {
   const raw = query.trim(),
-    z = /^\d{5}$/.test(raw) && zips[raw];
-  const go = (code, lat, lon) => `?town=${code}` + (lat == null ? '' : `&near=${lat},${lon}`);
-  if (z) return [{ name: raw, title: raw, sub: `Zip code in ${counties[z[0]]}`, kind: 'area', href: go(...z) }];
+    found: Record<string, Zip | undefined> = zips,
+    z = /^\d{5}$/.test(raw) ? found[raw] : undefined;
+  const go = (code: string, lat?: number, lon?: number) => `?town=${code}` + (lat == null ? '' : `&near=${lat},${lon}`);
+  if (z)
+    return [
+      {
+        name: raw,
+        title: raw,
+        sub: `Zip code in ${counties[z[0]]}`,
+        kind: 'area',
+        href: go(...z),
+      },
+    ];
   const m = /^(.*?)[,\s]+([a-z]{2})$/i.exec(raw),
     states = new Set(Object.values(counties).map((c) => c.slice(-2))),
     state = m && states.has(m[2].toUpperCase()) ? m[2].toUpperCase() : '',
     q = normalize(raw),
-    short = state ? normalize(m[1]) : '';
+    short = m && state ? normalize(m[1]) : '';
   if (q.length < 3) return [];
-  const out = [],
-    kinds = [
+  const out: Found[] = [],
+    kinds: ((k: string, t: string) => boolean)[] = [
       (k, t) => k === t || k === 'urban ' + t,
       (k, t) => k !== t && k.startsWith(t),
       (k, t) => t.length > 3 && k.includes(' ' + t) && k !== 'urban ' + t,
@@ -72,7 +97,7 @@ export function nationwide({ towns = [], zips = {}, counties = {} }, query, most
       if (out.length >= most) break;
       const k = normalize(name),
         full = `${name}, ${st}`,
-        hit = (t) => same(k, t);
+        hit = (t: string) => same(k, t);
       if ((hit(q) || (short && st === state && hit(short))) && !known.includes(full))
         out.push({
           name: full,
@@ -92,14 +117,21 @@ export function nationwide({ towns = [], zips = {}, counties = {} }, query, most
   return out.slice(0, most);
 }
 // "near" in the address bar: latitude and longitude of a town or zip code. The rider lands on the closest named street.
-export function nearSpot(search) {
-  const v = (new URLSearchParams(search).get('near') || '').split(',').map(Number);
-  return v.length === 2 && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180 ? v : null;
+export function nearSpot(search: string): Point | null {
+  const v = (new URLSearchParams(search).get('near') ?? '').split(',').map(Number);
+  return v.length === 2 && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180
+    ? [v[0], v[1]]
+    : null;
 }
 // "on" names the street they asked for, and that one is taken when it is there.
-export const wishedStreet = (search) => new URLSearchParams(search).get('on') || '';
-export function closest(streets, [x, y], built = () => true, on = '') {
-  let best = null,
+export const wishedStreet = (search: string) => new URLSearchParams(search).get('on') ?? '';
+export function closest(
+  streets: Record<string, Spot>,
+  [x, y]: Point,
+  built: (street: Spot) => boolean = () => true,
+  on = '',
+) {
+  let best: Spot | null = null,
     far = Infinity;
   const key = streetKey(on),
     same = on

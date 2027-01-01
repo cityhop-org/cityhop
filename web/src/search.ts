@@ -1,4 +1,21 @@
-const words = {
+import type { Point, Spot } from './types.ts';
+// A row in the list of the search box. A click goes to `point`, or does `go`, or opens `href`, or asks for `ask`. county: for rows from streets.ts.
+export interface Found {
+  name: string;
+  title: string;
+  sub: string;
+  kind: string;
+  point?: Spot;
+  go?: () => string | undefined; // what went wrong, if anything
+  href?: string;
+  ask?: string;
+  county?: string;
+  here?: boolean; // a zip code of the town you are in
+  fit?: number; // how well an address fits, see fit() in addresses.ts
+  without?: number | boolean; // a street whose house number is not on record
+  similar?: boolean; // only a name that looks like it
+}
+const words: Record<string, string | undefined> = {
   rd: 'road',
   ave: 'avenue',
   ln: 'lane',
@@ -14,7 +31,7 @@ const words = {
   sq: 'square',
   way: 'way',
 };
-export const normalize = (s) =>
+export const normalize = (s: string) =>
   s
     .toLowerCase()
     .replace(/[.,]/g, ' ')
@@ -22,18 +39,18 @@ export const normalize = (s) =>
     .split(/\s+/)
     .map((w) => words[w] || w)
     .join(' ');
-export function searchIndex(destinations, streets) {
+export function searchIndex(destinations: Record<string, Spot>, streets: Record<string, Spot>) {
   const entries = Object.entries({ ...destinations, ...streets }).map(([name, point]) => ({
     name,
     point,
     key: normalize(name),
   }));
-  return (query) => {
+  return (query: string) => {
     const q = normalize(query);
     if (!q) return [];
-    const exact = [],
-      prefix = [],
-      other = [];
+    const exact: typeof entries = [],
+      prefix: typeof entries = [],
+      other: typeof entries = [];
     for (const row of entries) {
       if (row.key === q) exact.push(row);
       else if (row.key.startsWith(q)) prefix.push(row);
@@ -42,7 +59,7 @@ export function searchIndex(destinations, streets) {
     return [...exact, ...prefix, ...other].slice(0, 12);
   };
 }
-export function insideTown(x, y, rings) {
+export function insideTown(x: number, y: number, rings: Point[][]) {
   let inside = false;
   for (const ring of rings)
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -53,4 +70,4 @@ export function insideTown(x, y, rings) {
   return inside;
 }
 // '3003 Carlsbad Bl' to 'Carlsbad Bl': most places have no house numbers yet, so take people to the street.
-export const withoutNumber = (q) => (/^\d+\s+\S/.test(q) ? q.replace(/^\d+\s+/, '') : '');
+export const withoutNumber = (q: string) => (/^\d+\s+\S/.test(q) ? q.replace(/^\d+\s+/, '') : '');

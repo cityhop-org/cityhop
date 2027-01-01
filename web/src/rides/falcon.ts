@@ -1,7 +1,13 @@
 // A peregrine falcon, in the same square style as the bunny. It flaps to climb, holds its wings out to glide and folds them to dive.
 import * as T from '../../vendor/three.module.min.js';
+interface Flying {
+  air: boolean;
+  v: number;
+  vz: number;
+  dive: boolean;
+}
 // How far the wings are folded (0 out, 1 in) and how hard they beat (0 to 1).
-export const wings = ({ air, v, vz, dive }) =>
+export const wings = ({ air, v, vz, dive }: Flying) =>
   !air
     ? { fold: 0.92, beat: 0 }
     : dive
@@ -10,7 +16,7 @@ export const wings = ({ air, v, vz, dive }) =>
 export function falcon() {
   const g = new T.Group(),
     body = new T.Group(),
-    lam = (c) => new T.MeshLambertMaterial({ color: c }),
+    lam = (c: string) => new T.MeshLambertMaterial({ color: c }),
     slate = lam('#4c5d70'),
     dark = lam('#242d38'),
     cream = lam('#efe6d2'),
@@ -18,7 +24,7 @@ export function falcon() {
     gold = lam('#f0b429'),
     ink = lam('#0a0a0a');
   g.add(body);
-  const box = (to, m, w, h, d, x, y, z) => {
+  const box = (to: T.Group, m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
     const o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
     o.position.set(x, y, z);
     to.add(o);
@@ -66,7 +72,7 @@ export function falcon() {
     t = 0;
   return {
     g,
-    move(dt, at) {
+    move(dt: number, at: Flying & { turn: number }) {
       const want = wings(at),
         k = Math.min(1, dt * 7);
       fold += (want.fold - fold) * k;

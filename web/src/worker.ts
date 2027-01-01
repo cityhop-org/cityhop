@@ -2,14 +2,20 @@
 // The address carries ?town=, because how homes look depends on the part of the country, see buildings/region.ts.
 import { paved } from './materials.ts';
 import { shape, buffers } from './tile-shape.ts';
-onmessage = ({ data: { id, o, wet, city } }) => {
+import type { Answer, Question } from './shapes.ts';
+import type { Shape } from './tile-shape.ts';
+// The types here are those of a page. This form of postMessage is the one that a page and a worker share.
+const say = (answer: Answer, transfer: ArrayBuffer[] = []) => {
+  postMessage(answer, { transfer });
+};
+onmessage = ({ data: { id, o, wet, city } }: MessageEvent<Question>) => {
   paved.value = city;
-  let d = null;
+  let d: Shape | null = null;
   try {
     d = shape(o, wet);
   } catch (e) {
     console.error(e);
   }
-  postMessage({ id, d }, [...buffers(d)]);
+  say({ id, d }, [...buffers(d)]);
 };
-postMessage({ ready: true });
+say({ ready: true });

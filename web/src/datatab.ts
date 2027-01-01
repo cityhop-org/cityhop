@@ -1,15 +1,21 @@
 // The "Data" tab: where the town's data is right now, from the server's disk to the graphics chip, updated while you look.
+import * as T from '../vendor/three.module.min.js';
+import { isNumber, isObject } from './read.ts';
 import { net, latency } from './net.ts';
 import { frames, health } from './frames.ts';
 import { tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { S } from './tile-mesh.ts';
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
 };
-export const size = (b) =>
+export const size = (b: number) =>
   b < 1e3
     ? `${Math.round(b)} B`
     : b < 1e6
@@ -18,29 +24,48 @@ export const size = (b) =>
         ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
         : `${(b / 1e9).toFixed(1)} GB`;
 // Memory the graphics chip needs for what is loaded: triangle data, tree and car positions, and unpacked photos.
-export function onChip(scene) {
-  const seen = new Set();
+const drawn = (o: T.Object3D) =>
+  o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points || o instanceof T.Sprite ? o : null;
+// The pixels of a photo, 0 while it is not there.
+const pixels = (image: unknown) =>
+  typeof image === 'object' &&
+  image !== null &&
+  'width' in image &&
+  'height' in image &&
+  isNumber(image.width) &&
+  isNumber(image.height)
+    ? image.width * image.height
+    : 0;
+export function onChip(scene: Pick<T.Object3D, 'traverse'>) {
+  const seen = new Set<T.BufferGeometry | T.Texture>();
   let shapes = 0,
     photos = 0;
   scene.traverse((o) => {
-    const g = o.geometry;
-    if (g && !seen.has(g)) {
+    const d = drawn(o);
+    if (!d) return;
+    const g: unknown = d.geometry,
+      skin: unknown = d.material;
+    if (g instanceof T.BufferGeometry && !seen.has(g)) {
       seen.add(g);
-      for (const a of Object.values(g.attributes)) shapes += a.array?.byteLength || 0;
+      const all: unknown = g.attributes;
+      for (const a of isObject(all) ? Object.values(all) : [])
+        if (a instanceof T.BufferAttribute || a instanceof T.InterleavedBufferAttribute) shapes += a.array.byteLength;
       shapes += g.index?.array.byteLength || 0;
     }
-    if (o.isInstancedMesh) shapes += o.instanceMatrix.array.byteLength + (o.instanceColor?.array.byteLength || 0);
-    for (const m of [o.material].flat())
-      if (m)
+    if (o instanceof T.InstancedMesh)
+      shapes += o.instanceMatrix.array.byteLength + (o.instanceColor?.array.byteLength || 0);
+    const skins: unknown[] = Array.isArray(skin) ? skin : [skin];
+    for (const m of skins)
+      if (isObject(m))
         for (const t of [m.map, m.emissiveMap, m.alphaMap])
-          if (t?.image && !seen.has(t)) {
+          if (t instanceof T.Texture && t.image && !seen.has(t)) {
             seen.add(t);
-            photos += t.image.width * t.image.height * 4 * 1.33;
+            photos += pixels(t.image) * 4 * 1.33;
           }
   });
   return { shapes, photos };
 }
-export function dataTab(scene) {
+export function dataTab(scene: T.Scene) {
   const rows = [
     ['disk', 'On the server\u2019s disk', 'The whole town, as plain files. No database.'],
     [
@@ -54,7 +79,8 @@ export function dataTab(scene) {
       'The same squares turned into triangles and full-size photos. This is the real limit, not the download.',
     ],
   ];
-  const cells = {},
+  const cells: Record<string, { n: HTMLElement; s: HTMLElement; bar: HTMLElement }> = {},
+    answers: Record<string, HTMLElement> = {},
     list = el(
       'div',
       { className: 'stack3' },
@@ -108,7 +134,7 @@ export function dataTab(scene) {
       ['from', 'Answered from', 'The Cloudflare data centre nearest to you, by airport code.'],
     ].map(([k, t, d]) => {
       const n = el('b');
-      cells[k] = { n };
+      answers[k] = n;
       return el('div', {}, el('h3', { textContent: t }), n, el('p', { textContent: d }));
     }),
   );
@@ -119,9 +145,10 @@ export function dataTab(scene) {
   strip.setAttribute('aria-label', 'How long each of the last 240 frames took');
   const smooth = el('section', {}, el('h3', { textContent: 'Smoothness, last 4 seconds' }), strip, tale, why);
   const pace = () => {
-    const g = strip.getContext('2d'),
-      css = getComputedStyle(document.documentElement),
-      v = (n) => css.getPropertyValue(n).trim(),
+    const g = strip.getContext('2d');
+    if (!g) return;
+    const css = getComputedStyle(document.documentElement),
+      v = (n: string) => css.getPropertyValue(n).trim(),
       h = health();
     g.clearRect(0, 0, 960, 96);
     for (let i = 0; i < 240; i++) {
@@ -162,9 +189,10 @@ export function dataTab(scene) {
       ),
     ),
   );
-  const draw = () => {
-    const g = c.getContext('2d'),
-      k = world.idx.tiles.map((q) => q.split('_').map(Number)),
+  const draw = (names: string[]) => {
+    const g = c.getContext('2d');
+    if (!g) return;
+    const k = names.map((q) => q.split('_').map(Number)),
       x = k.map((q) => q[0]),
       y = k.map((q) => q[1]),
       x0 = Math.min(...x),
@@ -173,10 +201,10 @@ export function dataTab(scene) {
       ny = y1 - Math.min(...y) + 1,
       d = Math.min(c.width / nx, c.height / ny),
       css = getComputedStyle(document.documentElement),
-      v = (n) => css.getPropertyValue(n).trim(),
+      v = (n: string) => css.getPropertyValue(n).trim(),
       ox = (c.width - nx * d) / 2;
     g.clearRect(0, 0, c.width, c.height);
-    for (const q of world.idx.tiles) {
+    for (const q of names) {
       const [i, j] = q.split('_').map(Number),
         t = tiles.get(q),
         X = ox + (i - x0) * d,
@@ -209,27 +237,28 @@ export function dataTab(scene) {
   return {
     root,
     update() {
-      if (!world.idx) return;
+      const idx = world.idx;
+      if (!idx) return;
       pace();
       const ms = latency();
-      cells.wait.n.textContent = ms == null ? '\u2013' : ms + ' ms';
-      cells.asks.n.textContent = net.files;
-      cells.from.n.textContent = net.from || 'this computer';
-      const b = world.idx.bytes || {},
-        all = (b.shapes || 0) + (b.photos || 0) + (b.sharp || 0),
+      answers.wait.textContent = ms == null ? '\u2013' : `${ms} ms`;
+      answers.asks.textContent = String(net.files);
+      answers.from.textContent = net.from || 'this computer';
+      const b = idx.bytes ?? { shapes: 0, photos: 0, sharp: 0 },
+        all = b.shapes + b.photos + b.sharp,
         chip = onChip(scene),
         used = chip.shapes + chip.photos,
         top = Math.max(all, net.bytes, used),
         on = [...tiles.values()].filter((t) => t.g).length;
-      const put = (id, n, s, v) => {
+      const put = (id: string, n: string, s: string, v: number) => {
         cells[id].n.textContent = n;
         cells[id].s.textContent = s;
-        cells[id].bar.style.width = Math.max(0.5, (v / top) * 100) + '%';
+        cells[id].bar.style.width = `${Math.max(0.5, (v / top) * 100)}%`;
       };
       put(
         'disk',
         all ? size(all) : 'unknown',
-        `shapes ${size(b.shapes || 0)}, photos ${size(b.photos || 0)}, sharp photos ${size(b.sharp || 0)}`,
+        `shapes ${size(b.shapes)}, photos ${size(b.photos)}, sharp photos ${size(b.sharp)}`,
         all,
       );
       put(
@@ -241,10 +270,10 @@ export function dataTab(scene) {
       put(
         'chip',
         size(used),
-        `${on} of ${world.idx.tiles.length} squares: shapes ${size(chip.shapes)}, photos ${size(chip.photos)}`,
+        `${on} of ${idx.tiles.length} squares: shapes ${size(chip.shapes)}, photos ${size(chip.photos)}`,
         used,
       );
-      const acres = (world.idx.tiles.length * S * S) / 4046.86;
+      const acres = (idx.tiles.length * S * S) / 4046.86;
       per.textContent = all
         ? `Per acre: ${size((b.shapes + b.photos) / acres)} for shapes and basic photos, ${size(all / acres)} with sharp photos. The town is ${Math.round(acres).toLocaleString('en-US')} acres.`
         : '';
@@ -261,7 +290,7 @@ export function dataTab(scene) {
             ),
           ),
       );
-      draw();
+      draw(idx.tiles);
     },
   };
 }

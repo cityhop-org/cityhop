@@ -3,10 +3,13 @@
 import { world } from './world.ts';
 import { net } from './net.ts';
 import { TOWNS, town } from './town.ts';
-const box = globalThis.document?.getElementById?.('hop'),
+// Tests have no page.
+const find = (id: string) =>
+    typeof document !== 'undefined' && 'getElementById' in document ? document.getElementById(id) : null,
+  box = find('hop'),
   KEY = 'city-ride-view',
   MOST = 15000;
-let snap = null;
+let snap: (() => string) | null = null;
 const clear = () => {
   bar?.classList.remove('on');
   box?.classList.add('gone');
@@ -16,18 +19,20 @@ const clear = () => {
 };
 // takePicture() returns a JPEG data URL of the current view.
 // A thin line and one line of numbers, only when the wait is long enough to wonder about.
-const bar = globalThis.document?.getElementById?.('load');
-export const progress = ({ got, need }, bytes) => ({
+const bar = find('load');
+export const progress = ({ got, need }: { got: number; need: number }, bytes: number) => ({
   share: need ? Math.min(1, got / need) : 0,
   text: (need ? `${got} of ${need} squares · ` : '') + (bytes / 1e6).toFixed(2) + ' MB',
 });
 const tell = () => {
   if (!bar || bar.classList.contains('no')) return;
-  const p = progress(world, net.bytes);
-  bar.firstElementChild.style.transform = `scaleX(${Math.max(0.03, p.share)})`;
-  bar.lastElementChild.textContent = TOWNS[town].name.split(' (')[0] + ' · ' + p.text;
+  const p = progress(world, net.bytes),
+    line = bar.firstElementChild,
+    words = bar.lastElementChild;
+  if (line instanceof HTMLElement) line.style.transform = `scaleX(${Math.max(0.03, p.share)})`;
+  if (words) words.textContent = TOWNS[town].name.split(' (')[0] + ' · ' + p.text;
 };
-export function arriveIn(takePicture) {
+export function arriveIn(takePicture: () => string) {
   snap = takePicture;
   const t0 = performance.now(),
     look = () => {
@@ -41,16 +46,18 @@ export function arriveIn(takePicture) {
     if (e.persisted) clear();
   });
 } // coming back with the Back button
-export function hopTo(href) {
+export function hopTo(href: string) {
   let view = '';
   try {
     view = snap?.() || '';
     sessionStorage.setItem(KEY, view);
-  } catch {}
+  } catch {
+    // storage may be full or switched off: then there is no picture to melt from
+  }
   if (box && view) {
     box.style.backgroundImage = `url(${view})`;
     box.classList.remove('gone', 'soft');
-    void box.offsetWidth;
+    box.getBoundingClientRect(); // without this the browser would skip the step before
     box.classList.add('soft');
   }
   setTimeout(
@@ -64,7 +71,7 @@ export function hopTo(href) {
 export function notReady() {
   if (!bar) return;
   bar.classList.add('on', 'no');
-  bar.lastElementChild.replaceChildren(
+  bar.lastElementChild?.replaceChildren(
     'This place is not ready yet. ',
     Object.assign(document.createElement('a'), { href: './', textContent: 'Go to New York' }),
   );

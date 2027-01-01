@@ -1,7 +1,11 @@
 // A row of townhouses, garages at the back. Each home steps with the slope; the row shares one palette.
 // Local frame: x runs along the row, the garage side is towards -y, height 0 is that home's ground floor.
+import type * as T from '../../vendor/three.module.min.js';
+import type { Building, Line } from '../formats.ts';
+import type { Ground, Point, Site } from '../types.ts';
 import { K } from '../materials.ts';
 import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.ts';
+import type { Kit, Opening } from './kit.ts';
 
 const PALETTES = [
   ['#8a5546', '#7a4d41', '#c9c2b2'],
@@ -18,24 +22,66 @@ const DOORS = ['#2a2d30', '#54241f', '#2b3a48', '#4b3222'].map(rgb),
 const HOME = 7.5,
   PITCH = 0.62;
 
+interface Home {
+  x0: number;
+  x1: number;
+  x: number;
+  z: number;
+  back: number;
+  low: number;
+  brick: T.Color;
+  door: T.Color;
+  lit: number[];
+  left: number;
+}
+export interface Row {
+  x: number;
+  y: number;
+  u: Point;
+  F: number;
+  H: number;
+  w: number;
+  floors: number;
+  homes: Home[];
+  siding: T.Color;
+  ground: Ground;
+  roofC: T.Color;
+  reach: number;
+}
+
 // Where a row stands and how it is split into homes: N of them, each w wide and 2 * F deep.
-export function row([cx10, cy10, L10, D10, an, sg, units]) {
-  const L = L10 / 10,
+export function row(shape: Line) {
+  const [cx10, cy10, L10, D10, an, sg] = shape,
+    units = shape.at(6), // only when overrides.json says how many homes
+    L = L10 / 10,
     F = D10 / 20,
     cx = cx10 / 10,
     cy = cy10 / 10,
-    u = [-Math.cos(an) * sg, -Math.sin(an) * sg],
+    u: Point = [-Math.cos(an) * sg, -Math.sin(an) * sg],
     N = units ?? Math.max(2, Math.round(L / HOME));
-  return { L, F, cx, cy, u, N, w: L / N, world: (x, y) => [cx + x * u[0] - y * u[1], cy + x * u[1] + y * u[0]] };
+  return {
+    L,
+    F,
+    cx,
+    cy,
+    u,
+    N,
+    w: L / N,
+    world: (x: number, y: number): Point => [cx + x * u[0] - y * u[1], cy + x * u[1] + y * u[0]],
+  };
 }
 
-export function plan([ht, , roofRgb, shape], n, tile) {
+export function plan(
+  [ht, , roofRgb, shape]: Building,
+  n: number,
+  tile: Pick<Site, 'ground' | 'drives' | 'lawns'>,
+): Row {
   const { L, F, cx, cy, u, N, w, world } = row(shape),
     H = ht / 10,
     r = rng(n * 7919 + Math.round(cx * 3 + cy));
   const pal = PALETTES[(r() * PALETTES.length) | 0],
     start = r() < 0.5 ? 0 : 1,
-    homes = [],
+    homes: Home[] = [],
     floors = Math.max(2, Math.min(5, Math.round(H / 2.95)));
   for (let i = 0; i < N; i++) {
     const x0 = -L / 2 + i * w,
@@ -76,7 +122,7 @@ export function plan([ht, , roofRgb, shape], n, tile) {
   };
 }
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Row, near: boolean) {
   const { F, H, w, floors } = S,
     fl = H / floors,
     ups = Array.from({ length: floors - 1 }, (_, i) => i + 1),
@@ -84,17 +130,19 @@ export function draw(k, S, near) {
     N = S.homes.length;
   S.homes.forEach((q, i) => {
     k.frame(S.x, S.y, q.z, ...S.u);
-    const brick = (b) => b.ink(q.brick, K.BRICK),
-      side = (b) => b.ink(S.siding, K.SIDING),
+    const brick = (b: Kit) => b.ink(q.brick, K.BRICK),
+      side = (b: Kit) => b.ink(S.siding, K.SIDING),
       G = plane(q.x0, -F, 1, 0),
       D = plane(q.x1, F, -1, 0),
       c = w / 2,
       gw = 2.45;
     // Garage side: brick around a two-car door, boards above, a shallow bay under its own gable.
-    const g = [{ t: 'garage', s0: c - gw, s1: c + gw, h0: 0, h1: 2.3, style: 1, color: TRIM, lit: 255, trim }],
+    const g: Opening[] = [
+        { t: 'garage', s0: c - gw, s1: c + gw, h0: 0, h1: 2.3, style: 1, color: TRIM, lit: 255, trim },
+      ],
       bw = w * 0.34,
       bay = plane(q.x - bw, -F - 0.4, 1, 0),
-      wins = [];
+      wins: Opening[] = [];
     wall(k, G, 0, w, -0.6, fl, g, brick);
     wall(k, G, 0, c - bw, fl, H, [], side, true);
     wall(k, G, c + bw, w, fl, H, [], side, true);
@@ -106,7 +154,7 @@ export function draw(k, S, near) {
           s1: bw + e * bw * 0.48 + 0.55,
           h0: fl * f + 0.7,
           h1: fl * f + Math.min(2.3, fl - 0.4),
-          lit: q.lit[f * 2 + (e > 0)],
+          lit: q.lit[f * 2 + (e > 0 ? 1 : 0)],
           style: 0,
           trim,
         });
@@ -122,7 +170,7 @@ export function draw(k, S, near) {
     // Street side: all brick, door up a few steps.
     const sill = Math.max(0.5, Math.min(1.2, q.back + 0.5)),
       ds = q.left ? w * 0.24 : w * 0.76,
-      front = [
+      front: Opening[] = [
         {
           t: 'door',
           s0: ds - 0.52,
@@ -143,7 +191,7 @@ export function draw(k, S, near) {
           s1: s + (f ? 0.55 : 0.9),
           h0: f * fl + (f ? 0.65 : 0.95),
           h1: f * fl + Math.min(2.35, fl - 0.4),
-          lit: q.lit[5 + f * 2 + (s > c)],
+          lit: q.lit[5 + f * 2 + (s > c ? 1 : 0)],
           style: f ? 1 : 2,
           trim,
           lintel: q.brick,
@@ -154,7 +202,7 @@ export function draw(k, S, near) {
     for (const e of [0, 1]) {
       const W = e ? plane(q.x1, -F, 0, 1) : plane(q.x0, F, 0, -1),
         last = e ? i === N - 1 : !i,
-        ops = [];
+        ops: Opening[] = [];
       if (last)
         for (const f of ups)
           for (const s of [F * 0.6, F * 1.4])
@@ -225,7 +273,7 @@ export function draw(k, S, near) {
       k.box(px + e * 0.8 - 0.02, px + e * 0.8 + 0.02, F, F + 1.04, sill + 0.86, sill + 0.9, true);
     }
     const gx = q.x1 - (w - ds),
-      top = (x, y) => S.ground(x, y) - q.z; // planting under the front window
+      top = (x: number, y: number) => S.ground(x, y) - q.z; // planting under the front window
     k.ink(MULCH, K.MULCH);
     k.quad(
       [gx - 1.9, F, top(gx - 1.9, F) + 0.06],

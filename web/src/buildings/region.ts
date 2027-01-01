@@ -1,8 +1,18 @@
 // What homes usually look like in each part of the country, as chances. Not what a certain house looks like: that needs photos.
 // brick, stucco: share of homes with those walls, the rest have boards. hip: roofs that slope on all sides. pitch: lowest and
 // range of the slope. shutters: share with them. tile: clay tile roofs, used where no aerial photo gives the colour.
+import type { Color } from '../../vendor/three.module.min.js';
 import { county } from '../town.ts';
-const AREAS = {
+export interface Area {
+  states: string[];
+  brick: number;
+  stucco: number;
+  hip: number;
+  pitch: [lowest: number, range: number];
+  shutters: number;
+  tile: number;
+}
+const AREAS: Record<string, Area> = {
   southwest: {
     states: ['04', '06', '32', '35'],
     brick: 0.03,
@@ -52,10 +62,12 @@ const AREAS = {
     tile: 0,
   },
 };
-export const regionOf = (code) => Object.values(AREAS).find((a) => a.states.includes((code || '').slice(0, 2))) || null; // null: the South, which the first town was made for
+export const regionOf = (code: string | null): Area | null =>
+  Object.values(AREAS).find((a) => a.states.includes((code ?? '').slice(0, 2))) ?? null; // null: the South, which the first town was made for
 export const here = regionOf(county);
 // The number house.ts reads its walls from: brick below .62, boards around .7, stucco above .88.
-export const wallsFrom = (a, v) => (v < a.brick ? (v / a.brick) * 0.6 : v < a.brick + a.stucco ? 0.95 : 0.7);
+export const wallsFrom = (a: Area, v: number) =>
+  v < a.brick ? (v / a.brick) * 0.6 : v < a.brick + a.stucco ? 0.95 : 0.7;
 export const TILES = ['#a8583a', '#b46a48', '#9c5236', '#b9825f', '#8f6a55'];
 // Clay tile is redder than any shingle. Such roofs keep their colour, others are greyed.
-export const isTile = (c) => c.r > c.b * 1.7 && c.r > c.g * 1.25;
+export const isTile = (c: Color) => c.r > c.b * 1.7 && c.r > c.g * 1.25;

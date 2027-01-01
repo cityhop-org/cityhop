@@ -1,8 +1,54 @@
 // What is shown over the 3D view. Defaults come from ui.json, which anyone running their own copy can edit;
 // each person's own choices are kept in their browser and win over the defaults.
+import { isBoolean, isNumber, isObject, isString, oneOf, orNull, parsed, tuple } from './read.ts';
+import type { Check, Of } from './read.ts';
 const KEY = 'city-ride-ui',
-  listeners = [];
-export const FALLBACK = {
+  listeners: ((ui: Config) => void)[] = [];
+const isTheme = oneOf('simple', 'terminal'),
+  isHud = oneOf('compact', 'full', 'off'),
+  isMarkers = oneOf('near', 'icons', 'names', 'off'),
+  isUnits = oneOf('mph', 'km/h'),
+  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
+// What can be laid over the small map.
+export type Over = Of<typeof isOver>;
+// What is chosen in the filter panel: a number, or [from, to] with null for no limit. filter.ts knows what each one means.
+export type Chosen = Record<string, number | [from: number | null, to: number | null]>;
+export interface Config {
+  theme: Of<typeof isTheme>;
+  hud: Of<typeof isHud>;
+  prices: boolean;
+  bigMap: boolean;
+  graph: boolean;
+  minimap: boolean;
+  compass: boolean;
+  build: number;
+  climb: number;
+  air: number;
+  gravity: number;
+  hover: boolean;
+  float: boolean;
+  walls: boolean;
+  fast: number;
+  turn: number;
+  photos: boolean;
+  markers: Of<typeof isMarkers>;
+  distance: number;
+  types: Record<string, boolean>;
+  listings: boolean;
+  links: boolean;
+  traffic: boolean;
+  pedestrians: boolean;
+  position: boolean;
+  speed: boolean;
+  data: boolean;
+  units: Of<typeof isUnits>;
+  scale: number;
+  layers: string[]; // '+id' or '-id': switched on or off by hand
+  off: string[]; // sources that are switched off, see sources.ts
+  over: Over[];
+  filter: Chosen;
+}
+export const FALLBACK: Config = {
   theme: 'simple',
   hud: 'full',
   prices: true,
@@ -47,9 +93,8 @@ export const FALLBACK = {
   filter: {},
   off: [],
 };
-// What can be laid over the small map.
-export const OVER = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
-export const PRESETS = {
+export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
+export const PRESETS: Record<string, Partial<Config>> = {
   Everything: {
     hud: 'full',
     markers: 'names',
@@ -115,85 +160,117 @@ export const PRESETS = {
     data: false,
   },
 };
-// What is chosen in the filter panel: a number, or [from, to] with null for no limit. filter.ts knows what each one means.
-const number = (v) => typeof v === 'number' && Number.isFinite(v),
-  limit = (v) => v === null || number(v);
-export const tidy = (f) =>
-  Object.fromEntries(
-    Object.entries(f && typeof f === 'object' && !Array.isArray(f) ? f : {})
-      .filter(
-        ([k, v]) => /^[a-z]{1,20}$/.test(k) && (number(v) || (Array.isArray(v) && v.length === 2 && v.every(limit))),
-      )
-      .slice(0, 20),
-  );
-// Keep only known keys with values of the right type, so an old or hand-edited setup can't break the page.
-export function merge(base, extra) {
-  const out = { ...base, types: { ...base.types } };
-  if (!extra || typeof extra !== 'object') return out;
-  for (const k in base) {
-    const v = extra[k];
-    if (k === 'types') {
-      for (const t in base.types) if (typeof v?.[t] === 'boolean') out.types[t] = v[t];
-    } else if (typeof v === typeof base[k]) out[k] = v;
+const isLimit = (x: unknown): x is number | null => orNull(isNumber)(x) && (x === null || Number.isFinite(x)),
+  isRange = tuple(isLimit, isLimit);
+export function tidy(f: unknown): Chosen {
+  const out: Chosen = {};
+  if (!isObject(f)) return out;
+  for (const [k, v] of Object.entries(f)) {
+    if (Object.keys(out).length === 20) break;
+    if (!/^[a-z]{1,20}$/.test(k)) continue;
+    if (isNumber(v) && Number.isFinite(v)) out[k] = v;
+    else if (Array.isArray(v) && v.length === 2 && isRange(v)) out[k] = v;
   }
-  if (!['near', 'icons', 'names', 'off'].includes(out.markers)) out.markers = base.markers;
-  if (!['compact', 'full', 'off'].includes(out.hud)) out.hud = base.hud;
-  if (!['terminal', 'simple'].includes(out.theme)) out.theme = base.theme;
-  if (!['mph', 'km/h'].includes(out.units)) out.units = base.units;
-  if (![0.85, 1, 1.25].includes(out.build)) out.build = 1;
-  out.distance = Math.min(600, Math.max(50, out.distance || base.distance));
-  out.climb = Math.min(80, Math.max(5, out.climb || 25));
-  out.fast = Math.min(900, Math.max(40, out.fast || 447));
-  out.air = Math.min(600, Math.max(40, out.air || 268));
-  out.gravity = Math.min(5, Math.max(0.1, out.gravity || 2.5));
-  out.turn = Math.min(2, Math.max(0.4, out.turn || 1));
-  out.layers = Array.isArray(out.layers) ? out.layers.filter((c) => /^[+-][\w-]{1,40}$/.test(c)).slice(0, 60) : [];
-  out.over = out.over.filter((k) => OVER.includes(k));
-  out.filter = tidy(out.filter);
-  out.off = Array.isArray(out.off) ? [...new Set(out.off.filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40) : [];
-  out.scale = Math.min(1.6, Math.max(0.8, out.scale || 1));
   return out;
 }
+// Keep only known keys with values of the right type, so an old or hand-edited setup can't break the page.
+export function merge(base: Config, extra: unknown): Config {
+  const x = isObject(extra) ? extra : {},
+    own = <V>(is: Check<V>, v: unknown, or: V) => (is(v) ? v : or),
+    yes = (k: string, or: boolean) => own(isBoolean, x[k], or),
+    within = (k: string, or: number, low: number, high: number, usual: number) =>
+      Math.min(high, Math.max(low, own(isNumber, x[k], or) || usual)),
+    types = { ...base.types },
+    layers = x.layers === undefined ? base.layers : Array.isArray(x.layers) ? x.layers.filter((c) => isString(c)) : [];
+  const off = x.off === undefined ? base.off : Array.isArray(x.off) ? x.off.filter((c) => isString(c)) : [];
+  for (const t in types) if (isObject(x.types)) types[t] = own(isBoolean, x.types[t], types[t]);
+  const build = own(isNumber, x.build, base.build);
+  return {
+    theme: own(isTheme, x.theme, base.theme),
+    hud: own(isHud, x.hud, base.hud),
+    prices: yes('prices', base.prices),
+    bigMap: yes('bigMap', base.bigMap),
+    graph: yes('graph', base.graph),
+    minimap: yes('minimap', base.minimap),
+    compass: yes('compass', base.compass),
+    build: [0.85, 1, 1.25].includes(build) ? build : 1,
+    climb: within('climb', base.climb, 5, 80, 25),
+    air: within('air', base.air, 40, 600, 268),
+    gravity: within('gravity', base.gravity, 0.1, 5, 2.5),
+    hover: yes('hover', base.hover),
+    float: yes('float', base.float),
+    walls: yes('walls', base.walls),
+    fast: within('fast', base.fast, 40, 900, 447),
+    turn: within('turn', base.turn, 0.4, 2, 1),
+    photos: yes('photos', base.photos),
+    markers: own(isMarkers, x.markers, base.markers),
+    distance: within('distance', base.distance, 50, 600, base.distance),
+    types,
+    listings: yes('listings', base.listings),
+    links: yes('links', base.links),
+    traffic: yes('traffic', base.traffic),
+    pedestrians: yes('pedestrians', base.pedestrians),
+    position: yes('position', base.position),
+    speed: yes('speed', base.speed),
+    data: yes('data', base.data),
+    units: own(isUnits, x.units, base.units),
+    scale: within('scale', base.scale, 0.8, 1.6, 1),
+    layers: layers.filter((c) => /^[+-][\w-]{1,40}$/.test(c)).slice(0, 60),
+    over: x.over === undefined ? base.over : Array.isArray(x.over) ? x.over.filter((k) => isOver(k)) : base.over,
+    filter: tidy(isObject(x.filter) ? x.filter : base.filter),
+    off: [...new Set(off.filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
+  };
+}
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults.
-const saved = () => {
+const saved = (): unknown => {
+  let text: string | null = null;
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && !s.v && s.air <= 134) s.air = 268;
-    if (s && !(s.v >= 3)) delete s.hud;
-    return s;
+    text = localStorage.getItem(KEY);
   } catch {
-    return null;
+    return null; // storage may be switched off
   }
+  const s = parsed(text);
+  if (!isObject(s)) return s;
+  if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
+  if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
+  return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
 let defaults = FALLBACK;
-export let ui = merge(FALLBACK, { off: saved()?.off || [] });
-const tell = () => listeners.forEach((f) => f(ui));
+const kept = saved();
+export let ui = merge(FALLBACK, { off: isObject(kept) ? kept.off : [] });
+const tell = () => {
+  for (const f of listeners) f(ui);
+};
 export async function loadConfig() {
-  const file = await (globalThis.early?.['ui.json'] || fetch('ui.json'))
-    .then((r) => (r.ok ? r.json() : null))
+  const file: unknown = await (globalThis.early?.['ui.json'] ?? fetch('ui.json'))
+    .then((r): unknown => (r.ok ? r.json() : null))
     .catch(() => null);
-  defaults = merge(FALLBACK, file && { ...file, off: [] });
+  defaults = merge(FALLBACK, isObject(file) ? { ...file, off: [] } : null);
   if (innerWidth < 800 || innerHeight < 780) defaults.bigMap = false;
   if (innerWidth <= 700) defaults.hud = 'compact'; // small screens start with small panels
   ui = merge(defaults, saved());
   tell();
 }
-export function setConfig(change) {
+export function setConfig(change: Partial<Config>) {
   ui = merge(ui, change);
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 3 }));
-  } catch {}
+  } catch {
+    // storage may be full or switched off: the choice then lasts for this visit
+  }
   tell();
 }
 export function resetConfig() {
   try {
     localStorage.removeItem(KEY);
-  } catch {}
+  } catch {
+    // storage may be full or switched off: the choice then lasts for this visit
+  }
   ui = defaults;
   tell();
 }
-export const onConfig = (f) => {
+export const onConfig = (f: (ui: Config) => void) => {
   listeners.push(f);
   f(ui);
 };

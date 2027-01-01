@@ -1,22 +1,31 @@
 // Office tower: the shared glass tower, plus a tall lobby and its name at the top.
+import type { PlaceBuilding } from '../formats.ts';
+import type { Point } from '../types.ts';
+import type { Kit } from '../buildings/kit.ts';
+import type { Edge, PlaceSite } from './common.ts';
 import * as block from '../buildings/block.ts';
-import { K, STEEL, DARK, WHITE, rgb, board, wallQuad, shell, letter } from './common.ts';
+import { K, STEEL, DARK, WHITE, board, wallQuad, shell, letter } from './common.ts';
 
-export function plan(P, e, n, tile) {
-  const S = block.plan(P, [Math.max(e[0], 245), 0, e[2], 0, []], n, tile),
+export interface Tower extends block.Block {
+  main: Edge;
+  named: boolean;
+}
+
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Tower | null {
+  const base = block.plan(P, [Math.max(e[0], 245), 0, e[2], 0, []], n, tile),
     q = shell(P, e, n, tile);
-  if (!S) return null;
-  S.main = q.front;
-  S.low = q.low;
+  if (!base || !q) return null;
+  const S: Tower = { ...base, main: q.front, low: q.low, named: !!e[5] };
   S.edges
     .filter((x) => x.l > 12)
     .sort((a, b) => b.face - a.face)
     .slice(0, 2)
-    .forEach((x) => letter(S, x.W, x.l / 2, S.H - 1.6, e[5], 2.1, x.l - 3, '#26292c', 0.02));
-  S.named = !!e[5];
+    .forEach((x) => {
+      letter(S, x.W, x.l / 2, S.H - 1.6, e[5], 2.1, x.l - 3, '#26292c', 0.02);
+    });
   return S;
 }
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Tower, near: boolean) {
   block.draw(k, S, near);
   k.frame(0, 0, S.z, 1, 0);
   for (const { W, l } of S.edges) {

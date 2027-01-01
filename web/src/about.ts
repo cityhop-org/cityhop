@@ -4,8 +4,10 @@ import { conversion, delivery, schema } from './howdata.ts';
 import { finding } from './howaddress.ts';
 import { buildStreet } from './stack.ts';
 import { goal } from './goal.ts';
+import type { Stats } from './system.ts';
+import type { Scene } from '../vendor/three.module.min.js';
 // The "How it works" window: a street that builds itself from its sources, how the parts connect, and what is real and what is guessed.
-const facts = [
+const facts: [title: string, list: string[]][] = [
   [
     'Real',
     [
@@ -38,23 +40,27 @@ const facts = [
     ],
   ],
 ];
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
 };
-export function about(button, stats, squares, scene) {
+export function about(button: HTMLElement, stats: () => Stats, squares: () => number, scene: Scene) {
   const d = el('dialog', { id: 'about' }),
     h = el('h2', { id: 'at', textContent: 'How it works', tabIndex: -1 });
   d.setAttribute('aria-labelledby', 'at');
   let poll = 0;
-  const b = (textContent, f) => el('button', { type: 'button', textContent, onclick: f });
+  const b = (textContent: string, f: () => void) => el('button', { type: 'button', textContent, onclick: f });
   const street = buildStreet(),
     sys = system(stats, squares),
     data = dataTab(scene),
     plan = schema(),
     next = goal(),
-    tabs = [
+    tabs: [title: string, panel: HTMLElement][] = [
       ['Build a street', street.root],
       ['Raw data to map', conversion()],
       ['Finding an address', finding()],
@@ -86,11 +92,11 @@ export function about(button, stats, squares, scene) {
     if (p === plan.root) plan.update();
     if (p === data.root) data.update();
   };
-  const open = (i) => {
+  const open = (i: number) => {
       street.stop();
       tabs.forEach(([, p], j) => {
         p.hidden = j !== i;
-        btns[j].setAttribute('aria-selected', j === i);
+        btns[j].setAttribute('aria-selected', String(j === i));
       });
       at = i;
       tickle();
@@ -101,7 +107,9 @@ export function about(button, stats, squares, scene) {
       p.classList.add('tab');
       p.setAttribute('role', 'tabpanel');
       p.setAttribute('aria-label', t);
-      const x = b(t, () => open(i));
+      const x = b(t, () => {
+        open(i);
+      });
       x.setAttribute('role', 'tab');
       return x;
     }),
@@ -114,7 +122,9 @@ export function about(button, stats, squares, scene) {
       {},
       h,
       list,
-      b('Back to the ride', () => d.close()),
+      b('Back to the ride', () => {
+        d.close();
+      }),
     ),
     ...tabs.map((t) => t[1]),
   );
@@ -132,7 +142,7 @@ export function about(button, stats, squares, scene) {
   d.onclick = (e) => {
     if (e.target === d) d.close();
   };
-  const showTab = (i) => {
+  const showTab = (i: number) => {
     d.showModal();
     h.focus();
     d.scrollTop = 0;

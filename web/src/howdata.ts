@@ -1,24 +1,35 @@
 // Two tabs of the "How it works" window: how data travels from Cloudflare to the browser, and what the data looks like.
+import type { DateRow } from './formats.ts';
+import { isDates } from './formats.ts';
 import { layers, credit } from './layers.ts';
 import { world } from './world.ts';
 import { gz } from './net.ts';
 import { DATA, county } from './town.ts';
 const NS = 'http://www.w3.org/2000/svg',
-  S = (t, a = {}, ...k) => {
+  S = <K extends keyof SVGElementTagNameMap>(
+    t: K,
+    a: Record<string, string | number> = {},
+    ...k: (Node | string)[]
+  ): SVGElementTagNameMap[K] => {
     const e = document.createElementNS(NS, t);
-    for (const n in a) e.setAttribute(n, a[n]);
+    for (const n in a) e.setAttribute(n, String(a[n]));
     e.append(...k);
     return e;
   },
-  el = (t, p = {}, ...k) => {
+  el = <K extends keyof HTMLElementTagNameMap>(
+    t: K,
+    p: Partial<HTMLElementTagNameMap[K]> = {},
+    ...k: (Node | string)[]
+  ): HTMLElementTagNameMap[K] => {
     const e = Object.assign(document.createElement(t), p);
     e.append(...k);
     return e;
   };
 let count = 0;
-// boxes: [x, y, w, title, second line, planned?]; lines: [path, label, label x, label y, planned?]
-export function figure(label, height, boxes, lines) {
-  const id = 'f' + count++,
+type Box = [x: number, y: number, w: number, title: string, second: string, planned?: number];
+type Line = [path: string, label: string, x: number, y: number, planned?: number];
+export function figure(label: string, height: number, boxes: Box[], lines: Line[]) {
+  const id = `f${count++}`,
     box = el('div', { className: 'sys' });
   box.append(
     S(
@@ -48,7 +59,7 @@ export function figure(label, height, boxes, lines) {
   );
   return box;
 }
-export const part = (title, text, ...k) =>
+export const part = (title: string, text: string, ...k: (Node | string)[]) =>
   el('section', {}, el('h3', { textContent: title }), el('p', { textContent: text }), ...k);
 // From the sources' own files to the squares a browser loads. The example building is made up, its format is not.
 const STEPS = [
@@ -102,7 +113,7 @@ export function conversion() {
   {"lat": 33.9432409, "lon": -84.3058612},
   {"lat": 33.9432409, "lon": -84.3060127}]}`,
     SMALL = '[64,1,7037527,[1840,2210,140,0,0,100,-140,0]]',
-    code = (title, t) =>
+    code = (title: string, t: string) =>
       el(
         'figure',
         { className: 'code' },
@@ -288,7 +299,8 @@ export function delivery() {
   );
 }
 // The files of one US county, 06073 being San Diego County, California.
-const US = [
+type Sheet = [name: string, file: string, rows: [field: string, meaning: string][]];
+const US: Sheet[] = [
   [
     'Live list',
     'versions/06.json',
@@ -336,7 +348,7 @@ const US = [
   ],
   ['Going back', 'history/06/2027-01-06.json', [['', 'what the live list said before that day']]],
 ];
-const cards = (t) =>
+const cards = (t: Sheet[]) =>
   el(
     'div',
     { className: 'tables' },
@@ -360,7 +372,7 @@ const cards = (t) =>
       ),
     ),
   );
-const TABLES = [
+const TABLES: Sheet[] = [
   [
     'City',
     'index.json.gz',
@@ -425,11 +437,11 @@ const TABLES = [
   ],
 ];
 // '2026-11' or '2026-11-30' to 'Nov 2026' and 'about 1 month ago'.
-export function age(date, now = new Date()) {
+export function age(date: string, now = new Date()) {
   const [y, m, d] = date.split('-').map(Number),
     name = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1],
     then = Date.UTC(y, d ? m - 1 : m, d || 0),
-    days = Math.max(0, Math.floor((now - then) / 864e5));
+    days = Math.max(0, Math.floor((now.getTime() - then) / 864e5));
   return {
     label: d ? `${name} ${d}, ${y}` : `${name} ${y}`,
     ago:
@@ -463,7 +475,7 @@ function oldness() {
     load() {
       if (asked || !world.idx) return;
       asked = true;
-      const row = (what, from, date) => {
+      const row = (what: string, from: string, date: string) => {
         const a = age(date);
         body.append(
           el(
@@ -475,7 +487,10 @@ function oldness() {
           ),
         );
       };
-      (county ? Promise.resolve({ rows: world.idx.dates || [] }) : gz(DATA + 'dates.json.gz'))
+      const known: Promise<{ rows: DateRow[]; built?: string }> = county
+        ? Promise.resolve({ rows: world.idx.dates || [] })
+        : gz(DATA + 'dates.json.gz', isDates);
+      known
         .then((d) => {
           for (const r of d.rows) row(r.what, r.source, r.date);
           for (const l of layers) row(l.name, l.source, l.updated);

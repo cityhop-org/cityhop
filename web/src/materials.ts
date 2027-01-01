@@ -90,8 +90,8 @@ outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
     );
 };
 // Shop signs: one picture per tile holds all its signs, so the material is made per tile.
-const signs = new Set();
-export function mSign(map) {
+const signs = new Set<T.MeshLambertMaterial>();
+export function mSign(map: T.Texture) {
   const m = new T.MeshLambertMaterial({
     map,
     emissiveMap: map,
@@ -134,7 +134,7 @@ export const mPool = new T.MeshBasicMaterial({
   polygonOffsetUnits: -90,
   visible: false,
 });
-export const setNight = (k) => {
+export const setNight = (k: number) => {
   night.value = k;
   mPool.opacity = k;
   mPool.visible = k > 0.02;
@@ -168,11 +168,15 @@ if(uRich>0.&&diffuseColor.r<.22&&abs(diffuseColor.r-diffuseColor.b)<.04)diffuseC
 // 1 in a dense city: paved between the buildings, where a suburb has lawns.
 export const paved = { value: 0 };
 // Ground: the aerial gives broad colour; the GPU adds grass detail and corrects the photo's blue-green cast.
-export function ground(map, wet = none) {
-  const m = new T.MeshLambertMaterial({ map });
-  m.userData.trust = { value: 1 }; // how much grass to paint over the photo: less once the sharp photo is in
+// How much of each ground is painted over.
+const trusts = new WeakMap<T.Material, { value: number }>();
+export const trustOf = (m: T.Material) => trusts.get(m);
+export function ground(map: T.Texture, wet: T.Texture = none) {
+  const m = new T.MeshLambertMaterial({ map }),
+    trust = { value: 1 };
+  trusts.set(m, trust); // how much grass to paint over the photo: less once the sharp photo is in
   m.onBeforeCompile = (s) => {
-    s.uniforms.uT = m.userData.trust;
+    s.uniforms.uT = trust;
     s.uniforms.uC = paved;
     s.uniforms.uW = { value: wet };
     s.uniforms.uTime = time;
@@ -285,4 +289,14 @@ export const mGlow = new T.MeshBasicMaterial({
 }); // around a house with a recent sale
 export const mHere = mGlow.clone();
 mHere.color.set('#ffe9a8'); // around the house someone looked up
-export const shared = new Set([mGlow, mHere, mSold, mBuild, mRoad, mLine, mPool, mLeaf, mTree]);
+export const shared = new Set<T.Material | T.BufferGeometry>([
+  mGlow,
+  mHere,
+  mSold,
+  mBuild,
+  mRoad,
+  mLine,
+  mPool,
+  mLeaf,
+  mTree,
+]);

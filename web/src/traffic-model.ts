@@ -2,22 +2,97 @@
 // The daily pattern is made up to feel typical. It is NOT measured data, and the interface must say so.
 // Units: metres, seconds, radians. x is east, y is north, headings are clockwise from north, cars keep right.
 
+import type { Point, Rider, Tile } from './types.ts';
+
+// The square a lane lies in, kept for who draws the cars.
+export interface Land {
+  i: number;
+  j: number;
+  H: Float32Array;
+}
+export interface Road {
+  name: string;
+  metres: number;
+  cls: number;
+  lanes: Lane[];
+  seen?: string;
+}
+// X, Y: its points. NX, NY: how far to step aside there for each metre to the right. C: metres from the start. V: the speed it allows.
+// a0, a1: the heading at both ends. mx, my: its middle. back: the same piece the other way.
+export interface Lane {
+  road: Road;
+  tile: Land | null;
+  n: number;
+  X: Float64Array;
+  Y: Float64Array;
+  NX: Float64Array;
+  NY: Float64Array;
+  C: Float64Array;
+  V: Float64Array;
+  cars: Car[];
+  closed: boolean;
+  dead: boolean;
+  rev: boolean;
+  from: Junction;
+  to: Junction;
+  back: Lane | null;
+  len: number;
+  a0: number;
+  a1: number;
+  mx: number;
+  my: number;
+}
+// Where pieces of road meet. phases: the big roads that take turns at its lights. lock: the car that may cross now.
+export interface Junction {
+  key: string;
+  x: number;
+  y: number;
+  ins: Lane[];
+  outs: Lane[];
+  phases: string[] | null;
+  junction: boolean;
+  top: number;
+  lock: Car | null;
+  lockT: number;
+  count: Map<string, number>;
+  small: boolean;
+}
+export interface Car {
+  route: Lane[];
+  prev: Lane | null;
+  s: number;
+  v: number;
+  lat: number;
+  brake: boolean;
+  lock: Junction | null;
+  lockD: number;
+  wait: number;
+  kind: number;
+  len: number;
+  paint: number;
+  temper: number;
+  x: number;
+  y: number;
+  a: number;
+}
+type Me = Pick<Rider, 'x' | 'y' | 'z' | 'a' | 'v'>;
+
 // Share of the busiest moment, for each hour of a weekday.
 const DAY = [
   0.05, 0.03, 0.02, 0.02, 0.05, 0.15, 0.42, 0.85, 1, 0.68, 0.45, 0.46, 0.52, 0.5, 0.52, 0.66, 0.88, 1, 0.92, 0.6, 0.4,
   0.28, 0.18, 0.1,
 ];
-export function busyness(h) {
+export function busyness(h: number) {
   h = ((h % 24) + 24) % 24;
   const i = Math.floor(h);
   return DAY[i] + (DAY[(i + 1) % 24] - DAY[i]) * (h - i);
 }
-export function level(h) {
+export function level(h: number) {
   const b = busyness(h);
   return b < 0.1 ? 'almost none' : b < 0.35 ? 'light' : b < 0.8 ? 'moderate' : 'heavy';
 }
 // 0 in daylight, 1 in full dark. Same sun curve as sky.ts.
-export const darkness = (h) => 1 - Math.min(1, Math.max(0, (Math.sin(((h - 6) / 12) * Math.PI) + 0.12) / 0.4));
+export const darkness = (h: number) => 1 - Math.min(1, Math.max(0, (Math.sin(((h - 6) / 12) * Math.PI) + 0.12) / 0.4));
 
 // Road classes. perKm = cars per km in one direction at the busiest moment.
 export const SIDE = 0,
@@ -29,7 +104,7 @@ export const SIDE = 0,
     { perKm: 34, speed: 27 },
   ];
 // Tiles do not carry the road class, so guess it from the name and how much of the road is loaded.
-export function guessClass(name, metres) {
+export function guessClass(name: string, metres: number) {
   if (/\b(bypass|interstate|expressway|freeway)\b/i.test(name)) return FAST;
   return /\b(road|highway|boulevard|parkway)( (north|south)?(east|west)?)?$/i.test(name) || metres > 1600 ? MAIN : SIDE;
 }
@@ -45,7 +120,7 @@ const SEEN = 430,
   GREEN = 26,
   SHORT = 9,
   ALLRED = 3;
-const angle = (a, b) => {
+const angle = (a: number, b: number) => {
   let d = b - a;
   while (d > Math.PI) d -= 2 * Math.PI;
   while (d < -Math.PI) d += 2 * Math.PI;
@@ -53,9 +128,9 @@ const angle = (a, b) => {
 };
 
 // One direction of travel along one piece of road between two junctions.
-function makeLane(P, road, tile) {
+function makeLane(P: Point[], road: Road, tile: Land | null, from: Junction, to: Junction, rev: boolean) {
   const n = P.length,
-    L = {
+    L: Lane = {
       road,
       tile,
       n,
@@ -68,16 +143,22 @@ function makeLane(P, road, tile) {
       cars: [],
       closed: false,
       dead: false,
-      from: null,
-      to: null,
+      rev,
+      from,
+      to,
       back: null,
+      len: 0,
+      a0: 0,
+      a1: 0,
+      mx: 0,
+      my: 0,
     };
   for (let i = 0; i < n; i++) {
     L.X[i] = P[i][0];
     L.Y[i] = P[i][1];
     if (i) L.C[i] = L.C[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
   }
-  const H = [];
+  const H: number[] = [];
   for (let i = 0; i + 1 < n; i++) H.push(Math.atan2(L.X[i + 1] - L.X[i], L.Y[i + 1] - L.Y[i]));
   for (let i = 0; i < n; i++) {
     const a = H[Math.max(0, i - 1)],
@@ -102,6 +183,10 @@ function makeLane(P, road, tile) {
 
 // The road network for the loaded tiles. Points shared by several roads become junctions; tile borders just join up.
 export class Network {
+  declare tiles: Map<string, Lane[]>;
+  declare nodes: Map<string, Junction>;
+  declare roads: Map<string, Road>;
+  declare lanes: Lane[];
   constructor() {
     this.nodes = new Map();
     this.roads = new Map();
@@ -109,25 +194,25 @@ export class Network {
     this.lanes = [];
   }
   // roads: [name, points in tile-local metres]; (ox,oy) is the tile corner; tag is kept on each lane for the caller.
-  add(key, roads, ox, oy, tag = null) {
+  add(key: string, roads: NonNullable<Tile['roads']>, ox: number, oy: number, tag: Land | null = null) {
     if (this.tiles.has(key)) this.remove(key);
-    const id = (p) => Math.round((p[0] + ox) * 10) + ',' + Math.round((p[1] + oy) * 10),
-      uses = new Map(),
-      lanes = [];
+    const id = (p: Point) => `${Math.round((p[0] + ox) * 10)},${Math.round((p[1] + oy) * 10)}`,
+      uses = new Map<string, number>(),
+      lanes: Lane[] = [];
     for (const [, P] of roads)
       for (const p of P) {
         const k = id(p);
         uses.set(k, (uses.get(k) || 0) + 1);
       }
     for (const [full, P] of roads) {
-      let run = [];
+      let run: Point[] = [];
       const name = full.replace(/ (north|south)(east|west)$/i, ''); // one road, even where the suffix comes and goes
 
       for (let i = 0; i < P.length; i++) {
-        const p = [P[i][0] + ox, P[i][1] + oy],
-          q = run[run.length - 1];
+        const p: Point = [P[i][0] + ox, P[i][1] + oy],
+          q = run.at(-1);
         if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05) run.push(p);
-        if (run.length > 1 && (i === P.length - 1 || uses.get(id(P[i])) > 1)) {
+        if (run.length > 1 && (i === P.length - 1 || (uses.get(id(P[i])) ?? 0) > 1)) {
           this.#edge(name, run, lanes, tag);
           run = [p];
         }
@@ -136,7 +221,7 @@ export class Network {
     this.tiles.set(key, lanes);
     this.#refresh();
   }
-  remove(key) {
+  remove(key: string) {
     const lanes = this.tiles.get(key);
     if (!lanes) return;
     this.tiles.delete(key);
@@ -154,8 +239,8 @@ export class Network {
     }
     this.#refresh();
   }
-  #node(p) {
-    const k = Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
+  #node(p: Point) {
+    const k = `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
     let n = this.nodes.get(k);
     if (!n)
       this.nodes.set(
@@ -171,23 +256,23 @@ export class Network {
           top: 0,
           lock: null,
           lockT: 0,
+          count: new Map(),
+          small: false,
         }),
       );
     return n;
   }
-  #edge(name, P, lanes, tag) {
+  #edge(name: string, P: Point[], lanes: Lane[], tag: Land | null) {
     let r = this.roads.get(name);
     if (!r) this.roads.set(name, (r = { name, metres: 0, cls: SIDE, lanes: [] }));
-    const A = makeLane(P, r, tag),
-      B = makeLane([...P].reverse(), r, tag);
-    A.rev = false;
-    B.rev = true;
+    const from = this.#node(P[0]),
+      to = this.#node(P[P.length - 1]),
+      A = makeLane(P, r, tag, from, to, false),
+      B = makeLane([...P].reverse(), r, tag, to, from, true);
     A.back = B;
     B.back = A;
     r.metres += A.len;
     r.lanes.push(A);
-    A.from = B.to = this.#node(P[0]);
-    A.to = B.from = this.#node(P[P.length - 1]);
     for (const L of [A, B]) {
       L.from.outs.push(L);
       L.to.ins.push(L);
@@ -196,22 +281,22 @@ export class Network {
   }
   #refresh() {
     for (const r of this.roads.values()) {
-      const now = r.metres.toFixed(1) + '/' + r.lanes.length;
+      const now = `${r.metres.toFixed(1)}/${r.lanes.length}`;
       if (r.seen === now) continue;
       r.seen = now;
       r.cls = guessClass(r.name, r.metres);
-      for (const L of r.lanes) L.back.closed = r.cls === FAST || divided(L, r);
+      for (const L of r.lanes) if (L.back) L.back.closed = r.cls === FAST || divided(L, r);
     }
     for (const n of this.nodes.values()) {
       n.top = 0;
-      const count = new Map();
+      const count = new Map<string, number>();
       let e = 0;
       for (const L of n.outs) {
         n.top = Math.max(n.top, L.road.cls);
         count.set(L.road.name, (count.get(L.road.name) || 0) + 1);
         e++;
       }
-      for (const L of n.ins) if (!n.outs.includes(L.back)) e++;
+      for (const L of n.ins) if (!L.back || !n.outs.includes(L.back)) e++;
       n.junction = e > 2;
       n.count = count;
       const big = n.junction
@@ -226,7 +311,7 @@ export class Network {
 }
 
 // Is this half of a divided road? Then the same road runs the other way, close by on the left. Such halves are one-way.
-function divided(L, road) {
+function divided(L: Lane, road: Road) {
   let hits = 0;
   for (const u of [0.2, 0.5, 0.8]) {
     const d = L.len * u;
@@ -236,7 +321,7 @@ function divided(L, road) {
       x = L.X[i] + (L.X[i + 1] - L.X[i]) * k,
       y = L.Y[i] + (L.Y[i + 1] - L.Y[i]) * k,
       h = Math.atan2(L.X[i + 1] - L.X[i], L.Y[i + 1] - L.Y[i]);
-    hits += road.lanes.some((M) => {
+    const beside = road.lanes.some((M) => {
       if (M === L || Math.hypot(M.mx - x, M.my - y) > M.len + 40) return false;
       for (let j = 0; j + 1 < M.n; j++) {
         const dx = M.X[j + 1] - M.X[j],
@@ -251,12 +336,13 @@ function divided(L, road) {
       }
       return false;
     });
+    if (beside) hits++;
   }
   return hits >= 2;
 }
 
 const out = { x: 0, y: 0, a: 0 };
-function along(L, d, lat) {
+function along(L: Lane, d: number, lat: number) {
   let i = 0;
   while (i < L.n - 2 && L.C[i + 1] < d) i++;
   const k = (d - L.C[i]) / (L.C[i + 1] - L.C[i]),
@@ -268,7 +354,7 @@ function along(L, d, lat) {
   return out;
 }
 // Curve from one lane to the next, so cars turn corners instead of snapping. d runs from -R to R around the junction.
-function corner(A, B, d, lat) {
+function corner(A: Lane, B: Lane, d: number, lat: number) {
   const R = Math.min(7, A.len / 2, B.len / 2);
   if (Math.abs(d) >= R) return d < 0 ? along(A, A.len + d, lat) : along(B, d, lat);
   along(A, A.len - R, lat);
@@ -292,7 +378,7 @@ function corner(A, B, d, lat) {
   return out;
 }
 // Where a car's path is, d metres ahead of (or behind) its middle. The result is reused: copy what you need.
-export function pathAt(c, d) {
+export function pathAt(c: Car, d: number) {
   let k = 0,
     L = c.route[0];
   d += c.s;
@@ -309,7 +395,40 @@ export function pathAt(c, d) {
   return along(L, Math.min(d, L.len), c.lat);
 }
 
+const blank = (): Car => ({
+  route: [],
+  prev: null,
+  s: 0,
+  v: 0,
+  lat: LANE,
+  brake: false,
+  lock: null,
+  lockD: 0,
+  wait: 0,
+  kind: 0,
+  len: 0,
+  paint: 0,
+  temper: 1,
+  x: 0,
+  y: 0,
+  a: 0,
+});
+
 export class Traffic {
+  declare net: Network;
+  declare cars: Car[];
+  declare spare: Car[];
+  declare rng: () => number;
+  declare t: number;
+  declare hour: number;
+  declare busy: number;
+  declare fillUntil: number;
+  declare next: number;
+  declare near: Lane[][];
+  declare metres: number[];
+  declare count: number[];
+  declare lx: number;
+  declare ly: number;
   constructor(rng = Math.random) {
     this.net = new Network();
     this.cars = [];
@@ -327,20 +446,20 @@ export class Traffic {
     this.ly = NaN;
   }
   // Moving the time slider refills the streets at once; cars are then allowed to appear in view.
-  setHour(h) {
+  setHour(h: number) {
     if (h === this.hour) return;
     this.hour = h;
     this.busy = busyness(h);
     this.fillUntil = this.t + 0.6;
     this.next = 0;
   }
-  #hidden(x, y, me) {
+  #hidden(x: number, y: number, me: Me) {
     const dx = x - me.x,
       dy = y - me.y,
       d = Math.hypot(dx, dy);
     return d > SEEN || (d > BEHIND && (dx * Math.sin(me.a) + dy * Math.cos(me.a)) / d < 0.35);
   }
-  #drop(i) {
+  #drop(i: number) {
     const c = this.cars[i],
       q = c.route[0].cars;
     q.splice(q.indexOf(c), 1);
@@ -352,10 +471,10 @@ export class Traffic {
     this.cars.pop();
     this.spare.push(c);
   }
-  target(cls) {
+  target(cls: number) {
     return (this.metres[cls] / 1000) * CLASSES[cls].perKm * this.busy;
   }
-  #populate(me) {
+  #populate(me: Me) {
     const { near, metres, count } = this;
     for (let k = 0; k < 3; k++) {
       near[k].length = 0;
@@ -388,10 +507,10 @@ export class Traffic {
       while (need > 0 && tries-- > 0 && this.cars.length < MAX) if (this.#spawn(k, me, fill)) need--;
     }
   }
-  #spawn(k, me, fill) {
+  #spawn(k: number, me: Me, fill: boolean) {
     const A = this.near[k];
     if (!A.length) return false;
-    let L = null,
+    let L: Lane | null = null,
       r = this.rng() * this.metres[k];
     for (const l of A)
       if ((r -= l.len) <= 0) {
@@ -409,8 +528,8 @@ export class Traffic {
     this.place(L, s, CLASSES[k].speed * 0.7);
     return true;
   }
-  place(L, s, v = 0) {
-    const c = this.spare.pop() || { route: [] },
+  place(L: Lane, s: number, v = 0) {
+    const c = this.spare.pop() || blank(),
       r = this.rng;
     c.route.length = 0;
     c.route.push(L);
@@ -436,7 +555,7 @@ export class Traffic {
   }
 
   // me = {x,y,a,v}: the rider
-  step(dt, me) {
+  step(dt: number, me: Me) {
     this.t += dt;
     if (!(Math.hypot(me.x - this.lx, me.y - this.ly) < 60)) this.fillUntil = this.t + 3; // start, or jumped to another street
     this.lx = me.x;
@@ -456,10 +575,10 @@ export class Traffic {
         this.#drop(i);
     }
   }
-  #choose(L) {
+  #choose(L: Lane) {
     const o = L.to.outs;
     let sum = 0,
-      pick = null;
+      pick: Lane | null = null;
     for (const N of o) {
       if (N === L.back || N.closed || N.dead) continue;
       const w = this.#weight(L, N);
@@ -481,25 +600,25 @@ export class Traffic {
     } // small gap in the map
     return pick;
   }
-  #weight(L, N) {
+  #weight(L: Lane, N: Lane) {
     const t = Math.abs(angle(L.a1, N.a0));
     return CLASSES[N.road.cls].perKm * (N.road === L.road ? 7 : 1) * (t > 2.3 ? 0.05 : 1);
   }
   // Must this car give way at the junction between L and N?
-  #yields(L, N) {
+  #yields(L: Lane, N: Lane) {
     const n = L.to,
       t = angle(L.a1, N.a0);
-    return L.road.cls < n.top || (n.count.get(L.road.name) < 2 && !n.phases) || t < -0.6;
+    return L.road.cls < n.top || ((n.count.get(L.road.name) ?? 2) < 2 && !n.phases) || t < -0.6;
   }
   // Invisible traffic lights: each big road gets a turn, side streets share a short one.
-  #green(n, L) {
-    const m = n.phases.length,
+  #green(n: Junction, phases: string[], L: Lane) {
+    const m = phases.length,
       t = this.t % (m * GREEN + (n.small ? SHORT : 0)),
-      j = n.phases.indexOf(L.road.name),
+      j = phases.indexOf(L.road.name),
       on = t - (j < 0 ? m : j) * GREEN;
     return on >= 0 && on < (j < 0 ? SHORT : GREEN) - ALLRED;
   }
-  #clear(c, L) {
+  #clear(c: Car, L: Lane) {
     if (c.wait > 12) return true;
     for (const M of L.to.ins) {
       if (M === L) continue;
@@ -507,9 +626,9 @@ export class Traffic {
     }
     return true;
   }
-  #drive(c, dt, me) {
+  #drive(c: Car, dt: number, me: Me) {
     const R = c.route;
-    let left = R[0].len - c.s;
+    const left = R[0].len - c.s;
     for (let d = left; d < 65 && R.length < 7; d += R[R.length - 1].len) {
       const N = this.#choose(R[R.length - 1]);
       if (!N) break;
@@ -554,7 +673,7 @@ export class Traffic {
       let stop = false;
       if (n.lock && (this.t > n.lockT || n.lock.wait > 3)) n.lock = null;
       if (n.lock === c) continue;
-      if (n.phases && A.len > 25 && !this.#green(n, A)) stop = true;
+      if (n.phases && A.len > 25 && !this.#green(n, n.phases, A)) stop = true;
       else if (gap < d + c.len / 2 + 2 && lead < 1.5 && c.wait < 25)
         stop = true; // no room beyond: keep the junction free
       else if (this.#yields(A, B)) {
@@ -629,7 +748,8 @@ export class Traffic {
     }
     while (c.s >= R[0].len) {
       if (R.length < 2) return false;
-      const A = R.shift();
+      const A = R[0];
+      R.shift();
       c.s -= A.len;
       c.prev = A;
       A.cars.splice(A.cars.indexOf(c), 1);

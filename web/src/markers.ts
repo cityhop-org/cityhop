@@ -1,38 +1,50 @@
 // Place markers: a small icon for the type of place, with its name when there is room. Drawn as HTML over the 3D view,
 // so text stays sharp and nearer places can push away farther ones instead of piling up.
+import type { Config } from './config.ts';
+import type { Place, Point, Rider, Tile } from './types.ts';
+import type { LayerPlace } from './layers.ts';
 import * as T from '../vendor/three.module.min.js';
 import { lookUp } from './links.ts';
 import { zipAt } from './geo.ts';
 import { layerPlaces } from './layers.ts';
 import { TYPES, typeOf } from './place-types.ts';
 export { TYPES, typeOf };
-const ALL = { ...TYPES, layer: ['Layer', '#ffd166', TYPES.civic[2]] };
+const ALL: typeof TYPES = { ...TYPES, layer: ['Layer', '#ffd166', TYPES.civic[2]] };
 // Choose what to show, nearest first. Boxes are [x, y, name width] in pixels; a name that would overlap is dropped to its icon, an icon that would overlap is hidden.
-export function layout(items, mode, size = 1, busy = []) {
+type Box = [x0: number, y0: number, x1: number, y1: number];
+interface Icon {
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  p?: { type?: string };
+}
+export function layout<I extends Icon>(items: I[], mode: Config['markers'], size = 1, busy: Box[] = []) {
   const taken = [...busy],
-    out = [],
-    clash = (b) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]),
+    out: { m: I; named: boolean }[] = [],
+    clash = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]),
     r = 15 * size;
   for (const m of items) {
-    const icon = [m.x - r, m.y - r, m.x + r, m.y + r];
+    const icon: Box = [m.x - r, m.y - r, m.x + r, m.y + r];
     if (clash(icon)) continue;
     const wants = mode === 'names' || (mode === 'near' && m.d < (m.p?.type === 'home' ? 60 : 130)),
-      full = [icon[0], icon[1], m.x + r + m.w * size + 12, icon[3]],
+      full: Box = [icon[0], icon[1], m.x + r + m.w * size + 12, icon[3]],
       named = wants && !clash(full);
-    taken.push((named ? full : icon).map((v, i) => v + (i < 2 ? -4 : 4)));
+    const b = named ? full : icon;
+    taken.push([b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4]);
     out.push({ m, named });
     if (out.length >= 24) break;
   }
   return out;
 }
 const NS = 'http://www.w3.org/2000/svg',
-  ruler = globalThis.document?.createElement('canvas').getContext('2d');
-export function markers(root, tiles, cam) {
-  const live = new Map(),
+  ruler = 'document' in globalThis ? document.createElement('canvas').getContext('2d') : null;
+type Spot = Place | LayerPlace;
+export function markers(root: HTMLElement, tiles: Map<string, Tile>, cam: T.Camera) {
+  const live = new Map<Spot, HTMLElement>(),
     v = new T.Vector3();
-  let chosen = [];
-  const make = (p) => {
-    const [label, color, d] = ALL[p.type],
+  const make = (p: Spot) => {
+    const [label, color, d] = ALL[p.type ?? typeOf(p.cat)],
       e = document.createElement(p.address ? 'a' : 'div'),
       i = document.createElement('i'),
       s = document.createElementNS(NS, 'svg'),
@@ -46,7 +58,7 @@ export function markers(root, tiles, cam) {
     e.className = 'mk';
     e.title = p.address
       ? `${p.address}: search for its listing`
-      : p.layer
+      : 'layer' in p
         ? `${p.name}\n${p.layer.source}, ${p.layer.updated}`
         : `${p.name}, ${label}`;
     if (p.address)
@@ -56,16 +68,16 @@ export function markers(root, tiles, cam) {
     root.append(e);
     return e;
   };
-  const screen = (p) => {
+  const screen = (p: Spot): Point | null => {
     v.set(p.x, p.z, -p.y).project(cam);
     return v.z < 1 ? [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] : null;
   };
   return {
-    pick(me, ui, busy, skip = () => false) {
-      const near = [];
+    pick(me: Rider, ui: Config, busy: Box[], skip: (x: number, y: number) => boolean = () => false) {
+      const near: { p: Spot; d: number }[] = [];
       if (ui.markers !== 'off')
         for (const t of tiles.values())
-          for (const p of t.places || []) {
+          for (const p of t.places ?? []) {
             p.type ??= typeOf(p.cat);
             if (!ui.types[p.type] || (p.type === 'home' && (p.listed ??= skip(p.x, p.y)))) continue;
             const d = Math.hypot(p.x - me.x, p.y - me.y);
@@ -82,21 +94,21 @@ export function markers(root, tiles, cam) {
         near.push(...extra);
       } // a layer says more than the plain map name
       near.sort((a, b) => a.d - b.d);
-      const items = [],
-        seen = [];
+      const items: (Icon & { p: Spot })[] = [],
+        seen: Spot[] = [];
       for (const o of near) {
         if (o.p.type !== 'home' && seen.some((q) => q.name === o.p.name && Math.hypot(q.x - o.p.x, q.y - o.p.y) < 70))
           continue;
         const at = screen(o.p);
         if (!at || at[0] < -40 || at[0] > innerWidth + 40 || at[1] < -40 || at[1] > innerHeight + 40) continue;
         seen.push(o.p);
-        if (!o.p.w) {
+        if (!o.p.w && ruler) {
           ruler.font = '600 13px system-ui';
           o.p.w = Math.min(190, ruler.measureText(o.p.name).width);
         }
-        items.push({ p: o.p, d: o.d, x: at[0], y: at[1], w: o.p.w });
+        items.push({ p: o.p, d: o.d, x: at[0], y: at[1], w: o.p.w ?? 0 });
       }
-      chosen = layout(items, ui.markers, ui.scale, busy);
+      const chosen = layout(items, ui.markers, ui.scale, busy);
       const keep = new Set(chosen.map((c) => c.m.p));
       for (const [p, e] of live)
         if (!keep.has(p)) {
@@ -107,7 +119,7 @@ export function markers(root, tiles, cam) {
         let e = live.get(m.p);
         if (!e) live.set(m.p, (e = make(m.p)));
         e.classList.toggle('named', named);
-        e.style.opacity = Math.min(1, Math.max(0.35, 1.25 - m.d / ui.distance));
+        e.style.opacity = String(Math.min(1, Math.max(0.35, 1.25 - m.d / ui.distance)));
       }
     },
     move() {

@@ -1,6 +1,6 @@
 // "What's next": one made-up building that gets closer to the real one, step by step, beside the few numbers that describe it.
 // The plan in full is docs/detail.md. An illustration, not the real map. `now` marks what the game already does.
-export const STEPS = [
+export const STEPS: { name: string; from: string; now?: boolean; add: string; text: string }[] = [
   {
     name: 'Today',
     from: 'OpenStreetMap',
@@ -43,7 +43,7 @@ export const STEPS = [
 export const LAST = STEPS.length - 1,
   VIEWS = ['Far', 'Medium', 'Close'];
 // What is drawn at step k from each distance. Height, roof and colour make the skyline; small things only count up close.
-export function shown(k, view) {
+export function shown(k: number, view: number) {
   return {
     height: k > 0,
     colour: k > 1,
@@ -55,10 +55,13 @@ export function shown(k, view) {
   };
 }
 // The building in numbers, up to step k.
-export const recipe = (k) => STEPS.slice(0, k + 1).map((s) => s.add);
-export function draw(c, k, view, ink) {
-  const g = c.getContext('2d'),
-    on = shown(k, view),
+export const recipe = (k: number) => STEPS.slice(0, k + 1).map((s) => s.add);
+// A corner of the drawing: metres along, back and up.
+type Corner = [x: number, y: number, z?: number];
+export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: string) => string) {
+  const g = c.getContext('2d');
+  if (!g) return;
+  const on = shown(k, view),
     s = c.width / [130, 84, 54][view],
     ox = c.width * 0.5,
     oy = c.height * [0.52, 0.5, 0.46][view],
@@ -66,10 +69,15 @@ export function draw(c, k, view, ink) {
     D = 12,
     H = on.height ? 9.2 : 5.6,
     top = on.height ? H + 3.4 : H;
-  const P = (x, y, z = 0) => [(x - y) * s * 0.8 + ox, (x + y) * s * 0.42 - z * s * 0.95 + oy],
-    poly = (col, pts, line) => {
+  const P = (x: number, y: number, z = 0): [number, number] => [
+      (x - y) * s * 0.8 + ox,
+      (x + y) * s * 0.42 - z * s * 0.95 + oy,
+    ],
+    poly = (col: string, pts: Corner[], line?: string) => {
       g.beginPath();
-      pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(...p)));
+      pts.forEach((p, i) => {
+        g[i ? 'lineTo' : 'moveTo'](...P(...p));
+      });
       g.closePath();
       if (col) {
         g.fillStyle = col;
@@ -113,7 +121,7 @@ export function draw(c, k, view, ink) {
       [x, 19.7],
     ]);
   // f: the front at y = D. e: the end at x = W. Both take metres along and up.
-  const f = (a, b, lo, hi, col, line) =>
+  const f = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
       poly(
         col,
         [
@@ -123,8 +131,9 @@ export function draw(c, k, view, ink) {
           [a, D, hi],
         ],
         line,
-      ),
-    e = (a, b, lo, hi, col, line) =>
+      );
+    },
+    e = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
       poly(
         col,
         [
@@ -135,6 +144,7 @@ export function draw(c, k, view, ink) {
         ],
         line,
       );
+    };
   f(0, W, 0, H, wall, edge);
   if (on.height)
     poly(
@@ -209,7 +219,9 @@ export function draw(c, k, view, ink) {
       u = 7.5,
       v = D + 0.6,
       h = H + 5,
-      q = (pts, col) => poly(col, pts, edge);
+      q = (pts: Corner[], col: string) => {
+        poly(col, pts, edge);
+      };
     q(
       [
         [a, v, 0],
@@ -228,7 +240,7 @@ export function draw(c, k, view, ink) {
       ],
       on.walls ? '#a99878' : side,
     );
-    const m = [(a + b) / 2, (u + v) / 2, h + 4.5];
+    const m: Corner = [(a + b) / 2, (u + v) / 2, h + 4.5];
     q([[a, v, h], [b, v, h], m], '#3f7f74');
     q([[b, u, h], [b, v, h], m], '#2f635a');
     if (view)
@@ -245,7 +257,7 @@ export function draw(c, k, view, ink) {
         );
   }
   if (on.objects) {
-    const post = (x, y, h, w, col) => {
+    const post = (x: number, y: number, h: number, w: number, col: string) => {
       const [u, v] = P(x, y),
         t = s * w;
       g.fillStyle = col;
@@ -272,7 +284,7 @@ export function draw(c, k, view, ink) {
   }
 }
 // Where the facts come from and how they reach the screen: id, x, y, title, second line, already running.
-const BOX = [
+const BOX: [id: string, x: number, y: number, title: string, sub: string, now?: number][] = [
   ['laser', 10, 40, 'Laser scans', 'USGS'],
   ['plane', 10, 120, 'Aerial photos', 'USGS', 1],
   ['street', 10, 200, 'Street photos', 'Mapillary'],
@@ -287,7 +299,7 @@ const BOX = [
   ['own', 590, 360, 'Special models', 'only when you are close'],
   ['draw', 880, 200, 'Your browser', 'draws it all'],
 ];
-const ARROW = [
+const ARROW: [from: string, to: string, now?: number][] = [
   ['laser', 'measure'],
   ['plane', 'colour', 1],
   ['street', 'ai'],
@@ -301,23 +313,37 @@ const ARROW = [
   ['near', 'draw'],
   ['own', 'draw'],
 ];
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
 };
+const COLUMNS: [x: number, title: string][] = [
+  [10, 'Sources'],
+  [300, 'We keep only facts'],
+  [590, 'Small files'],
+  [880, 'On your screen'],
+];
 function flow() {
   const NS = 'http://www.w3.org/2000/svg',
-    S = (t, a = {}, ...k) => {
+    S = <K extends keyof SVGElementTagNameMap>(
+      t: K,
+      a: Record<string, string | number> = {},
+      ...k: (Node | string)[]
+    ): SVGElementTagNameMap[K] => {
       const e = document.createElementNS(NS, t);
-      for (const n in a) e.setAttribute(n, a[n]);
+      for (const n in a) e.setAttribute(n, String(a[n]));
       e.append(...k);
       return e;
     },
     at = Object.fromEntries(BOX.map((b) => [b[0], b])),
     w = 200,
     h = 58;
-  const head = (id, col) =>
+  const head = (id: string, col: string) =>
     S(
       'marker',
       { id, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' },
@@ -332,12 +358,7 @@ function flow() {
         'Laser scans, aerial photos, street photos and people each give a few facts. Facts about buildings come with each square, street objects and special models only when you are near, and your browser draws them.',
     },
     S('defs', {}, head('gn', '--brand'), head('gp', '--warn')),
-    ...[
-      [10, 'Sources'],
-      [300, 'We keep only facts'],
-      [590, 'Small files'],
-      [880, 'On your screen'],
-    ].map(([x, t]) => S('text', { class: 's', x, y: 24 }, t)),
+    ...COLUMNS.map(([x, t]) => S('text', { class: 's', x, y: 24 }, t)),
     ...ARROW.map(([a, b, now]) => {
       const p = at[a],
         q = at[b],
@@ -412,9 +433,12 @@ export function goal() {
     c.setAttribute('aria-label', `A building seen from ${VIEWS[view].toLowerCase()}: ${s.name}. ${s.text}`);
     rows.forEach((b, n) => {
       b.classList.toggle('done', n < k);
-      n === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+      if (n === k) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
     });
-    far.forEach((b, n) => b.setAttribute('aria-pressed', n === view));
+    far.forEach((b, n) => {
+      b.setAttribute('aria-pressed', String(n === view));
+    });
     code.replaceChildren(...r.map((t, n) => el(n === k ? 'b' : 'span', { textContent: t + '\n' })));
     size.textContent = `What is sent for this building, in words. The real file uses short numbers${k === LAST ? ', plus the special model when you are near' : ''}.`;
   };

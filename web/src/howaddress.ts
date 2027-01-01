@@ -1,16 +1,22 @@
 // The "Finding an address" tab of the "How it works" window: how house numbers are collected and stored, and a lookup you can watch.
+import type { Houses } from './formats.ts';
+import { isUsPlaces } from './formats.ts';
 import { figure, part } from './howdata.ts';
 import { addressIndex, parse, streetKey } from './addresses.ts';
 import { suggest, start } from './streets.ts';
 import { gz, net } from './net.ts';
 import { numbersOf, streetPiece } from './files.ts';
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
 };
 // The piece of street that holds a number: {low, high, share, right}, share being how far along it the house stands.
-export function blockOf(list, number, street, zip) {
+export function blockOf(list: Houses[], number: number, street: string, zip: string) {
   for (const [name, z, p] of list) {
     if (z !== zip || streetKey(name) !== streetKey(street)) continue;
     for (let i = 0; i < p.length; i += 7) {
@@ -23,7 +29,7 @@ export function blockOf(list, number, street, zip) {
   }
   return null;
 }
-const kb = (n) => (n ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : 'already in your browser');
+const kb = (n: number) => (n ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : 'already in your browser');
 function live() {
   const out = el('ol', { className: 'find' }),
     box = el('input', { value: '3003 Caminito Arenoso', autocomplete: 'off', maxLength: 80 }),
@@ -33,9 +39,13 @@ function live() {
       el('label', {}, 'An address, without the town ', box),
       el('button', { type: 'submit', textContent: 'Look it up' }),
     );
-  box.onkeydown = (e) => e.stopPropagation();
-  const step = (title, text) => out.append(el('li', {}, el('b', { textContent: title }), ' ', text)),
-    cost = async (f) => {
+  box.onkeydown = (e) => {
+    e.stopPropagation();
+  };
+  const step = (title: string, text: string) => {
+      out.append(el('li', {}, el('b', { textContent: title }), ' ', text));
+    },
+    cost = async <R>(f: () => Promise<R>): Promise<[R, string]> => {
       const b = net.bytes,
         t = performance.now(),
         r = await f();
@@ -49,33 +59,40 @@ function live() {
       a = parse(q);
     out.replaceChildren();
     out.setAttribute('aria-live', 'polite');
-    if (!a) return step('Start with a house number.', 'Such as 12 Main St.');
+    if (!a) {
+      step('Start with a house number.', 'Such as 12 Main St.');
+      return;
+    }
     try {
-      const us = await gz('us-places.json.gz'),
-        [found, c1] = await cost(() => suggest(q, us, (s) => streetPiece(us.streets, s)));
+      const us = await gz('us-places.json.gz', isUsPlaces),
+        mark = us.streets ?? '',
+        [found, c1] = await cost(() => suggest(q, us, (s) => streetPiece(mark, s)));
       if (mine !== turn) return;
       const r = found?.rows[0];
       step(
         `Open the piece \u201c${start(a.street, 3)}\u201d.`,
         `The first letters of the street name say which file to get, out of tens of thousands. ${c1}.`,
       );
-      if (!r)
-        return step(
+      if (!r?.county || !r.ask) {
+        step(
           found?.more ? 'Type a little more of the street.' : 'Nothing fits.',
           'No street with that name has this number.',
         );
+        return;
+      }
+      const { county, ask } = r;
       step(`Keep the streets that have a number ${a.number}.`, `Best match: ${r.title}, ${r.sub}.`);
-      const [list, c2] = await cost(() => numbersOf(r.county));
+      const [list, c2] = await cost(() => numbersOf(county));
       if (mine !== turn) return;
-      step(
-        `Open the house numbers of ${us.counties[r.county]}.`,
-        `${list.length.toLocaleString('en')} streets. ${c2}.`,
-      );
+      if (!us.counties) throw Error('No names of counties');
+      step(`Open the house numbers of ${us.counties[county]}.`, `${list.length.toLocaleString('en')} streets. ${c2}.`);
       const zip = r.sub.slice(0, 5),
         street = r.title.replace(/^\d+ /, ''),
         b = blockOf(list, a.number, street, zip);
-      if (!b || !addressIndex(list)(r.ask, { x: 0, y: 0 })[0])
-        return step('That number falls in a gap.', 'The street is there, but none of its blocks has this number.');
+      if (!b || !addressIndex(list)(ask, { x: 0, y: 0 })[0]) {
+        step('That number falls in a gap.', 'The street is there, but none of its blocks has this number.');
+        return;
+      }
       step(
         `Find the block, ${b.low} to ${b.high}.`,
         `${a.number} is ${Math.round(b.share * 100)}% of the way along, on the ${b.right ? 'right' : 'left'}. That is where you land.`,

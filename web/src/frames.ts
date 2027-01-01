@@ -2,7 +2,29 @@
 // A browser does not tell a page how busy the processor is. The share of each frame we use up ourselves is the next best thing.
 const N = 240,
   STALL = 50;
-export const frames = {
+interface Stall {
+  ms: number;
+  why: string;
+  at: number;
+}
+interface Job {
+  n: number;
+  ms: number;
+  worst: number;
+}
+export const frames: {
+  gap: Float32Array;
+  work: Float32Array;
+  chip: Float32Array;
+  files: Uint8Array;
+  late: Uint8Array;
+  at: number;
+  stalls: Stall[];
+  total: number;
+  missed: number;
+  cause: string;
+  jobs: Record<string, Job | undefined>;
+} = {
   gap: new Float32Array(N),
   work: new Float32Array(N),
   chip: new Float32Array(N),
@@ -15,12 +37,12 @@ export const frames = {
   cause: '',
   jobs: {},
 };
-let jobs = [],
+let jobs: [what: string, ms: number][] = [],
   last = 0,
   usual = 16.7,
   got = 0;
 // Time a piece of work, so a stall can be blamed on it.
-export function timed(what, fn) {
+export function timed<R>(what: string, fn: () => R): R {
   const t = performance.now();
   try {
     return fn();
@@ -35,7 +57,7 @@ export function timed(what, fn) {
 }
 // Late means well past the usual wait, which is 16.7 ms on most screens and 8.3 on fast ones. A machine that is always slow is always late.
 // files is how many have arrived so far, so a late frame can be seen next to what was loading.
-export function begin(now, files = 0) {
+export function begin(now: number, files = 0) {
   const gap = last ? now - last : 16;
   last = now;
   const i = (frames.at = (frames.at + 1) % N);
@@ -46,12 +68,12 @@ export function begin(now, files = 0) {
   if (i % 30 === 0) usual = Math.min(16.7, health().typical || 16.7);
   const late = (frames.late[i] = +(gap > usual * 1.5 && gap < 2000));
   if (late) {
-    const most = [...jobs].sort((a, b) => b[1] - a[1])[0];
+    const most = [...jobs].sort((a, b) => b[1] - a[1]).at(0);
     frames.missed++;
     frames.cause = most && most[1] > gap * 0.3 ? most[0] : 'unknown cause';
   }
   if (gap > STALL && gap < 2000) {
-    const worst = jobs.sort((a, b) => b[1] - a[1])[0];
+    const worst = jobs.sort((a, b) => b[1] - a[1]).at(0);
     frames.total++;
     frames.stalls.unshift({
       ms: Math.round(gap),
@@ -62,13 +84,13 @@ export function begin(now, files = 0) {
   }
   jobs = [];
 }
-export function end(from) {
+export function end(from: number) {
   frames.work[frames.at] = performance.now() - from;
 }
 export function health() {
   const used = [...frames.gap].filter((g) => g > 0 && g < 2000).sort((a, b) => a - b),
     w = [...frames.work].filter((x) => x > 0).sort((a, b) => a - b),
-    q = (a, p) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0);
+    q = (a: number[], p: number) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0);
   return {
     typical: q(used, 0.5),
     slow: q(used, 0.99),

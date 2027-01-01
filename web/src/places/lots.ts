@@ -1,4 +1,5 @@
 // Car parks. Every parking aisle gets asphalt wide enough for the cars on both sides, stall lines, and paving up to the shops it serves.
+import type { Point, Site, Stall } from '../types.ts';
 import { T, nearest } from './common.ts';
 
 const HALF = 8.5,
@@ -7,14 +8,19 @@ const HALF = 8.5,
   WALK = new T.Color('#b0aa9d');
 
 // aisles: [[x, y], ...] lines. put(x, y, lift, colour) adds a road vertex, busy(x, y) keeps trees away. Returns the shape of the stall lines, or null.
-export function lots(aisles, tile, put, busy) {
-  const pos = [],
-    quad = (a, b, c, d, up, col) => {
+export function lots(
+  aisles: Point[][],
+  tile: Site,
+  put: (x: number, y: number, lift: number, colour: T.Color) => void,
+  busy: (x: number, y: number) => void,
+) {
+  const pos: number[] = [],
+    quad = (a: Point, b: Point, c: Point, d: Point, up: number, col: T.Color) => {
       for (const p of [a, b, c, a, c, d]) put(p[0], p[1], up, col);
       for (const p of [a, b, c, d]) busy(p[0], p[1]);
     };
-  tile.stalls = []; // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.ts
-  const open = (x, y) =>
+  const stalls: Stall[] = (tile.stalls = []); // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.ts
+  const open = (x: number, y: number) =>
     !tile.solid(x, y) &&
     !tile.streets.some((s) => {
       const c = nearest([s], x, y, s.w / 2 + 1.2);
@@ -27,7 +33,7 @@ export function lots(aisles, tile, put, busy) {
       if (l < 0.5) continue;
       const ux = (P[i + 1][0] - ax) / l,
         uy = (P[i + 1][1] - ay) / l,
-        at = (s, d) => [ax + ux * s - uy * d, ay + uy * s + ux * d],
+        at = (s: number, d: number): Point => [ax + ux * s - uy * d, ay + uy * s + ux * d],
         m = Math.ceil(l / 4);
       for (const side of [-1, 1]) {
         // How far out the ground is free, every 4 m or less, at each step's middle so a corner cannot slip in.
@@ -46,7 +52,7 @@ export function lots(aisles, tile, put, busy) {
         });
         const n = Math.floor((l - 2) / STALL),
           gap = (l - n * STALL) / 2;
-        const row = [];
+        const row: Stall[] = [];
         let last = -9;
         for (let j = 0; j <= n && n > 0; j++) {
           const s = gap + j * STALL;
@@ -74,22 +80,23 @@ export function lots(aisles, tile, put, busy) {
           if (last === j - 1) row.push([...at(s - STALL / 2, side * 5.7), -uy * side, ux * side, false]);
           last = j;
         }
-        if (row.length > 5) row[0][4] = row.at(-1)[4] = true;
-        tile.stalls.push(...row);
+        if (row.length > 5) row[0][4] = row[row.length - 1][4] = true;
+        stalls.push(...row);
       }
     }
   if (aisles.length)
     tile.entries.forEach((b, n) => {
       // pave from the shop's wall to the car park
       if (b[1] < 3) return;
-      const P = tile.outlines[n],
-        turn =
-          P.reduce((s, q, i) => {
-            const r = P[(i + 1) % P.length];
-            return s + q[0] * r[1] - r[0] * q[1];
-          }, 0) > 0
-            ? 1
-            : -1;
+      const P = tile.outlines[n];
+      if (!P) return;
+      const turn =
+        P.reduce((s, q, i) => {
+          const r = P[(i + 1) % P.length];
+          return s + q[0] * r[1] - r[0] * q[1];
+        }, 0) > 0
+          ? 1
+          : -1;
       P.forEach((q, i) => {
         const r = P[(i + 1) % P.length],
           l = Math.hypot(r[0] - q[0], r[1] - q[1]),
@@ -97,7 +104,7 @@ export function lots(aisles, tile, put, busy) {
         if (l < 1) return;
         const ux = (r[0] - q[0]) / l,
           uy = (r[1] - q[1]) / l,
-          at = (s, d) => [q[0] + ux * s + uy * d * turn, q[1] + uy * s - ux * d * turn];
+          at = (s: number, d: number): Point => [q[0] + ux * s + uy * d * turn, q[1] + uy * s - ux * d * turn];
         for (let j = 0; j < m; j++) {
           const s0 = (j * l) / m,
             s1 = ((j + 1) * l) / m,

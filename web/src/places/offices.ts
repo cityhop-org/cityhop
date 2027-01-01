@@ -1,22 +1,31 @@
 // Small brick offices: one storey, a shingle roof that slopes on all sides, white porches with columns and a gable along the front.
 // Behind the slope of a deep one the roof is flat, as laser scans of such buildings show. Local frame: x along the front, street towards -y.
-import {
-  K,
-  WHITE,
-  rgb,
-  rng,
-  plane,
-  at,
-  wall,
-  board,
-  opening,
-  shell,
-  mainRect,
-  loc,
-  flatRoof,
-  nearest,
-} from './common.ts';
+import type * as Three from '../../vendor/three.module.min.js';
+import type { PlaceBuilding } from '../formats.ts';
+import type { Point, Vec3 } from '../types.ts';
+import type { Kit, Opening, Plane } from '../buildings/kit.ts';
+import type { Bed } from '../planting.ts';
+import type { Frame, PlaceSite, Shell } from './common.ts';
+import { K, WHITE, rgb, rng, plane, wall, board, opening, shell, mainRect, loc, flatRoof, nearest } from './common.ts';
 import { roof } from '../buildings/kit.ts';
+
+interface Side {
+  W: Plane;
+  l: number;
+  ops: Opening[];
+}
+export interface Office extends Shell {
+  N: Frame & { L: number; D: number }; // the whole house, its front towards -y
+  brick: Three.Color;
+  trim: Three.Color;
+  door: Three.Color;
+  pitch: number;
+  rise: number;
+  in: number; // how far the slope of the roof reaches in from its edge
+  porches: { x: number; w: number; h: number }[]; // middle, half the width, and the ground before it
+  sides: Side[];
+  beds: Bed[];
+}
 
 const BRICK = ['#8a5240', '#96604a', '#84503f', '#9c6a52'].map(rgb),
   SHINGLE = ['#47474a', '#4d4a48', '#3f4246'].map(rgb),
@@ -29,46 +38,56 @@ const UNIT = 11,
   OVER = 0.5,
   RISE = 2.9; // metres: front per tenant, porch depth and width, roof overhang, highest slope
 
-export function plan(P, e, n, tile) {
-  const S = shell(P, e, n, tile),
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Office | null {
+  const base = shell(P, e, n, tile),
     R = mainRect(P);
-  if (!S || !R) return null;
+  if (!base || !R) return null;
   // The colours go by the place and not the building, so that a group of them matches.
-  const r = rng(S.seed),
+  const r = rng(base.seed),
     same = Math.abs(Math.round(R.cx / 200) * 7 + Math.round(R.cy / 200) * 13);
   // The side with a street or a lane close by is the front.
-  const gap = (s) => {
+  const gap = (s: number) => {
     const p = loc(R, 0, (s * R.D) / 2),
       q = nearest(tile.streets, ...p, 90),
       l = nearest(tile.lanes, ...p, 60);
     return Math.min(q ? q.d - q.w / 2 : 99, l ? l.d - l.w / 2 + 3 : 99);
   };
   const f = gap(1) < gap(-1) ? -1 : 1;
-  const N = (S.N = { cx: R.cx, cy: R.cy, ux: R.ux * f, uy: R.uy * f, L: R.L, D: R.D }),
+  const N = { cx: R.cx, cy: R.cy, ux: R.ux * f, uy: R.uy * f, L: R.L, D: R.D },
     L = N.L,
-    D = N.D;
-  S.z = Math.min(S.hi, S.z + 1) + 0.15;
-  S.low = Math.min(...P.map((q) => tile.ground(...q))) - S.z - 0.5;
-  S.H = Math.max(2.9, Math.min(3.9, S.H - 0.7));
-  S.brick = BRICK[same % 4];
-  S.roofC = SHINGLE[same % 3];
-  S.trim = same % 5 < 3 ? CREAM : WHITE;
-  S.door = DOORS[same % 4];
-  S.pitch = 0.46;
-  S.rise = Math.min(RISE, (D / 2 + OVER) * S.pitch);
-  S.in = S.rise / S.pitch;
+    D = N.D,
+    z = Math.min(base.hi, base.z + 1) + 0.15,
+    pitch = 0.46,
+    rise = Math.min(RISE, (D / 2 + OVER) * pitch);
   const m = Math.max(1, Math.round((L - 2) / UNIT)),
     step = L / m,
     W = plane(-L / 2, -D / 2, 1, 0),
-    ground = (x, y) => tile.ground(...loc(N, x, y)) - S.z;
-  S.porches = [];
-  S.sides = [
+    ground = (x: number, y: number) => tile.ground(...loc(N, x, y)) - z;
+  const sides: Side[] = [
     { W, l: L, ops: [] },
     { W: plane(L / 2, -D / 2, 0, 1), l: D, ops: [] },
     { W: plane(L / 2, D / 2, -1, 0), l: L, ops: [] },
     { W: plane(-L / 2, D / 2, 0, -1), l: D, ops: [] },
   ];
-  const win = (side, s) =>
+  const S: Office = {
+    ...base,
+    N,
+    z,
+    low: Math.min(...P.map((q) => tile.ground(...q))) - z - 0.5,
+    H: Math.max(2.9, Math.min(3.9, base.H - 0.7)),
+    brick: BRICK[same % 4],
+    roofC: SHINGLE[same % 3],
+    trim: same % 5 < 3 ? CREAM : WHITE,
+    door: DOORS[same % 4],
+    pitch,
+    rise,
+    in: rise / pitch,
+    porches: [],
+    sides,
+    beds: [],
+    reach: Math.hypot(L, D) / 2 + DEEP,
+  };
+  const win = (side: Side, s: number) =>
     side.ops.push({
       t: 'window',
       s0: s - 0.55,
@@ -123,21 +142,20 @@ export function plan(P, e, n, tile) {
     b = loc(N, L / 2 - 1, y);
   if (!tile.blocked(a, b, n) && !nearest(tile.streets, ...loc(N, 0, y), 5)) tile.drives.push([[a, b], 1.5]);
   // Where plants may stand, see garden.ts: the front beside the porches, both ends, the back.
-  S.beds = [0, 1, 2, 3].map((i) => {
+  S.beds = [0, 1, 2, 3].map((i): Bed => {
     const q = S.sides[i],
       o = loc(N, q.W.x, q.W.y);
     return {
       W: plane(o[0], o[1], q.W.dx * N.ux - q.W.dy * N.uy, q.W.dx * N.uy + q.W.dy * N.ux),
       l: q.l,
       front: !i,
-      no: i ? [] : S.porches.map((p) => [p.x + L / 2 - p.w - 0.3, p.x + L / 2 + p.w + 0.3]),
+      no: i ? [] : S.porches.map((p): [number, number] => [p.x + L / 2 - p.w - 0.3, p.x + L / 2 + p.w + 0.3]),
     };
   });
-  S.reach = Math.hypot(L, D) / 2 + DEEP;
   return S;
 }
 
-function column(k, x, y, h0, h1, r, near) {
+function column(k: Kit, x: number, y: number, h0: number, h1: number, r: number, near: boolean) {
   const n = near ? 8 : 4;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.2832,
@@ -157,10 +175,10 @@ function column(k, x, y, h0, h1, r, near) {
       k.box(x - r - 0.06, x + r + 0.06, y - r - 0.06, y + r + 0.06, a, b, true);
 }
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Office, near: boolean) {
   const { L, D } = S.N,
     { H, trim, in: I } = S,
-    skin = (q) => q.ink(S.brick, K.BRICK),
+    skin = (q: Kit) => q.ink(S.brick, K.BRICK),
     lo = H + 0.1,
     hi = lo + S.rise,
     x = L / 2 + OVER,
@@ -180,7 +198,7 @@ export function draw(k, S, near) {
     } // small blocks under the gutter, on the front only
   }
   // The roof: four slopes up to a ridge, or to the edge of a flat middle.
-  const ring = (d, h) => [
+  const ring = (d: number, h: number): Vec3[] => [
       [-x + d, -y + d, h],
       [x - d, -y + d, h],
       [x - d, y - d, h],

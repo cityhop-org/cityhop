@@ -29,7 +29,7 @@ function town(entries, outlines, more = {}) {
     aisles: [],
     drives: [],
     lawns: [],
-    ground: (x, y) => 300 + x * 0.02,
+    ground: (x) => 300 + x * 0.02,
     solid: () => false,
     blocked: () => false,
     ...more,

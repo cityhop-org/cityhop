@@ -1,5 +1,6 @@
 // The card about one home, and the light around it in the 3D view. Loaded with the first click. homes.ts decides what it says.
 // open(home) takes a building from homes.ts; openAt(x, y) finds the one at a spot, in metres, and says whether there was one.
+import type { Home, Point, Rider, Vec3 } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
 import { county, town } from './town.ts';
@@ -12,19 +13,30 @@ import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { nearbyPart } from './nearby.ts';
+import type { Go } from './nearby.ts';
 import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
-const el = (t, p = {}, ...k) => {
+// Children that are empty are left out.
+type Child = Node | string | false | null | undefined;
+const full = (k: Child[]) => k.flatMap((c) => (c ? [c] : []));
+const el = <K extends keyof HTMLElementTagNameMap>(
+    t: K,
+    p: Partial<HTMLElementTagNameMap[K]> = {},
+    ...k: Child[]
+  ): HTMLElementTagNameMap[K] => {
     const e = Object.assign(document.createElement(t), p);
-    e.append(...k.filter(Boolean));
+    e.append(...full(k));
     return e;
   },
   LIT = '#ffd166';
 // A see-through skin around the walls, and a rim along the roof and the ground that shows through what stands in front.
-function glow({ t, P, top }) {
-  const skin = [],
-    rim = [],
-    quad = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const way = (a, b) => a.join() + ' ' + b.join(),
+function glow({ t, P, top }: Home) {
+  const land = { H: t.H ?? new Float32Array(1089) }, // a home is only known once its square has heights
+    skin: number[] = [],
+    rim: number[] = [],
+    quad = (o: number[], a: Vec3, b: Vec3, c: Vec3, d: Vec3) => {
+      o.push(...a, ...b, ...c, ...a, ...c, ...d);
+    };
+  const way = (a: Point, b: Point) => a.join() + ' ' + b.join(),
     walked = new Set(P.map((a, i) => way(a, P[(i + 1) % P.length])));
   let turn = 0;
   P.forEach(([x, y], i) => {
@@ -40,9 +52,13 @@ function glow({ t, P, top }) {
       dy = (v - y) / l,
       nx = dy * s,
       ny = -dx * s,
-      g = hgt(t, x, y),
-      h = hgt(t, u, v),
-      p = (X, Y, H, o, e) => [X + nx * o + dx * e, H, -(Y + ny * o + dy * e)];
+      g = hgt(land, x, y),
+      h = hgt(land, u, v),
+      p = (X: number, Y: number, H: number, o: number, e: number): Vec3 => [
+        X + nx * o + dx * e,
+        H,
+        -(Y + ny * o + dy * e),
+      ];
     quad(
       skin,
       p(x, y, g - 0.3, 0.2, -0.2),
@@ -66,10 +82,11 @@ function glow({ t, P, top }) {
     );
   });
   const G = new T.Group();
-  [
+  const layers: [number[], number, boolean][] = [
     [skin, 0.3, true],
     [rim, 0.85, false],
-  ].forEach(([p, opacity, depthTest], n) => {
+  ];
+  layers.forEach(([p, opacity, depthTest], n) => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     const m = new T.Mesh(
@@ -92,19 +109,24 @@ function glow({ t, P, top }) {
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
-async function numberOf({ t, n, at: middle }) {
+async function numberOf({ t, n, at: middle }: Home) {
   const door = t.doors?.[n],
-    at = door ? [t.i * S + door[0], t.j * S + door[1]] : middle;
+    at: Point = door ? [t.i * S + door[0], t.j * S + door[1]] : middle;
   if (county) return numberAt(await numbers(), ...at);
   if (town !== 'nyc') return '';
   const [list, origin] = await Promise.all([numbersOf(MANHATTAN), originOf(MANHATTAN)]);
   return origin ? numberAt(list, ...toLocal(...toLatLon(...at), origin)) : '';
 }
-export function homeCard(scene, me, before = () => {}, go = () => {}) {
-  let around = null,
-    now = null,
-    lit = null,
-    seen = new Set(),
+interface Ray {
+  from: Vec3;
+  way: Vec3;
+}
+// go moves the rider, and says what went wrong, if anything.
+export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = () => undefined) {
+  let around: Node | null = null,
+    now: Home | { id: string } | null = null, // only an id: the card is about a spot
+    lit: T.Group | null = null,
+    seen = new Set<string>(),
     turn = 0;
   const title = el('h2', { id: 'homet', tabIndex: -1 }),
     body = el('div', { className: 'in' }),
@@ -117,25 +139,31 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
         textContent: '\u00d7',
         title: 'Close',
         ariaLabel: 'Close this card',
-        onclick: () => close(),
+        onclick: () => {
+          close();
+        },
       }),
       title,
       body,
     );
   box.setAttribute('aria-labelledby', 'homet');
   box.onkeydown = box.onkeyup = (e) => {
-    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button,a,summary')) e.stopPropagation();
+    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof Element && e.target.closest('button,a,summary'))
+      e.stopPropagation();
   };
-  document.getElementById('set').before(box); // Space on a button here must not fly the rocket
+  document.getElementById('set')?.before(box); // Space on a button here must not fly the rocket
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && now && !e.target.matches?.('input,select') && !document.querySelector('dialog[open]'))
-      close();
+    const typing = e.target instanceof Element && e.target.matches('input,select');
+    if (e.key === 'Escape' && now && !typing && !document.querySelector('dialog[open]')) close();
   });
   const dark = () => {
     lit?.removeFromParent();
     lit?.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
+      if (!(o instanceof T.Mesh)) return;
+      const g: unknown = o.geometry,
+        m: unknown = o.material;
+      if (g instanceof T.BufferGeometry) g.dispose();
+      if (m instanceof T.Material) m.dispose();
     });
     lit = null;
   };
@@ -144,9 +172,10 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
     now = null;
     dark();
     box.hidden = true;
-    if (box.contains(document.activeElement)) document.activeElement.blur();
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && box.contains(on)) on.blur();
   }
-  const from = (source, url) =>
+  const from = (source: string, url?: string) =>
       el(
         'small',
         { className: 'src' },
@@ -154,10 +183,10 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
         url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: source }) : source,
       ),
     mark = (textContent = 'guess') => el('em', { textContent });
-  function show(f) {
+  function show(f: ReturnType<typeof facts>) {
     title.textContent = f.title;
     body.replaceChildren(
-      ...[
+      ...full([
         f.address &&
           el(
             'p',
@@ -170,7 +199,9 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
           { className: 'fact' },
           el('span', { textContent: 'Kind' }),
           el('b', {}, f.what.word, f.what.guess && mark()),
-          f.what.why ? el('small', { textContent: `${f.what.source}, ${f.what.why}` }) : from(f.what.source),
+          f.what.why
+            ? el('small', { textContent: `${f.what.source ?? ''}, ${f.what.why}` })
+            : from(f.what.source ?? ''),
         ),
         ...f.rows.map((r) =>
           el(
@@ -196,7 +227,7 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
             el('small', { textContent: 'For the whole zip code, not an estimate for this address' }),
             from(f.typical.source),
           ),
-        f.links.length &&
+        f.links.length > 0 &&
           el(
             'nav',
             { ariaLabel: 'Listing sites' },
@@ -206,10 +237,10 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
           ),
         around,
         el('p', { className: 'src', textContent: 'Map: \u00a9 OpenStreetMap contributors' }),
-      ].filter(Boolean),
+      ]),
     );
   }
-  async function open(q, focus) {
+  async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
       close();
       return false;
@@ -232,11 +263,12 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;
-    now = buildings(q.t).find((b) => b.id === q.id) || q;
-    show(facts(now, { ...about, sold, number }));
+    const same = buildings(q.t).find((b) => b.id === q.id) || q;
+    now = same;
+    show(facts(same, { ...about, sold, number }));
     return true;
   }
-  const under = (ray) => {
+  const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);
     return q && whatIs(q).home !== false ? q : null;
   };
@@ -258,9 +290,9 @@ export function homeCard(scene, me, before = () => {}, go = () => {}) {
     close,
     shown: () => now,
     under,
-    tap: (ray) => open(under(ray)),
-    openOutline: (P) => open(homeOf(P)),
-    openAt: (x, y) => open(homeAt(x, y)),
+    tap: (ray: Ray) => open(under(ray)),
+    openOutline: (P: Point[]) => open(homeOf(P)),
+    openAt: (x: number, y: number) => open(homeAt(x, y)),
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {

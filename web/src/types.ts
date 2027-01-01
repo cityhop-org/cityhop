@@ -1,0 +1,213 @@
+// The few things every part of the game shares. Only types: nothing of this reaches the browser. What is in the map files is in formats.ts.
+import type * as T from '../vendor/three.module.min.js';
+import type { Trees } from './buildings/trees.ts';
+import type { Built } from './tile-shape.ts';
+import type { Planted } from './planting.ts';
+import type { Building, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
+
+export type Point = [x: number, y: number];
+export type Vec3 = [number, number, number];
+// A place to start from: metres from the town's origin, and the way to look.
+export type Spot = [x: number, y: number, heading?: number];
+// The height of the ground at a spot.
+export type Ground = (x: number, y: number) => number;
+export interface Rect {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+// One straight piece of a road: where it starts, its step to the end, that length squared, and its width. In metres.
+export interface Segment {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  l2: number;
+  w: number;
+}
+// The middle of a marked bay in a car park, the way it looks, away from the aisle, and whether it ends its row.
+export type Stall = [x: number, y: number, ox: number, oy: number, end: boolean];
+// What a building may know about its square while it is planned. See plans() in tile-shape.ts.
+export interface Site {
+  photo?: boolean;
+  entries: Building[];
+  walls?: string;
+  roofs?: unknown[];
+  outlines: (Point[] | null)[];
+  streets: Segment[];
+  lanes: Segment[];
+  aisles: Segment[];
+  drives: [path: Point[], width: number][];
+  lawns: [from: Point, to: Point, width: number][];
+  stalls?: Stall[]; // written by places/lots.ts
+  ground: Ground;
+  solid: (x: number, y: number, me?: number) => boolean;
+  blocked: (a: Point, b: Point, me?: number) => boolean;
+}
+
+// The person who rides. h is the ground below, null while it is not known. z is above the ground, floor the roof they stand on.
+export interface Rider {
+  x: number;
+  y: number;
+  a: number;
+  v: number;
+  h: number | null;
+  dist: number;
+  z: number;
+  vz: number;
+  floor: number;
+  held: boolean;
+}
+
+// A building as a box with its outline, to tell what stands in the way.
+export interface Hull extends Rect {
+  P: Point[];
+  z: number;
+  top: number;
+}
+// A building that stops a rider, see walls.ts: its outline in metres from the town's origin, and its top above the sea.
+export interface Solid {
+  P: Point[];
+  top: number;
+}
+export interface Wall extends Solid {
+  box: [x0: number, y0: number, x1: number, y1: number];
+}
+// A label in the 3D view, on a home or a building.
+export interface Pin {
+  d: { kind: string; text: string; x?: number; y?: number };
+  price: string;
+  more: string;
+  z?: number;
+  colour?: string;
+  ink?: string;
+  address?: string;
+  outline?: Point[]; // of its building, for the card
+}
+// Someone in the city, as far as pins and cards need to know. a: the way they look.
+export interface Looker {
+  x: number;
+  y: number;
+  a?: number;
+  z?: number;
+  h?: number | null;
+}
+// A label on the small map, see map-labels.ts. side: of its dot, kept while you ride.
+export interface Label {
+  kind: string;
+  x: number;
+  y: number;
+  text: string;
+  full: string;
+  sale?: SaleRecord;
+  side?: Point;
+}
+// A building in New York with flats sold, from sold.ts.
+export interface SoldBuilding {
+  q: Hull;
+  each: number;
+  records: SaleRecord[];
+  worth: (s: FlatRecord) => string;
+  floors: Map<number, FlatRecord[]>;
+  label?: Label | null;
+  labelled?: number; // the version of the filters it was made for
+  seen?: {
+    version: number;
+    floors: Map<number, FlatRecord[]>;
+    count: number;
+    middle: number;
+    month: string;
+    pins: Map<string | number, Pin>;
+  };
+}
+// A building elsewhere with homes sold, from sold-homes.ts.
+export interface SoldHome {
+  P: Point[];
+  top: number;
+  q: Hull | null;
+  sales: Sale[];
+  version?: number;
+  pin?: Pin | null;
+  seen?: Sale[];
+  at?: Point;
+}
+// A building as homes.ts sees it when someone clicks. home is its place in a row of townhouses.
+export interface Home extends Rect {
+  t: Tile;
+  n: number;
+  home: number;
+  P: Point[];
+  id: string;
+  kind: number;
+  year: number;
+  type: string;
+  lo: number;
+  top: number;
+  at: Point;
+  tax?: TaxRecord;
+  sales?: Sale[];
+  flats?: FlatRecord[];
+}
+// Something with a name or a price on it, in metres from the town's origin.
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+  name: string;
+  cat?: string;
+  type?: string;
+  address?: string;
+  listed?: boolean;
+  label?: Label;
+  w?: number; // how wide its name is on the screen, in pixels
+}
+// One building in the far mesh of its square, see buildings/detail.ts.
+export interface Item {
+  n: number;
+  x: number;
+  y: number;
+  reach: number;
+  start: number;
+  count: number;
+  mesh: T.Mesh | null;
+  keep?: T.TypedArray;
+}
+// A square that is loaded or on its way. Until build() in tile-mesh.ts has run, only the first three are there.
+export interface Tile {
+  i: number;
+  j: number;
+  near?: boolean;
+  g?: T.Group;
+  H?: Float32Array;
+  sea?: boolean;
+  far?: T.Mesh | null;
+  items?: Item[];
+  close?: number;
+  design?: (n: number) => Built | null;
+  outlines?: (Point[] | null)[];
+  entries?: Building[];
+  doors?: Point[];
+  taxed?: TaxRecord[];
+  years?: number[];
+  walks?: Point[][];
+  lines?: [path: Point[], wide: boolean][];
+  plan?: Path2D[]; // those lines on the small map, wide ones first
+  roads?: [name: string, path: Point[]][];
+  trees?: Trees;
+  planted?: Planted; // what garden.ts draws close by
+  places?: Place[];
+  gates?: { group: T.Group; leaves: [leaf: T.Group, side: number][] }[];
+  tint?: T.Mesh; // the overlay of quality.ts
+  sharp?: boolean | 'in'; // true: asked for, 'in': on the ground
+  used?: string; // its sources, see square.ts
+  stale?: boolean | 'coming'; // has to be built again, or that is under way
+  hulls?: (Hull | null)[];
+  solids?: Map<string, Wall[]>; // in a grid, by cell
+  sold?: SoldBuilding[];
+  homes?: SoldHome[];
+  soldMesh?: T.Mesh;
+  again?: (() => T.Mesh | undefined) | null;
+  picks?: Home[] | null;
+}

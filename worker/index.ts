@@ -4,7 +4,16 @@ const KEY =
   /^(versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|roofs\/\d{5}\/[0-9a-f]{10}\.roofs\.json\.gz|near\/\d{5}\/[0-9a-f]{10}\.near\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
 const BIGGEST = 4e6; // bytes in one answer from a pack; a square is a few KB
 
-export function wanted(header, size) {
+// The little we need of a bucket. range: only these bytes.
+interface Range {
+  offset: number;
+  length: number;
+}
+interface Bucket {
+  get: (key: string, how?: { range: Range }) => Promise<{ body: BodyInit | null; size: number } | null>;
+}
+
+export function wanted(header: string | null, size: number): Range | null {
   // "bytes=100-199" to {offset, length}, or null when it makes no sense
   const m = /^bytes=(\d+)-(\d+)$/.exec(header || '');
   if (!m) return null;
@@ -15,7 +24,7 @@ export function wanted(header, size) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request: Request, env: { MAPS: Bucket }): Promise<Response> {
     const key = new URL(request.url).pathname.slice('/us/'.length);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
     if (!KEY.test(key)) return new Response('Not found', { status: 404 });

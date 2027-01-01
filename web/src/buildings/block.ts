@@ -1,11 +1,15 @@
 // Flat-roofed buildings on their real outline: offices and flats (kind 0), and shops (kind 3).
 // Any of them may carry signs: [x, y, name, category] in tile metres.
+import type { Sign } from '../formats.ts';
+import type { Point, Site } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K, paved } from '../materials.ts';
 import { area, inside, nearest } from './footprint.ts';
 import { here } from './region.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
+import type { Kit, Opening, Paint, Plane } from './kit.ts';
 import { BOARD, boardWidth } from './signs.ts';
+import type { SignBoard } from './signs.ts';
 import { typeOf } from '../place-types.ts';
 
 const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb),
@@ -15,24 +19,69 @@ const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb),
   COPING = rgb('#d6d2c8'),
   STONE = rgb('#a9a498');
 const PALEWALL = ['#d9d0bd', '#cbbca2', '#e2dccf', '#bfae95', '#c8c3b8'].map(rgb); // where most walls are plaster
+const painted = (color: string, kind: number): Paint => [rgb(color), kind];
 const SHOPWALL = [
-  ['#9a5f49', K.BRICK],
-  ['#c9b99c', K.STUCCO],
-  ['#8a5442', K.BRICK],
-  ['#d8cfbd', K.STUCCO],
-  ['#a98a6c', K.BRICK],
-  ['#bdb6a8', K.STUCCO],
-].map(([c, k]) => [rgb(c), k]);
+  painted('#9a5f49', K.BRICK),
+  painted('#c9b99c', K.STUCCO),
+  painted('#8a5442', K.BRICK),
+  painted('#d8cfbd', K.STUCCO),
+  painted('#a98a6c', K.BRICK),
+  painted('#bdb6a8', K.STUCCO),
+];
 const BAND = ['#e4ddcd', '#d5c8ae', '#efece4'].map(rgb),
   AWNING = ['#5a2b28', '#25402f', '#26384d', '#3a3d40'].map(rgb),
   INK = ['#b3231f', '#1d4f91', '#1f6b3a', '#22262a', '#8a3b12', '#5b2a6e', '#0f6470'];
-const hash = (s) => {
+const hash = (s: string) => {
   let h = 7;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return h;
 };
 
-export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
+interface Hole extends Opening {
+  awning?: T.Color | null;
+}
+// A wall. face is 1 when it looks straight at the road, more for the car park; front: it has the shop windows and signs.
+export interface Edge {
+  W: Plane;
+  l: number;
+  face: number;
+  ops: Hole[];
+  front: boolean;
+  seed: number;
+  signs?: { s: number; w: number; name: string; cat: string }[];
+}
+export interface Block {
+  x: number;
+  y: number;
+  z: number;
+  H: number;
+  low: number;
+  shop: boolean;
+  tower: boolean;
+  P: Point[];
+  roofC: T.Color;
+  edges: Edge[];
+  signs: SignBoard[];
+  reach: number;
+  cx: number;
+  cy: number;
+  band: T.Color;
+  color: T.Color;
+  kind: number;
+  glassTop: number;
+  plant: number;
+}
+// What it looks at around it. letters: plain letters for signs, no boards.
+export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'lanes'> {
+  letters?: boolean;
+}
+
+export function plan(
+  P: Point[],
+  [ht, kind, roofRgb, , signs = []]: [height: number, kind: number, colour: number, shape: unknown, signs?: Sign[]],
+  n: number,
+  tile: Around,
+): Block | null {
   if (P.length < 3) return null;
   if (area(P) < 0) P = [...P].reverse();
   let lo = 1e9,
@@ -50,35 +99,54 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
     z = (lo + hi) / 2,
     r = rng(n * 331 + Math.round(cx * 5 + cy)),
     shop = kind === 3,
-    k = (roofRgb + n * 7) % 997;
-  const S = {
+    k = (roofRgb + n * 7) % 997,
+    reach = Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))),
+    band = BAND[(r() * 3) | 0],
+    tower = !shop && H > 24,
+    plaster = (here?.stucco ?? 0) > 0.5;
+  const [color, skin]: Paint = tower
+    ? [GLASS[(r() * GLASS.length) | 0], K.OFFICE]
+    : shop
+      ? SHOPWALL[plaster ? 1 + 2 * ((r() * 3) | 0) : (r() * SHOPWALL.length) | 0]
+      : [plaster ? PALEWALL[k % 5] : paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
+  const awn = AWNING[(r() * 4) | 0],
+    awnings = r() < 0.55,
+    glassTop = H > 4.4 ? 3 : Math.max(2.2, H - 1.5),
+    a = reach * 0.22;
+  const S: Block = {
     x: 0,
     y: 0,
     z,
     H,
     low: lo - z - 0.5,
     shop,
+    tower,
     P,
     roofC: rgb(roofRgb).lerp(rgb('#4c4a48'), 0.1),
     edges: [],
     signs: [],
-    reach: Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))),
+    reach,
     cx,
     cy,
-    band: BAND[(r() * 3) | 0],
+    band,
+    color,
+    kind: skin,
+    glassTop,
+    // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
+    plant:
+      H > 16 &&
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+        [0, 0],
+      ].every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7))
+        ? a
+        : 0,
   };
-  S.tower = !shop && H > 24;
-  [S.color, S.kind] = S.tower
-    ? [GLASS[(r() * GLASS.length) | 0], K.OFFICE]
-    : shop
-      ? SHOPWALL[here?.stucco > 0.5 ? 1 + 2 * ((r() * 3) | 0) : (r() * SHOPWALL.length) | 0]
-      : [here?.stucco > 0.5 ? PALEWALL[k % 5] : paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
-  const awn = AWNING[(r() * 4) | 0],
-    awnings = r() < 0.55,
-    glassTop = H > 4.4 ? 3 : Math.max(2.2, H - 1.5);
-  S.glassTop = glassTop;
   // A courtyard is joined to the outer wall by a cut, walked in and back out. There is no wall on it.
-  const way = (a, b) => a.join() + ' ' + b.join(),
+  const way = (a: Point, b: Point) => a.join() + ' ' + b.join(),
     walked = new Set(P.map((q, i) => way(q, P[(i + 1) % P.length])));
   P.forEach((q, i) => {
     const e = P[(i + 1) % P.length],
@@ -133,24 +201,11 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
             });
         }
       }
-  // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
-  const a = S.reach * 0.22;
-  S.plant =
-    H > 16 &&
-    [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-      [0, 0],
-    ].every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7))
-      ? a
-      : 0;
   // Each sign goes on the closest front wall; along a wall they are pushed apart until none overlap.
   const fronts = S.edges.filter((e) => e.front);
   for (const [x, y, name, cat] of signs) {
     if (!name || !fronts.length) continue;
-    let pick = null,
+    let pick: Edge | null = null,
       bd = 1e9,
       bs = 0;
     for (const e of fronts) {
@@ -163,7 +218,7 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
         bs = s;
       }
     }
-    (pick.signs ||= []).push({ s: bs, name: String(name), cat });
+    if (pick) (pick.signs ??= []).push({ s: bs, w: 0, name, cat });
   }
   for (const e of fronts)
     if (e.signs) {
@@ -201,7 +256,7 @@ export function plan(P, [ht, kind, roofRgb, , signs = []], n, tile) {
   return S;
 }
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Block, near: boolean) {
   const { H, P } = S;
   k.frame(0, 0, S.z, 1, 0);
   for (const e of S.edges) {
@@ -249,9 +304,9 @@ export function draw(k, S, near) {
       if (near) {
         k.ink(S.color, K.STUCCO);
         for (let f = 0; f < n; f++)
-          S.tower
-            ? f % 4 === 3 && board(k, W, 0, l, f * fh + fh * 0.94, f * fh + fh, 0.1)
-            : board(k, W, 0, l, f * fh + fh * 0.86, f * fh + fh * (f + 1 < n ? 1.2 : 1), 0.12);
+          if (S.tower) {
+            if (f % 4 === 3) board(k, W, 0, l, f * fh + fh * 0.94, f * fh + fh, 0.1);
+          } else board(k, W, 0, l, f * fh + fh * 0.86, f * fh + fh * (f + 1 < n ? 1.2 : 1), 0.12);
         if (l > 6 && cols * n < 160)
           for (let c = 0; c <= cols; c += 2) {
             const s = Math.min(l - 0.12, Math.max(0.12, (c * l) / cols));

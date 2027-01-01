@@ -2,6 +2,7 @@
 import { S, hgt } from './tile-mesh.ts';
 import { inside } from './buildings/footprint.ts';
 import { row } from './buildings/townhouse.ts';
+import type { Point, Solid, Tile, Wall } from './types.ts';
 const CELL = 16,
   ROW = 2,
   PLACE = 4,
@@ -9,14 +10,16 @@ const CELL = 16,
 export const WIDE = 0.7,
   STEP = 1.2; // how close to a wall the middle of a rider gets, and how high a step they simply take
 // The buildings of a square in a grid, made when someone first comes near: {P, top, box}. top is metres above the sea.
-export function solids(t) {
-  if (t.solids || !t.outlines || !t.entries) return t.solids;
-  const grid = (t.solids = new Map()),
+export function solids(t: Tile) {
+  const { outlines, H } = t;
+  if (t.solids || !outlines || !t.entries || !H) return t.solids;
+  const grid = (t.solids = new Map<string, Wall[]>()),
+    land = { H },
     X = t.i * S,
     Y = t.j * S;
   t.entries.forEach((e, n) => {
     if (e[1] === PLACE && OPEN.has(e[4])) return;
-    let P = t.outlines[n];
+    let P = outlines[n];
     if (e[1] === ROW) {
       const r = row(e[3]),
         L = r.L / 2;
@@ -25,9 +28,9 @@ export function solids(t) {
     if (!P) return;
     let lo = 1e9,
       hi = -1e9;
-    const box = [1e9, 1e9, -1e9, -1e9],
-      W = P.map(([x, y]) => {
-        const h = hgt(t, x, y);
+    const box: Wall['box'] = [1e9, 1e9, -1e9, -1e9],
+      W = P.map(([x, y]): Point => {
+        const h = hgt(land, x, y);
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);
         x += X;
@@ -41,16 +44,17 @@ export function solids(t) {
       b = { P: W, top: (lo + hi) / 2 + e[0] / 10, box };
     for (let i = Math.floor((box[0] - 1) / CELL); i <= Math.floor((box[2] + 1) / CELL); i++)
       for (let j = Math.floor((box[1] - 1) / CELL); j <= Math.floor((box[3] + 1) / CELL); j++) {
-        const k = i + '_' + j,
+        const k = `${i}_${j}`,
           l = grid.get(k);
-        l ? l.push(b) : grid.set(k, [b]);
+        if (l) l.push(b);
+        else grid.set(k, [b]);
       }
   });
   return grid;
 }
 // Every building that a move from one spot to another could touch. One that stands over the edge of its square is found too.
-export function around(tiles, x, y, nx, ny) {
-  const out = new Set(),
+export function around(tiles: Map<string, Tile>, x: number, y: number, nx: number, ny: number) {
+  const out = new Set<Wall>(),
     i0 = Math.floor((Math.min(x, nx) - WIDE) / CELL),
     i1 = Math.floor((Math.max(x, nx) + WIDE) / CELL),
     j0 = Math.floor((Math.min(y, ny) - WIDE) / CELL),
@@ -59,20 +63,20 @@ export function around(tiles, x, y, nx, ny) {
     b = Math.floor(y / S);
   for (let u = a - 1; u <= a + 1; u++)
     for (let v = b - 1; v <= b + 1; v++) {
-      const t = tiles.get(u + '_' + v),
+      const t = tiles.get(`${u}_${v}`),
         g = t && solids(t);
       if (g)
         for (let i = i0; i <= i1; i++)
-          for (let j = j0; j <= j1; j++) for (const q of g.get(i + '_' + j) || []) out.add(q);
+          for (let j = j0; j <= j1; j++) for (const q of g.get(`${i}_${j}`) || []) out.add(q);
     }
   return [...out];
 }
 // Where a move ends when walls are in the way: up to the first wall, then along it. feet is the rider's height above the sea. Someone who
 // is inside a building already, because they landed or switched gravity on there, can walk out.
-export function slide([x, y], [nx, ny], list, feet) {
+export function slide([x, y]: Point, [nx, ny]: Point, list: Solid[], feet: number): Point {
   const walls = list.filter((b) => b.top > feet + STEP && !inside(b.P, x, y));
   for (let n = 0; n < 4; n++) {
-    let first = null;
+    let first: { k: number; vx: number; vy: number; e: number } | null = null;
     const mx = nx - x,
       my = ny - y;
     if (!mx && !my) break;
@@ -109,8 +113,8 @@ export function slide([x, y], [nx, ny], list, feet) {
   return [x, y];
 }
 // The top of the highest building under this spot that is not above the rider, or null.
-export function roofUnder(x, y, list, feet) {
-  let top = null;
+export function roofUnder(x: number, y: number, list: Solid[], feet: number) {
+  let top: number | null = null;
   for (const b of list) if (b.top <= feet + STEP && (top === null || b.top > top) && inside(b.P, x, y)) top = b.top;
   return top;
 }

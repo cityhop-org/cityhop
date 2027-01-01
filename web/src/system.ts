@@ -1,5 +1,26 @@
 // The system diagram in the "How it works" window. Boxes can be selected; the browser boxes show live numbers from this ride.
-const B = [
+// The numbers of this ride that main.ts hands over.
+export interface Stats {
+  bytes: number;
+  files: number;
+  loaded: number;
+  tris: number;
+  fps: number;
+  calls: number;
+}
+type Box = [
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  title: string,
+  sub: string,
+  plan: number,
+  file: string,
+  about: string,
+];
+const B: Box[] = [
   // id, x, y, w, h, title, second line, planned?, code or source, what it does
   [
     'osm',
@@ -158,7 +179,7 @@ const B = [
     'Draws the frame. Windows, siding and grass are made here in code, so they cost no download.',
   ],
 ];
-const P = [
+const P: [path: string, planned?: number][] = [
   ['M220 79H262V160H306'],
   ['M220 151H250V176H306'],
   ['M220 223H250V196H306'],
@@ -172,19 +193,29 @@ const P = [
   ['M970 224V256'],
   ['M970 324V356'],
 ];
+const COLUMNS: [x: number, title: string][] = [
+  [20, 'Sources'],
+  [310, 'Build, once'],
+  [590, 'Storage'],
+  [840, 'Your browser, live'],
+];
 const NS = 'http://www.w3.org/2000/svg',
-  S = (t, a = {}, ...k) => {
+  S = <K extends keyof SVGElementTagNameMap>(
+    t: K,
+    a: Record<string, string | number> = {},
+    ...k: (Node | string)[]
+  ): SVGElementTagNameMap[K] => {
     const e = document.createElementNS(NS, t);
-    for (const n in a) e.setAttribute(n, a[n]);
+    for (const n in a) e.setAttribute(n, String(a[n]));
     e.append(...k);
     return e;
   };
-export function system(stats, squares) {
+export function system(stats: () => Stats, squares: () => number) {
   const detail = document.createElement('div');
   detail.id = 'sd';
   detail.setAttribute('aria-live', 'polite');
-  const live = {},
-    nodes = [];
+  const live: Record<string, SVGTextElement> = {},
+    nodes: [SVGGElement, Box][] = [];
   const svg = S(
     'svg',
     {
@@ -207,16 +238,11 @@ export function system(stats, squares) {
       ),
     ),
     S('rect', { class: 'zone', x: 840, y: 40, width: 260, height: 404, rx: 8 }),
-    ...[
-      [20, 'Sources'],
-      [310, 'Build, once'],
-      [590, 'Storage'],
-      [840, 'Your browser, live'],
-    ].map(([x, t]) => S('text', { class: 's', x, y: 26 }, t)),
+    ...COLUMNS.map(([x, t]) => S('text', { class: 's', x, y: 26 }, t)),
     ...P.map(([d, p]) => S('path', { d, class: p ? 'plan' : '', 'marker-end': `url(#m${p ? 'b' : 'a'})` })),
   );
-  const pick = (b) => {
-    for (const [g, o] of nodes) g.setAttribute('aria-pressed', o === b);
+  const pick = (b: Box) => {
+    for (const [g, o] of nodes) g.setAttribute('aria-pressed', String(o === b));
     const t = document.createElement('b'),
       c = document.createElement('code'),
       s = document.createElement('p');
@@ -238,7 +264,9 @@ export function system(stats, squares) {
     live[id] = v;
     if (id === 'files') g.append((live.count = S('text', { class: 'v', x: x + 14, y: y + 76 })));
     if (id === 'build') g.append(S('text', { class: 'v', x: x + 14, y: y + 76 }, '512 m squares'));
-    g.onclick = () => pick(b);
+    g.onclick = () => {
+      pick(b);
+    };
     g.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();

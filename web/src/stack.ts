@@ -49,9 +49,9 @@ export const LAST = LAYERS.length,
   HOLD = 2500,
   END = 7000,
   SPREAD = 7; // the step after the last layer pulls the pile apart
-const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Where each layer is, t ms into step k: [{z: metres above its place, a: how solid}]. In the last step they spread and settle back.
-export function pose(k, t) {
+export function pose(k: number, t: number) {
   const s = k === LAST ? ease(t / 1400) * (1 - ease((t - END + 1400) / 1400)) : 0;
   return LAYERS.map((_, n) =>
     n < k
@@ -61,13 +61,25 @@ export function pose(k, t) {
         : { z: 0, a: 0 },
   );
 }
-export const apart = (k, t) => (k === LAST ? pose(k, t)[1].z / SPREAD : 0);
-const homes = [
+export const apart = (k: number, t: number) => (k === LAST ? pose(k, t)[1].z / SPREAD : 0);
+interface House {
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  h: number;
+  roof: string;
+  wall: string;
+  cost: string;
+}
+// A corner of the drawing: metres along, back and up.
+type Corner = [x: number, y: number, z?: number];
+const homes: House[] = [
     { x: 4, y: 3, w: 11, d: 9, h: 6, roof: '#7b6a5c', wall: '#a4553f', cost: '$540K' },
     { x: 20, y: 3, w: 10, d: 9, h: 8.5, roof: '#5f666b', wall: '#d8cfba', cost: '$1.2M' },
     { x: 35, y: 3, w: 12, d: 9, h: 5, roof: '#8a7a63', wall: '#8f4b3a', cost: '$485K' },
   ],
-  trees = [
+  trees: [x: number, y: number][] = [
     [17.5, 4],
     [33, 4],
     [1.5, 10],
@@ -78,7 +90,7 @@ const homes = [
   ];
 const W = 51,
   H = 28,
-  dark = (c, m) =>
+  dark = (c: string, m: number) =>
     '#' +
     [1, 3, 5]
       .map((i) =>
@@ -87,21 +99,27 @@ const W = 51,
           .padStart(2, '0'),
       )
       .join('');
-function noise(i, j) {
+function noise(i: number, j: number) {
   const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5;
   return v - Math.floor(v);
 }
-export function draw(c, k, t, ink) {
-  const g = c.getContext('2d'),
-    q = pose(k, t),
+export function draw(c: HTMLCanvasElement, k: number, t: number, ink: (name: string) => string) {
+  const g = c.getContext('2d');
+  if (!g) return;
+  const q = pose(k, t),
     open = apart(k, t),
     s = c.width / (58 + 54 * open),
     ox = c.width * (0.36 + 0.1 * open),
     oy = c.height * (0.24 + 0.36 * open);
-  const P = (x, y, z = 0) => [(x - y) * s * 0.62 + ox, (x + y) * s * 0.33 - z * s * 0.72 + oy];
-  const poly = (col, pts, line, w = 0.12) => {
+  const P = (x: number, y: number, z = 0): [number, number] => [
+    (x - y) * s * 0.62 + ox,
+    (x + y) * s * 0.33 - z * s * 0.72 + oy,
+  ];
+  const poly = (col: string, pts: Corner[], line?: string, w = 0.12) => {
     g.beginPath();
-    pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(...p)));
+    pts.forEach((p, i) => {
+      g[i ? 'lineTo' : 'moveTo'](...P(...p));
+    });
     g.closePath();
     if (col) {
       g.fillStyle = col;
@@ -113,7 +131,7 @@ export function draw(c, k, t, ink) {
       g.stroke();
     }
   };
-  const sheet = (z, col, line) =>
+  const sheet = (z: number, col: string, line: string) => {
     poly(
       col,
       [
@@ -124,10 +142,11 @@ export function draw(c, k, t, ink) {
       ],
       line,
     );
+  };
   g.globalAlpha = 1;
   g.fillStyle = ink('--bg');
   g.fillRect(0, 0, c.width, c.height);
-  const paint = [
+  const paint: ((z: number) => void)[] = [
     (z) => {
       sheet(z, '#6f7a62', '#a9b399');
       for (let r = 1; r < 5; r++) {
@@ -199,12 +218,20 @@ export function draw(c, k, t, ink) {
         );
       }
     },
-    (z) => homes.forEach((h) => house(h, z)),
-    (z) => trees.forEach((p) => tree(p, z)),
-    (z) => homes.forEach((h) => front(h, z)),
-    (z) => homes.forEach((h) => tag(h, z)),
+    (z) => {
+      for (const h of homes) house(h, z);
+    },
+    (z) => {
+      for (const p of trees) tree(p, z);
+    },
+    (z) => {
+      for (const h of homes) front(h, z);
+    },
+    (z) => {
+      for (const h of homes) tag(h, z);
+    },
   ];
-  const house = ({ x, y, w, d, h, roof, wall }, b) => {
+  const house = ({ x, y, w, d, h, roof, wall }: House, b: number) => {
     const X = x + w,
       Y = y + d,
       m = (y + Y) / 2,
@@ -254,7 +281,7 @@ export function draw(c, k, t, ink) {
       L,
     );
   };
-  const tree = ([x, y], b) => {
+  const tree = ([x, y]: [x: number, y: number], b: number) => {
     const [u, v] = P(x, y, b),
       z = s * 0.72;
     g.fillStyle = '#5b4636';
@@ -264,10 +291,10 @@ export function draw(c, k, t, ink) {
     g.ellipse(u, v - 5.6 * z, s * 1.9, s * 2.7, 0, 0, 7);
     g.fill();
   };
-  const front = ({ x, y, w, d, h }, b) => {
+  const front = ({ x, y, w, d, h }: House, b: number) => {
     const X = x + w,
       Y = y + d,
-      o = (a, e, lo, hi, col) =>
+      o = (a: number, e: number, lo: number, hi: number, col: string) => {
         poly(
           col,
           [
@@ -278,6 +305,7 @@ export function draw(c, k, t, ink) {
           ],
           '#f7f6f2',
         );
+      };
     for (let f = 0; f < Math.floor(h / 2.8); f++)
       for (let i = 0; i < 3; i++) {
         const a = x + 1 + (i * (w - 1)) / 3;
@@ -286,7 +314,7 @@ export function draw(c, k, t, ink) {
     o(x + w * 0.4, x + w * 0.4 + 1.2, 0, 2.3, '#4a2f28');
     o(X - 4, X - 1, 0, 2.4, '#dcd8cd');
   };
-  const tag = ({ x, y, w, d, h, cost }, b) => {
+  const tag = ({ x, y, w, d, h, cost }: House, b: number) => {
     const [u, v] = P(x + w / 2, y + d / 2, b + h + (open > 0.05 ? -h * open : 0) + 7),
       e = s * 1.5;
     g.font = `600 ${e}px ${ink('--ui')}`;
@@ -299,7 +327,7 @@ export function draw(c, k, t, ink) {
     g.fillText(cost, u, v);
   };
   // Put together, things in front must cover things behind, so houses and trees are drawn from back to front.
-  const lay = (n) => {
+  const lay = (n: number) => {
     if (q[n].a) {
       g.globalAlpha = q[n].a;
       paint[n](q[n].z);
@@ -310,24 +338,32 @@ export function draw(c, k, t, ink) {
     lay(0);
     lay(1);
     lay(2);
-    const show = (n, f) => {
+    const show = (n: number, f: (z: number) => void) => {
       if (q[n].a) {
         g.globalAlpha = q[n].a;
         f(q[n].z);
       }
     };
-    show(4, (z) => trees.filter((p) => p[1] < 12).forEach((p) => tree(p, z)));
+    show(4, (z) => {
+      for (const p of trees) if (p[1] < 12) tree(p, z);
+    });
     for (const h of homes) {
-      show(3, (z) => house(h, z));
-      show(5, (z) => front(h, z));
+      show(3, (z) => {
+        house(h, z);
+      });
+      show(5, (z) => {
+        front(h, z);
+      });
     }
-    show(4, (z) => trees.filter((p) => p[1] > 12).forEach((p) => tree(p, z)));
+    show(4, (z) => {
+      for (const p of trees) if (p[1] > 12) tree(p, z);
+    });
     lay(6);
   }
   g.globalAlpha = 1;
   g.textBaseline = 'middle';
   // Name the layer that is landing, or all of them once they are apart.
-  const label = (n, a) => {
+  const label = (n: number, a: number) => {
     const [u, v] = P(0, H, q[n].z);
     g.globalAlpha = a;
     g.textAlign = 'right';
@@ -336,9 +372,13 @@ export function draw(c, k, t, ink) {
     g.fillText(LAYERS[n].name, u - s, v);
     g.globalAlpha = 1;
   };
-  if (k === LAST && open > 0.5) LAYERS.forEach((_, n) => label(n, (open - 0.5) * 2));
+  if (k === LAST && open > 0.5) for (let n = 0; n < LAST; n++) label(n, (open - 0.5) * 2);
 }
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
@@ -353,26 +393,30 @@ export function buildStreet() {
     calm = matchMedia('(prefers-reduced-motion: reduce)');
   c.setAttribute('role', 'img');
   const css = getComputedStyle(document.documentElement),
-    ink = (n) => css.getPropertyValue(n).trim();
+    ink = (n: string) => css.getPropertyValue(n).trim();
   let k = 0,
     t = 0,
     last = 0,
     raf = 0,
     playing = false;
-  const rows = [...LAYERS.map((l, n) => [l.name, l.from, n]), ['All together', 'One square of the map', LAST]].map(
-    ([a, b, n]) =>
-      el(
-        'button',
-        { type: 'button', onclick: () => go(n, false) },
-        el('b', { textContent: a }),
-        el('small', { textContent: b }),
-      ),
+  const rows = [...LAYERS, { name: 'All together', from: 'One square of the map' }].map((l, n) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        onclick: () => {
+          go(n, false);
+        },
+      },
+      el('b', { textContent: l.name }),
+      el('small', { textContent: l.from }),
+    ),
   );
   const play = el('button', {
       type: 'button',
       onclick: () => {
-        if (playing) return pause();
-        if (k === LAST && t >= END) go(0, true);
+        if (playing) pause();
+        else if (k === LAST && t >= END) go(0, true);
         else {
           playing = true;
           label();
@@ -391,7 +435,7 @@ export function buildStreet() {
   );
   name.setAttribute('aria-live', 'polite');
   const words = () => {
-    const l = LAYERS[k];
+    const l = LAYERS.at(k);
     name.textContent = l ? `${k + 1}. ${l.name}` : 'All together';
     text.textContent = l
       ? l.text
@@ -405,16 +449,17 @@ export function buildStreet() {
     );
     rows.forEach((r, n) => {
       r.classList.toggle('done', n < k);
-      n === k ? r.setAttribute('aria-current', 'step') : r.removeAttribute('aria-current');
+      if (n === k) r.setAttribute('aria-current', 'step');
+      else r.removeAttribute('aria-current');
     });
     c.setAttribute('aria-label', name.textContent + '. ' + text.textContent);
   };
   const long = () => (k === LAST ? END : DROP + HOLD),
     paint = () => {
       draw(c, k, calm.matches ? (k === LAST ? END / 2 : DROP) : t, ink);
-      bar.style.width = ((k + Math.min(1, t / long())) / (LAST + 1)) * 100 + '%';
+      bar.style.width = `${((k + Math.min(1, t / long())) / (LAST + 1)) * 100}%`;
     };
-  const tick = (now) => {
+  const tick = (now: number) => {
     t += Math.min(60, now - last);
     last = now;
     const landed = k === LAST ? t >= END / 2 && !playing : t >= DROP && !playing;
@@ -438,7 +483,7 @@ export function buildStreet() {
       label();
       if ((k < LAST && t >= DROP) || k === LAST) cancelAnimationFrame(raf);
     };
-  function go(n, auto) {
+  function go(n: number, auto: boolean) {
     k = n;
     t = 0;
     playing = auto && !calm.matches;
@@ -448,7 +493,9 @@ export function buildStreet() {
   }
   return {
     root,
-    start: () => go(0, true),
+    start: () => {
+      go(0, true);
+    },
     stop() {
       playing = false;
       cancelAnimationFrame(raf);

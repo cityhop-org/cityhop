@@ -17,7 +17,7 @@ const P = (l, d) => [
     aisles: [],
     drives: [],
     lawns: [],
-    ground: (x, y) => x * 0.02,
+    ground: (x) => x * 0.02,
     solid: () => false,
     blocked: () => false,
     ...o,

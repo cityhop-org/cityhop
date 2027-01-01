@@ -1,4 +1,9 @@
 // Buildings full of rooms: blocks of flats and hotels.
+import type { PlaceBuilding } from '../formats.ts';
+import type { Point } from '../types.ts';
+import type * as T from '../../vendor/three.module.min.js';
+import type { Kit, Plane } from '../buildings/kit.ts';
+import type { MainRect, PlaceSite, Shell } from './common.ts';
 import {
   K,
   WHITE,
@@ -21,25 +26,45 @@ import {
 } from './common.ts';
 import { roof } from '../buildings/kit.ts';
 
-export function plan(P, e, n, tile) {
-  const S = shell(P, e, n, tile),
+interface Rooms extends Shell {
+  R: MainRect;
+  floors: number;
+  color: T.Color;
+  kind: number;
+}
+interface Hotel extends Rooms {
+  hotel: true;
+  porch: { s0: number; s1: number };
+}
+interface Flats extends Rooms {
+  hotel: false;
+  balcony: { W: Plane; s: number; h: number }[];
+  pitched: boolean;
+}
+
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Hotel | Flats | null {
+  const base = shell(P, e, n, tile),
     R = mainRect(P);
-  if (!S || !R) return null;
-  const r = rng(Math.round((e[2] & 0xf0f0f0) / 7) + (S.H | 0)),
+  if (!base || !R) return null;
+  const r = rng(Math.round((e[2] & 0xf0f0f0) / 7) + (base.H | 0)),
     hotel = e[4] === 'hotel',
-    f = S.front,
+    f = base.front,
     m = f.l / 2; // same roof and height: same complex, same look
-  S.hotel = hotel;
-  S.R = R;
-  S.floors = Math.max(1, Math.round(S.H / (hotel ? 3.2 : 2.9)));
+  const floors = Math.max(1, Math.round(base.H / (hotel ? 3.2 : 2.9)));
   const brick = r() < 0.5;
-  S.color = brick && !hotel ? BRICKS[(r() * 4) | 0] : PALE[(r() * 4) | 0];
-  S.kind = brick && !hotel ? K.BRICK : S.H < 16 && !hotel ? K.SIDING : K.STUCCO;
-  const fh = S.H / S.floors;
+  const fh = base.H / floors,
+    rooms: Rooms = {
+      ...base,
+      R,
+      floors,
+      color: brick && !hotel ? BRICKS[(r() * 4) | 0] : PALE[(r() * 4) | 0],
+      kind: brick && !hotel ? K.BRICK : base.H < 16 && !hotel ? K.SIDING : K.STUCCO,
+    };
   if (hotel) {
-    const top = S.H;
-    S.H -= 1.5; // the band at the top carries the name
-    windows(S, S.floors, 3.9, {
+    const w = Math.min(11, f.l * 0.7),
+      S: Hotel = { ...rooms, hotel, porch: { s0: m - w / 2, s1: m + w / 2 } };
+    // the band at the top carries the name
+    windows({ seed: S.seed, edges: S.edges, H: S.H - 1.5 }, floors, 3.9, {
       w: 2.1,
       tall: 1.75,
       sill: 0.75,
@@ -47,9 +72,6 @@ export function plan(P, e, n, tile) {
       trim: rgb('#5a5d60'),
       skip: (x, q, s) => x === f && !q && Math.abs(s - m) < 6.5,
     });
-    S.H = top;
-    const w = Math.min(11, f.l * 0.7);
-    S.porch = { s0: m - w / 2, s1: m + w / 2 };
     for (let i = 0; i < 4; i++)
       f.ops.push({
         t: 'shop',
@@ -62,28 +84,39 @@ export function plan(P, e, n, tile) {
         style: i === 1 || i === 2 ? 1 : 0,
         lit: 60 + i * 40,
       });
-    const p = [at(f.W, m - w / 2 - 4, 0, 4.4), at(f.W, m + w / 2 + 4, 0, 4.4)];
-    if (!tile.blocked(p[0], p[1], n)) tile.drives.push([p.map((q) => q.slice(0, 2)), 6]);
+    const spot = (s: number): Point => {
+        const q = at(f.W, s, 0, 4.4);
+        return [q[0], q[1]];
+      },
+      p = [spot(m - w / 2 - 4), spot(m + w / 2 + 4)];
+    if (!tile.blocked(p[0], p[1], n)) tile.drives.push([p, 6]);
     S.edges
       .filter((x) => x.l > 10)
       .sort((a, b) => b.face - a.face)
       .slice(0, 2)
-      .forEach((x) => letter(S, x.W, x.l / 2, S.H - 0.75, S.name, 1.3, x.l - 2, S.accent, -0.1));
+      .forEach((x) => {
+        letter(S, x.W, x.l / 2, S.H - 0.75, S.name, 1.3, x.l - 2, S.accent, -0.1);
+      });
+    return S;
   } else {
-    S.balcony = [];
-    const hall = S.H < 16 && R.fill > 0.9;
-    windows(S, S.floors, S.H > 24 ? 4.4 : 3.3, {
+    const hall = base.H < 16 && R.fill > 0.9,
+      S: Flats = { ...rooms, hotel, balcony: [], pitched: hall && R.D < 23 };
+    windows(S, floors, S.H > 24 ? 4.4 : 3.3, {
       w: 1.35,
       tall: 1.45,
       sill: 0.85,
       style: 1,
       trim: WHITE,
-      skip: (x, q, s) => x.l > 12 && Math.round(s / 3.3) % 4 === 2 && (S.balcony.push({ W: x.W, s, h: q * fh }), true),
+      skip: (x, q, s) => {
+        if (!(x.l > 12 && Math.round(s / 3.3) % 4 === 2)) return false;
+        S.balcony.push({ W: x.W, s, h: q * fh });
+        return true;
+      },
     });
     for (const b of S.balcony)
       S.edges
         .find((x) => x.W === b.W)
-        .ops.push({
+        ?.ops.push({
           t: 'window',
           s0: b.s - 1,
           s1: b.s + 1,
@@ -93,13 +126,12 @@ export function plan(P, e, n, tile) {
           style: 0,
           lit: ((b.s * 37 + b.h * 91) % 255) | 0,
         });
-    S.pitched = hall && R.D < 23;
     S.roofC.lerp(rgb('#5d5a57'), 0.4);
+    return S;
   }
-  return S;
 }
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Hotel | Flats, near: boolean) {
   const { H, R } = S,
     f = S.front,
     fh = H / S.floors;

@@ -2,13 +2,14 @@
 import * as T from '../vendor/three.module.min.js';
 import { hgt, S } from './tile-mesh.ts';
 import { Traffic, MAX, darkness, level } from './traffic-model.ts';
-const WHITE = [1, 1, 1],
-  GLASS = [0.09, 0.12, 0.15],
-  TYRE = [0.06, 0.06, 0.065],
-  HUB = [0.5, 0.5, 0.52],
-  DARK = [0.05, 0.05, 0.055],
-  LAMP = [1, 0.97, 0.86],
-  RED = [1, 0.08, 0.05];
+import type { Point, Rider, Tile, Vec3 } from './types.ts';
+const WHITE: Vec3 = [1, 1, 1],
+  GLASS: Vec3 = [0.09, 0.12, 0.15],
+  TYRE: Vec3 = [0.06, 0.06, 0.065],
+  HUB: Vec3 = [0.5, 0.5, 0.52],
+  DARK: Vec3 = [0.05, 0.05, 0.055],
+  LAMP: Vec3 = [1, 0.97, 0.86],
+  RED: Vec3 = [1, 0.08, 0.05];
 export const PAINT = [
   '#e9eaea',
   '#e9eaea',
@@ -25,12 +26,15 @@ export const PAINT = [
 ].map((c) => new T.Color(c));
 // f = forward, x = right, y = up, in metres from the middle of the car at road level
 class Shape {
+  declare p: number[];
+  declare c: number[];
+  declare u: number[];
   constructor() {
     this.p = [];
     this.c = [];
     this.u = [];
   }
-  quad(c, ...q) {
+  quad(c: Vec3, ...q: [Vec3, Vec3, Vec3, Vec3]) {
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const [x, y, f] = q[i];
       this.p.push(x, y, -f);
@@ -40,7 +44,7 @@ class Shape {
     return this;
   }
   // a side view [f,y] stretched across the car
-  slab(c, P, w) {
+  slab(c: Vec3, P: Point[], w: number) {
     P.forEach((a, i) => {
       const b = P[(i + 1) % P.length];
       this.quad(c, [-w, a[1], a[0]], [w, a[1], a[0]], [w, b[1], b[0]], [-w, b[1], b[0]]);
@@ -50,14 +54,14 @@ class Shape {
     return this;
   }
   // a box whose top is smaller than its bottom
-  cap(c, y0, b0, f0, w0, y1, b1, f1, w1) {
-    const A = [
+  cap(c: Vec3, y0: number, b0: number, f0: number, w0: number, y1: number, b1: number, f1: number, w1: number) {
+    const A: Vec3[] = [
         [-w0, y0, b0],
         [w0, y0, b0],
         [w0, y0, f0],
         [-w0, y0, f0],
       ],
-      B = [
+      B: [Vec3, Vec3, Vec3, Vec3] = [
         [-w1, y1, b1],
         [w1, y1, b1],
         [w1, y1, f1],
@@ -69,11 +73,15 @@ class Shape {
     }
     return this.quad(c, ...B);
   }
-  wheel(x, f, r) {
+  wheel(x: number, f: number, r: number) {
     const n = 10,
       o = x + Math.sign(x) * 0.11,
       i = x - Math.sign(x) * 0.11,
-      at = (q, k, R) => [q, r + Math.sin((k / n) * 2 * Math.PI) * R, f + Math.cos((k / n) * 2 * Math.PI) * R];
+      at = (q: number, k: number, R: number): Vec3 => [
+        q,
+        r + Math.sin((k / n) * 2 * Math.PI) * R,
+        f + Math.cos((k / n) * 2 * Math.PI) * R,
+      ];
     for (let k = 0; k < n; k++) {
       this.quad(TYRE, at(i, k, r), at(o, k, r), at(o, k + 1, r), at(i, k + 1, r));
       this.quad(TYRE, [o, r, f], at(o, k, r), at(o, k + 1, r), [o, r, f]);
@@ -147,14 +155,14 @@ export function suv() {
       );
   return finish(s, 0.38, 1.45, 0.62);
 }
-function finish(s, r, axle, y) {
+function finish(s: Shape, r: number, axle: number, y: number) {
   for (const x of [-0.81, 0.81]) for (const f of [-axle, axle]) s.wheel(x, f, r);
   s.quad(DARK, [-0.55, y - 0.12, 2.37], [0.55, y - 0.12, 2.37], [0.55, y + 0.02, 2.37], [-0.55, y + 0.02, 2.37]); // grille
   return s.geo();
 }
 const shadow = () =>
   new Shape().quad(WHITE, [-1.5, 0.03, -3.1], [1.5, 0.03, -3.1], [1.5, 0.03, 3.1], [-1.5, 0.03, 3.1]).geo(); // soft dark patch under the car
-const lamps = (c, f, y, w) => {
+const lamps = (c: Vec3, f: number, y: number, w: number) => {
   const s = new Shape();
   for (const x of [-0.68, 0.68]) s.quad(c, [x - w, y, f], [x + w, y, f], [x + w, y + 0.14, f], [x - w, y + 0.14, f]);
   return s.geo();
@@ -183,8 +191,9 @@ function glow() {
 function soft() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
-  const g = c.getContext('2d'),
-    r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const g = c.getContext('2d');
+  if (!g) throw Error('No canvas to draw light on');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, '#fff');
   r.addColorStop(0.3, '#5a5a5a');
   r.addColorStop(0.65, '#161616');
@@ -204,16 +213,16 @@ export function ownCar() {
     new T.Mesh(lamps(LAMP, 2.375, 0.49, 0.2), lit()),
     new T.Mesh(lamps(RED, -2.375, 0.66, 0.17), tail),
   );
-  return { g, brake: (on) => tail.color.setScalar(on ? 1 : 0.35) };
+  return { g, brake: (on: boolean) => tail.color.setScalar(on ? 1 : 0.35) };
 }
 
 // The road material is pulled towards the camera (see mRoad), so shadows and light on the road need a little more than that.
 // tiles: the Map of loaded tiles from world.ts
-export function traffic(scene, tiles) {
+export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
   const sim = new Traffic(),
-    known = new Map(),
+    known = new Map<string, Tile>(),
     blob = soft(),
-    lift = (n) => ({
+    lift = (n: number) => ({
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -229,7 +238,7 @@ export function traffic(scene, tiles) {
       blending: T.AdditiveBlending,
       fog: false,
     });
-  const inst = (g, m, tint) => {
+  const inst = <M extends T.Material>(g: T.BufferGeometry, m: M, tint = false) => {
     const o = new T.InstancedMesh(g, m, MAX);
     o.instanceMatrix.setUsage(T.DynamicDrawUsage);
     if (tint) {
@@ -256,7 +265,7 @@ export function traffic(scene, tiles) {
   shines.renderOrder = 1;
   return {
     sim,
-    setHour(h) {
+    setHour(h: number) {
       sim.setHour(h);
       night = darkness(h);
       shines.visible = night > 0.15;
@@ -272,18 +281,19 @@ export function traffic(scene, tiles) {
           sim.net.remove(k);
         }
       for (const [k, t] of tiles)
-        if (t.roads && t.g && !known.has(k)) {
+        if (t.roads && t.g && t.H && !known.has(k)) {
           known.set(k, t);
-          sim.net.add(k, t.roads, t.i * S, t.j * S, t);
+          sim.net.add(k, t.roads, t.i * S, t.j * S, { i: t.i, j: t.j, H: t.H });
         }
     },
-    step(dt, me) {
+    step(dt: number, me: Rider) {
       sim.step(dt, me);
       let n = 0;
       kinds[0].count = kinds[1].count = 0;
       for (const c of sim.cars) {
-        const t = c.route[0].tile,
-          x = c.x - t.i * S,
+        const t = c.route[0].tile;
+        if (!t) continue;
+        const x = c.x - t.i * S,
           y = c.y - t.j * S,
           sx = Math.sin(c.a) * 1.4,
           sy = Math.cos(c.a) * 1.4,
@@ -299,12 +309,12 @@ export function traffic(scene, tiles) {
         const k = kinds[c.kind],
           i = k.count++;
         k.setMatrixAt(i, M);
-        PAINT[Math.floor(c.paint * PAINT.length)].toArray(k.instanceColor.array, i * 3);
+        if (k.instanceColor) PAINT[Math.floor(c.paint * PAINT.length)].toArray(k.instanceColor.array, i * 3);
         head.setMatrixAt(n, M);
         shades.setMatrixAt(n, M);
         shines.setMatrixAt(n, M);
         tail.setMatrixAt(n, M);
-        tail.instanceColor.array.fill(c.brake ? 1 : 0.3 + 0.15 * night, n * 3, n * 3 + 3);
+        tail.instanceColor?.array.fill(c.brake ? 1 : 0.3 + 0.15 * night, n * 3, n * 3 + 3);
         n++;
       }
       head.count = tail.count = shades.count = shines.count = n;

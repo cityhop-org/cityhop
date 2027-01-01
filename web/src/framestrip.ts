@@ -1,21 +1,23 @@
 // The rolling graph of frame times at the bottom of the readout, for while you ride. G shows and hides it.
 import { frames, health } from './frames.ts';
+import { fields, isNumber } from './read.ts';
 const N = 240,
   H = 26,
   TOP = 50; // frames shown, height in px, and the ms at the top edge
 // How long the graphics chip itself took, where the browser will say. One question at a time; the answer comes a few frames later.
-export function chipClock(gl) {
-  const x = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  if (!x) return null;
-  let asked = null,
+const isTimer = fields({ TIME_ELAPSED_EXT: isNumber, GPU_DISJOINT_EXT: isNumber });
+export function chipClock(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const x: unknown = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (!isTimer(x) || !('createQuery' in gl)) return null;
+  let asked: WebGLQuery | null = null,
     open = false,
     spot = 0;
   return {
-    start(at) {
+    start(at: number) {
       if (asked) {
         if (!gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) return;
         if (!gl.getParameter(x.GPU_DISJOINT_EXT))
-          frames.chip[spot] = gl.getQueryParameter(asked, gl.QUERY_RESULT) / 1e6;
+          frames.chip[spot] = Number(gl.getQueryParameter(asked, gl.QUERY_RESULT)) / 1e6;
         gl.deleteQuery(asked);
       }
       asked = gl.createQuery();
@@ -35,7 +37,7 @@ export function chipClock(gl) {
 export function summary(f = frames) {
   const gaps = [...f.gap].filter((g) => g > 0 && g < 2000),
     chip = [...f.chip].filter((c) => c > 0).sort((a, b) => a - b),
-    sum = (a) => a.reduce((t, v) => t + v, 0);
+    sum = (a: number[]) => a.reduce((t, v) => t + v, 0);
   return {
     fps: gaps.length ? Math.round((1000 * gaps.length) / sum(gaps)) : 0,
     late: sum([...f.late]),
@@ -46,11 +48,15 @@ export function summary(f = frames) {
   };
 }
 // One line under the graph: what went wrong in the last 4 seconds, or where the time goes when nothing did.
-export const words = (s, cause, hasChip) =>
+export const words = (
+  s: Pick<ReturnType<typeof summary>, 'late' | 'worst' | 'work' | 'chip'>,
+  cause: string,
+  hasChip: boolean,
+) =>
   s.late
     ? `${s.late} late, worst ${s.worst} ms: ${cause}`
     : `0 late   code ${s.work.toFixed(1)} ms   chip ${s.chip == null ? (hasChip ? '\u2026' : 'n/a') : s.chip.toFixed(1) + ' ms'}`;
-export function frameStrip(root, hasChip) {
+export function frameStrip(root: HTMLElement, hasChip: boolean) {
   const c = document.createElement('canvas'),
     line = document.createElement('div'),
     r = Math.min(2, devicePixelRatio || 1);
@@ -63,9 +69,10 @@ export function frameStrip(root, hasChip) {
   root.title =
     'Grey: each frame. Green: our own code. Orange: late. Blue: a file arrived. The line is 60 frames a second.';
   return () => {
+    if (!g) return;
     const css = getComputedStyle(document.documentElement),
-      v = (n) => css.getPropertyValue(n).trim(),
-      y = (ms) => Math.min(H, (ms / TOP) * H),
+      v = (n: string) => css.getPropertyValue(n).trim(),
+      y = (ms: number) => Math.min(H, (ms / TOP) * H),
       col = { warn: v('--warn'), gap: v('--line-strong'), work: v('--brand'), file: v('--sale'), line: v('--muted') };
     g.setTransform(r, 0, 0, r, 0, 0);
     g.clearRect(0, 0, N, H);

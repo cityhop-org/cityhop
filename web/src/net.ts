@@ -1,12 +1,20 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
+import type { Check } from './read.ts';
 import { sourceOf } from './sources.ts';
 import { county, DATA } from './town.ts';
 // by: bytes for each source, see sources.ts.
-export const net = { bytes: 0, files: 0, log: [], waits: [], from: '', by: {} };
+export const net: {
+  bytes: number;
+  files: number;
+  log: { name: string; bytes: number; ms: number }[];
+  waits: number[];
+  from: string;
+  by: Record<string, number | undefined>;
+} = { bytes: 0, files: 0, log: [], waits: [], from: '', by: {} };
 // Cloudflare names the data centre that answered at the end of its cf-ray header, such as ...-SIN for Singapore.
-const seen = (r) => {
-  const c = /-([A-Z]{3})$/.exec(r.headers?.get?.('cf-ray') || '');
+const seen = (r: { headers?: Partial<Pick<Headers, 'get'>> }) => {
+  const c = /-([A-Z]{3})$/.exec(r.headers?.get?.('cf-ray') ?? '');
   if (c) net.from = c[1];
 };
 // The middle of the last 30 waits, request to last byte, in ms.
@@ -14,9 +22,9 @@ export const latency = () => {
   const s = [...net.waits].sort((a, b) => a - b);
   return s.length ? Math.round(s[s.length >> 1]) : null;
 };
-const note = (u, bytes, t0, from = sourceOf(u)) => {
+const note = (u: string, bytes: number, t0: number, from = sourceOf(u)) => {
   net.bytes += bytes;
-  net.by[from] = (net.by[from] || 0) + bytes;
+  net.by[from] = (net.by[from] ?? 0) + bytes;
   net.files++;
   net.log.push({ name: u.replace(DATA, ''), bytes, ms: performance.now() - t0 });
   net.waits.push(performance.now() - t0);
@@ -24,28 +32,34 @@ const note = (u, bytes, t0, from = sourceOf(u)) => {
   if (net.log.length > 40) net.log.shift();
 };
 // What the start needs is asked for by the page itself, before this code has arrived: see index.html. Each answer is used once.
-export const ask = async (u) => {
+export const ask = async (u: string): Promise<Response> => {
   const e = globalThis.early,
     p = e?.[u];
   if (!p) return fetch(u);
-  delete e[u];
+  e[u] = undefined;
   return p.catch(() => fetch(u));
 };
-export const unzip = async (b) =>
-  JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-export async function raw(u) {
+export const unzip = async <D>(b: ArrayBuffer, is: Check<D>, name: string): Promise<D> => {
+  const x: unknown = JSON.parse(
+    await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),
+  );
+  if (!is(x)) throw Error(name + ' is not in the format we know');
+  return x;
+};
+export async function raw(u: string): Promise<ArrayBuffer> {
   const t0 = performance.now(),
     r = await ask(u);
-  if (!r.ok) throw Error(u + ' ' + r.status);
+  if (!r.ok) throw Error(`${u} ${r.status}`);
   seen(r);
   const b = await r.arrayBuffer();
   note(u, b.byteLength, t0);
   return b;
 }
-export const gz = async (u) => unzip(await raw(u));
-export const webp = (b) => texture(new Blob([b], { type: 'image/webp' }));
-export const pic = async (u) => webp(await raw(u));
-async function texture(b) {
+// A file from the map, opened and checked.
+export const gz = async <D>(u: string, is: Check<D>): Promise<D> => unzip(await raw(u), is, u);
+export const webp = (b: ArrayBuffer) => texture(new Blob([b], { type: 'image/webp' }));
+export const pic = async (u: string) => webp(await raw(u));
+async function texture(b: Blob) {
   const t = new T.Texture(await createImageBitmap(b, { imageOrientation: 'flipY' }));
   t.flipY = false;
   t.colorSpace = T.SRGBColorSpace;
@@ -58,8 +72,12 @@ async function texture(b) {
 // One square of a town: its shapes and its ground picture. In a county both sit side by side in the pack, so one request
 // for a range of bytes brings them. A server without ranges sends the whole pack, which is then kept.
 // Squares asked for at the same moment are often neighbours in the pack, so their ranges are joined: fewer requests, less waiting.
-export function joined(list, gap = 24e3, most = 2e6) {
-  const out = [];
+interface Piece {
+  at: number;
+  n: number;
+}
+export function joined<P extends Piece>(list: P[], gap = 24e3, most = 2e6) {
+  const out: (Piece & { parts: P[] })[] = [];
   for (const r of [...list].sort((a, b) => a.at - b.at)) {
     const l = out.at(-1);
     if (l && r.at - (l.at + l.n) <= gap && r.at + r.n - l.at <= most) {
@@ -69,14 +87,19 @@ export function joined(list, gap = 24e3, most = 2e6) {
   }
   return out;
 }
-const whole = new Map();
-let queue = [];
+interface Wanted extends Piece {
+  u: string;
+  ok: (b: ArrayBuffer) => void;
+  no: (e: unknown) => void;
+}
+const whole = new Map<string, Promise<ArrayBuffer>>();
+let queue: Wanted[] = [];
 // Online it always does, so there nothing waits.
-let first = null;
-const piece = async (u, at, n) => {
+let first: Promise<void> | null = null;
+const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
   if (u.startsWith('us/')) return fetchPiece(u, at, n);
   if (first) await first;
-  let done;
+  let done: (() => void) | undefined;
   first ??= new Promise((ok) => (done = ok));
   try {
     return await fetchPiece(u, at, n);
@@ -85,24 +108,26 @@ const piece = async (u, at, n) => {
   }
 }; // the first answer shows whether this server sends pieces
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
-const fetchPiece = async (u, at, n) => {
-  if (whole.has(u)) return (await whole.get(u)).slice(at, at + n);
+const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
+  const all = whole.get(u);
+  if (all) return (await all).slice(at, at + n);
   const t0 = performance.now(),
     r = await fetch(`${u}?${at}`, { headers: { Range: `bytes=${at}-${at + n - 1}` } });
-  if (!r.ok) throw Error(u + ' ' + r.status);
+  if (!r.ok) throw Error(`${u} ${r.status}`);
   seen(r);
   if (r.status === 206) {
     const b = await r.arrayBuffer();
     note(`${county} ${u.includes('photo') ? 'photos' : 'squares'}`, b.byteLength, t0, sourceOf(u));
     return b;
   }
-  whole.set(u, r.arrayBuffer());
-  const b = await whole.get(u);
+  const pack = r.arrayBuffer();
+  whole.set(u, pack);
+  const b = await pack;
   note(`${county} whole pack`, b.byteLength, t0);
   return b.slice(at, at + n);
 };
-export const part = (u, at, n) =>
-  new Promise((ok, no) => {
+export const part = (u: string, at: number, n: number) =>
+  new Promise<ArrayBuffer>((ok, no) => {
     queue.push({ u, at, n, ok, no });
     if (queue.length === 1)
       setTimeout(() => {
@@ -111,8 +136,12 @@ export const part = (u, at, n) =>
         for (const u of new Set(q.map((r) => r.u)))
           for (const g of joined(q.filter((r) => r.u === u)))
             piece(u, g.at, g.n).then(
-              (b) => g.parts.forEach((p) => p.ok(b.slice(p.at - g.at, p.at - g.at + p.n))),
-              (e) => g.parts.forEach((p) => p.no(e)),
+              (b) => {
+                for (const p of g.parts) p.ok(b.slice(p.at - g.at, p.at - g.at + p.n));
+              },
+              (e: unknown) => {
+                for (const p of g.parts) p.no(e);
+              },
             );
       }, 8);
   });

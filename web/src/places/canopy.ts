@@ -1,4 +1,9 @@
 // Petrol station: pump roof, islands with pumps, price sign, paving. Also plain roofs on posts, without any of that.
+import type { PlaceBuilding } from '../formats.ts';
+import type { Point } from '../types.ts';
+import type { Kit } from '../buildings/kit.ts';
+import type { Frame, MainRect, PlacedSign, PlaceSite, Shell } from './common.ts';
+import type { Pool } from './index.ts';
 import {
   K,
   plane,
@@ -8,8 +13,6 @@ import {
   DARK,
   STEEL,
   rgb,
-  at,
-  board,
   wallQuad,
   shell,
   mainRect,
@@ -24,27 +27,44 @@ import {
 
 const ROWS = ['Regular  - - -', 'Plus  - - -', 'Diesel  - - -']; // never a real price
 
-export function plan(P, e, n, tile) {
-  const S = shell(P, e, n, tile),
+// A post. lx and ly count from the middle of the roof, h is the ground below it.
+interface Post {
+  x: number;
+  y: number;
+  lx: number;
+  ly: number;
+  h: number;
+}
+export interface Canopy extends Shell {
+  R: MainRect;
+  pumps: boolean;
+  deep: number;
+  posts: Post[];
+  islands: { x: number; len: number; h: number; pumps: number[] }[];
+  booth?: { x: number; w: number; h: number };
+  pool?: Pool;
+  board?: PlacedSign;
+}
+
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Canopy | null {
+  const base = shell(P, e, n, tile),
     R = mainRect(P);
-  if (!S || !R) return null;
+  if (!base || !R) return null;
   const pumps = e[4] === 'canopy',
     half = R.D / 2;
-  S.z = S.hi;
-  S.R = R;
-  S.pumps = pumps;
-  S.deep = pumps ? 0.95 : 0.45;
-  S.posts = [];
-  S.islands = [];
+  const S: Canopy = { ...base, z: base.hi, R, pumps, deep: pumps ? 0.95 : 0.45, posts: [], islands: [] };
+  const stand = (x: number, y: number) => {
+    const p = loc(R, x, y);
+    S.posts.push({ x: p[0], y: p[1], lx: x, ly: y, h: tile.ground(p[0], p[1]) - S.z });
+  };
   if (!pumps) {
     const m = Math.max(1, Math.round((R.L - 1.4) / 7)),
       wide = R.D > 3;
     for (let i = 0; i <= m; i++)
-      for (const s of wide ? [-1, 1] : [0])
-        S.posts.push(at2(R, -R.L / 2 + 0.7 + (i * (R.L - 1.4)) / m, s * (half - 0.6)));
+      for (const s of wide ? [-1, 1] : [0]) stand(-R.L / 2 + 0.7 + (i * (R.L - 1.4)) / m, s * (half - 0.6));
   } else {
     // Pump islands lie across the roof, between the lanes when the map has them.
-    const cross = [];
+    const cross: number[] = [];
     for (const l of tile.lanes) {
       const a = local(R, l.x, l.y),
         b = local(R, l.x + l.dx, l.y + l.dy);
@@ -56,8 +76,8 @@ export function plan(P, e, n, tile) {
     cross.sort((a, b) => a - b);
     let xs = cross.length > 2 ? cross.slice(1).map((x, i) => (x + cross[i]) / 2) : [];
     if (xs.length > 1) {
-      const g = (cross.at(-1) - cross[0]) / (cross.length - 1);
-      xs = [xs[0] - g, ...xs, xs.at(-1) + g].filter((x) => Math.abs(x) < R.L / 2 - 1.2);
+      const g = (cross[cross.length - 1] - cross[0]) / (cross.length - 1);
+      xs = [xs[0] - g, ...xs, xs[xs.length - 1] + g].filter((x) => Math.abs(x) < R.L / 2 - 1.2);
     } else {
       const m = Math.max(1, Math.round((R.L - 2) / 8.5)),
         g = R.L / m;
@@ -67,18 +87,18 @@ export function plan(P, e, n, tile) {
     // No store on the map near this roof: a small booth takes the place of the middle pumps.
     const store = tile.entries.some(
         (b, i) =>
-          b[1] === 4 && b[4] === 'store' && tile.outlines[i].some((q) => Math.hypot(q[0] - R.cx, q[1] - R.cy) < 50),
+          b[1] === 4 && b[4] === 'store' && tile.outlines[i]?.some((q) => Math.hypot(q[0] - R.cx, q[1] - R.cy) < 50),
       ),
       booth = !store && xs.length > 1 ? xs[xs.length >> 1] : null;
     for (const x of xs) {
       if (x === booth) {
         const w = Math.min(half - 1.3, 3.4);
         S.booth = { x, w, h: tile.ground(...loc(R, x, 0)) - S.z };
-        for (const s of [-1, 1]) S.posts.push(at2(R, x, s * (w + 0.5)));
+        for (const s of [-1, 1]) stand(x, s * (w + 0.5));
         continue;
       }
       S.islands.push({ x, len, h: tile.ground(...loc(R, x, 0)) - S.z, pumps: len > 3 ? [-len * 0.5, len * 0.5] : [0] });
-      for (const s of len > 3 ? [-1, 1] : [1]) S.posts.push(at2(R, x, s * (len - 0.45)));
+      for (const s of len > 3 ? [-1, 1] : [1]) stand(x, s * (len - 0.45));
     }
     const m = 6.5,
       st = nearest(tile.streets, R.cx, R.cy, 90),
@@ -89,19 +109,19 @@ export function plan(P, e, n, tile) {
       .filter((q) => q.l > 7)
       .sort((a, b) => b.l - a.l)
       .slice(0, 4)
-      .forEach((q) => letter(S, q.W, q.l / 2, S.H - 0.42, S.name, 0.74, q.l - 1, S.accent, -0.16));
-    roadSign(S, tile, n, { w: 2.7, bottom: 2.4, top: 5.7, color: S.accent, rows: ROWS });
+      .forEach((q) => {
+        letter(S, q.W, q.l / 2, S.H - 0.42, S.name, 0.74, q.l - 1, S.accent, -0.16);
+      });
+    roadSign(S, tile, { w: 2.7, bottom: 2.4, top: 5.7, color: S.accent, rows: ROWS });
   }
-  for (const p of S.posts) p.h = tile.ground(p.x, p.y) - S.z;
   return S;
 }
-const at2 = (R, x, y) => {
-  const p = loc(R, x, y);
-  return { x: p[0], y: p[1], lx: x, ly: y };
-};
-const local = (R, x, y) => [(x - R.cx) * R.ux + (y - R.cy) * R.uy, (y - R.cy) * R.ux - (x - R.cx) * R.uy];
+const local = (R: Frame, x: number, y: number): Point => [
+  (x - R.cx) * R.ux + (y - R.cy) * R.uy,
+  (y - R.cy) * R.ux - (x - R.cx) * R.uy,
+];
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Canopy, near: boolean) {
   const { H, R } = S,
     under = H - S.deep,
     ac = rgb(S.accent);
@@ -138,8 +158,9 @@ export function draw(k, S, near) {
       k.box(x - 0.34, x + 0.34, y - 0.58, y + 0.58, h + 1.75, h + 2.1);
       for (const s of [-1, 1]) {
         const X = x + s * 0.31,
-          q = (y0, y1, h0, h1) =>
+          q = (y0: number, y1: number, h0: number, h1: number) => {
             k.quad([X, y0 * s + y, h + h0], [X, y1 * s + y, h + h0], [X, y1 * s + y, h + h1], [X, y0 * s + y, h + h1]);
+          };
         k.ink(DARK);
         q(-0.4, 0.4, 0.5, 0.95);
         k.ink(rgb('#a9c4c9'), K.GLOW, 120);

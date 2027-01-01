@@ -169,7 +169,7 @@ test('Sold is hidden until there are sales to show, then works on City', async (
   begin('City');
   assert.ok(chip('Sold').hidden);
   (await import('../../web/src/files.ts')).begin(); // a county's sales are only asked for once the ride has begun
-  sales(zip({ newest: '2026-11', squares: { '0_0': [[10, 10]] } }));
+  sales(zip({ newest: '2026-11', squares: { '0_0': [[10, 10, 500, '2026-11', 0, '1 Main St']] } }));
   for (let i = 0; i < 50 && chip('Sold').hidden; i++) await new Promise((r) => setTimeout(r, 10));
   assert.ok(!chip('Sold').hidden);
   chip('Sold').click();

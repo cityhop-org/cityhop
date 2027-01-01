@@ -1,45 +1,90 @@
 // The "Customize" window: what to show on screen. Every change applies at once and is remembered in this browser.
+import type { Config } from './config.ts';
 import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.ts';
 import { TYPES } from './markers.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
   e.append(...k);
   return e;
 };
-export function settings(button) {
+// The settings that hold this kind of value.
+type Having<V> = { [K in keyof Config]: Config[K] extends V ? K : never }[keyof Config];
+const put = <K extends keyof Config>(k: K, v: Config[K]) => {
+  const change: Partial<Config> = {};
+  change[k] = v;
+  setConfig(change);
+};
+
+export function settings(button: HTMLElement) {
   const d = el('dialog', { id: 'custom' }),
-    sync = [],
+    sync: (() => void)[] = [],
     h = el('h2', { textContent: 'Customize', tabIndex: -1, id: 'ct' });
   d.setAttribute('aria-labelledby', 'ct');
-  const check = (text, get, set) => {
-    const i = el('input', { type: 'checkbox', onchange: () => set(i.checked) });
+  const check = (text: string, get: () => boolean, set: (on: boolean) => void) => {
+    const i: HTMLInputElement = el('input', {
+      type: 'checkbox',
+      onchange: () => {
+        set(i.checked);
+      },
+    });
     sync.push(() => (i.checked = get()));
     return el('label', {}, i, text);
   };
-  const flag = (k, text) =>
+  const flag = (k: Having<boolean>, text: string) =>
     check(
       text,
       () => ui[k],
-      (v) => setConfig({ [k]: v }),
+      (v) => {
+        put(k, v);
+      },
     );
-  const choose = (k, text, options) => {
-    const s = el(
+  const choose = <K extends Having<string | number>>(
+    k: K,
+    text: string,
+    options: [value: Config[K], label: string, km?: string][],
+  ) => {
+    const s: HTMLSelectElement = el(
       'select',
-      { onchange: () => setConfig({ [k]: typeof ui[k] === 'number' ? +s.value : s.value }) },
-      ...options.map(([v, t]) => new Option(t, v)),
+      {
+        onchange: () => {
+          if (s.selectedIndex >= 0) put(k, options[s.selectedIndex][0]);
+        },
+      },
+      ...options.map(([v, t]) => new Option(t, String(v))),
     );
-    sync.push(() => (s.value = ui[k]));
+    sync.push(() => (s.value = String(ui[k])));
     return el('label', {}, el('span', { textContent: text }), s);
   };
-  const group = (t, ...k) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
+  const group = (t: string, ...k: Node[]) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
   d.append(
-    el('header', {}, h, el('button', { type: 'button', textContent: 'Back to the ride', onclick: () => d.close() })),
+    el(
+      'header',
+      {},
+      h,
+      el('button', {
+        type: 'button',
+        textContent: 'Back to the ride',
+        onclick: () => {
+          d.close();
+        },
+      }),
+    ),
     el(
       'div',
       { className: 'row' },
       ...Object.keys(PRESETS).map((n) =>
-        el('button', { type: 'button', textContent: n, onclick: () => setConfig(PRESETS[n]) }),
+        el('button', {
+          type: 'button',
+          textContent: n,
+          onclick: () => {
+            setConfig(PRESETS[n]);
+          },
+        }),
       ),
       el('button', { type: 'button', textContent: 'Reset', onclick: resetConfig }),
     ),
@@ -81,7 +126,9 @@ export function settings(button) {
           check(
             t,
             () => ui.types[k],
-            (v) => setConfig({ types: { [k]: v } }),
+            (v) => {
+              setConfig({ types: { [k]: v } });
+            },
           ),
         ),
       ),
@@ -111,9 +158,8 @@ export function settings(button) {
           [2.5, 'Strong'],
           [4, 'Very strong'],
         ]),
-        ...Object.entries(FLIGHT)
-          .filter(([k]) => k !== 'hover')
-          .map(([k, [t, o]]) => choose(k, k === 'climb' ? 'Climb' : 'Air speed', o)),
+        choose('climb', 'Climb', FLIGHT.climb[1]),
+        choose('air', 'Air speed', FLIGHT.air[1]),
         flag('hover', 'Rocket hovers when you let go'),
         choose('fast', 'Bunny top speed', BUNNY.fast[1]),
         flag('float', 'Bunny ignores gravity and walls'),
@@ -139,7 +185,9 @@ export function settings(button) {
     el('p', { textContent: 'Press H while riding to hide or show everything on screen.' }),
   );
   document.body.append(d);
-  onConfig(() => sync.forEach((f) => f()));
+  onConfig(() => {
+    for (const f of sync) f();
+  });
   d.onclick = (e) => {
     if (e.target === d) d.close();
   };

@@ -1,98 +1,112 @@
 // The "What covers this place" window: what each source knows about the place you are in and about the whole US, and how old it is.
 // Everything comes from coverage.json.gz, made by pipeline/coverage.py, so a new source needs nothing here. Loaded when first opened.
+import { isCoverage } from './formats.ts';
+import type { Covered, CoverageFile, CoverPlace } from './formats.ts';
+import type { Point } from './types.ts';
 import { gz } from './net.ts';
-import { placeOf } from './files.ts';
 import { county, town } from './town.ts';
+import { placeOf } from './files.ts';
 import { age } from './howdata.ts';
 import { LINKS } from './project.ts';
 import { switches } from './sourcepanel.ts';
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+    t: K,
+    p: Partial<HTMLElementTagNameMap[K]> = {},
+    ...k: (Node | string | null)[]
+  ): HTMLElementTagNameMap[K] => {
     const e = Object.assign(document.createElement(t), p);
-    e.append(...k.filter((k) => k != null));
+    e.append(...k.filter((k) => k !== null));
     return e;
   },
-  count = (n) => n.toLocaleString('en-US'),
-  many = (n, unit) => `${count(n)} ${n === 1 ? unit.replace(/s\b/, '') : unit}`,
+  count = (n: number) => n.toLocaleString('en-US'),
+  many = (n: number, unit: string) => `${count(n)} ${n === 1 ? unit.replace(/s\b/, '') : unit}`,
   COUNTY = /^\d{5}$/;
 export const SUGGEST = LINKS.source + '/issues/new?template=source.md';
-export const linkTo = (code) => (COUNTY.test(code) ? '?town=' + code : './');
+export const linkTo = (code: string) => (COUNTY.test(code) ? '?town=' + code : './');
 // 'Nov 30, 2026' for a day, 'Nov 2026' for a month, and as it is for '2024' or '2020 to 2024'.
-export const date = (d) => (d == null ? 'Not known' : /^\d{4}-\d{2}(-\d{2})?$/.test(d) ? age(d).label : d);
+export const date = (d: string | null | undefined) =>
+  d == null ? 'Not known' : /^\d{4}-\d{2}(-\d{2})?$/.test(d) ? age(d).label : d;
 // One row per source for a place. live(part) says whether the site serves that part right now, null when it cannot tell: a source that
 // came after the list was made shows at once, without a count, and one that is gone does not stay.
-export function rows(data, code, live = () => null) {
-  const has = data.places[code]?.has || {};
+const placeAt = (data: CoverageFile, code: string): CoverPlace | null =>
+    Object.hasOwn(data.places, code) ? data.places[code] : null,
+  // What the source at place i knows there.
+  known = (p: CoverPlace | null, i: number): Covered | null => (p && Object.hasOwn(p.has, i) ? p.has[i] : null),
+  dated = (data: CoverageFile, at: number | null) => (at === null ? null : data.dates[at]);
+export function rows(data: CoverageFile, code: string, live: (part: string) => boolean | null = () => null) {
+  const here = placeAt(data, code);
   return data.sources.map((s, i) => {
     const on = s.part ? live(s.part) : null,
-      h =
+      h: Covered | null =
         on === false
           ? null
-          : has[i] || (on && !data.sources.some((o, j) => o.part === s.part && has[j]) ? [null, null, null] : null);
+          : known(here, i) ||
+            (on && !data.sources.some((o, j) => o.part === s.part && known(here, j)) ? [null, null, null] : null);
     return {
       ...s,
       there: !!h,
       amount: h
-        ? h[0] == null
+        ? h[0] === null
           ? 'Here, not counted yet'
           : many(h[0], s.unit)
         : s.planned
           ? 'Planned'
           : 'Not here yet',
-      from: h ? date(data.dates[h[1]]) : '',
-      built: h ? date(data.dates[h[2]]) : '',
+      from: h ? date(dated(data, h[1])) : '',
+      built: h ? date(dated(data, h[2])) : '',
     };
   });
 }
 // For each source: in how many counties, how much in all, and the newest date of the data. Towns overlap a county, so they only get a mention.
-export function totals(data) {
+export function totals(data: CoverageFile) {
   const all = Object.entries(data.places),
     us = all.filter(([c]) => COUNTY.test(c)),
     towns = all.filter(([c]) => !COUNTY.test(c));
   return data.sources.map((s, i) => {
-    const h = us.filter(([, p]) => p.has[i]).map(([, p]) => p.has[i]),
-      t = towns.filter(([, p]) => p.has[i]).map(([, p]) => p),
-      dates = h
-        .concat(t.map((p) => p.has[i]))
-        .map((x) => data.dates[x[1]])
-        .filter(Boolean)
+    const h = us.map(([, p]) => known(p, i)).filter((x) => x !== null),
+      t = towns.map(([, p]) => p).filter((p) => known(p, i)),
+      inTowns = t.map((p) => known(p, i)).filter((x) => x !== null),
+      dates = [...h, ...inTowns]
+        .map((x) => dated(data, x[1]))
+        .filter((d) => d !== null)
         .sort();
     return {
       ...s,
       i,
       counties: h.length,
       of: us.length,
-      sum: (h.length ? h : t.map((p) => p.has[i])).reduce((n, x) => n + (x[0] || 0), 0),
+      sum: (h.length ? h : inTowns).reduce((n, x) => n + (x[0] || 0), 0),
       towns: t.map((p) => p.name),
       newest: date(dates.at(-1)),
     };
   });
 }
 // How many sources each county has, or with `only` a 1 for those that have that one. And the lowest and highest, for the colours.
-export function levels(data, only = -1) {
-  const by = {};
+export function levels(data: CoverageFile, only = -1) {
+  const by: Record<string, number> = {};
   for (const c in data.shapes) {
-    const has = data.places[c]?.has || {};
-    by[c] = only < 0 ? Object.keys(has).length : +!!has[only];
+    const p = placeAt(data, c);
+    by[c] = only < 0 ? Object.keys(p?.has ?? {}).length : +!!known(p, only);
   }
   const v = Object.values(by);
   return { by, low: only < 0 ? Math.min(...v) : 0, high: only < 0 ? Math.max(...v) : 1 };
 }
-const mix = (a, b, t) => {
-  const p = (c) => {
+const mix = (a: string, b: string, t: number) => {
+  const p = (c: string) => {
       const h = c.trim().replace('#', '');
-      return (h.length === 3 ? [...h].map((x) => x + x) : h.match(/../g)).map((x) => parseInt(x, 16));
+      return (h.length === 3 ? Array.from(h).map((x) => x + x) : (h.match(/../g) ?? [])).map((x) => parseInt(x, 16));
     },
     A = p(a),
     B = p(b);
   return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join()})`;
 };
 // One hue from the quiet end to the loud one, so more is always further from the background.
-export const shades = (low, high, quiet, loud) =>
+export const shades = (low: number, high: number, quiet: string, loud: string) =>
   Array.from({ length: high - low + 1 }, (_, i) =>
     mix(quiet, loud, high === low ? 1 : 0.12 + (0.88 * i) / (high - low)),
   );
-export const outline = (a) => {
-  const p = [];
+export const outline = (a: number[]) => {
+  const p: Point[] = [];
   let x = 0,
     y = 0;
   for (let i = 0; i < a.length; i += 2) {
@@ -102,7 +116,7 @@ export const outline = (a) => {
   }
   return p;
 };
-const holds = (P, x, y) => {
+const holds = (P: Point[], x: number, y: number) => {
   let yes = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
     const [a, b] = P[i],
@@ -111,10 +125,23 @@ const holds = (P, x, y) => {
   }
   return yes;
 };
-export const countyAt = (shapes, x, y) =>
+interface Shape {
+  code: string;
+  rings: Point[][];
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+export const countyAt = (shapes: Shape[], x: number, y: number) =>
   shapes.find((s) => x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1 && s.rings.some((P) => holds(P, x, y)))?.code ||
   null;
-function usMap(data, here, go) {
+const swatch = (colour: string) => {
+  const i = el('i');
+  i.style.cssText = 'background:' + colour;
+  return i;
+};
+function usMap(data: CoverageFile, here: string, go: (code: string) => void) {
   const [W, H] = data.size,
     k = 2,
     c = el('canvas', { width: W * k, height: H * k }),
@@ -123,27 +150,30 @@ function usMap(data, here, go) {
     box = el('div', { className: 'usmap' }, c, tip);
   c.setAttribute('role', 'img');
   c.style.aspectRatio = `${W}/${H}`;
-  const shapes = Object.entries(data.shapes).map(([code, all]) => {
+  const shapes = Object.entries(data.shapes).map(([code, all]): Shape & { path: Path2D } => {
     const rings = all.map(outline),
       path = new Path2D(),
       xs = rings.flat().map((p) => p[0]),
       ys = rings.flat().map((p) => p[1]);
     for (const P of rings) {
-      P.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y));
+      P.forEach(([x, y], i) => {
+        path[i ? 'lineTo' : 'moveTo'](x, y);
+      });
       path.closePath();
     }
     return { code, rings, path, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   });
-  let over = null,
+  let over: string | null = null,
     only = -1;
-  const name = (code) => {
-    const p = data.places[code];
-    return `${p.name}, ${p.state}`;
+  const name = (code: string) => {
+    const p = placeAt(data, code);
+    return p ? `${p.name}, ${p.state}` : code;
   };
   function paint() {
+    const g = c.getContext('2d');
+    if (!g) return;
     const css = getComputedStyle(document.documentElement),
-      v = (n) => css.getPropertyValue(n).trim(),
-      g = c.getContext('2d'),
+      v = (n: string) => css.getPropertyValue(n).trim(),
       { by, low, high } = levels(data, only),
       col = shades(low, high, v('--bg'), v('--brand')),
       edge = v('--bg');
@@ -158,10 +188,11 @@ function usMap(data, here, go) {
     g.globalAlpha = 0.7;
     for (const s of shapes) g.stroke(s.path);
     g.globalAlpha = 1;
-    for (const [code, w] of [
+    const marked: [code: string | null, width: number][] = [
       [here, 2],
       [over, 1.5],
-    ]) {
+    ];
+    for (const [code, w] of marked) {
       const s = shapes.find((s) => s.code === code);
       if (s) {
         g.strokeStyle = v('--text');
@@ -171,18 +202,8 @@ function usMap(data, here, go) {
     }
     key.replaceChildren(
       ...(only < 0
-        ? col.map((b, i) =>
-            el(
-              'span',
-              {},
-              el('i', { style: 'background:' + b }),
-              `${low + i}${i ? '' : low === high ? '' : ' sources'}`,
-            ),
-          )
-        : [
-            el('span', {}, el('i', { style: 'background:' + col[0] }), 'Not yet'),
-            el('span', {}, el('i', { style: 'background:' + col[1] }), data.sources[only].name),
-          ]),
+        ? col.map((b, i) => el('span', {}, swatch(b), `${low + i}${i ? '' : low === high ? '' : ' sources'}`))
+        : [el('span', {}, swatch(col[0]), 'Not yet'), el('span', {}, swatch(col[1]), data.sources[only].name)]),
     );
     const n = Object.values(by).filter((n) => n).length;
     c.setAttribute(
@@ -192,7 +213,7 @@ function usMap(data, here, go) {
         : `Map of US counties: ${count(n)} have ${data.sources[only].name}.`,
     );
   }
-  const spot = (e) => {
+  const spot = (e: MouseEvent) => {
     const b = c.getBoundingClientRect();
     return countyAt(shapes, ((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H);
   };
@@ -213,8 +234,8 @@ function usMap(data, here, go) {
     );
     const x = e.clientX - b.left,
       y = e.clientY - b.top;
-    tip.style.left = Math.max(4, Math.min(b.width - tip.offsetWidth - 4, x + 14)) + 'px';
-    tip.style.top = (y > b.height / 2 ? y - tip.offsetHeight - 12 : y + 16) + 'px';
+    tip.style.left = `${Math.max(4, Math.min(b.width - tip.offsetWidth - 4, x + 14))}px`;
+    tip.style.top = `${y > b.height / 2 ? y - tip.offsetHeight - 12 : y + 16}px`;
   };
   c.onpointerleave = () => {
     over = null;
@@ -228,27 +249,28 @@ function usMap(data, here, go) {
   return {
     root: el('div', {}, box, key),
     paint,
-    show(i) {
+    show(i: number) {
       only = i;
       paint();
     },
   };
 }
 // The same as a click on the map, for the keyboard and for thumbs: a state, then a county.
-function chooser(data, go) {
+function chooser(data: CoverageFile, go: (code: string) => void) {
   const list = Object.entries(data.places).filter(([c]) => COUNTY.test(c)),
     states = [...new Set(list.map(([, p]) => p.state))].sort(),
     state = el('select', { ariaLabel: 'State' }, ...states.map((s) => new Option(s, s))),
     place = el('select', { ariaLabel: 'County' }),
-    fill = () =>
+    fill = () => {
       place.replaceChildren(
         ...list
           .filter(([, p]) => p.state === state.value)
           .sort((a, b) => a[1].name.localeCompare(b[1].name))
           .map(([c, p]) => new Option(p.name, c)),
       );
+    };
   state.onchange = fill;
-  const now = data.places[county]?.state;
+  const now = county && placeAt(data, county)?.state;
   if (now) state.value = now;
   fill();
   if (county) place.value = county;
@@ -257,19 +279,26 @@ function chooser(data, go) {
     { className: 'pick' },
     state,
     place,
-    el('button', { type: 'button', textContent: 'Go there', onclick: () => go(place.value) }),
+    el('button', {
+      type: 'button',
+      textContent: 'Go there',
+      onclick: () => {
+        go(place.value);
+      },
+    }),
   );
 }
-const head = (...t) =>
+const head = (...t: string[]) =>
     el('thead', {}, el('tr', {}, ...t.map((textContent) => el('th', { scope: 'col', textContent })))),
-  cell = (label, ...k) => {
+  cell = (label: string, ...k: (Node | string)[]) => {
     const e = el('td', {}, ...k);
     e.dataset.label = label;
     return e;
   },
-  away = (textContent, href) => el('a', { textContent, href, target: '_blank', rel: 'noopener noreferrer' });
+  away = (textContent: string, href: string) =>
+    el('a', { textContent, href, target: '_blank', rel: 'noopener noreferrer' });
 export async function coverage(
-  go = (code) => {
+  go = (code: string) => {
     location.href = linkTo(code);
   },
 ) {
@@ -282,7 +311,13 @@ export async function coverage(
       'header',
       {},
       title,
-      el('button', { type: 'button', textContent: 'Back to the ride', onclick: () => d.close() }),
+      el('button', {
+        type: 'button',
+        textContent: 'Back to the ride',
+        onclick: () => {
+          d.close();
+        },
+      }),
     ),
     body,
   );
@@ -290,8 +325,8 @@ export async function coverage(
     if (e.target === d) d.close();
   };
   document.body.append(d);
-  let map = null,
-    panel = null;
+  let map: ReturnType<typeof usMap> | null = null,
+    panel: Awaited<ReturnType<typeof switches>> | null = null;
   const open = () => {
     if (!d.open) d.showModal();
     title.focus();
@@ -301,12 +336,12 @@ export async function coverage(
   };
   open();
   try {
-    const [data, f] = await Promise.all([gz('coverage.json.gz'), county ? placeOf(county) : null]),
+    const [data, f] = await Promise.all([gz('coverage.json.gz', isCoverage), county ? placeOf(county) : null]),
       shown = await switches(() => d.open),
       me = county || town,
-      known = data.places[me];
+      about = placeAt(data, me);
     // Online the list of live files has the last word. On the computer that builds the map there is no such list.
-    const live = (part) => {
+    const live = (part: string) => {
         if (!f) return null;
         const u = f(part, 'x');
         return u === null ? false : u.startsWith('us/') ? true : null;
@@ -327,7 +362,7 @@ export async function coverage(
             el(
               'th',
               { scope: 'row' },
-              el('span', { className: 'mark', textContent: r.there ? '\u2713' : '\u2013', ariaHidden: true }),
+              el('span', { className: 'mark', textContent: r.there ? '\u2713' : '\u2013', ariaHidden: 'true' }),
               el('b', { textContent: r.name }),
               el('small', {}, away(r.by, r.url), '. ' + r.about),
             ),
@@ -338,17 +373,24 @@ export async function coverage(
         ),
       ),
     );
-    const pressed = new Map(),
-      pick = (i) => {
-        pressed.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
-        map.show(i);
+    const pressed = new Map<number, HTMLElement>(),
+      pick = (i: number) => {
+        for (const [j, b] of pressed) b.setAttribute('aria-pressed', String(j === i));
+        whole.show(i);
       },
-      button = (i, t) => {
-        const b = el('button', { type: 'button', textContent: t, onclick: () => pick(i) });
+      button = (i: number, t: string) => {
+        const b = el('button', {
+          type: 'button',
+          textContent: t,
+          onclick: () => {
+            pick(i);
+          },
+        });
         pressed.set(i, b);
         return b;
       };
-    map = usMap(data, known?.in || me, go);
+    const whole = usMap(data, about?.in || me, go);
+    map = whole;
     const all = totals(data),
       us = el(
         'table',
@@ -383,16 +425,16 @@ export async function coverage(
         'section',
         {},
         el('h3', {
-          textContent: known
-            ? `${known.name}${known.name.includes(known.state) || me === 'nyc' ? '' : ', ' + known.state}`
+          textContent: about
+            ? `${about.name}${about.name.includes(about.state) || me === 'nyc' ? '' : ', ' + about.state}`
             : 'This place',
         }),
         el('p', {
-          textContent: known
+          textContent: about
             ? `${n} of ${list.length} sources. \u201cData from\u201d is how old the facts are. \u201cLast updated\u201d is the day we last made the file from them.`
             : 'This place is not in our list, so we cannot say what covers it.',
         }),
-        known ? here : null,
+        about ? here : null,
       ),
       shown.root,
       el(
@@ -404,7 +446,7 @@ export async function coverage(
             'The stronger the colour, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.',
         }),
         el('div', { className: 'pick' }, button(-1, 'All sources')),
-        map.root,
+        whole.root,
         chooser(data, go),
         us,
         el('p', { className: 'per', textContent: `Counted on ${date(data.made)} from the files that are online.` }),
@@ -418,5 +460,11 @@ export async function coverage(
     body.replaceChildren(el('p', { textContent: 'The list did not load. Close this and try again.' }));
     d.dataset.failed = 'yes';
   }
-  return { open, failed: () => !!d.dataset.failed, remove: () => d.remove() };
+  return {
+    open,
+    failed: () => !!d.dataset.failed,
+    remove: () => {
+      d.remove();
+    },
+  };
 }

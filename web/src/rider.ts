@@ -1,6 +1,8 @@
 // The rider: bikes, controls, movement and the chase camera.
+import type { Rider, Spot, Vec3 } from './types.ts';
+import type { Kind } from './physics.ts';
 import * as T from '../vendor/three.module.min.js';
-import { tiles, at, world } from './world.ts';
+import { tiles, at, index } from './world.ts';
 import { S } from './tile-mesh.ts';
 import { ui, onConfig } from './config.ts';
 import { fall, lift, onHill } from './physics.ts';
@@ -8,8 +10,22 @@ import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
 import { ownCar } from './traffic.ts';
 import { press as presses } from './tap.ts';
+interface Base {
+  name: string;
+  mph: number;
+  top: number;
+  run: number;
+  hill: number;
+  cam: Vec3;
+}
+interface Bird extends Base {
+  kind: 'bird';
+  cruise: number;
+  dive: number;
+}
+export type Ride = Bird | (Base & { kind: Exclude<Kind, 'bird'> });
 // top is metres per second; Shift multiplies it by run. hill is how much slopes matter. cam is distance back, height, and height looked at.
-export const RIDES = [
+export const RIDES: Ride[] = [
   { name: 'Run', mph: 12, top: 5.4, run: 2, kind: 'feet', hill: 1.5, cam: [3.9, 2.15, 1.35] },
   { name: 'Bike', mph: 15, top: 6.7, run: 1.6, kind: 'wheels', hill: 3, cam: [5.2, 2.7, 1.5] },
   { name: 'E-bike', mph: 28, top: 12.5, run: 1.6, kind: 'wheels', hill: 1.2, cam: [5.2, 2.7, 1.5] },
@@ -23,8 +39,8 @@ export const RIDES = [
 ];
 export const DEFAULT = RIDES.findIndex((r) => r.kind === 'bunny');
 let ride = RIDES[DEFAULT];
-export const pick = (i) => {
-  ride = RIDES[i] || RIDES[0];
+export const pick = (i: number) => {
+  ride = i in RIDES ? RIDES[i] : RIDES[0];
   pedal.visible = ride.kind === 'wheels';
   rocket.visible = ride.kind === 'rocket';
   person.visible = ride.kind === 'feet';
@@ -40,22 +56,26 @@ const top = () =>
         ? ride.dive
         : ride.cruise
     : me.z - me.floor > 8
-      ? ({ rocket: ui.air, bunny: ui.fast }[ride.kind] ?? ride.top)
+      ? ride.kind === 'rocket'
+        ? ui.air
+        : ride.kind === 'bunny'
+          ? ui.fast
+          : ride.top
       : ride.top;
 export const topSpeed = () => top() * (keys.x ? ride.run : 1);
 // z is height above the ground, vz the true vertical speed. See physics.ts.
 // floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
-export const me = { x: 0, y: 0, a: 0, v: 0, h: null, dist: 0, z: 0, vz: 0, floor: 0, held: false },
-  keys = {},
-  touch = {};
+export const me: Rider = { x: 0, y: 0, a: 0, v: 0, h: null, dist: 0, z: 0, vz: 0, floor: 0, held: false },
+  keys: Record<string, boolean | undefined> = {},
+  touch = { x: 0, d: 0 };
 export const bike = new T.Group();
 {
   const blk = new T.MeshLambertMaterial({ color: '#1c1f22' }),
     red = new T.MeshLambertMaterial({ color: '#c22f2b' }),
     blu = new T.MeshLambertMaterial({ color: '#2b5f93' }),
     skin = new T.MeshLambertMaterial({ color: '#c99474' });
-  const add = (g, m, x, y, z, rx = 0) => {
+  const add = (g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, rx = 0) => {
     const o = new T.Mesh(g, m);
     o.position.set(x, y, z);
     o.rotation.x = rx;
@@ -76,11 +96,11 @@ export const bike = new T.Group();
 // The rocket bike: long low body, fat tyres, side boosters, fins and flames that grow with speed.
 const pedal = new T.Group(),
   rocket = new T.Group(),
-  flames = [];
+  flames: T.Group[] = [];
 pedal.add(...bike.children);
 bike.add(pedal, rocket);
 {
-  const lam = (c, e) => new T.MeshLambertMaterial({ color: c, emissive: e || '#000' }),
+  const lam = (c: string, e?: string) => new T.MeshLambertMaterial({ color: c, emissive: e || '#000' }),
     red = lam('#d3222a'),
     dark = lam('#17191d'),
     steel = lam('#9aa3ad'),
@@ -88,11 +108,11 @@ bike.add(pedal, rocket);
     glow = lam('#ff8a1f', '#ff6a00'),
     cyan = lam('#7fe9ff', '#36cfff'),
     skin = lam('#2a2d33'),
-    add = (g, m, x, y, z, rx = 0, ry = 0, rz = 0, to = rocket) => {
+    add = (g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
       const o = new T.Mesh(g, m);
       o.position.set(x, y, z);
       o.rotation.set(rx, ry, rz);
-      to.add(o);
+      rocket.add(o);
       return o;
     },
     H = Math.PI / 2;
@@ -117,10 +137,11 @@ bike.add(pedal, rocket);
     add(new T.BoxGeometry(0.24, 0.04, 0.05), dark, s * 0.24, 1.12, -0.72);
     const f = new T.Group();
     f.position.set(s * 0.42, 0.72, 1.32);
-    for (const [r, l, c, o] of [
+    const cones: [radius: number, length: number, colour: string, opacity: number][] = [
       [0.15, 1, '#ff7a1a', 0.55],
       [0.085, 0.62, '#fff0b0', 0.9],
-    ]) {
+    ];
+    for (const [r, l, c, o] of cones) {
       const q = new T.Mesh(
         new T.ConeGeometry(r, l, 14, 1, true),
         new T.MeshBasicMaterial({
@@ -161,17 +182,17 @@ const auto = ownCar();
 bike.add(auto.g);
 // The walker: limbs swing from the hips and shoulders, faster and wider when running.
 const person = new T.Group(),
-  limbs = [];
+  limbs: [limb: T.Group, swing: number][] = [];
 let stride = 0;
 bike.add(person);
 {
-  const lam = (c) => new T.MeshLambertMaterial({ color: c }),
+  const lam = (c: string) => new T.MeshLambertMaterial({ color: c }),
     skin = lam('#c99474'),
     shirt = lam('#2f6f8f'),
     jeans = lam('#2b3445'),
     shoe = lam('#e8e6df'),
     hair = lam('#3a2a20'),
-    add = (to, g, m, x, y, z) => {
+    add = (to: T.Group, g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number) => {
       const o = new T.Mesh(g, m);
       o.position.set(x, y, z);
       to.add(o);
@@ -200,7 +221,7 @@ onConfig(({ build }) => {
   person.scale.set(build, 1, build);
   for (const part of person.children.slice(2, 5)) part.scale.set(1 / build, 1, 1 / build);
 });
-const swing = (dt) => {
+const swing = (dt: number) => {
   const v = Math.abs(me.v);
   stride += (me.v * dt * Math.PI * 2) / (1.35 + v * 0.28);
   const w = me.z - me.floor > 0.05 ? 0.5 : Math.min(0.95, v * 0.34);
@@ -211,17 +232,17 @@ const swing = (dt) => {
 // The bunny of the logo: square, white, one ear shorter than the other. It hops on the ground and stretches out in the air.
 const bunny = new T.Group(),
   hop = new T.Group(),
-  ears = [],
-  feet4 = [];
+  ears: T.Group[] = [],
+  feet4: [foot: T.Group, side: number][] = [];
 let beat = 0;
 bunny.add(hop);
 bike.add(bunny);
 {
-  const lam = (c, e) => new T.MeshLambertMaterial({ color: c, emissive: e || '#000' }),
+  const lam = (c: string, e?: string) => new T.MeshLambertMaterial({ color: c, emissive: e || '#000' }),
     white = lam('#f4f4f1', '#2c2c2a'),
     soft = lam('#d9d8d2', '#1c1c1b'),
     ink = lam('#0a0a0a'),
-    box = (to, m, w, h, d, x, y, z) => {
+    box = (to: T.Group, m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
       const o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
       o.position.set(x, y, z);
       to.add(o);
@@ -250,7 +271,7 @@ bike.add(bunny);
     }
   }
 }
-const bounce = (dt) => {
+const bounce = (dt: number) => {
   const fast = Math.min(1, Math.abs(me.v) / 120),
     air = me.z - me.floor > 0.3;
   beat += dt * (air ? 3 : Math.min(14, 4 + Math.abs(me.v) * 0.5));
@@ -272,7 +293,7 @@ const flicker = () => {
   }
 };
 pick(DEFAULT);
-const map = {
+const map: Record<string, string | undefined> = {
   ArrowUp: 'f',
   w: 'f',
   W: 'f',
@@ -290,13 +311,13 @@ const map = {
   c: 'n',
   C: 'n',
 };
-export const press = (k, on) => {
+export const press = (k: string, on: boolean) => {
   keys[k] = on;
 };
-for (const n of ['keydown', 'keyup'])
+for (const n of ['keydown', 'keyup'] as const)
   addEventListener(n, (e) => {
     if (
-      e.target.matches?.('input,select') ||
+      (e.target instanceof Element && e.target.matches('input,select')) ||
       document.querySelector('dialog[open]') ||
       ((e.metaKey || e.ctrlKey) && n === 'keydown')
     )
@@ -313,12 +334,17 @@ addEventListener('blur', () => {
 // Press and hold to go, drag to steer. A short press that stays put is a tap: aim(x, y) says what was under it as it began, since the
 // rider may be moving, and tapped() gets that.
 const finger = presses();
-export function controls(canvas, aim, tapped) {
-  let under;
+export function controls<Under>(
+  canvas: HTMLElement,
+  aim: (x: number, y: number) => Under,
+  tapped: (under: Under) => void,
+) {
+  let under: Under | undefined;
   canvas.onpointerdown = (e) => {
-    document.activeElement?.blur();
+    const on = document.activeElement;
+    if (on instanceof HTMLElement || on instanceof SVGElement) on.blur();
     if (!finger.down(e, e.timeStamp)) return;
-    under = aim?.(e.clientX, e.clientY);
+    under = aim(e.clientX, e.clientY);
     touch.x = e.clientX;
     touch.d = 0;
   };
@@ -327,23 +353,24 @@ export function controls(canvas, aim, tapped) {
     if (finger.mine(e))
       touch.d = finger.drives(performance.now()) ? Math.max(-1, Math.min(1, (e.clientX - touch.x) / 90)) : 0;
   });
-  for (const n of ['pointerup', 'pointercancel'])
+  for (const n of ['pointerup', 'pointercancel'] as const)
     addEventListener(n, (e) => {
       if (finger.mine(e)) touch.d = 0;
-      if (finger.up(e, e.timeStamp)) tapped?.(under);
+      if (finger.up(e, e.timeStamp) && under !== undefined) tapped(under);
     });
 }
-export function jump(n) {
-  const s = world.idx.streets[n];
+export function jump(n: string) {
+  const streets: Record<string, Spot | undefined> = index().streets,
+    s = streets[n];
   if (!s) return false;
-  [me.x, me.y, me.a] = s;
+  [me.x, me.y, me.a = 0] = s;
   me.v = me.vz = me.z = 0;
   me.h = null;
   return true;
 }
-const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: reduce)') : null; // Node has none
 let slope = 0;
-export function step(dt, cam) {
+export function step(dt: number, cam: T.PerspectiveCamera) {
   const drag = finger.drives(performance.now());
   if (me.held && (drag || keys.f || keys.b || keys.u || keys.n)) me.held = false;
   const air = me.z - me.floor > 0.3,
@@ -377,7 +404,7 @@ export function step(dt, cam) {
   // Buildings are solid, except for the bunny while nothing pulls on it. A wall takes the speed that went into it.
   const solid = ui.walls && !me.held && !(ride.kind === 'bunny' && ui.float) && me.h !== null,
     list = solid ? around(tiles, me.x, me.y, nx, ny) : [];
-  if (list.length) {
+  if (list.length && me.h !== null) {
     const want = Math.hypot(nx - me.x, ny - me.y);
     [nx, ny] = slide([me.x, me.y], [nx, ny], list, me.h + me.z);
     if (want > 1e-6) me.v += (me.v * Math.min(1, Math.hypot(nx - me.x, ny - me.y) / want) - me.v) * Math.min(1, dt * 8);
@@ -386,7 +413,7 @@ export function step(dt, cam) {
     me.dist += Math.hypot(nx - me.x, ny - me.y);
     me.x = nx;
     me.y = ny;
-  } else if (world.idx.set.has(Math.floor(nx / S) + '_' + Math.floor(ny / S)) === false) me.v = 0;
+  } else if (!index().set.has(`${Math.floor(nx / S)}_${Math.floor(ny / S)}`)) me.v = 0;
   const h = at(me.x, me.y),
     old = me.h;
   if (h !== null) me.h = old === null ? h : old + (h - old) * Math.min(1, dt * 10);
@@ -406,7 +433,7 @@ export function step(dt, cam) {
     pull: ui.gravity,
   });
   if (rocket.visible) flicker();
-  if (ride.kind === 'car') auto.brake(keys.b);
+  if (ride.kind === 'car') auto.brake(!!keys.b);
   if (feet) swing(dt);
   if (bunny.visible) bounce(dt);
   if (bird.g.visible) bird.move(dt, { v: me.v, vz: me.vz, air: me.z - me.floor > 0.3, dive: !!keys.n, turn: tr });

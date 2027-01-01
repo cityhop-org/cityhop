@@ -1,30 +1,38 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { photos, place, roofs, water } from './files.ts';
+import { fileOf, photos, roofs, water } from './files.ts';
+import { isSquare } from './formats.ts';
+import type { Building, Measured, Square, Where } from './formats.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
 import { county, DATA } from './town.ts';
 // What came for a square stays, still packed, for as long as the square does: some KB each. So a switch asks for nothing twice.
-const kept = new Map();
-export const forget = (k) => kept.delete(k);
+interface Kept {
+  shapes?: ArrayBuffer;
+  photo?: ArrayBuffer;
+  painted?: ArrayBuffer;
+}
+const kept = new Map<string, Kept>();
+export const forget = (k: string) => kept.delete(k);
 // A square as the switches want it: [numbers, picture of the ground]. numbers.used says which sources are in it.
-export async function square(k, where) {
+export async function square(k: string, where?: Where): Promise<[Square, T.Texture]> {
   const [[o, x], wet, tops] = await Promise.all([dry(k, where), water(), roofs()]),
     used = o.photo || (!county && on('photo')) ? ['photo'] : [];
   if (measured(o, tops[k])) used.push('roofs');
-  if (wet[k]) {
-    o.water = wet[k];
+  const sea = wet[k];
+  if (sea) {
+    o.water = sea;
     used.push('water');
   } else if (!on('water')) floor(o);
   for (const s of SOURCES) if (s.without && !on(s.id)) s.without(o);
-  if (o.t?.length) used.push('trees');
+  if (o.t.length) used.push('trees');
   if (o.s?.length) used.push('sold');
-  if (o.p?.length) used.push('places');
+  if (o.p.length) used.push('places');
   o.used = used.sort().join();
   return [o, x];
 }
 // Without the water file nobody knows that the deepest ground is the floor of the sea, so it is filled up to the level of the sea.
-export function floor(o) {
+export function floor(o: Pick<Square, 'base' | 'h'>) {
   let h = o.base,
     was = 0;
   const H = o.h.map((d) => (h += d));
@@ -36,9 +44,9 @@ export function floor(o) {
     return d;
   });
 }
-async function dry(k, where) {
-  let s = kept.get(k);
-  if (!s) kept.set(k, (s = {}));
+async function dry(k: string, where?: Where): Promise<[Square, T.Texture]> {
+  const s: Kept = kept.get(k) ?? {};
+  kept.set(k, s);
   if (!where) {
     const [a, g] = await Promise.all([
       s.shapes ?? raw(`${DATA}${k}.json.gz`),
@@ -46,55 +54,57 @@ async function dry(k, where) {
     ]);
     s.shapes = a;
     if (g) s.photo = g;
-    const o = await unzip(a);
+    const o = await unzip(a, isSquare, k);
     if (g) return [o, await webp(g)];
     unseen(o.b);
     return [o, plain(o)];
   }
   const [at, shapes, painted] = where,
-    file = await place(),
-    ph = on('photo') && (await photos())[k];
+    map = await fileOf('map', 'pack'),
+    ph = on('photo') ? (await photos())[k] : undefined;
   // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
   if (ph)
     try {
       const [a, p] = await Promise.all([
-        s.shapes ?? part(file('map', 'pack'), at, shapes),
-        s.photo ?? part(file('photo', 'photo.pack'), ph[0], ph[1] + ph[2]),
+        s.shapes ?? part(map, at, shapes),
+        s.photo ?? part(await fileOf('photo', 'photo.pack'), ph[0], ph[1] + ph[2]),
       ]);
       s.shapes = a;
       s.photo = p;
-      const o = await unzip(a);
+      const o: Square = await unzip(a, isSquare, k);
       recolour(o.b, new Uint8Array(p, 0, ph[1]), ph[3]);
       o.photo = true;
       return [o, await webp(p.slice(ph[1]))];
     } catch (e) {
-      console.warn('No photo for', k, e.message);
+      console.warn('No photo for', k, e instanceof Error ? e.message : e);
     }
   if (!s.shapes) {
-    const b = await part(file('map', 'pack'), at, shapes + painted);
+    const b = await part(map, at, shapes + painted);
     s.shapes = b.slice(0, shapes);
     s.painted = b.slice(shapes);
   }
-  s.painted ??= await part(file('map', 'pack'), at + shapes, painted);
-  return Promise.all([unzip(s.shapes), webp(s.painted)]);
+  s.painted ??= await part(map, at + shapes, painted);
+  return Promise.all([unzip(s.shapes, isSquare, k), webp(s.painted)]);
 }
 // A town of its own has no painted ground: every square has a photo. Without it: pavement, and green where trees stand. And roofs in the
 // shades that counties without photos have.
 const TAR = [0xa8a6a0, 0x969490, 0xb0aca4, 0x807e7a],
   TILES = [0x706862, 0x5c5856, 0x7c6856, 0x64686e, 0x867c72];
-const unseen = (b) =>
+const unseen = (b: Building[]) => {
   b.forEach((q, n) => {
     const c = q[1] === 1 || q[1] === 2 ? TILES : TAR;
     q[2] = c[(n * 7) % c.length];
   });
-function plain(o) {
+};
+function plain(o: Square) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
+  if (!g) throw Error('This browser cannot draw a canvas');
   g.fillStyle = '#8f8d87';
   g.fillRect(0, 0, 128, 128);
   g.fillStyle = 'rgba(112,132,80,.55)';
-  for (let i = 0; i + 1 < (o.t || []).length; i += 2) {
+  for (let i = 0; i + 1 < o.t.length; i += 2) {
     g.beginPath();
     g.arc((o.t[i] * 2 + 1) / 4, 128 - (o.t[i + 1] * 2 + 1) / 4, 2.2, 0, 7);
     g.fill();
@@ -106,7 +116,7 @@ function plain(o) {
 }
 // Put into the buildings before anything reads them, so walls, clicks, outlines and solid buildings all agree. 0 keeps the estimate.
 // What they list goes by a building's place in the square, so it only counts for the version of the square it was made for.
-export function measured(o, list) {
+export function measured(o: Square, list?: Measured) {
   if (!list || !fits(o.b, list[0], list[3])) return false;
   list[1].forEach((h, n) => {
     if (h) o.b[n][0] = h;
@@ -115,9 +125,9 @@ export function measured(o, list) {
   return true;
 }
 // The same number as print_of in pipeline/match.py: it changes when a building is added, left out, moved or listed elsewhere.
-export function printOf(buildings) {
+export function printOf(buildings: Building[]) {
   let h = 2166136261;
-  const mix = (v) => (h = Math.imul(h ^ Math.floor(v * 1000 + 0.5), 16777619));
+  const mix = (v: number) => (h = Math.imul(h ^ Math.floor(v * 1000 + 0.5), 16777619));
   for (const [, kind, , shape] of buildings) {
     const n = kind === 2 ? Math.min(5, shape.length) : shape.length;
     mix(n);
@@ -127,7 +137,7 @@ export function printOf(buildings) {
 }
 // Files from before there were fingerprints have none: there only the number of buildings is compared.
 let told = false;
-export function fits(buildings, count, print) {
+export function fits(buildings: Building[], count: number, print?: number) {
   const ok = count === buildings.length && (print === undefined || print === printOf(buildings));
   if (!ok && !told) {
     told = true;
@@ -136,7 +146,7 @@ export function fits(buildings, count, print) {
   return ok;
 }
 // Three bytes a building, in the square's own order.
-export function recolour(buildings, rgb, print) {
+export function recolour(buildings: Building[], rgb: Uint8Array, print?: number) {
   if (fits(buildings, rgb.length / 3, print))
     buildings.forEach((b, n) => (b[2] = (rgb[n * 3] << 16) | (rgb[n * 3 + 1] << 8) | rgb[n * 3 + 2]));
 }

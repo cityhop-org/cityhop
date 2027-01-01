@@ -1,14 +1,19 @@
 // Reads a building outline: its rectangles, and which way it faces. No drawing here.
+import type { Point, Rect, Segment } from '../types.ts';
 
 // Smallest rectangle around a footprint. u is its x direction; x0..x1 and y0..y1 are measured along u and across it.
-export function box(P) {
-  let best;
+export interface Box extends Rect {
+  A: number;
+  u: Point;
+}
+export function box(P: Point[]): Box | undefined {
+  let best: Box | undefined;
   for (let i = 0; i < P.length; i++) {
     const a = P[i],
       b = P[(i + 1) % P.length],
       l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (l < 1) continue;
-    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const u: Point = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     let x0 = 1e9,
       x1 = -1e9,
       y0 = 1e9,
@@ -27,13 +32,13 @@ export function box(P) {
   return best;
 }
 
-export const area = (P) =>
+export const area = (P: Point[]) =>
   P.reduce((s, q, i) => {
     const r = P[(i + 1) % P.length];
     return s + (q[0] * r[1] - r[0] * q[1]) / 2;
   }, 0);
 
-export function inside(P, x, y) {
+export function inside(P: Point[], x: number, y: number) {
   let yes = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
     const [a, b] = P[i],
@@ -44,9 +49,9 @@ export function inside(P, x, y) {
 }
 
 // Merge nearly equal coordinates, so a 20 cm jog in the outline does not become its own wall.
-function lines(v, tol = 0.8) {
+function lines(v: number[], tol = 0.8) {
   const s = [...v].sort((a, b) => a - b),
-    out = [];
+    out: number[] = [];
   for (let i = 0; i < s.length;) {
     let j = i,
       sum = 0;
@@ -58,13 +63,13 @@ function lines(v, tol = 0.8) {
 }
 
 // Split a right-angled outline into rectangles, largest first. Returns null when the outline is not right-angled enough.
-export function rects(P) {
+export function rects(P: Point[]): Rect[] | null {
   const X = lines(P.map((p) => p[0])),
     Y = lines(P.map((p) => p[1])),
     nx = X.length - 1,
     ny = Y.length - 1;
   if (nx < 1 || ny < 1 || nx * ny > 144) return null;
-  const free = [];
+  const free: boolean[] = [];
   let sum = 0;
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
@@ -73,9 +78,9 @@ export function rects(P) {
       if (yes) sum += (X[i + 1] - X[i]) * (Y[j + 1] - Y[j]);
     }
   if (Math.abs(sum - Math.abs(area(P))) > 0.09 * sum) return null;
-  const out = [];
+  const out: Rect[] = [];
   while (out.length < 12) {
-    let best = null;
+    let best: { A: number; i: number; j: number; i2: number; j2: number } | null = null;
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         if (!free[j * nx + i]) continue;
@@ -99,11 +104,15 @@ export function rects(P) {
 // Nearest point on any of these road pieces: {d, x, y, w} or null. Long lists get a grid of 64 m cells, made once, and are
 // searched outwards from the spot, because this runs for every wall of every building.
 const CELL = 64,
-  grids = new WeakMap();
-function gridOf(segs) {
-  let g = grids.get(segs);
-  if (g?.n === segs.length) return g;
-  g = { n: segs.length, cells: new Map(), x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  grids = new WeakMap<Segment[], Grid>();
+interface Grid extends Rect {
+  n: number;
+  cells: Map<number, number[]>;
+}
+function gridOf(segs: Segment[]): Grid {
+  const old = grids.get(segs);
+  if (old?.n === segs.length) return old;
+  const g: Grid = { n: segs.length, cells: new Map(), x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
   segs.forEach((s, n) => {
     const a = Math.floor(Math.min(s.x, s.x + s.dx) / CELL),
       b = Math.floor(Math.max(s.x, s.x + s.dx) / CELL),
@@ -117,17 +126,24 @@ function gridOf(segs) {
       for (let j = c; j <= d; j++) {
         const k = i * 4096 + j,
           l = g.cells.get(k);
-        l ? l.push(n) : g.cells.set(k, [n]);
+        if (l) l.push(n);
+        else g.cells.set(k, [n]);
       }
   });
   grids.set(segs, g);
   return g;
 }
-export function nearest(segs, x, y, max) {
-  let best = null,
+export interface Nearest {
+  d: number;
+  x: number;
+  y: number;
+  w: number;
+}
+export function nearest(segs: Segment[], x: number, y: number, max: number): Nearest | null {
+  let best: Nearest | null = null,
     bd = max,
     at = Infinity;
-  const look = (n) => {
+  const look = (n: number) => {
     const s = segs[n],
       u = Math.max(0, Math.min(1, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.l2)),
       px = s.x + s.dx * u,

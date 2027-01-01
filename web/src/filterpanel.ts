@@ -1,5 +1,7 @@
 // The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
 // filter.ts, so a new filter needs no code here.
+import type { SaleRecord } from './formats.ts';
+import type { Choice, Range as Span } from './filter.ts';
 import { ui, setConfig, onConfig } from './config.ts';
 import { homes } from './files.ts';
 import { county, TOWNS, town } from './town.ts';
@@ -8,36 +10,43 @@ import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
 import { AGES, active, choose, colourOf, newestSale, offered, onFilter, passes, records } from './filter.ts';
 import { when } from './sold.ts';
-const el = (t, p = {}, ...k) => {
+const el = <K extends keyof HTMLElementTagNameMap>(
+  t: K,
+  p: Partial<HTMLElementTagNameMap[K]> = {},
+  ...k: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(t), p);
-  e.append(...k.filter((k) => k != null && k !== false));
+  e.append(...k);
   return e;
 };
 // Every sale known here. A county's come in one file; New York's come with the squares around the rider.
-let all = null;
+let all: SaleRecord[] | null = null;
 const fill = () =>
   homes().then((d) => {
     all = Object.values(d.squares || {}).flatMap((l) => records(l));
     tell();
   });
 if (county) {
-  fill();
-  onSource('sold', fill);
+  void fill();
+  onSource('sold', () => void fill());
 }
-const known = () => (county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records)));
-let tell = () => {};
-export const tally = (n, of, where) =>
+const known = (): SaleRecord[] =>
+  county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
+let tell = () => {
+  // nothing to draw until there is a panel
+};
+export const tally = (n: number, of: number, where: string) =>
   !of ? '' : `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
 // The first month of each step of the scale that this place has sales in: [[colour, "Sep 2026 on"], ...].
-export function legend(list, newest) {
+export function legend(list: SaleRecord[], newest: string) {
   if (!list.length) return [];
-  const oldest = list.reduce((m, r) => (r.month < m ? r.month : m), newest),
-    back = (n) => {
+  const oldest = list.reduce((m, r) => (r.month != null && r.month < m ? r.month : m), newest),
+    back = (n: number) => {
       const t = +newest.slice(0, 4) * 12 + +newest.slice(5, 7) - 1 - n;
       return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
     };
   let from = 0;
-  const out = [];
+  const out: [colour: string, months: string][] = [];
   for (const [top] of AGES) {
     const start = top === Infinity ? oldest : back(top - 1),
       end = back(from);
@@ -48,18 +57,40 @@ export function legend(list, newest) {
   }
   return out;
 }
-export function filterPanel(button) {
+// What is chosen for one filter, as the two ends of a range.
+const ends = (id: string): [from: number | null, to: number | null] => {
+  const want = Object.hasOwn(ui.filter, id) ? ui.filter[id] : null;
+  return Array.isArray(want) ? [want[0], want[1]] : [null, null];
+};
+export function filterPanel(button: HTMLElement) {
   const count = el('p', { className: 'n' }),
     note = el('p', { className: 'src' }),
     scale = el('ol', { className: 'ages' }),
     form = el('div'),
-    reset = el('button', { type: 'button', textContent: 'Reset', onclick: () => setConfig({ filter: {} }) }),
+    reset = el('button', {
+      type: 'button',
+      textContent: 'Reset',
+      onclick: () => {
+        setConfig({ filter: {} });
+      },
+    }),
     title = el('h2', { id: 'filtert', textContent: 'Filter homes', tabIndex: -1 });
-  const sold = el('input', { type: 'checkbox', onchange: () => setConfig({ listings: sold.checked }) }),
+  const sold: HTMLInputElement = el('input', {
+      type: 'checkbox',
+      onchange: () => {
+        setConfig({ listings: sold.checked });
+      },
+    }),
+    show = el('label', { className: 'on' }, sold, 'Show homes sold'),
     places = Object.entries(TYPES)
       .filter(([k]) => k !== 'home' && k !== 'building')
-      .map(([k, [name]]) => {
-        const i = el('input', { type: 'checkbox', onchange: () => setConfig({ types: { [k]: i.checked } }) });
+      .map(([k, [name]]): [type: string, box: HTMLInputElement, label: HTMLElement] => {
+        const i: HTMLInputElement = el('input', {
+          type: 'checkbox',
+          onchange: () => {
+            setConfig({ types: { [k]: i.checked } });
+          },
+        });
         return [k, i, el('label', {}, i, name)];
       });
   const box = el(
@@ -71,13 +102,15 @@ export function filterPanel(button) {
       textContent: '\u00d7',
       title: 'Close',
       ariaLabel: 'Close the filters',
-      onclick: () => toggle(false),
+      onclick: () => {
+        toggle(false);
+      },
     }),
     title,
     el(
       'div',
       { className: 'in' },
-      el('label', { className: 'on' }, sold, 'Show homes sold'),
+      show,
       count,
       scale,
       form,
@@ -100,7 +133,7 @@ export function filterPanel(button) {
   box.setAttribute('aria-labelledby', 'filtert');
   count.setAttribute('aria-live', 'polite');
   scale.setAttribute('aria-label', 'Colour by when it sold');
-  document.getElementById('go').after(box);
+  document.getElementById('go')?.after(box);
   // Keys used in the panel must not drive the ride, and Escape closes it.
   box.onkeydown = (e) => {
     if (e.key === 'Escape') {
@@ -110,47 +143,56 @@ export function filterPanel(button) {
     e.stopPropagation();
   };
   let shape = '',
-    controls = [];
-  const choice = (f) => {
-    const own = [[null, 'Any'], ...f.options].map(([v, t]) => [
+    controls: (() => void)[] = [];
+  const choice = (f: Choice) => {
+    const options: [value: number | null, label: string][] = [[null, 'Any'], ...f.options];
+    const own = options.map(([v, t]): [number | null, HTMLElement] => [
         v,
         el('button', {
           type: 'button',
           textContent: t,
-          onclick: () => setConfig({ filter: choose(ui.filter, f.id, v) }),
+          onclick: () => {
+            setConfig({ filter: choose(ui.filter, f.id, v) });
+          },
         }),
       ]),
       g = el('div', { className: 'chips' }, ...own.map((o) => o[1]));
     g.setAttribute('role', 'group');
     g.setAttribute('aria-label', f.label);
-    controls.push(() => own.forEach(([v, b]) => b.setAttribute('aria-pressed', (ui.filter[f.id] ?? null) === v)));
+    controls.push(() => {
+      const now = Object.hasOwn(ui.filter, f.id) ? ui.filter[f.id] : null;
+      for (const [v, b] of own) b.setAttribute('aria-pressed', String(now === v));
+    });
     return el('div', { className: 'f' }, el('span', { textContent: f.label }), g);
   };
-  const range = (f) => {
-    const ends = ['No min', 'No max'].map((none, i) => {
-      const s = el(
+  const range = (f: Span) => {
+    const lists = ['No min', 'No max'].map((none, i) => {
+      const s: HTMLSelectElement = el(
         'select',
         {
           ariaLabel: `${f.label}, ${i ? 'highest' : 'lowest'}`,
           onchange: () => {
             const v = s.value === '' ? null : +s.value,
-              now = [...(ui.filter[f.id] || [null, null])];
+              now = ends(f.id);
             now[i] = v;
             if (now[0] !== null && now[1] !== null && now[0] > now[1]) now[1 - i] = null;
             setConfig({ filter: choose(ui.filter, f.id, now) });
           },
         },
         new Option(none, ''),
-        ...f.steps.map((v) => new Option(f.show(v), v)),
+        ...f.steps.map((v) => new Option(f.show(v), String(v))),
       );
       return s;
     });
-    controls.push(() => ends.forEach((s, i) => (s.value = ui.filter[f.id]?.[i] ?? '')));
+    controls.push(() => {
+      const now = ends(f.id);
+      lists.forEach((s, i) => (s.value = String(now[i] ?? '')));
+    });
     return el(
       'div',
       { className: 'f' },
       el('span', { textContent: f.label }),
-      el('div', { className: 'ends' }, ends[0], 'to', ends[1]),
+      el('div', { className: 'ends' }, lists[0], 'to', lists[1]),
     );
   };
   function draw() {
@@ -158,7 +200,7 @@ export function filterPanel(button) {
     const list = known(),
       filters = offered(list),
       none = !list.length,
-      now = JSON.stringify(filters.map((f) => [f.id, f.options?.length]));
+      now = JSON.stringify(filters.map((f) => [f.id, f.kind === 'choice' ? f.options.length : null]));
     if (now !== shape) {
       shape = now;
       controls = [];
@@ -167,8 +209,8 @@ export function filterPanel(button) {
     const waiting = county && !all,
       newest = newestSale();
     sold.checked = ui.listings;
-    sold.parentElement.hidden = none;
-    controls.forEach((f) => f());
+    show.hidden = none;
+    for (const f of controls) f();
     places.forEach(([k, i]) => (i.checked = ui.types[k]));
     form.hidden = none || !ui.listings;
     scale.hidden = form.hidden;
@@ -204,7 +246,7 @@ export function filterPanel(button) {
   let poll = 0;
   function toggle(open = box.hidden) {
     box.hidden = !open;
-    button.setAttribute('aria-expanded', open);
+    button.setAttribute('aria-expanded', String(open));
     clearInterval(poll);
     if (open) {
       draw();

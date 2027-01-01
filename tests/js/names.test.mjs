@@ -46,7 +46,8 @@ const LIST = {
   },
   ROADS = { pea: { 'Peachtree St NE': [['13121', '30303', 1, 1900]], 'Peachtree Ct': [['08031', '80202', 1, 9]] } };
 const get = (s) => Promise.resolve(LIST[s] || {}),
-  road = (s) => Promise.resolve(ROADS[s] || {});
+  road = (s) => Promise.resolve(ROADS[s] || {}),
+  both = (f) => ({ names: () => f, streets: () => f });
 test('names are spelled the same way in the list and in the box', () =>
   assert.deepEqual(['The Alamo', 'Peña Blvd', "Trader Joe's", 'St. Louis'].map(nameKey), [
     'alamo',
@@ -83,7 +84,10 @@ test('a state arrives in its largest city', () => {
   assert.equal(states('tex', us).length, 0);
 });
 test('one list that cannot be had leaves the others', async () => {
-  const r = await everywhere('coors field', us, (f) => (f === 'names' ? get : () => Promise.reject(Error('offline'))));
+  const r = await everywhere('coors field', us, {
+    names: () => get,
+    streets: () => () => Promise.reject(Error('offline')),
+  });
   assert.equal(r.places.length, 2 - 1);
   assert.deepEqual(r.streets, []);
 });
@@ -92,7 +96,7 @@ test('the famous one before a shop with its name, else this county first', async
       { title: 'Brooklyn', sub: 'Place' },
       { title: 'Brooklyn Diner', sub: 'Place' },
     ],
-    found = await everywhere('brooklyn', us, (f) => (f === 'names' ? get : road), '20135');
+    found = await everywhere('brooklyn', us, { names: () => get, streets: () => road }, '20135');
   assert.deepEqual(
     blend('brooklyn', own, [], found)
       .slice(0, 3)
@@ -104,7 +108,7 @@ test('the famous one before a shop with its name, else this county first', async
     ],
   );
   assert.equal(
-    blend('coors', [{ title: 'Coors Deli', sub: 'Place' }], [], await everywhere('coors', us, () => get))[0].sub,
+    blend('coors', [{ title: 'Coors Deli', sub: 'Place' }], [], await everywhere('coors', us, both(get)))[0].sub,
     'Place',
   );
   assert.deepEqual(blend('x', [], [], null), []);
@@ -146,8 +150,18 @@ test('quotes and emoji in a question do not matter', () =>
     Array(3).fill('coors field'),
   ));
 test('a list that could not be had is told apart from one with nothing in it', async () => {
-  const bad = await everywhere('coors field', us, () => () => Promise.reject(Error('503')), '20135'),
-    good = await everywhere('coors field', us, () => async () => ({}), '20135');
+  const bad = await everywhere(
+      'coors field',
+      us,
+      both(() => Promise.reject(Error('503'))),
+      '20135',
+    ),
+    good = await everywhere(
+      'coors field',
+      us,
+      both(async () => ({})),
+      '20135',
+    );
   assert.equal(bad.failed, true);
   assert.equal(good.failed, false);
 });

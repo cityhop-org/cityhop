@@ -8,7 +8,23 @@
 //   extra   P switches these together.
 //   needs   it only makes sense where this other one is.
 import { ui, setConfig, onConfig } from './config.ts';
-export const SOURCES = [
+import type { Square } from './formats.ts';
+import type { Address } from './files.ts';
+export interface Source {
+  id: string;
+  name: string;
+  by: string;
+  base?: boolean;
+  file?: [kind: string, end: string];
+  town?: string;
+  first?: boolean;
+  square?: boolean;
+  without?: (o: Square) => void;
+  extra?: boolean;
+  needs?: string;
+  own?: boolean;
+}
+export const SOURCES: Source[] = [
   { id: 'osm', name: 'Streets and buildings', by: 'OpenStreetMap', base: true },
   {
     id: 'roofs',
@@ -80,11 +96,16 @@ export const SOURCES = [
   { id: 'layers', name: 'Schools and restrooms', by: 'NYC Open Data', town: 'layers.json.gz', own: true },
 ];
 const switched = SOURCES.filter((s) => !s.base);
-export const on = (id) => !ui.off.includes(id);
-export const turn = (id, yes) =>
+export const on = (id: string) => !ui.off.includes(id);
+export const turn = (id: string, yes: boolean) => {
   setConfig({ off: yes ? ui.off.filter((o) => o !== id) : [...new Set([...ui.off, id])] });
-export const bones = () => setConfig({ off: switched.map((s) => s.id) }),
-  everything = () => setConfig({ off: [] });
+};
+export const bones = () => {
+    setConfig({ off: switched.map((s) => s.id) });
+  },
+  everything = () => {
+    setConfig({ off: [] });
+  };
 // P: everything extra away, or all of it back.
 export function quick() {
   const extra = SOURCES.filter((s) => s.extra).map((s) => s.id),
@@ -93,7 +114,7 @@ export function quick() {
   return show;
 }
 // Calls f(true or false) each time a source is switched, not at the start.
-export function onSource(id, f) {
+export function onSource(id: string, f: (on: boolean) => void) {
   let was = on(id);
   onConfig(() => {
     const now = on(id);
@@ -104,7 +125,7 @@ export function onSource(id, f) {
   });
 }
 // Which source a downloaded file belongs to. 'more' is what no switch is about: search, house numbers, the small map.
-const KIND = [
+const KIND: [id: string, file: RegExp][] = [
   ['photo', /photo|\.webp$/],
   ['water', /water\.json/],
   ['sold', /sold\.json/],
@@ -114,15 +135,15 @@ const KIND = [
   ['prices', /prices\.json/],
   ['more', /find|addr|around|streets\/|places|destinations|minimap|coverage|dates/],
 ];
-export const sourceOf = (u) => KIND.find(([, r]) => r.test(u))?.[0] || 'osm';
+export const sourceOf = (u: string) => KIND.find(([, r]) => r.test(u))?.[0] ?? 'osm';
 // The sources this place has, in order. file(kind, ending) is null for a file that is not there.
-export const here = (file, county, local) =>
+export const here = (file: Address | null, county: string | null, local: boolean) =>
   SOURCES.filter(
     (s) =>
       s.base ||
       (county
         ? s.own
           ? false
-          : !s.file || file(...s.file) !== null
+          : !s.file || file?.(...s.file) !== null
         : (!s.file && !s.own) || (!!s.town && !(local && ['objects', 'layers'].includes(s.id)))),
   ).filter((s, _, all) => !s.needs || all.some((o) => o.id === s.needs));

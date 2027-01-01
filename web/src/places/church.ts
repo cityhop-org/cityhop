@@ -1,4 +1,8 @@
 // Church: a gabled hall with tall windows, and a steeple with a plain cross. Other faiths get the hall alone.
+import type { PlaceBuilding } from '../formats.ts';
+import type { Point } from '../types.ts';
+import type { Kit, Opening, Paint, Plane } from '../buildings/kit.ts';
+import type { Frame, PlaceSite, Shell } from './common.ts';
 import {
   K,
   WHITE,
@@ -23,14 +27,26 @@ import {
 } from './common.ts';
 import { roof } from '../buildings/kit.ts';
 
-export function plan(P, e, n, tile) {
-  const S = shell(P, e, n, tile),
+export interface Church extends Omit<Shell, 'front'> {
+  christian: boolean;
+  skin: Paint;
+  N: Frame & { L: number; D: number }; // the hall
+  wings: number; // how high the parts around the hall are, 0 without any
+  hall: number;
+  pitch: number;
+  top: number;
+  gable: Plane;
+  front: { W: Plane; l: number };
+  side: Opening[];
+}
+
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Church | null {
+  const base = shell(P, e, n, tile),
     R = mainRect(P);
-  if (!S || !R) return null;
-  const r = rng(S.seed),
+  if (!base || !R) return null;
+  const r = rng(base.seed),
     simple = R.fill > 0.82 && R.L * R.D < 1300;
-  S.christian = e[4] === 'church';
-  S.skin = r() < 0.7 ? [BRICKS[(r() * 4) | 0], K.BRICK] : [PALE[(r() * 4) | 0], K.STUCCO];
+  const skin: Paint = r() < 0.7 ? [BRICKS[(r() * 4) | 0], K.BRICK] : [PALE[(r() * 4) | 0], K.STUCCO];
   let L = R.L,
     D = R.D,
     side = 1;
@@ -39,7 +55,7 @@ export function plan(P, e, n, tile) {
     D = Math.min(D, 19);
   }
   // The end nearest a street is the front.
-  const d = (s) => {
+  const d = (s: number) => {
     const p = loc(R, (s * R.L) / 2, 0),
       q = tile.streets.reduce((m, l) => {
         const u = Math.max(0, Math.min(1, ((p[0] - l.x) * l.dx + (p[1] - l.y) * l.dy) / l.l2));
@@ -49,18 +65,26 @@ export function plan(P, e, n, tile) {
   };
   if (d(-1) < d(1)) side = -1;
   const mid = loc(R, (side * (R.L - L)) / 2, 0); // hall sits at the front end; x now points out of the front door
-  S.N = { cx: mid[0], cy: mid[1], ux: R.ux * side, uy: R.uy * side, L, D };
-  S.wings = simple ? 0 : Math.min(S.H, 6);
-  S.hall = simple ? Math.min(S.H, 8) : Math.min(Math.max(S.H, S.wings + 2), 12);
-  S.pitch = D > 14 ? 0.6 : 0.85;
-  S.top = S.hall + (D / 2) * S.pitch;
-  const { W } = { W: plane(L / 2, -D / 2, 0, 1) };
-  S.gable = W;
-  const f = loc(S.N, L / 2, -D / 2),
-    WW = plane(f[0], f[1], -S.N.uy, S.N.ux); // the front wall in tile metres, for its name
+  const N = { cx: mid[0], cy: mid[1], ux: R.ux * side, uy: R.uy * side, L, D },
+    wings = simple ? 0 : Math.min(base.H, 6),
+    hall = simple ? Math.min(base.H, 8) : Math.min(Math.max(base.H, wings + 2), 12),
+    pitch = D > 14 ? 0.6 : 0.85,
+    f = loc(N, L / 2, -D / 2),
+    WW = plane(f[0], f[1], -N.uy, N.ux); // the front wall in tile metres, for its name
+  const S: Church = {
+    ...base,
+    christian: e[4] === 'church',
+    skin,
+    N,
+    wings,
+    hall,
+    pitch,
+    top: hall + (D / 2) * pitch,
+    gable: plane(L / 2, -D / 2, 0, 1),
+    front: { W: WW, l: D },
+    side: [],
+  };
   letter(S, WW, D / 2, Math.min(4.1, S.hall - 0.5), S.name, 0.62, D - 1.5, '#3a3530', S.wings ? 0.1 : -0.1);
-  S.front = { W: WW, l: D };
-  S.side = [];
   const m = Math.max(2, Math.round(L / 4.2));
   for (let i = 0; i < m; i++) {
     const s = ((i + 0.5) * L) / m;
@@ -85,7 +109,7 @@ export function plan(P, e, n, tile) {
   return S;
 }
 
-export function draw(k, S, near) {
+export function draw(k: Kit, S: Church, near: boolean) {
   const { N, hall, D } = { N: S.N, hall: S.hall, D: S.N.D },
     L = N.L,
     [c, kind] = S.skin;
@@ -100,7 +124,7 @@ export function draw(k, S, near) {
   }
   k.frame(N.cx, N.cy, S.z, N.ux, N.uy);
   const from = S.wings ? S.wings - 0.4 : S.low,
-    skin = (b) => b.ink(c, kind),
+    skin = (b: Kit) => b.ink(c, kind),
     out = S.wings ? 0.2 : 0,
     A = [plane(-L / 2, -D / 2 - out, 1, 0), plane(L / 2, D / 2 + out, -1, 0)];
   const tall = S.wings
@@ -126,7 +150,7 @@ export function draw(k, S, near) {
   }
   const F = S.gable,
     m = D / 2,
-    door = [
+    door: Opening[] = [
       { t: 'door', s0: m - 1.7, s1: m - 0.05, h0: 0.05, h1: 2.9, color: rgb('#6b3d2c'), lit: 0 },
       { t: 'door', s0: m + 0.05, s1: m + 1.7, h0: 0.05, h1: 2.9, color: rgb('#6b3d2c'), lit: 0 },
     ];

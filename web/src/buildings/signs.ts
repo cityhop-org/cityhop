@@ -4,6 +4,26 @@ import * as T from '../../vendor/three.module.min.js';
 import { mSign } from '../materials.ts';
 import { TYPES } from '../place-types.ts';
 import { at } from './kit.ts';
+import type { Plane } from './kit.ts';
+
+// One sign as plan() makes it: its wall, the middle along that wall, size, height of the middle, and the words.
+export interface SignBoard {
+  W: Plane;
+  s: number;
+  w: number;
+  h: number;
+  z: number;
+  name: string;
+  color: string;
+  board?: string | false; // the type of place for a dark board, else plain letters
+  at?: Plane; // the wall itself, where W stands in front of it
+}
+// Where a sign lies on the shared picture.
+interface Spot {
+  x: number;
+  y: number;
+  w: number;
+}
 
 const ROW = 72,
   WIDE = 2048,
@@ -12,15 +32,15 @@ const ROW = 72,
   LETTER = 20.6,
   PAD = 18;
 export const BOARD = 0.92; // metres high, the same for every shop, so a row of shops looks like one row
-export const boardWidth = (name) => ((ROW + 2 * PAD + name.length * LETTER) * BOARD) / ROW;
+export const boardWidth = (name: string) => ((ROW + 2 * PAD + name.length * LETTER) * BOARD) / ROW;
 // The name, cut with an ellipsis when it is longer than the room for it. Letters may be squeezed to three quarters first.
-export function shorten(name, room) {
+export function shorten(name: string, room: number) {
   const n = Math.floor(room / LETTER / 0.75);
   return name.length <= n ? name : n < 2 ? '' : name.slice(0, n - 1).trimEnd() + '\u2026';
 }
 
-function board(g, s, o) {
-  const [, color, icon] = TYPES[s.board] || TYPES.shop,
+function board(g: CanvasRenderingContext2D, type: string, s: SignBoard, o: Spot) {
+  const [, color, icon] = TYPES[type],
     text = shorten(s.name, o.w - ROW - 2 * PAD);
   g.fillStyle = '#131416';
   g.fillRect(o.x, o.y, o.w, ROW);
@@ -37,22 +57,23 @@ function board(g, s, o) {
   g.strokeStyle = color;
   g.lineWidth = 2;
   g.lineJoin = g.lineCap = 'round';
-  if (globalThis.Path2D) g.stroke(new Path2D(icon));
+  if ('Path2D' in globalThis) g.stroke(new Path2D(icon));
   g.restore();
   g.font = MONO;
   g.fillStyle = '#f4f4f1';
   g.fillText(text, o.x + ROW + PAD, o.y + ROW / 2 + 2, o.w - ROW - 2 * PAD);
 }
 
-export function signs(list) {
+export function signs(list: SignBoard[]) {
   if (!list.length) return null;
   const c = document.createElement('canvas'),
     g = c.getContext('2d');
+  if (!g) return null;
   let x = 0,
     y = 0;
   c.width = WIDE;
   g.font = FONT; // resizing a canvas resets its font
-  const spots = list.map((s) => {
+  const spots = list.map((s): Spot => {
     const w = Math.min(WIDE - 8, s.board ? Math.round((s.w * ROW) / s.h) : Math.ceil(g.measureText(s.name).width) + 12);
     if (x + w > WIDE) {
       x = 0;
@@ -64,14 +85,14 @@ export function signs(list) {
   });
   c.height = Math.min(4096, y + ROW);
   g.textBaseline = 'middle';
-  const pos = [],
-    nor = [],
-    uv = [],
-    idx = [];
+  const pos: number[] = [],
+    nor: number[] = [],
+    uv: number[] = [],
+    idx: number[] = [];
   list.forEach((s, i) => {
     const o = spots[i];
     if (o.y + ROW > c.height) return;
-    if (s.board) board(g, s, o);
+    if (s.board) board(g, s.board, s, o);
     else {
       g.font = FONT;
       g.fillStyle = s.color;

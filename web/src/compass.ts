@@ -1,26 +1,35 @@
 // The strip under the search box: directions slide past a fixed pointer in the middle as you turn.
-const NAMES = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' },
+const NAMES: Record<number, string | undefined> = {
+    0: 'N',
+    45: 'NE',
+    90: 'E',
+    135: 'SE',
+    180: 'S',
+    225: 'SW',
+    270: 'W',
+    315: 'NW',
+  },
   WIDE = 150; // degrees visible at once
-export const degrees = (a) => ((((a * 180) / Math.PI) % 360) + 360) % 360;
+export const degrees = (a: number) => ((((a * 180) / Math.PI) % 360) + 360) % 360;
 // What is on the strip for a heading: [{deg, at, name}], where "at" goes from 0 (left end) to 1 (right end).
-export function marks(deg, wide = WIDE) {
-  const out = [];
+export function marks(deg: number, wide = WIDE) {
+  const out: { deg: number; at: number; name: string }[] = [];
   for (let d = Math.ceil((deg - wide / 2) / 15) * 15; d <= deg + wide / 2; d += 15) {
     const n = ((d % 360) + 360) % 360;
     out.push({ deg: n, at: (d - deg) / wide + 0.5, name: NAMES[n] || '' });
   }
   return out;
 }
-export function compass(canvas) {
+export function compass(canvas: HTMLCanvasElement) {
   let was = '',
-    ink;
-  return (a) => {
+    ink: ((name: string) => string) | undefined;
+  return (a: number) => {
     const deg = degrees(a),
       w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w) return;
-    const theme = document.documentElement.dataset.theme,
-      now = deg.toFixed(1) + w + theme;
+    const theme = String(document.documentElement.dataset.theme),
+      now = `${deg.toFixed(1)}${w}${theme}`;
     if (now === was) return; // nothing moved
     if (!was.endsWith(theme) || !ink) {
       const css = getComputedStyle(document.documentElement);
@@ -33,6 +42,7 @@ export function compass(canvas) {
       canvas.height = Math.round(h * k);
     }
     const g = canvas.getContext('2d');
+    if (!g) return;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, w, h);
     g.shadowColor = 'rgba(0,0,0,.75)';
@@ -59,6 +69,6 @@ export function compass(canvas) {
     g.lineTo(w / 2 + 4, 0);
     g.lineTo(w / 2, 5);
     g.fill();
-    canvas.setAttribute('aria-label', 'Heading ' + (Math.round(deg) % 360) + ' degrees');
+    canvas.setAttribute('aria-label', `Heading ${Math.round(deg) % 360} degrees`);
   };
 }

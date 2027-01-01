@@ -3,25 +3,46 @@
 import * as T from '../vendor/three.module.min.js';
 import { at } from './world.ts';
 import { on, onSource } from './sources.ts';
+import type { Point, Rider, Vec3 } from './types.ts';
+// The part of an ObjectsFile that is drawn. Most squares have none.
+export interface Objects {
+  types: string[];
+  squares: Record<string, number[][] | undefined>;
+}
+// Where one stands, its heading in degrees, and how far away it is.
+type Thing = [x: number, y: number, heading: number, away?: number];
+type Near = Record<string, [x: number, y: number, heading: number, away: number][] | undefined>;
+// A line from the eye, and what it meets: see pointedAt().
+export interface Ray {
+  from: Vec3;
+  way: Vec3;
+}
+export interface Pointed {
+  type: string;
+  x: number;
+  y: number;
+  far: number;
+}
 const S = 512,
   MOST = 120,
   STEP = 12;
-export const REACH = { light: 330, pole: 330, signal: 250 },
+export const REACH: Record<string, number | undefined> = { light: 330, pole: 330, signal: 250 },
   NEAR = 130,
   HIGH = 180; // metres, and the height from which none is drawn
 // Signs share one picture of 4 x 4 cells. The first is plain white: everything that is not a sign takes its colour from the model.
 const CELLS = ['plain', 'stop', 'yield', 'no entry'];
-for (let v = 15; v < 70; v += 5) CELLS.push('speed ' + v);
+for (let v = 15; v < 70; v += 5) CELLS.push(`speed ${v}`);
 function picture() {
   const N = 128,
     c = document.createElement('canvas');
   c.width = c.height = N * 4;
   const g = c.getContext('2d');
+  if (!g) throw Error('No canvas to draw signs on');
   g.fillStyle = '#fff';
   g.fillRect(0, 0, N * 4, N * 4);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const text = (t, y, size, col) => {
+  const text = (t: string, y: number, size: number, col: string) => {
     g.fillStyle = col;
     g.font = `700 ${size}px Arial, Helvetica, sans-serif`;
     g.fillText(t, N / 2, y);
@@ -68,17 +89,20 @@ function picture() {
 }
 // x is right, y up, z back, in metres. The object's heading is away from us, the street is on the left.
 class Model {
+  declare p: number[];
+  declare c: number[];
+  declare u: number[];
   constructor() {
     this.p = [];
     this.c = [];
     this.u = [];
   }
   tri(
-    c,
-    a,
-    b,
-    d,
-    uv = [
+    c: string,
+    a: Vec3,
+    b: Vec3,
+    d: Vec3,
+    uv: Point[] = [
       [0.1, 0.9],
       [0.1, 0.9],
       [0.1, 0.9],
@@ -92,54 +116,58 @@ class Model {
     for (const q of uv) this.u.push(...q);
     return this;
   }
-  quad(c, a, b, d, e) {
+  quad(c: string, a: Vec3, b: Vec3, d: Vec3, e: Vec3) {
     return this.tri(c, a, b, d).tri(c, a, d, e);
   }
-  box(c, x0, x1, y0, y1, z0, z1) {
-    const q = (x, y, z) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0];
-    for (const f of [
-      [
-        [0, 0, 1],
-        [1, 0, 1],
-        [1, 1, 1],
-        [0, 1, 1],
-      ],
-      [
-        [1, 0, 0],
-        [0, 0, 0],
-        [0, 1, 0],
-        [1, 1, 0],
-      ],
-      [
-        [0, 0, 0],
-        [0, 0, 1],
-        [0, 1, 1],
-        [0, 1, 0],
-      ],
-      [
-        [1, 0, 1],
-        [1, 0, 0],
-        [1, 1, 0],
-        [1, 1, 1],
-      ],
-      [
-        [0, 1, 1],
-        [1, 1, 1],
-        [1, 1, 0],
-        [0, 1, 0],
-      ],
-      [
-        [0, 0, 0],
-        [1, 0, 0],
-        [1, 0, 1],
-        [0, 0, 1],
-      ],
-    ])
-      this.quad(c, ...f.map((v) => q(...v)));
+  box(c: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
+    const q = ([x, y, z]: Vec3): Vec3 => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0],
+      faces: [Vec3, Vec3, Vec3, Vec3][] = [
+        [
+          [0, 0, 1],
+          [1, 0, 1],
+          [1, 1, 1],
+          [0, 1, 1],
+        ],
+        [
+          [1, 0, 0],
+          [0, 0, 0],
+          [0, 1, 0],
+          [1, 1, 0],
+        ],
+        [
+          [0, 0, 0],
+          [0, 0, 1],
+          [0, 1, 1],
+          [0, 1, 0],
+        ],
+        [
+          [1, 0, 1],
+          [1, 0, 0],
+          [1, 1, 0],
+          [1, 1, 1],
+        ],
+        [
+          [0, 1, 1],
+          [1, 1, 1],
+          [1, 1, 0],
+          [0, 1, 0],
+        ],
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+          [1, 0, 1],
+          [0, 0, 1],
+        ],
+      ];
+    for (const [a, b, d, e] of faces) this.quad(c, q(a), q(b), q(d), q(e));
     return this;
   }
-  post(c, x, z, y0, y1, r0, r1 = r0, n = 8) {
-    const P = (i, y, r) => [x + Math.cos((i / n) * 6.2832) * r, y, z + Math.sin((i / n) * 6.2832) * r];
+  post(c: string, x: number, z: number, y0: number, y1: number, r0: number, r1 = r0, n = 8) {
+    const P = (i: number, y: number, r: number): Vec3 => [
+      x + Math.cos((i / n) * 6.2832) * r,
+      y,
+      z + Math.sin((i / n) * 6.2832) * r,
+    ];
     for (let i = 0; i < n; i++) {
       this.quad(c, P(i + 1, y0, r0), P(i, y0, r0), P(i, y1, r1), P(i + 1, y1, r1));
       this.tri(c, P(i + 1, y1, r1), P(i, y1, r1), [x, y1, z]);
@@ -147,14 +175,19 @@ class Model {
     return this;
   }
   // A flat plate with its picture towards a driver who comes up from behind, and a grey back.
-  plate(cell, shape, y, w, h) {
+  plate(cell: string, shape: Point[], y: number, w: number, h: number) {
     const n = CELLS.indexOf(cell),
-      uv = ([a, b]) => [((n % 4) + 0.5 + (a / 2) * 0.98) / 4, 1 - (Math.floor(n / 4) + 0.5 - (b / 2) * 0.98) / 4],
-      at = (q, z) => [(q[0] * w) / 2, y + (q[1] * h) / 2, z];
+      uv = ([a, b]: Point): Point => [
+        ((n % 4) + 0.5 + (a / 2) * 0.98) / 4,
+        1 - (Math.floor(n / 4) + 0.5 - (b / 2) * 0.98) / 4,
+      ],
+      at = (q: Point, z: number): Vec3 => [(q[0] * w) / 2, y + (q[1] * h) / 2, z];
     for (let i = 1; i + 1 < shape.length; i++) {
-      const q = [shape[0], shape[i], shape[i + 1]];
-      this.tri('#ffffff', ...q.map((v) => at(v, 0.08)), q.map(uv));
-      this.tri('#8d9296', ...[q[0], q[2], q[1]].map((v) => at(v, 0.06)));
+      const a = shape[0],
+        b = shape[i],
+        d = shape[i + 1];
+      this.tri('#ffffff', at(a, 0.08), at(b, 0.08), at(d, 0.08), [uv(a), uv(b), uv(d)]);
+      this.tri('#8d9296', at(a, 0.06), at(d, 0.06), at(b, 0.06));
     }
     return this;
   }
@@ -167,26 +200,26 @@ class Model {
     return g;
   }
 }
-const ring = (n, a = 0) =>
-    Array.from({ length: n }, (_, i) => {
+const ring = (n: number, a = 0) =>
+    Array.from({ length: n }, (_, i): Point => {
       const t = a + (i / n) * 6.2832;
       return [Math.cos(t), Math.sin(t)];
     }),
-  SQUARE = [
+  SQUARE: Point[] = [
     [-1, -1],
     [1, -1],
     [1, 1],
     [-1, 1],
   ];
-const head = (m, x, y, z = 0.16) => {
+const head = (m: Model, x: number, y: number, z = 0.16) => {
   m.box('#c99a22', x - 0.17, x + 0.17, y - 0.5, y + 0.5, z - 0.14, z + 0.14);
   ['#c8281e', '#4a3a12', '#123d20'].forEach((c, i) =>
     m.box(c, x - 0.1, x + 0.1, y + 0.22 - i * 0.31, y + 0.42 - i * 0.31, z + 0.14, z + 0.17),
   );
 };
-const sign = (cell, shape, w, h = w) =>
+const sign = (cell: string, shape: Point[], w: number, h = w) =>
   new Model().post('#8d9296', 0, 0, 0, 2.2 + h / 2, 0.035).plate(cell, shape, 2.2 + h / 2 - 0.05, w, h);
-export function model(type) {
+export function model(type: string) {
   const m = new Model(),
     steel = '#7d858b';
   if (type === 'light')
@@ -248,38 +281,41 @@ export function model(type) {
   return null;
 }
 // The objects to draw from a spot: {type: [[x, y, heading], ...]}, the nearest first when there are too many.
-export function near({ types, squares }, x, y) {
-  const out = {},
+export function near({ types, squares }: Objects, x: number, y: number) {
+  const out: Near = {},
     i0 = Math.floor(x / S),
     j0 = Math.floor(y / S);
   for (let i = i0 - 1; i <= i0 + 1; i++)
     for (let j = j0 - 1; j <= j0 + 1; j++)
-      for (const [n, a, b, h] of squares[i + '_' + j] || []) {
+      for (const [n, a, b, h] of squares[`${i}_${j}`] || []) {
         const type = types[n],
           X = i * S + a / 10,
           Y = j * S + b / 10,
           d = Math.hypot(X - x, Y - y);
         if (d < (REACH[type] || NEAR)) (out[type] ??= []).push([X, Y, h, d]);
       }
-  for (const k in out) if (out[k].length > MOST) out[k] = out[k].sort((a, b) => a[3] - b[3]).slice(0, MOST);
+  for (const k in out) {
+    const all = out[k];
+    if (all && all.length > MOST) out[k] = all.sort((a, b) => a[3] - b[3]).slice(0, MOST);
+  }
   return out;
 }
 // What makes one pole differ from the next, always the same for the same pole: height, shade of the wood, and whether it has a transformer.
-export const looks = (x, y) => {
+export const looks = (x: number, y: number) => {
   const n = Math.abs(Math.round(x * 7.3) * 31 + Math.round(y * 5.1) * 17) % 997;
   return { tall: 0.9 + (n % 7) * 0.035, shade: 0.72 + (n % 5) * 0.11, grey: n % 4 === 0, can: n % 3 === 0 };
 };
 // Which poles a wire joins: each to the next one along its street, [a, b] as positions in the list. Poles on another street or too far off stay alone.
 const SPAN = [14, 75],
   BEND = 0.45;
-export function spans(poles) {
-  const out = [],
-    taken = new Set(),
-    turn = (a, b) => {
+export function spans(poles: Thing[]) {
+  const out: [number, number][] = [],
+    taken = new Set<string>(),
+    turn = (a: number, b: number) => {
       const d = Math.abs(a - b) % Math.PI;
       return Math.min(d, Math.PI - d);
     },
-    all = [];
+    all: [away: number, i: number, j: number][] = [];
   poles.forEach(([x, y, h], i) => {
     for (let j = i + 1; j < poles.length; j++) {
       const [u, v, g] = poles[j],
@@ -292,10 +328,10 @@ export function spans(poles) {
     }
   });
   // The shortest first, and one wire on each side of a pole.
-  const side = (i, j) => {
+  const side = (i: number, j: number) => {
     const [x, y, h] = poles[i],
       H = (h * Math.PI) / 180;
-    return i + ((poles[j][0] - x) * Math.sin(H) + (poles[j][1] - y) * Math.cos(H) > 0 ? '+' : '-');
+    return `${i}${(poles[j][0] - x) * Math.sin(H) + (poles[j][1] - y) * Math.cos(H) > 0 ? '+' : '-'}`;
   };
   for (const [, i, j] of all.sort((a, b) => a[0] - b[0])) {
     const a = side(i, j),
@@ -315,8 +351,8 @@ const WIRES = [
     [0.15, 6.6],
   ],
   PARTS = 6;
-export function wires(poles, ground) {
-  const p = [];
+export function wires(poles: Thing[], ground: (number | null)[]) {
+  const p: number[] = [];
   for (const [i, j] of spans(poles)) {
     const [x, y, h] = poles[i],
       [u, v, g] = poles[j],
@@ -332,10 +368,14 @@ export function wires(poles, ground) {
     for (const [o, z] of WIRES) {
       const A = [x + Math.cos(H) * o, y - Math.sin(H) * o, a + z * s],
         B = [u + Math.cos(G) * o * same, v - Math.sin(G) * o * same, b + z * t];
-      let last = null;
+      let last: Vec3 | null = null;
       for (let k = 0; k <= PARTS; k++) {
         const f = k / PARTS,
-          q = [A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f - 4 * sag * f * (1 - f), -(A[1] + (B[1] - A[1]) * f)];
+          q: Vec3 = [
+            A[0] + (B[0] - A[0]) * f,
+            A[2] + (B[2] - A[2]) * f - 4 * sag * f * (1 - f),
+            -(A[1] + (B[1] - A[1]) * f),
+          ];
         if (last) p.push(...last, ...q);
         last = q;
       }
@@ -344,7 +384,7 @@ export function wires(poles, ground) {
   return p;
 }
 // What people call it, and where its real photos are: Mapillary's own map at that spot. We keep no photos and no photo numbers.
-const WORDS = {
+const WORDS: Record<string, string | undefined> = {
   light: 'Street light',
   pole: 'Utility pole',
   signal: 'Traffic signal',
@@ -354,18 +394,22 @@ const WORDS = {
   yield: 'Yield sign',
   'no entry': 'Do not enter sign',
 };
-export const wordFor = (type) =>
+export const wordFor = (type: string) =>
   WORDS[type] || (type.startsWith('speed ') ? `Speed limit sign, ${type.slice(6)} mph` : 'Something on the street');
-export const photosAt = ([lat, lon]) =>
+export const photosAt = ([lat, lon]: [lat: number, lon: number]) =>
   `https://www.mapillary.com/app/?lat=${lat.toFixed(6)}&lng=${lon.toFixed(6)}&z=19`;
 // The object a line from the eye passes closest to, {type, x, y, far}, or null. Thin things get some room, more when far away.
-const TALL = { light: 8.6, pole: 10, signal: 6, bin: 1, hydrant: 0.8 },
+const TALL: Record<string, number | undefined> = { light: 8.6, pole: 10, signal: 6, bin: 1, hydrant: 0.8 },
   SEEN = 90;
-export function pointedAt({ from, way }, here, ground) {
-  let best = null;
+export function pointedAt(
+  { from, way }: Ray,
+  here: Record<string, Thing[] | undefined>,
+  ground: (x: number, y: number) => number | null,
+): Pointed | null {
+  let best: Pointed | null = null;
   for (const [type, list] of Object.entries(here))
     if (type !== 'can')
-      for (const [x, y] of list) {
+      for (const [x, y] of list || []) {
         const g = ground(x, y);
         if (g === null) continue;
         const flat = way[0] ** 2 + way[1] ** 2;
@@ -380,8 +424,8 @@ export function pointedAt({ from, way }, here, ground) {
   return best;
 }
 export const paint = () => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: picture() });
-export function streetObjects(scene, data) {
-  let drawn = {};
+export function streetObjects(scene: T.Scene, data: Objects) {
+  let drawn: Near = {};
   const lines = new T.LineSegments(
       new T.BufferGeometry(),
       new T.LineBasicMaterial({ color: '#24272a', transparent: true, opacity: 0.75 }),
@@ -391,7 +435,7 @@ export function streetObjects(scene, data) {
   lines.visible = false;
   scene.add(lines);
   const material = paint(),
-    sets = new Map(),
+    sets = new Map<string, T.InstancedMesh | null>(),
     M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
@@ -401,7 +445,7 @@ export function streetObjects(scene, data) {
     py = 1e9,
     missing = true,
     high = false;
-  const mesh = (type) => {
+  const mesh = (type: string) => {
     if (!sets.has(type)) {
       const g = model(type)?.geometry(),
         m = g && new T.InstancedMesh(g, material, MOST);
@@ -414,7 +458,7 @@ export function streetObjects(scene, data) {
     }
     return sets.get(type);
   };
-  const update = (me) => {
+  const update = (me: Pick<Rider, 'x' | 'y' | 'z'>) => {
     const up_ = me.z > HIGH;
     if (!missing && up_ === high && Math.hypot(me.x - px, me.y - py) < STEP) return;
     px = me.x;
@@ -445,7 +489,7 @@ export function streetObjects(scene, data) {
         const wood = type === 'pole' || type === 'can' ? looks(x, y) : null;
         if (wood) one.set(1, wood.tall, 1);
         else one.set(1, 1, 1);
-        if (type === 'pole')
+        if (type === 'pole' && wood)
           m.setColorAt(
             n,
             wood.grey
@@ -460,7 +504,7 @@ export function streetObjects(scene, data) {
       m.instanceMatrix.needsUpdate = true;
     }
   };
-  update.hit = (ray) => (on('objects') ? pointedAt(ray, drawn, at) : null);
+  update.hit = (ray: Ray) => (on('objects') ? pointedAt(ray, drawn, at) : null);
   onSource('wires', () => {
     missing = true;
   });
@@ -473,7 +517,7 @@ export function streetObjects(scene, data) {
         m.dispose();
       }
     sets.clear();
-    material.map.dispose();
+    material.map?.dispose();
     material.dispose();
     lines.visible = false;
     drawn = {};

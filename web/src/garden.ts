@@ -1,16 +1,24 @@
 // Draws the planting and small things close to the rider that planting.ts placed, and the soft shade where walls meet the ground.
 // Loaded after the first picture. The switches are in sources.ts: plants for what stands there, surfaces for the shade.
+import type { Line } from './formats.ts';
+import type { Plant } from './planting.ts';
+import type { Objects } from './street-objects.ts';
+import type { Ground, Point, Rider, Tile, Vec3 } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { S as SIZE, hgt } from './tile-mesh.ts';
 import { row } from './buildings/townhouse.ts';
+import { PLANTS } from './planting.ts';
 import { K, mBuild, mLeaf, mTree, shared } from './materials.ts';
 import { Kit, rgb } from './buildings/kit.ts';
 import { nearTree, farTree } from './buildings/trees.ts';
 import { on, onSource } from './sources.ts';
-import { model as street, near as real, paint as signs } from './street-objects.ts';
+import { model as street, near as found, paint as signs } from './street-objects.ts';
 
-const two = (kind) => /^(bloom|pine)/.test(kind),
-  corners = (shape) => {
+// Trees have a second, simpler model for further away.
+type Kind = Plant | 'bloomFar' | 'pineFar';
+const far = (kind: Plant) => (kind === 'bloom' ? 'bloomFar' : kind === 'pine' ? 'pineFar' : null),
+  two = (kind: Kind) => /^(bloom|pine)/.test(kind),
+  corners = (shape: Line) => {
     const { L, F, world } = row(shape);
     return [
       [-1, -1],
@@ -20,7 +28,7 @@ const two = (kind) => /^(bloom|pine)/.test(kind),
     ].map(([a, b]) => world((a * L) / 2, b * F));
   };
 // How far each kind is drawn in metres, and the most of each at once.
-export const KINDS = {
+export const KINDS: Record<Kind, [reach: number, most: number]> = {
   bed: [85, 700],
   hedge: [110, 600],
   shrub: [75, 400],
@@ -35,13 +43,28 @@ export const KINDS = {
   streetlight: [260, 120],
   stopsign: [130, 60],
 };
+const ALL: Kind[] = [
+  'bed',
+  'hedge',
+  'shrub',
+  'island',
+  'lamp',
+  'sedan',
+  'suv',
+  'bloom',
+  'bloomFar',
+  'pine',
+  'pineFar',
+  'streetlight',
+  'stopsign',
+];
 const HIGH = 180,
   STEP = 10,
   SHADE = 110;
 // Dark at the foot of the wall, clear again a bit under two metres out. Follows the ground. Returns {p, c} for one tile.
-export function shade(outlines, ground) {
-  const p = [],
-    c = [],
+export function shade(outlines: (Point[] | null)[], ground: Ground) {
+  const p: number[] = [],
+    c: number[] = [],
     WIDE = 1.7,
     DARK = 0.5;
   for (const P of outlines) {
@@ -60,7 +83,7 @@ export function shade(outlines, ground) {
       const ux = (r[0] - q[0]) / l,
         uy = (r[1] - q[1]) / l,
         m = Math.ceil(l / 6),
-        v = (s, d, a) => {
+        v = (s: number, d: number, a: number) => {
           const x = q[0] + ux * s + uy * d * turn,
             y = q[1] + uy * s - ux * d * turn;
           p.push(x, ground(x, y) + 0.17, -y);
@@ -85,11 +108,18 @@ const GREEN = rgb('#4b6632'),
   SOIL = rgb('#6b4a35'),
   KERB = rgb('#c3beb2'),
   BLACK = rgb('#1d2023');
+// The shapes and colours of traffic.ts.
+interface Cars {
+  PAINT: T.Color[];
+  sedan?: () => T.BufferGeometry;
+  suv?: () => T.BufferGeometry;
+}
 // The models, standing on the ground at 0, x along the wall, y away from the street.
-export function model(kind, cars = {}) {
-  if (kind === 'streetlight') return street('light').geometry();
-  if (kind === 'stopsign') return street('stop').geometry();
-  if (cars[kind]) return cars[kind]();
+export function model(kind: string, cars: Partial<Cars> = {}): T.BufferGeometry {
+  const real = kind === 'streetlight' ? street('light') : kind === 'stopsign' ? street('stop') : null,
+    car = kind === 'sedan' ? cars.sedan : kind === 'suv' ? cars.suv : null;
+  if (real) return real.geometry();
+  if (car) return car();
   const k = new Kit(256);
   k.frame(0, 0, 0, 1, 0);
   if (kind === 'bed') {
@@ -115,12 +145,12 @@ export function model(kind, cars = {}) {
   }
   if (kind === 'island') {
     // x points away from the aisle
-    const ring = (a, b, h) =>
-        Array.from({ length: 12 }, (_, i) => {
+    const ring = (a: number, b: number, h: number) =>
+        Array.from({ length: 12 }, (_, i): Vec3 => {
           const t = (i / 12) * 6.2832 + 0.26,
             c = Math.cos(t),
             s = Math.sin(t),
-            q = (v) => Math.sign(v) * Math.abs(v) ** 0.45;
+            q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.45;
           return [q(c) * a, q(s) * b, h];
         }),
       A = ring(2.5, 1.22, -0.3),
@@ -147,9 +177,9 @@ export function model(kind, cars = {}) {
     k.ink(rgb('#fff0cc'), K.GLOW, 230);
     k.box(-0.14, 0.14, -0.14, 0.14, 3.38, 3.82);
   }
-  return k.mesh().geometry;
+  return k.geometry() ?? new T.BufferGeometry();
 }
-const TREES = {
+const TREES: Partial<Record<Kind, () => [T.BufferGeometry, T.Material]>> = {
   bloom: () => [nearTree('bloom', 120, 0.4, 0.085), mLeaf],
   bloomFar: () => [farTree('bloom', 1), mTree],
   pine: () => [nearTree('pine', 110, 0.34, 0.05, 0.06), mLeaf],
@@ -158,19 +188,27 @@ const TREES = {
 const BLOSSOM = ['#ffffff', '#ffe9f2', '#f5b8d2', '#e58bb4', '#ffffff'].map(rgb);
 
 // An estimated street light or stop sign gives way to a real one this close, in metres, of any of these kinds.
-const REAL = { streetlight: [45, ['light']], stopsign: [30, ['stop', 'signal', 'yield']] };
+const REAL: Partial<Record<Kind, [apart: number, kinds: string[]]>> = {
+  streetlight: [45, ['light']],
+  stopsign: [30, ['stop', 'signal', 'yield']],
+};
 // cars: the shapes and colours of traffic.ts, handed over so that this file loads on its own. objects() gives what street photos show, see street-objects.ts, or null.
-export function garden(scene, tiles, objects = async () => null, cars = { PAINT: ['#ffffff'].map(rgb) }) {
+export function garden(
+  scene: T.Scene,
+  tiles: Map<string, Tile>,
+  objects: () => Promise<Objects | null> = () => Promise.resolve(null),
+  cars: Cars = { PAINT: ['#ffffff'].map(rgb) },
+) {
   const sheet = signs(),
     paint = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-    sets = {},
+    sets = new Map<Kind, T.InstancedMesh>(),
     M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
     tint = new T.Color(),
-    known = new WeakMap();
+    known = new WeakMap<Tile, { foot?: T.Mesh }>();
   const mShade = new T.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -183,11 +221,14 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
     group = new T.Group();
   scene.add(group);
   shared.add(mShade);
-  for (const [kind, [, most]] of Object.entries(KINDS)) {
-    const [g, m] = TREES[kind]
-        ? TREES[kind]()
-        : [model(kind, cars), REAL[kind] ? sheet : kind === 'sedan' || kind === 'suv' ? paint : mBuild],
-      o = (sets[kind] = new T.InstancedMesh(g, m, most));
+  for (const kind of ALL) {
+    const most = KINDS[kind][1],
+      [g, m]: [T.BufferGeometry, T.Material] = TREES[kind]?.() ?? [
+        model(kind, cars),
+        REAL[kind] ? sheet : kind === 'sedan' || kind === 'suv' ? paint : mBuild,
+      ],
+      o = new T.InstancedMesh(g, m, most);
+    sets.set(kind, o);
     o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3);
     o.count = 0;
     o.visible = false;
@@ -202,24 +243,25 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
   onSource('surfaces', (yes) => {
     mShade.visible = yes;
   });
-  let photos = null;
-  const ask = () =>
-    objects().then((d) => {
+  let photos: Objects | null = null;
+  const ask = () => {
+    void objects().then((d) => {
       photos = d;
       px = 1e9;
     });
+  };
   ask();
   onSource('objects', ask);
   onSource('plants', (yes) => {
     group.visible = yes;
     px = 1e9;
   });
-  const gap = (t, me) =>
+  const gap = (t: Tile, me: Pick<Rider, 'x' | 'y'>) =>
     Math.hypot(
       Math.max(0, t.i * SIZE - me.x, me.x - (t.i + 1) * SIZE),
       Math.max(0, t.j * SIZE - me.y, me.y - (t.j + 1) * SIZE),
     );
-  const size = (kind, z, r) =>
+  const size = (kind: Kind, z: number): Vec3 =>
     kind.startsWith('pine')
       ? [3 + z * 1.5, 20 + z * 9, 3 + z * 1.5]
       : kind.startsWith('bloom')
@@ -227,7 +269,7 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
         : kind === 'hedge'
           ? [1, z, 1]
           : [z, z, z];
-  const colour = (kind, r) =>
+  const colour = (kind: Kind, r: number) =>
     kind.startsWith('bloom')
       ? tint.copy(BLOSSOM[(r * 5) | 0]).multiplyScalar(kind === 'bloom' ? 2.8 : 1.5)
       : kind === 'sedan' || kind === 'suv'
@@ -237,7 +279,7 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
           : kind.startsWith('pine')
             ? tint.setRGB(0.8 + r * 0.4, 0.85 + r * 0.25, 0.8)
             : tint.setRGB(1, 1, 1);
-  const update = (me) => {
+  return (me: Pick<Rider, 'x' | 'y' | 'z'>) => {
     const was = high;
     high = me.z > HIGH;
     group.visible = on('plants') && !high;
@@ -247,10 +289,11 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
       const k = known.get(t) || {},
         near = on('surfaces') && gap(t, me) < SHADE;
       known.set(t, k);
-      if (near && !k.foot) {
-        const { p, c } = shade(
-            [...t.outlines, ...t.entries.filter((b) => b[1] === 2).map((b) => corners(b[3]))],
-            (x, y) => hgt(t, x, y),
+      if (near && !k.foot && t.H) {
+        const heights = { H: t.H },
+          { p, c } = shade(
+            [...(t.outlines ?? []), ...(t.entries ?? []).filter((b) => b[1] === 2).map((b) => corners(b[3]))],
+            (x, y) => hgt(heights, x, y),
           ),
           g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
@@ -270,15 +313,15 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
     px = me.x;
     py = me.y;
     squares = count;
-    const there = photos && on('objects') ? real(photos, px, py) : {};
-    const n = {},
-      put = (kind, t, x, y, h, a, z, r) => {
-        const o = sets[kind],
-          i = (n[kind] ||= 0);
-        if (i >= KINDS[kind][1]) return;
-        n[kind]++;
+    const there = photos && on('objects') ? found(photos, px, py) : {};
+    const n: Partial<Record<Kind, number>> = {},
+      put = (kind: Kind, t: Tile, x: number, y: number, h: number, a: number, z: number, r: number) => {
+        const o = sets.get(kind),
+          i = n[kind] ?? 0;
+        if (!o?.instanceColor || i >= KINDS[kind][1]) return;
+        n[kind] = i + 1;
         const car = kind === 'sedan' || kind === 'suv',
-          [sx, sy, sz] = size(kind, z, r);
+          [sx, sy, sz] = size(kind, z);
         M.compose(
           v.set(t.i * SIZE + x, h + (car ? 0.1 : two(kind) ? -0.45 : 0.02), -(t.j * SIZE + y)),
           q.setFromAxisAngle(up, car ? a - Math.PI / 2 : a),
@@ -287,20 +330,23 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
         colour(kind, r).toArray(o.instanceColor.array, i * 3);
       };
     for (const t of tiles.values())
-      for (const [kind, q] of Object.entries((t.g && t.planted) || {})) {
-        const pair = two(kind),
-          reach = KINDS[pair ? kind + 'Far' : kind][0];
+      for (const kind of PLANTS) {
+        const q = t.g && t.planted?.[kind];
+        if (!q) continue;
+        const distant = far(kind),
+          reach = KINDS[distant ?? kind][0],
+          real = REAL[kind];
         if (gap(t, me) > reach) continue;
         for (let i = 0; i < q.length; i += 6) {
           const d = Math.hypot(t.i * SIZE + q[i] - px, t.j * SIZE + q[i + 1] - py);
           if (
             d < reach &&
-            !REAL[kind]?.[1].some((k) =>
-              there[k]?.some((r) => Math.hypot(r[0] - t.i * SIZE - q[i], r[1] - t.j * SIZE - q[i + 1]) < REAL[kind][0]),
+            !real?.[1].some((k) =>
+              there[k]?.some((r) => Math.hypot(r[0] - t.i * SIZE - q[i], r[1] - t.j * SIZE - q[i + 1]) < real[0]),
             )
           )
             put(
-              pair && d > KINDS[kind][0] ? kind + 'Far' : kind,
+              distant && d > KINDS[kind][0] ? distant : kind,
               t,
               q[i],
               q[i + 1],
@@ -311,12 +357,10 @@ export function garden(scene, tiles, objects = async () => null, cars = { PAINT:
             );
         }
       }
-    for (const kind in sets) {
-      const o = sets[kind];
+    for (const [kind, o] of sets) {
       o.count = n[kind] || 0;
       o.visible = o.count > 0;
-      if (o.count) o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true;
+      if (o.count && o.instanceColor) o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true;
     }
   };
-  return update;
 }

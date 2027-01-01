@@ -2,6 +2,38 @@
 import * as T from '../../vendor/three.module.min.js';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
+import type { Ground, Point, Vec3 } from '../types.ts';
+
+type Kind = 'oak' | 'pine';
+// Also the small flowering tree of garden.ts.
+type Look = Kind | 'bloom';
+type Blob = [x: number, y: number, z: number, radius: number, height: number];
+// A shape while it is made: corners, normals, colours, places on the leaf picture, and triangles.
+interface Draft {
+  p: number[];
+  n: number[];
+  c: number[];
+  u: number[];
+  i: number[];
+}
+// All trees of one kind in a square: 16 numbers each for place and size, 3 for the colour, 2 for where it stands.
+export interface Grown {
+  kind: Kind;
+  n: number;
+  mat: Float32Array;
+  col: Float32Array;
+  xy: Float32Array;
+}
+export interface Trees {
+  group: T.Group;
+  update: (x: number, y: number) => boolean;
+}
+// Trees of one kind on screen: F far, N near.
+interface Stand extends Grown {
+  F: T.InstancedMesh;
+  N: T.InstancedMesh | null;
+  sphere: T.Sphere | null;
+}
 
 // Shapes are in tree units: height 0..1, crown radius 1. The instance matrix gives each tree its real size.
 const BARK = rgb('#6b5a48'),
@@ -9,8 +41,8 @@ const BARK = rgb('#6b5a48'),
   OAK = rgb('#6d8a3c'),
   PINE = rgb('#547843'),
   BLOOM = rgb('#d9d2d0'),
-  CROWN = { oak: OAK, pine: PINE, bloom: BLOOM };
-const blobs = {
+  CROWN: Record<Look, T.Color> = { oak: OAK, pine: PINE, bloom: BLOOM };
+const blobs: Record<Look, Blob[]> = {
   bloom: [
     [0, 0.62, 0, 0.8, 0.26],
     [0.5, 0.52, 0.2, 0.55, 0.18],
@@ -36,10 +68,10 @@ const blobs = {
   ],
 };
 
-function start() {
+function start(): Draft {
   return { p: [], n: [], c: [], u: [], i: [] };
 }
-function done(G) {
+function done(G: Draft) {
   const b = new T.BufferGeometry();
   b.setAttribute('position', new T.Float32BufferAttribute(G.p, 3));
   b.setAttribute('normal', new T.Float32BufferAttribute(G.n, 3));
@@ -49,12 +81,13 @@ function done(G) {
   shared.add(b);
   return b;
 }
-function limb(G, a, b, ra, rb, c, S) {
+function limb(G: Draft, a: Vec3, b: Vec3, ra: number, rb: number, c: T.Color, S: number) {
   const n = G.p.length / 3;
-  for (const [q, r] of [
+  const ends: [Vec3, number][] = [
     [a, ra],
     [b, rb],
-  ])
+  ];
+  for (const [q, r] of ends)
     for (let i = 0; i <= S; i++) {
       const t = (i / S) * 6.2832,
         x = Math.cos(t),
@@ -66,7 +99,7 @@ function limb(G, a, b, ra, rb, c, S) {
     }
   for (let i = 0; i < S; i++) G.i.push(n + i, n + S + 1 + i, n + i + 1, n + i + 1, n + S + 1 + i, n + S + 2 + i);
 }
-function lump(G, [x, y, z, r, h], c, detail, dark = 1, rough = 0.14) {
+function lump(G: Draft, [x, y, z, r, h]: Blob, c: T.Color, detail: number, dark = 1, rough = 0.14) {
   const g = new T.IcosahedronGeometry(1, detail).attributes.position;
   for (let i = 0; i < g.count; i++) {
     const a = g.getX(i),
@@ -81,7 +114,7 @@ function lump(G, [x, y, z, r, h], c, detail, dark = 1, rough = 0.14) {
     G.i.push(G.p.length / 3 - 1);
   }
 }
-export function nearTree(kind, cards, size, tall, trunk = 0.085) {
+export function nearTree(kind: Look, cards: number, size: number, tall: number, trunk = 0.085) {
   const G = start(),
     r = rng(kind === 'oak' ? 5 : 9),
     c = CROWN[kind],
@@ -121,36 +154,37 @@ export function nearTree(kind, cards, size, tall, trunk = 0.085) {
   }
   return done(G);
 }
-export function farTree(kind, detail, trunk = 0.085) {
+export function farTree(kind: Look, detail: number, trunk = 0.085) {
   const G = start(),
     oak = kind !== 'pine';
   limb(G, [0, 0, 0], [0, oak ? 0.5 : 0.75, 0], trunk, 0.04, oak ? BARK : PINEBARK, detail ? 5 : 3);
   lump(G, oak ? [0, 0.66, 0, 1.02, 0.33] : [0, 0.75, 0, 0.72, 0.24], CROWN[kind], detail, 1.15, 0.24);
   return done(G);
 }
-const SHAPE = {
+const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: [nearTree('pine', 110, 0.34, 0.05), farTree('pine', 1), farTree('pine', 0)],
 };
 
 // Where each tree stands, how large it is and its colour, as numbers.
-export function grow(cells, height, blocked) {
+export function grow(cells: number[], height: Ground, blocked: (i: number, j: number) => boolean): Grown[] {
   const M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
-    kinds = { oak: [], pine: [] };
+    kinds: Record<Kind, Point[]> = { oak: [], pine: [] };
   for (let i = 0; i + 1 < cells.length; i += 2) {
     const a = cells[i],
       b = cells[i + 1];
     if (!blocked(a, b))
       kinds[(a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak'].push([a * 2 + 1, b * 2 + 1]);
   }
-  return Object.entries(kinds)
-    .filter(([, a]) => a.length)
-    .map(([kind, list]) => {
-      const n = list.length,
+  return (['oak', 'pine'] as const)
+    .filter((kind) => kinds[kind].length)
+    .map((kind) => {
+      const list = kinds[kind],
+        n = list.length,
         mat = new Float32Array(n * 16),
         col = new Float32Array(n * 3),
         xy = new Float32Array(n * 2);
@@ -173,9 +207,9 @@ export function grow(cells, height, blocked) {
     });
 }
 // Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
-export function trees(grown) {
+export function trees(grown: Grown[]): Trees {
   const group = new T.Group(),
-    sets = grown.map(({ kind, n, mat, col, xy }) => {
+    sets = grown.map(({ kind, n, mat, col, xy }): Stand => {
       const F = new T.InstancedMesh(SHAPE[kind][2], mTree, n);
       F.instanceMatrix.array.set(mat);
       F.instanceColor = new T.InstancedBufferAttribute(col.slice(), 3);
@@ -186,9 +220,13 @@ export function trees(grown) {
   let px = 1e9,
     py = 1e9,
     was = -1;
-  const place = (mesh, k, S, i) => {
+  const place = (mesh: T.InstancedMesh, k: number, S: Stand, i: number) => {
     mesh.instanceMatrix.array.set(S.mat.subarray(i * 16, i * 16 + 16), k * 16);
-    mesh.instanceColor.array.set(S.col.subarray(i * 3, i * 3 + 3), k * 3);
+    mesh.instanceColor?.array.set(S.col.subarray(i * 3, i * 3 + 3), k * 3);
+  };
+  const changed = (mesh: T.InstancedMesh) => {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
   return {
     group,
@@ -206,13 +244,13 @@ export function trees(grown) {
             S.N.dispose();
             S.N = null;
             S.F.instanceMatrix.array.set(S.mat);
-            S.F.instanceColor.array.set(S.col);
+            S.F.instanceColor?.array.set(S.col);
             S.F.count = S.n;
-            S.F.instanceMatrix.needsUpdate = S.F.instanceColor.needsUpdate = true;
+            changed(S.F);
           }
           continue;
         }
-        const hit = [];
+        const hit: number[] = [];
         for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
         if (S.N && S.N.instanceMatrix.count < hit.length) {
           S.N.removeFromParent();
@@ -231,13 +269,13 @@ export function trees(grown) {
         for (let i = 0; i < S.n; i++)
           if (hit[h] === i) {
             h++;
-            place(S.N, a++, S, i);
+            if (S.N) place(S.N, a++, S, i);
           } else place(S.F, b++, S, i);
         S.F.count = b;
-        S.F.instanceMatrix.needsUpdate = S.F.instanceColor.needsUpdate = true;
+        changed(S.F);
         if (S.N) {
           S.N.count = a;
-          S.N.instanceMatrix.needsUpdate = S.N.instanceColor.needsUpdate = true;
+          changed(S.N);
         }
       }
       was = state;

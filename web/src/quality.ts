@@ -1,6 +1,6 @@
 // How good the aerial photo is at each spot, and an overlay that colours the ground by it. It adds no detail itself.
 import * as T from '../vendor/three.module.min.js';
-import { tiles, world, groundOf } from './world.ts';
+import { tiles, index, groundOf } from './world.ts';
 import { S } from './tile-mesh.ts';
 export const LEVELS = [
   { name: 'Basic photo, 2 m', color: '#e08a1e' },
@@ -19,18 +19,21 @@ const mats = LEVELS.map(
       polygonOffsetUnits: -4,
     }),
 );
-export const levelOf = (k) => (world.idx.sharpSet.has(k) ? 1 : world.idx.shots && !world.idx.shots[k] ? 2 : 0);
-export const levelAt = (x, y) => {
-  const k = Math.floor(x / S) + '_' + Math.floor(y / S);
+export const levelOf = (k: string) => {
+  const { sharpSet, shots } = index();
+  return sharpSet.has(k) ? 1 : shots && !Object.hasOwn(shots, k) ? 2 : 0;
+};
+export const levelAt = (x: number, y: number) => {
+  const k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;
   return tiles.get(k)?.g ? LEVELS[levelOf(k)] : null;
 };
-export function showQuality(on) {
+export function showQuality(on: boolean) {
   for (const [k, t] of tiles) {
     if (!t.g) continue;
     if (on && !t.tint) {
       const g = groundOf(t);
       if (!g) continue;
-      t.tint = new T.Mesh(g.geometry, mats[levelOf(k)]);
+      t.tint = new T.Mesh(g.mesh.geometry, mats[levelOf(k)]);
       t.tint.position.y = 0.05;
       t.g.add(t.tint);
     }
