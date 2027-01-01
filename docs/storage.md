@@ -10,6 +10,7 @@ around/06073/77d0....around.json.gz  zip borders, typical prices, the small map
 photo/06073/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
 water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
 addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
+near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number

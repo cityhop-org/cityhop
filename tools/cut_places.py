@@ -48,6 +48,10 @@ def cut(code, lat, lon):
             if os.path.exists(f"{folder}/{code}.{part}.json.gz"):
                 things = read(f"{folder}/{code}.{part}.json.gz")
                 tiles.write_json(f"{OUT}/{code}.{part}.json.gz", {**things, "squares": {k: v for k, v in things["squares"].items() if k in squares}})
+    for folder in (US, f"{ROOT}/us"):       # everyday places, somewhat further out because the nearest may not be next door
+        if os.path.exists(f"{folder}/{code}.near.json.gz"):
+            near_ = read(f"{folder}/{code}.near.json.gz")
+            tiles.write_json(f"{OUT}/{code}.near.json.gz", {**near_, "kinds": {k: [p for p in v if math.hypot(p[0] - x, p[1] - y) < 3 * REACH] for k, v in near_["kinds"].items()}})
     return len(squares)
 
 
