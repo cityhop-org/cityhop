@@ -12,13 +12,13 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs" eslint.config.mjs
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
-	pnpm exec prettier --log-level warn --write $(CODE)
+	pnpm exec oxfmt --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
 
 format-check:   ## the same question CI asks: is everything laid out that way?
-	pnpm exec prettier --check $(CODE)
+	pnpm exec oxfmt --check $(CODE)
 	uv run ruff format --check pipeline tests .claude/hooks
 
 serve: node_modules     ## the game on this computer, New York first. Change the code and load the page again
@@ -118,9 +118,9 @@ hooks:          ## check every commit and every push for keys and passwords; nee
 test:           ## fast: no network, no browser
 	@$(MAKE) --no-print-directory -j3 lint test-py test-js
 
-lint: node_modules      ## types and rules: tsc, then ESLint. No exceptions, and no list of old ones
+lint: node_modules      ## types and rules: tsc, then Oxlint with .oxlintrc.json
 	pnpm exec tsc
-	pnpm exec eslint . --max-warnings 0
+	pnpm exec oxlint --disable-nested-config --deny-warnings
 
 test-py: node_modules
 	uv run pytest -q
@@ -138,4 +138,5 @@ node_modules: package.json pnpm-lock.yaml | node
 
 node:           # a clear message when Node is too old or pnpm is missing
 	@node tools/need-node.mjs
-	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm"; exit 1; }
+	@command -v pnpm > /dev/null || { echo "Cityhop needs pnpm. Run: npm install -g pnpm@12"; exit 1; }
+	@v=$$(cd / && pnpm --version); [ "$${v%%.*}" -ge 12 ] || { echo "Cityhop needs pnpm 12, this is $$v. Run: npm install -g pnpm@12"; exit 1; }

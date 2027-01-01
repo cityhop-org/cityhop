@@ -1,6 +1,0 @@
-# Only our own code. Not the library, and not files a program writes.
-web/vendor/
-web/data/
-public-data/
-tests/fixtures/
-look/

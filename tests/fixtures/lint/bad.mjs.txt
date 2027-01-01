@@ -1,0 +1,7 @@
+import { readFileSync } from 'node:fs'; // no-duplicates
+import { existsSync } from 'node:fs';
+console.log(readFileSync, existsSync, process.argv, document.title);
+console.log(nobody); // no-undef
+const unused = 1; // no-unused-vars
+if (process.argv == 1) console.log(1); // eqeqeq
+console.log({ a: 1, a: 2 }); // no-dupe-keys

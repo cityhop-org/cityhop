@@ -8,10 +8,11 @@ Thanks for helping. Small fixes are welcome without asking first. For something 
 
 ## Set up
 
-You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](https://pnpm.io) (`npm install -g pnpm`; it switches to the version in `package.json` by itself), [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
+You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](https://pnpm.io) (`npm install -g pnpm@12`; an older one cannot switch to the version in `package.json`), [uv](https://docs.astral.sh/uv/), Google Chrome for the browser test, and [gitleaks](https://github.com/gitleaks/gitleaks).
 
     make hooks    # once: checks each commit and push for keys and passwords
     make format   # lays out the code the same way everywhere; CI checks it
+    make lint     # only the types and rules, about two seconds
     make test     # types, Python and TypeScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems

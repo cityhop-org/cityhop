@@ -12,6 +12,7 @@ The packages in `package.json`, all pinned. Add one with `pnpm add -D <name>`: i
 - **The address of the Web Worker.** esbuild does not see it, so `bundle.mjs` changes it by hand. Get that wrong and the game still runs, but stutters. `tests/smoke/release.test.mjs` counts the workers.
 - `bench.mjs` and `perf.mjs` measure the packed site. `golden.mjs` and `look.mjs` run the code as it is.
 - Times depend on the machine: compare runs made together, `make bench AGAINST=<another checkout>`.
+- **The lint.** No rule about casts, `any`, `!` or unsafe values may be weakened, and there is no list of exceptions. A new rule in `.oxlintrc.json` gets a mistake in `tests/fixtures/lint/`.
 - **Node's version** is in `.nvmrc`, which GitHub reads too, and in `engines` in `package.json`. Raise them together.
 
 ## Check it

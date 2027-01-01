@@ -9,7 +9,7 @@ What the browser loads: one page, one stylesheet, and TypeScript in `src/` with 
 
 ## Easy to break
 
-- **No casts.** No `as` but `as const`, no `any`, no `!`, no switched-off rules. Give the thing its real type. What comes from outside is `unknown` until a check in `src/formats.ts` has looked at all of it.
+- **No casts.** No `as` but `as const`, no `any`, no `!`, no switched-off rules (a test refuses the comment). Give the thing its real type. What comes from outside is `unknown` until a check in `src/formats.ts` has looked at all of it.
 - **Class fields need `declare`**: `declare n: number;`. Without it the field is made again, empty.
 - **Import with the real name**, `./net.ts`, and types with `import type`.
 - **The worker.** `src/tile-shape.ts` and what it imports also run in `src/worker.ts`, where there is no page. A new field of a square has to be passed on in `part()` in `src/shapes.ts`, and a new source of facts gets a line in `src/sources.ts`, so that it can be switched off.

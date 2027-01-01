@@ -35,7 +35,7 @@ A map tells you a place is ten minutes away. It doesn't show you the hill, the s
 
 ## Run it yourself
 
-You need Node 24 or newer, pnpm (`npm install -g pnpm`) and Python 3. The map of Midtown Manhattan is included.
+You need Node 24 or newer, pnpm (`npm install -g pnpm@12`) and Python 3. The map of Midtown Manhattan is included.
 
 ```sh
 git clone https://github.com/cityhop-org/cityhop.git
