@@ -15,14 +15,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   e.append(...k);
   return e;
 };
-export const size = (b: number) =>
-  b < 1e3
-    ? `${Math.round(b)} B`
-    : b < 1e6
-      ? `${(b / 1e3).toFixed(b < 1e4 ? 1 : 0)} KB`
-      : b < 1e9
-        ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
-        : `${(b / 1e9).toFixed(1)} GB`;
+export function size(b: number) {
+  const few = (v: number) => v.toFixed(v < 10 ? 1 : 0);
+  if (b < 1e3) return `${Math.round(b)} B`;
+  if (b < 1e6) return `${few(b / 1e3)} KB`;
+  return b < 1e9 ? `${few(b / 1e6)} MB` : `${(b / 1e9).toFixed(1)} GB`;
+}
 // Memory the graphics chip needs for what is loaded: triangle data, tree and car positions, and unpacked photos.
 const drawn = (o: T.Object3D) =>
   o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points || o instanceof T.Sprite ? o : null;
@@ -36,8 +34,20 @@ const pixels = (image: unknown) =>
   isNumber(image.height)
     ? image.width * image.height
     : 0;
+const bytes = (shape: unknown) => {
+  if (!(shape instanceof T.BufferGeometry)) return 0;
+  const all: unknown = shape.attributes;
+  let n = shape.index?.array.byteLength || 0;
+  for (const a of isObject(all) ? Object.values(all) : [])
+    if (a instanceof T.BufferAttribute || a instanceof T.InterleavedBufferAttribute) n += a.array.byteLength;
+  return n;
+};
+// The pictures a material wears.
+const pictures = (m: unknown) =>
+  isObject(m) ? [m.map, m.emissiveMap, m.alphaMap].filter((t) => t instanceof T.Texture) : [];
 export function onChip(scene: Pick<T.Object3D, 'traverse'>) {
-  const seen = new Set<T.BufferGeometry | T.Texture>();
+  const seen = new Set<unknown>(),
+    first = (x: unknown) => !seen.has(x) && !!seen.add(x);
   let shapes = 0,
     photos = 0;
   scene.traverse((o) => {
@@ -45,23 +55,11 @@ export function onChip(scene: Pick<T.Object3D, 'traverse'>) {
     if (!d) return;
     const g: unknown = d.geometry,
       skin: unknown = d.material;
-    if (g instanceof T.BufferGeometry && !seen.has(g)) {
-      seen.add(g);
-      const all: unknown = g.attributes;
-      for (const a of isObject(all) ? Object.values(all) : [])
-        if (a instanceof T.BufferAttribute || a instanceof T.InterleavedBufferAttribute) shapes += a.array.byteLength;
-      shapes += g.index?.array.byteLength || 0;
-    }
+    if (first(g)) shapes += bytes(g);
     if (o instanceof T.InstancedMesh)
       shapes += o.instanceMatrix.array.byteLength + (o.instanceColor?.array.byteLength || 0);
     const skins: unknown[] = Array.isArray(skin) ? skin : [skin];
-    for (const m of skins)
-      if (isObject(m))
-        for (const t of [m.map, m.emissiveMap, m.alphaMap])
-          if (t instanceof T.Texture && t.image && !seen.has(t)) {
-            seen.add(t);
-            photos += pixels(t.image) * 4 * 1.33;
-          }
+    for (const t of skins.flatMap(pictures)) if (t.image && first(t)) photos += pixels(t.image) * 4 * 1.33;
   });
   return { shapes, photos };
 }
@@ -209,7 +207,8 @@ export function dataTab(scene: T.Scene) {
         t = tiles.get(q),
         X = ox + (i - x0) * d,
         Y = (y1 - j) * d;
-      g.fillStyle = t?.g ? (t.sharp ? v('--text') : v('--brand')) : v('--line');
+      const there = t?.sharp ? '--text' : '--brand';
+      g.fillStyle = v(t?.g ? there : '--line');
       g.fillRect(X + 1, Y + 1, d - 2, d - 2);
       if (t && !t.g) {
         g.strokeStyle = v('--warn');

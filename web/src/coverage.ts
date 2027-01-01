@@ -24,8 +24,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 export const SUGGEST = LINKS.source + '/issues/new?template=source.md';
 export const linkTo = (code: string) => (COUNTY.test(code) ? '?town=' + code : './');
 // 'Nov 30, 2026' for a day, 'Nov 2026' for a month, and as it is for '2024' or '2020 to 2024'.
-export const date = (d: string | null | undefined) =>
-  d == null ? 'Not known' : /^\d{4}-\d{2}(-\d{2})?$/.test(d) ? age(d).label : d;
+export function date(d: string | null | undefined) {
+  if (d == null) return 'Not known';
+  return /^\d{4}-\d{2}(-\d{2})?$/.test(d) ? age(d).label : d;
+}
 // One row per source for a place. live(part) says whether the site serves that part right now, null when it cannot tell: a source that
 // came after the list was made shows at once, without a count, and one that is gone does not stay.
 const placeAt = (data: CoverageFile, code: string): CoverPlace | null =>
@@ -33,25 +35,19 @@ const placeAt = (data: CoverageFile, code: string): CoverPlace | null =>
   // What the source at place i knows there.
   known = (p: CoverPlace | null, i: number): Covered | null => (p && Object.hasOwn(p.has, i) ? p.has[i] : null),
   dated = (data: CoverageFile, at: number | null) => (at === null ? null : data.dates[at]);
+const amountOf = ([n]: Covered, unit: string) => (n === null ? 'Here, not counted yet' : many(n, unit)),
+  missing = (s: CoverageFile['sources'][0]) => (s.planned ? 'Planned' : 'Not here yet');
 export function rows(data: CoverageFile, code: string, live: (part: string) => boolean | null = () => null) {
   const here = placeAt(data, code);
   return data.sources.map((s, i) => {
     const on = s.part ? live(s.part) : null,
-      h: Covered | null =
-        on === false
-          ? null
-          : known(here, i) ||
-            (on && !data.sources.some((o, j) => o.part === s.part && known(here, j)) ? [null, null, null] : null);
+      // Served, but came after the list was made.
+      fresh = on && !data.sources.some((o, j) => o.part === s.part && known(here, j)),
+      h: Covered | null = on === false ? null : known(here, i) || (fresh ? [null, null, null] : null);
     return {
       ...s,
       there: !!h,
-      amount: h
-        ? h[0] === null
-          ? 'Here, not counted yet'
-          : many(h[0], s.unit)
-        : s.planned
-          ? 'Planned'
-          : 'Not here yet',
+      amount: h ? amountOf(h, s.unit) : missing(s),
       from: h ? date(dated(data, h[1])) : '',
       built: h ? date(dated(data, h[2])) : '',
     };
@@ -80,6 +76,12 @@ export function totals(data: CoverageFile) {
       newest: date(dates.at(-1)),
     };
   });
+}
+// In how many counties a source is, in words.
+function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
+  if (counties) return `${count(counties)} of ${count(of)}`;
+  if (towns.length) return 'Only ' + towns.join(', ');
+  return planned ? 'Planned' : 'None yet';
 }
 // How many sources each county has, or with `only` a 1 for those that have that one. And the lowest and highest, for the colours.
 export function levels(data: CoverageFile, only = -1) {
@@ -202,7 +204,7 @@ function usMap(data: CoverageFile, here: string, go: (code: string) => void) {
     }
     key.replaceChildren(
       ...(only < 0
-        ? col.map((b, i) => el('span', {}, swatch(b), `${low + i}${i ? '' : low === high ? '' : ' sources'}`))
+        ? col.map((b, i) => el('span', {}, swatch(b), `${low + i}${i || low === high ? '' : ' sources'}`))
         : [el('span', {}, swatch(col[0]), 'Not yet'), el('span', {}, swatch(col[1]), data.sources[only].name)]),
     );
     const n = Object.values(by).filter((n) => n).length;
@@ -344,7 +346,8 @@ export async function coverage(
     const live = (part: string) => {
         if (!f) return null;
         const u = f(part, 'x');
-        return u === null ? false : u.startsWith('us/') ? true : null;
+        if (u === null) return false;
+        return u.startsWith('us/') ? true : null;
       },
       list = rows(data, me, live),
       n = list.filter((r) => r.there).length;
@@ -373,7 +376,8 @@ export async function coverage(
         ),
       ),
     );
-    const pressed = new Map<number, HTMLElement>(),
+    const whole = usMap(data, about?.in || me, go),
+      pressed = new Map<number, HTMLElement>(),
       pick = (i: number) => {
         for (const [j, b] of pressed) b.setAttribute('aria-pressed', String(j === i));
         whole.show(i);
@@ -389,7 +393,6 @@ export async function coverage(
         pressed.set(i, b);
         return b;
       };
-    const whole = usMap(data, about?.in || me, go);
     map = whole;
     const all = totals(data),
       us = el(
@@ -404,16 +407,7 @@ export async function coverage(
               'tr',
               { className: t.counties || t.towns.length ? 'yes' : 'no' },
               el('th', { scope: 'row' }, t.counties ? button(t.i, t.name) : el('b', { textContent: t.name })),
-              cell(
-                'Counties',
-                t.counties
-                  ? `${count(t.counties)} of ${count(t.of)}`
-                  : t.towns.length
-                    ? 'Only ' + t.towns.join(', ')
-                    : t.planned
-                      ? 'Planned'
-                      : 'None yet',
-              ),
+              cell('Counties', reached(t)),
               cell('In all', t.sum ? many(t.sum, t.unit) : '\u2013'),
               cell('Newest data', t.counties || t.towns.length ? t.newest : '\u2013'),
             ),

@@ -58,43 +58,26 @@ export function shown(k: number, view: number) {
 export const recipe = (k: number) => STEPS.slice(0, k + 1).map((s) => s.add);
 // A corner of the drawing: metres along, back and up.
 type Corner = [x: number, y: number, z?: number];
-export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: string) => string) {
-  const g = c.getContext('2d');
-  if (!g) return;
-  const on = shown(k, view),
-    s = c.width / [130, 84, 54][view],
-    ox = c.width * 0.5,
-    oy = c.height * [0.52, 0.5, 0.46][view],
-    W = 16,
-    D = 12,
-    H = on.height ? 9.2 : 5.6,
-    top = on.height ? H + 3.4 : H;
-  const P = (x: number, y: number, z = 0): [number, number] => [
-      (x - y) * s * 0.8 + ox,
-      (x + y) * s * 0.42 - z * s * 0.95 + oy,
-    ],
-    poly = (col: string, pts: Corner[], line?: string) => {
-      g.beginPath();
-      pts.forEach((p, i) => {
-        g[i ? 'lineTo' : 'moveTo'](...P(...p));
-      });
-      g.closePath();
-      if (col) {
-        g.fillStyle = col;
-        g.fill();
-      }
-      if (line) {
-        g.strokeStyle = line;
-        g.lineWidth = Math.max(1, s * 0.07);
-        g.stroke();
-      }
-    };
-  const edge = '#14202a',
-    wall = on.walls ? '#a4553f' : '#b9b4a8',
-    side = on.walls ? '#864432' : '#9a958b',
-    roof = on.colour ? '#8a4b3a' : '#6b7076';
-  g.fillStyle = ink('--bg');
-  g.fillRect(0, 0, c.width, c.height);
+type Face = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => void;
+// The drawing so far and what it is drawn with. P turns metres into a spot on the canvas; poly, f and e fill a shape.
+interface Sketch {
+  g: CanvasRenderingContext2D;
+  on: ReturnType<typeof shown>;
+  view: number;
+  s: number; // pixels for a metre
+  H: number; // height of the walls, and of the ridge
+  top: number;
+  wall: string;
+  side: string;
+  P: (x: number, y: number, z?: number) => [number, number];
+  poly: (col: string, pts: Corner[], line?: string) => void;
+  f: Face;
+  e: Face;
+}
+const W = 16,
+  D = 12,
+  edge = '#14202a';
+function drawGround({ poly }: Sketch) {
   poly('#7f9a5c', [
     [-14, -12],
     [30, -12],
@@ -120,31 +103,8 @@ export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: 
       [x + 2.5, 19.7],
       [x, 19.7],
     ]);
-  // f: the front at y = D. e: the end at x = W. Both take metres along and up.
-  const f = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
-      poly(
-        col,
-        [
-          [a, D, lo],
-          [b, D, lo],
-          [b, D, hi],
-          [a, D, hi],
-        ],
-        line,
-      );
-    },
-    e = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
-      poly(
-        col,
-        [
-          [W, a, lo],
-          [W, b, lo],
-          [W, b, hi],
-          [W, a, hi],
-        ],
-        line,
-      );
-    };
+}
+function drawWalls({ poly, f, e, on, H, top, wall, side }: Sketch) {
   f(0, W, 0, H, wall, edge);
   if (on.height)
     poly(
@@ -159,28 +119,32 @@ export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: 
       edge,
     );
   else e(0, D, 0, H, side, edge);
-  if (on.pattern)
-    for (let z = 0.4, n = 0; z < H; z += 0.4, n++) {
-      f(0, W, z, z + 0.05, '#c98a75');
-      e(0, D, z, z + 0.05, '#a8664f');
-      for (let x = n % 2 ? 0.5 : 1; x < W; x += 1) f(x, x + 0.05, z - 0.4, z, '#c98a75');
-    }
-  if (on.windows) {
-    const tall = on.walls,
-      shop = on.walls;
-    for (let z = shop ? 3.6 : 1, n = 0; z + 1.4 < H; z += 2.8, n++) {
-      for (let i = 0; i < 5; i++)
-        f(1.2 + i * 3, tall ? 2.4 + i * 3 : 2.8 + i * 3, z, z + (tall ? 2 : 1.3), '#46545f', '#f7f6f2');
-      for (let i = 0; i < 3; i++)
-        e(1.5 + i * 3.6, tall ? 2.7 + i * 3.6 : 3.2 + i * 3.6, z, z + (tall ? 2 : 1.3), '#3b4750', '#e3e0d8');
-    }
-    if (shop) {
-      f(1, 7, 0.4, 2.6, '#2d4a52', '#1f2a2e');
-      f(9, 15, 0.4, 2.6, '#2d4a52', '#1f2a2e');
-      f(7.4, 8.6, 0, 2.5, '#4a2f28', '#1f2a2e');
-      f(0.6, 15.4, 2.7, 3.3, '#1d5c4b', '#14202a');
-    } else f(7.2, 8.6, 0, 2.2, '#4a2f28', '#f7f6f2');
+}
+function drawPattern({ f, e, H }: Sketch) {
+  for (let z = 0.4, n = 0; z < H; z += 0.4, n++) {
+    f(0, W, z, z + 0.05, '#c98a75');
+    e(0, D, z, z + 0.05, '#a8664f');
+    for (let x = n % 2 ? 0.5 : 1; x < W; x += 1) f(x, x + 0.05, z - 0.4, z, '#c98a75');
   }
+}
+function drawWindows({ f, e, on, H }: Sketch) {
+  const tall = on.walls,
+    shop = on.walls;
+  for (let z = shop ? 3.6 : 1, n = 0; z + 1.4 < H; z += 2.8, n++) {
+    for (let i = 0; i < 5; i++)
+      f(1.2 + i * 3, tall ? 2.4 + i * 3 : 2.8 + i * 3, z, z + (tall ? 2 : 1.3), '#46545f', '#f7f6f2');
+    for (let i = 0; i < 3; i++)
+      e(1.5 + i * 3.6, tall ? 2.7 + i * 3.6 : 3.2 + i * 3.6, z, z + (tall ? 2 : 1.3), '#3b4750', '#e3e0d8');
+  }
+  if (shop) {
+    f(1, 7, 0.4, 2.6, '#2d4a52', '#1f2a2e');
+    f(9, 15, 0.4, 2.6, '#2d4a52', '#1f2a2e');
+    f(7.4, 8.6, 0, 2.5, '#4a2f28', '#1f2a2e');
+    f(0.6, 15.4, 2.7, 3.3, '#1d5c4b', '#14202a');
+  } else f(7.2, 8.6, 0, 2.2, '#4a2f28', '#f7f6f2');
+}
+function drawRoof({ poly, on, H, top }: Sketch) {
+  const roof = on.colour ? '#8a4b3a' : '#6b7076';
   if (on.height) {
     poly(
       roof,
@@ -213,75 +177,143 @@ export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: 
       ],
       edge,
     );
-  if (on.own) {
-    const a = 11.5,
-      b = W + 0.6,
-      u = 7.5,
-      v = D + 0.6,
-      h = H + 5,
-      q = (pts: Corner[], col: string) => {
-        poly(col, pts, edge);
-      };
-    q(
-      [
-        [a, v, 0],
-        [b, v, 0],
-        [b, v, h],
-        [a, v, h],
-      ],
-      on.walls ? '#c9b79a' : wall,
-    );
-    q(
-      [
-        [b, u, 0],
-        [b, v, 0],
-        [b, v, h],
-        [b, u, h],
-      ],
-      on.walls ? '#a99878' : side,
-    );
-    const m: Corner = [(a + b) / 2, (u + v) / 2, h + 4.5];
-    q([[a, v, h], [b, v, h], m], '#3f7f74');
-    q([[b, u, h], [b, v, h], m], '#2f635a');
-    if (view)
-      for (let z = 2; z < h - 2; z += 3.2)
-        poly(
-          '#46545f',
-          [
-            [a + 1.6, v, z],
-            [b - 1.6, v, z],
-            [b - 1.6, v, z + 2],
-            [a + 1.6, v, z + 2],
-          ],
-          '#f7f6f2',
-        );
-  }
-  if (on.objects) {
-    const post = (x: number, y: number, h: number, w: number, col: string) => {
-      const [u, v] = P(x, y),
-        t = s * w;
-      g.fillStyle = col;
-      g.fillRect(u - t / 2, v - h * s * 0.95, t, h * s * 0.95);
-      return [u, v - h * s * 0.95];
+}
+// A corner tower, the part that is this building's own.
+function drawOwn({ poly, on, view, H, wall, side }: Sketch) {
+  const a = 11.5,
+    b = W + 0.6,
+    u = 7.5,
+    v = D + 0.6,
+    h = H + 5,
+    q = (pts: Corner[], col: string) => {
+      poly(col, pts, edge);
     };
-    for (const x of [-8, 4, 22]) {
-      const [u, v] = post(x, 15.4, 6, 0.22, '#2b3036');
-      g.fillStyle = '#2b3036';
-      g.fillRect(u, v, s * 1.5, s * 0.2);
-      g.fillStyle = '#ffe9a8';
-      g.beginPath();
-      g.ellipse(u + s * 1.4, v + s * 0.35, s * 0.5, s * 0.25, 0, 0, 7);
-      g.fill();
-    }
-    post(8.5, 15, 1, 0.8, '#2f5d46');
-    const [u, v] = post(-3, 15.4, 2.6, 0.14, '#8b9096');
-    g.fillStyle = '#c8372d';
+  q(
+    [
+      [a, v, 0],
+      [b, v, 0],
+      [b, v, h],
+      [a, v, h],
+    ],
+    on.walls ? '#c9b79a' : wall,
+  );
+  q(
+    [
+      [b, u, 0],
+      [b, v, 0],
+      [b, v, h],
+      [b, u, h],
+    ],
+    on.walls ? '#a99878' : side,
+  );
+  const m: Corner = [(a + b) / 2, (u + v) / 2, h + 4.5];
+  q([[a, v, h], [b, v, h], m], '#3f7f74');
+  q([[b, u, h], [b, v, h], m], '#2f635a');
+  if (view)
+    for (let z = 2; z < h - 2; z += 3.2)
+      poly(
+        '#46545f',
+        [
+          [a + 1.6, v, z],
+          [b - 1.6, v, z],
+          [b - 1.6, v, z + 2],
+          [a + 1.6, v, z + 2],
+        ],
+        '#f7f6f2',
+      );
+}
+function drawObjects({ g, s, P }: Sketch) {
+  const post = (x: number, y: number, h: number, w: number, col: string) => {
+    const [u, v] = P(x, y),
+      t = s * w;
+    g.fillStyle = col;
+    g.fillRect(u - t / 2, v - h * s * 0.95, t, h * s * 0.95);
+    return [u, v - h * s * 0.95];
+  };
+  for (const x of [-8, 4, 22]) {
+    const [u, v] = post(x, 15.4, 6, 0.22, '#2b3036');
+    g.fillStyle = '#2b3036';
+    g.fillRect(u, v, s * 1.5, s * 0.2);
+    g.fillStyle = '#ffe9a8';
     g.beginPath();
-    g.arc(u, v, s * 0.55, 0, 7);
+    g.ellipse(u + s * 1.4, v + s * 0.35, s * 0.5, s * 0.25, 0, 0, 7);
     g.fill();
-    g.fillStyle = '#fff';
-    g.fillRect(u - s * 0.35, v - s * 0.1, s * 0.7, s * 0.2);
   }
+  post(8.5, 15, 1, 0.8, '#2f5d46');
+  const [u, v] = post(-3, 15.4, 2.6, 0.14, '#8b9096');
+  g.fillStyle = '#c8372d';
+  g.beginPath();
+  g.arc(u, v, s * 0.55, 0, 7);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.fillRect(u - s * 0.35, v - s * 0.1, s * 0.7, s * 0.2);
+}
+export function draw(c: HTMLCanvasElement, k: number, view: number, ink: (name: string) => string) {
+  const g = c.getContext('2d');
+  if (!g) return;
+  const on = shown(k, view),
+    s = c.width / [130, 84, 54][view],
+    ox = c.width * 0.5,
+    oy = c.height * [0.52, 0.5, 0.46][view],
+    H = on.height ? 9.2 : 5.6,
+    top = on.height ? H + 3.4 : H;
+  const P = (x: number, y: number, z = 0): [number, number] => [
+      (x - y) * s * 0.8 + ox,
+      (x + y) * s * 0.42 - z * s * 0.95 + oy,
+    ],
+    poly = (col: string, pts: Corner[], line?: string) => {
+      g.beginPath();
+      pts.forEach((p, i) => {
+        g[i ? 'lineTo' : 'moveTo'](...P(...p));
+      });
+      g.closePath();
+      if (col) {
+        g.fillStyle = col;
+        g.fill();
+      }
+      if (line) {
+        g.strokeStyle = line;
+        g.lineWidth = Math.max(1, s * 0.07);
+        g.stroke();
+      }
+    };
+  const wall = on.walls ? '#a4553f' : '#b9b4a8',
+    side = on.walls ? '#864432' : '#9a958b';
+  g.fillStyle = ink('--bg');
+  g.fillRect(0, 0, c.width, c.height);
+  // f: the front at y = D. e: the end at x = W. Both take metres along and up.
+  const f = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
+      poly(
+        col,
+        [
+          [a, D, lo],
+          [b, D, lo],
+          [b, D, hi],
+          [a, D, hi],
+        ],
+        line,
+      );
+    },
+    e = (a: number, b: number, lo: number, hi: number, col: string, line?: string) => {
+      poly(
+        col,
+        [
+          [W, a, lo],
+          [W, b, lo],
+          [W, b, hi],
+          [W, a, hi],
+        ],
+        line,
+      );
+    };
+  const sketch: Sketch = { g, on, view, s, H, top, wall, side, P, poly, f, e };
+  drawGround(sketch);
+  drawWalls(sketch);
+  if (on.pattern) drawPattern(sketch);
+  if (on.windows) drawWindows(sketch);
+  drawRoof(sketch);
+  if (on.own) drawOwn(sketch);
+  if (on.objects) drawObjects(sketch);
 }
 // Where the facts come from and how they reach the screen: id, x, y, title, second line, already running.
 const BOX: [id: string, x: number, y: number, title: string, sub: string, now?: number][] = [
@@ -422,7 +454,7 @@ export function goal() {
         },
       }),
     );
-  const paint = () => {
+  function paint() {
     const css = getComputedStyle(document.documentElement),
       s = STEPS[k],
       r = recipe(k);
@@ -441,7 +473,7 @@ export function goal() {
     });
     code.replaceChildren(...r.map((t, n) => el(n === k ? 'b' : 'span', { textContent: t + '\n' })));
     size.textContent = `What is sent for this building, in words. The real file uses short numbers${k === LAST ? ', plus the special model when you are near' : ''}.`;
-  };
+  }
   const root = el(
     'div',
     {},

@@ -173,6 +173,11 @@ export function tidy(f: unknown): Chosen {
   }
   return out;
 }
+// The right ones of a list, `or` when there is none, and `bad` when it is no list at all.
+function only<V>(is: Check<V>, v: unknown, or: V[], bad: V[] = []): V[] {
+  if (v === undefined) return or;
+  return Array.isArray(v) ? v.filter((k) => is(k)) : bad;
+}
 // Keep only known keys with values of the right type, so an old or hand-edited setup can't break the page.
 export function merge(base: Config, extra: unknown): Config {
   const x = isObject(extra) ? extra : {},
@@ -180,9 +185,7 @@ export function merge(base: Config, extra: unknown): Config {
     yes = (k: string, or: boolean) => own(isBoolean, x[k], or),
     within = (k: string, or: number, low: number, high: number, usual: number) =>
       Math.min(high, Math.max(low, own(isNumber, x[k], or) || usual)),
-    types = { ...base.types },
-    layers = x.layers === undefined ? base.layers : Array.isArray(x.layers) ? x.layers.filter((c) => isString(c)) : [];
-  const off = x.off === undefined ? base.off : Array.isArray(x.off) ? x.off.filter((c) => isString(c)) : [];
+    types = { ...base.types };
   for (const t in types) if (isObject(x.types)) types[t] = own(isBoolean, x.types[t], types[t]);
   const build = own(isNumber, x.build, base.build);
   return {
@@ -215,10 +218,12 @@ export function merge(base: Config, extra: unknown): Config {
     data: yes('data', base.data),
     units: own(isUnits, x.units, base.units),
     scale: within('scale', base.scale, 0.8, 1.6, 1),
-    layers: layers.filter((c) => /^[+-][\w-]{1,40}$/.test(c)).slice(0, 60),
-    over: x.over === undefined ? base.over : Array.isArray(x.over) ? x.over.filter((k) => isOver(k)) : base.over,
+    layers: only(isString, x.layers, base.layers)
+      .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
+      .slice(0, 60),
+    over: only(isOver, x.over, base.over, base.over),
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
-    off: [...new Set(off.filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
+    off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults.
