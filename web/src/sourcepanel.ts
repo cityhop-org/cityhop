@@ -14,8 +14,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   e.append(...k);
   return e;
 };
-export const size = (n: number | undefined) =>
-  !n ? '' : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+export function size(n: number | undefined) {
+  if (!n) return '';
+  return n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+}
 // How far the closest thing on the street is, in metres: {squares} as in street-objects.ts. Infinity when there is none.
 export const closest = ({ squares }: Pick<ObjectsFile, 'squares'>, x: number, y: number, side = 512) =>
   Object.entries(squares).reduce((best, [key, list]) => {

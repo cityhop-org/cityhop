@@ -49,17 +49,17 @@ export const LAST = LAYERS.length,
   HOLD = 2500,
   END = 7000,
   SPREAD = 7; // the step after the last layer pulls the pile apart
-const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const ease = (t: number) => {
+  if (t <= 0) return 0;
+  return t >= 1 ? 1 : t * t * (3 - 2 * t);
+};
 // Where each layer is, t ms into step k: [{z: metres above its place, a: how solid}]. In the last step they spread and settle back.
 export function pose(k: number, t: number) {
   const s = k === LAST ? ease(t / 1400) * (1 - ease((t - END + 1400) / 1400)) : 0;
-  return LAYERS.map((_, n) =>
-    n < k
-      ? { z: n * SPREAD * s, a: 1 }
-      : n === k
-        ? { z: 26 * (1 - ease(t / DROP)), a: ease((t / DROP) * 2) }
-        : { z: 0, a: 0 },
-  );
+  return LAYERS.map((_, n) => {
+    if (n < k) return { z: n * SPREAD * s, a: 1 };
+    return n === k ? { z: 26 * (1 - ease(t / DROP)), a: ease((t / DROP) * 2) } : { z: 0, a: 0 };
+  });
 }
 export const apart = (k: number, t: number) => (k === LAST ? pose(k, t)[1].z / SPREAD : 0);
 interface House {
@@ -146,91 +146,6 @@ export function draw(c: HTMLCanvasElement, k: number, t: number, ink: (name: str
   g.globalAlpha = 1;
   g.fillStyle = ink('--bg');
   g.fillRect(0, 0, c.width, c.height);
-  const paint: ((z: number) => void)[] = [
-    (z) => {
-      sheet(z, '#6f7a62', '#a9b399');
-      for (let r = 1; r < 5; r++) {
-        g.beginPath();
-        for (let a = 0; a <= 40; a++) {
-          const u = (a / 40) * 6.283,
-            x = 36 + Math.cos(u) * r * 3.3 * (1 + 0.12 * Math.sin(3 * u)),
-            y = 13 + Math.sin(u) * r * 2.7;
-          g[a ? 'lineTo' : 'moveTo'](...P(Math.min(W, Math.max(0, x)), Math.min(H, Math.max(0, y)), z));
-        }
-        g.strokeStyle = '#a9b399';
-        g.lineWidth = s * 0.1;
-        g.stroke();
-      }
-    },
-    (z) => {
-      for (let i = 0; i < 34; i++)
-        for (let j = 0; j < 19; j++) {
-          const x = i * 1.5,
-            y = (j * 28) / 19,
-            m = noise(i, j) * 0.22,
-            road = y > 15 && y < 21.5,
-            roof = homes.find((h) => x + 0.7 > h.x && x + 0.7 < h.x + h.w && y + 0.7 > h.y && y + 0.7 < h.y + h.d);
-          poly(dark(road ? '#74777a' : roof ? roof.roof : '#8fa862', m), [
-            [x, y, z],
-            [x + 1.5, y, z],
-            [x + 1.5, y + 28 / 19, z],
-            [x, y + 28 / 19, z],
-          ]);
-        }
-      sheet(z, '', '#dfe8c8');
-    },
-    (z) => {
-      if (open > 0.05) {
-        g.globalAlpha *= 0.16;
-        sheet(z, '#9ec5ff', '#9ec5ff');
-        g.globalAlpha = q[2].a;
-      }
-      poly('#5b5e61', [
-        [0, 16, z],
-        [W, 16, z],
-        [W, 22, z],
-        [0, 22, z],
-      ]);
-      for (let x = 1; x < 50; x += 4)
-        poly('#e0b53a', [
-          [x, 18.8, z],
-          [x + 2, 18.8, z],
-          [x + 2, 19.2, z],
-          [x, 19.2, z],
-        ]);
-      for (const h of homes) {
-        poly('#c9c3b4', [
-          [h.x + h.w - 4, h.y + h.d, z],
-          [h.x + h.w - 1, h.y + h.d, z],
-          [h.x + h.w - 1, 16, z],
-          [h.x + h.w - 4, 16, z],
-        ]);
-        poly(
-          '',
-          [
-            [h.x, h.y, z],
-            [h.x + h.w, h.y, z],
-            [h.x + h.w, h.y + h.d, z],
-            [h.x, h.y + h.d, z],
-          ],
-          '#ffffff',
-          0.2,
-        );
-      }
-    },
-    (z) => {
-      for (const h of homes) house(h, z);
-    },
-    (z) => {
-      for (const p of trees) tree(p, z);
-    },
-    (z) => {
-      for (const h of homes) front(h, z);
-    },
-    (z) => {
-      for (const h of homes) tag(h, z);
-    },
-  ];
   const house = ({ x, y, w, d, h, roof, wall }: House, b: number) => {
     const X = x + w,
       Y = y + d,
@@ -327,6 +242,91 @@ export function draw(c: HTMLCanvasElement, k: number, t: number, ink: (name: str
     g.fillText(cost, u, v);
   };
   // Put together, things in front must cover things behind, so houses and trees are drawn from back to front.
+  const paint: ((z: number) => void)[] = [
+    (z) => {
+      sheet(z, '#6f7a62', '#a9b399');
+      for (let r = 1; r < 5; r++) {
+        g.beginPath();
+        for (let a = 0; a <= 40; a++) {
+          const u = (a / 40) * 6.283,
+            x = 36 + Math.cos(u) * r * 3.3 * (1 + 0.12 * Math.sin(3 * u)),
+            y = 13 + Math.sin(u) * r * 2.7;
+          g[a ? 'lineTo' : 'moveTo'](...P(Math.min(W, Math.max(0, x)), Math.min(H, Math.max(0, y)), z));
+        }
+        g.strokeStyle = '#a9b399';
+        g.lineWidth = s * 0.1;
+        g.stroke();
+      }
+    },
+    (z) => {
+      for (let i = 0; i < 34; i++)
+        for (let j = 0; j < 19; j++) {
+          const x = i * 1.5,
+            y = (j * 28) / 19,
+            m = noise(i, j) * 0.22,
+            road = y > 15 && y < 21.5,
+            roof = homes.find((h) => x + 0.7 > h.x && x + 0.7 < h.x + h.w && y + 0.7 > h.y && y + 0.7 < h.y + h.d);
+          poly(dark(road ? '#74777a' : (roof?.roof ?? '#8fa862'), m), [
+            [x, y, z],
+            [x + 1.5, y, z],
+            [x + 1.5, y + 28 / 19, z],
+            [x, y + 28 / 19, z],
+          ]);
+        }
+      sheet(z, '', '#dfe8c8');
+    },
+    (z) => {
+      if (open > 0.05) {
+        g.globalAlpha *= 0.16;
+        sheet(z, '#9ec5ff', '#9ec5ff');
+        g.globalAlpha = q[2].a;
+      }
+      poly('#5b5e61', [
+        [0, 16, z],
+        [W, 16, z],
+        [W, 22, z],
+        [0, 22, z],
+      ]);
+      for (let x = 1; x < 50; x += 4)
+        poly('#e0b53a', [
+          [x, 18.8, z],
+          [x + 2, 18.8, z],
+          [x + 2, 19.2, z],
+          [x, 19.2, z],
+        ]);
+      for (const h of homes) {
+        poly('#c9c3b4', [
+          [h.x + h.w - 4, h.y + h.d, z],
+          [h.x + h.w - 1, h.y + h.d, z],
+          [h.x + h.w - 1, 16, z],
+          [h.x + h.w - 4, 16, z],
+        ]);
+        poly(
+          '',
+          [
+            [h.x, h.y, z],
+            [h.x + h.w, h.y, z],
+            [h.x + h.w, h.y + h.d, z],
+            [h.x, h.y + h.d, z],
+          ],
+          '#ffffff',
+          0.2,
+        );
+      }
+    },
+    (z) => {
+      for (const h of homes) house(h, z);
+    },
+    (z) => {
+      for (const p of trees) tree(p, z);
+    },
+    (z) => {
+      for (const h of homes) front(h, z);
+    },
+    (z) => {
+      for (const h of homes) tag(h, z);
+    },
+  ];
   const lay = (n: number) => {
     if (q[n].a) {
       g.globalAlpha = q[n].a;
@@ -413,18 +413,21 @@ export function buildStreet() {
     ),
   );
   const play = el('button', {
-      type: 'button',
-      onclick: () => {
-        if (playing) pause();
-        else if (k === LAST && t >= END) go(0, true);
-        else {
-          playing = true;
-          label();
-          run();
-        }
-      },
-    }),
-    label = () => (play.textContent = playing ? 'Pause' : k === LAST && t >= END ? 'Play again' : 'Play');
+    type: 'button',
+    onclick: () => {
+      if (playing) pause();
+      else if (k === LAST && t >= END) go(0, true);
+      else {
+        playing = true;
+        label();
+        run();
+      }
+    },
+  });
+  function label() {
+    const again = k === LAST && t >= END;
+    play.textContent = playing ? 'Pause' : 'Play' + (again ? ' again' : '');
+  }
   const root = el(
     'div',
     { className: 'street' },
@@ -440,13 +443,12 @@ export function buildStreet() {
     text.textContent = l
       ? l.text
       : 'Pulled apart, you can see where each piece came from. Packed up, one square of New York half a kilometre wide is about 25 KB, less than most photos on your phone.';
-    src.replaceChildren(
-      ...(l?.url
-        ? ['Source: ', el('a', { href: l.url, textContent: l.from, target: '_blank', rel: 'noopener noreferrer' })]
-        : l
-          ? [l.from]
-          : []),
-    );
+    if (l?.url)
+      src.replaceChildren(
+        'Source: ',
+        el('a', { href: l.url, textContent: l.from, target: '_blank', rel: 'noopener noreferrer' }),
+      );
+    else src.replaceChildren(...(l ? [l.from] : []));
     rows.forEach((r, n) => {
       r.classList.toggle('done', n < k);
       if (n === k) r.setAttribute('aria-current', 'step');
@@ -456,7 +458,8 @@ export function buildStreet() {
   };
   const long = () => (k === LAST ? END : DROP + HOLD),
     paint = () => {
-      draw(c, k, calm.matches ? (k === LAST ? END / 2 : DROP) : t, ink);
+      const still = k === LAST ? END / 2 : DROP;
+      draw(c, k, calm.matches ? still : t, ink);
       bar.style.width = `${((k + Math.min(1, t / long())) / (LAST + 1)) * 100}%`;
     };
   const tick = (now: number) => {
@@ -473,16 +476,16 @@ export function buildStreet() {
     paint();
     if (playing || !landed) raf = requestAnimationFrame(tick);
   };
-  const run = () => {
-      cancelAnimationFrame(raf);
-      last = performance.now();
-      raf = requestAnimationFrame(tick);
-    },
-    pause = () => {
-      playing = false;
-      label();
-      if ((k < LAST && t >= DROP) || k === LAST) cancelAnimationFrame(raf);
-    };
+  function run() {
+    cancelAnimationFrame(raf);
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+  function pause() {
+    playing = false;
+    label();
+    if ((k < LAST && t >= DROP) || k === LAST) cancelAnimationFrame(raf);
+  }
   function go(n: number, auto: boolean) {
     k = n;
     t = 0;

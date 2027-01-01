@@ -437,6 +437,12 @@ const TABLES: Sheet[] = [
   ],
 ];
 // '2026-11' or '2026-11-30' to 'Nov 2026' and 'about 1 month ago'.
+function ago(days: number) {
+  if (days < 2) return 'just now';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  return days < 700 ? `${Math.round(days / 30.4)} months ago` : `${Math.round(days / 365)} years ago`;
+}
 export function age(date: string, now = new Date()) {
   const [y, m, d] = date.split('-').map(Number),
     name = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1],
@@ -444,16 +450,7 @@ export function age(date: string, now = new Date()) {
     days = Math.max(0, Math.floor((now.getTime() - then) / 864e5));
   return {
     label: d ? `${name} ${d}, ${y}` : `${name} ${y}`,
-    ago:
-      days < 2
-        ? 'just now'
-        : days < 14
-          ? `${days} days ago`
-          : days < 60
-            ? `${Math.round(days / 7)} weeks ago`
-            : days < 700
-              ? `${Math.round(days / 30.4)} months ago`
-              : `${Math.round(days / 365)} years ago`,
+    ago: ago(days),
   };
 }
 function oldness() {

@@ -137,13 +137,10 @@ const KIND: [id: string, file: RegExp][] = [
 ];
 export const sourceOf = (u: string) => KIND.find(([, r]) => r.test(u))?.[0] ?? 'osm';
 // The sources this place has, in order. file(kind, ending) is null for a file that is not there.
-export const here = (file: Address | null, county: string | null, local: boolean) =>
-  SOURCES.filter(
-    (s) =>
-      s.base ||
-      (county
-        ? s.own
-          ? false
-          : !s.file || file?.(...s.file) !== null
-        : (!s.file && !s.own) || (!!s.town && !(local && ['objects', 'layers'].includes(s.id)))),
-  ).filter((s, _, all) => !s.needs || all.some((o) => o.id === s.needs));
+export function here(file: Address | null, county: string | null, local: boolean) {
+  const inCounty = (s: Source) => !s.own && (!s.file || file?.(...s.file) !== null),
+    inTown = (s: Source) => (!s.file && !s.own) || (!!s.town && !(local && ['objects', 'layers'].includes(s.id)));
+  return SOURCES.filter((s) => s.base || (county ? inCounty(s) : inTown(s))).filter(
+    (s, _, all) => !s.needs || all.some((o) => o.id === s.needs),
+  );
+}
