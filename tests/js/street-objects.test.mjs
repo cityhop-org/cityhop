@@ -5,7 +5,6 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {model,near,streetObjects,spans,wires,looks,pointedAt,wordFor,photosAt,REACH,HIGH} from '../../web/src/street-objects.js';
 import {tiles} from '../../web/src/world.js';
-import {setConfig} from '../../web/src/config.js';
 const read=p=>JSON.parse(gunzipSync(readFileSync(new URL('../../'+p,import.meta.url)))),files=[read('public-data/nyc/objects.json.gz'),read('tests/fixtures/counties/06073.objects.json.gz')];
 test('everything in the files has a model, a source and a licence',()=>{for(const f of files){assert.equal(f.source,'Mapillary');assert.match(f.licence,/BY-SA/);assert.ok(f.types.length>4);for(const t of f.types)assert.ok(model(t),t);for(const l of Object.values(f.squares))for(const[t,x,y,h]of l)assert.ok(f.types[t]&&x>=0&&x<=5120&&y>=0&&y<=5120&&h>=0&&h<360)}assert.equal(model('sofa'),null)});
 test('models stand on the ground, are of a believable size and light',()=>{const size={light:[8,9.5],pole:[9,11.5],signal:[5.5,7],bin:[.8,1.2],hydrant:[.6,1],stop:[2.4,3.2],'speed 25':[2.4,3.2]};for(const[k,[lo,hi]]of Object.entries(size)){const g=model(k).geometry(),y=g.attributes.position.array.filter((_,i)=>i%3===1);assert.ok(Math.min(...y)>=0&&Math.min(...y)<.1,k);assert.ok(Math.max(...y)>lo&&Math.max(...y)<hi,k);assert.ok(y.length<900,`${k} ${y.length}`)}});
