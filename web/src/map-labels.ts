@@ -160,6 +160,7 @@ interface Paint {
   on: (layer: string) => boolean;
   colour: (layer: string) => string;
   ink: (name: string) => string;
+  busy?: Box[]; // in pixels, where no label may go
 }
 type Canvas = Pick<HTMLCanvasElement, 'getBoundingClientRect'> & Partial<Pick<HTMLCanvasElement, 'addEventListener'>>;
 const schoolLabel = ({ x, y, name, grades }: SchoolDots.Dot): Label => ({
@@ -303,7 +304,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
       };
       const under = pointed(now),
         hot = under && { q: under, p: px(under), box: besideDot(px(under), Math.ceil(wide(under.full)) + 12, w, h) },
-        taken: Box[] = [[w / 2 - 9, h / 2 - 9, w / 2 + 9, h / 2 + 9]];
+        taken: Box[] = [[w / 2 - 9, h / 2 - 9, w / 2 + 9, h / 2 + 9], ...(now.busy ?? [])];
       if (hot) taken.push(hot.box);
       if (!view) {
         sort(now);
