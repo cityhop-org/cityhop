@@ -1,5 +1,5 @@
 // Where each kind of file lives, and the loaders for the ones that come whole. Each asks once, and not at all while its source is off.
-import { ask, gz } from './net.ts';
+import { ask, gz, part, unzip } from './net.ts';
 import { here, notHere, on, SOURCES } from './sources.ts';
 import { counties, now } from './county.ts';
 import type { Mover } from './county.ts';
@@ -7,6 +7,7 @@ import { COUNTIES, county, DATA, town, TOWNS } from './town.ts';
 import {
   isAround,
   isCounty,
+  isExactPiece,
   isFind,
   isHouses,
   isIndex,
@@ -16,6 +17,7 @@ import {
   isObjects,
   isPhotosFile,
   isPlaces,
+  isPointsFile,
   isRoofsFile,
   isSoldFile,
   isStreetPiece,
@@ -33,12 +35,16 @@ import type {
   NamePiece,
   NearFile,
   ObjectsFile,
+  PointsFile,
+  PointsSource,
   Sale,
   Shot,
   SoldFile,
   StreetPiece,
   Water,
 } from './formats.ts';
+import { exactStreet, pieceKey } from './addresses.ts';
+import type { ExactStreet } from './addresses.ts';
 import type { Check } from './read.ts';
 import type { Point, Spot } from './types.ts';
 // Where this county's files are, as a function of the kind and the ending.
@@ -204,6 +210,50 @@ export const originOf = (code: string): Promise<Point | null> =>
 const spot: Partial<Location> | undefined = 'location' in globalThis ? location : undefined,
   AT_HOME = !spot || /^(localhost|127\.|\[::1\]|$)/.test(spot.hostname ?? '');
 const gone = (e: unknown) => e instanceof Error && / 404$/.test(e.message);
+// Exact house numbers, for the few counties that publish them: first a small list of where each street is, then only the piece with the
+// street that was typed. null when there are none, or when they did not come: then the ranges of numbersOf have to do.
+export interface ExactPiece {
+  source: PointsSource;
+  streets: ExactStreet[];
+}
+const lists = new Map<string, Promise<PointsFile | null>>(),
+  slices = new Map<string, Promise<ExactPiece | null>>();
+drops.push((code) => {
+  lists.delete(code);
+  for (const k of slices.keys()) if (k.startsWith(code)) slices.delete(k);
+});
+// Kept, but a failure of the network is not: the next question asks again.
+const kept = <V>(all: Map<string, Promise<V | null>>, k: string, get: () => Promise<V | null>) => {
+  const known = all.get(k);
+  if (known) return known;
+  const made = get().catch((e: unknown) => {
+    if (!gone(e)) {
+      all.delete(k);
+      console.warn('Exact house numbers did not come', e);
+    }
+    return null;
+  });
+  all.set(k, made);
+  return made;
+};
+export const pointsOf = (code: string) =>
+  kept(lists, code, async () => {
+    const u = (await placeOf(code))('points', 'points.json.gz');
+    return u ? gz(u, isPointsFile) : null;
+  });
+// street: as streetKey spells it.
+export const exactOf = async (code: string, street: string): Promise<ExactPiece | null> => {
+  const list = await pointsOf(code),
+    key = pieceKey(street);
+  if (!list || !Object.hasOwn(list.pieces, key)) return null;
+  const [at, bytes] = list.pieces[key];
+  return kept(slices, `${code}/${key}`, async () => {
+    const u = (await placeOf(code))('points', 'points.pack');
+    if (!u) return null;
+    const streets = await unzip(await part(u, at, bytes), isExactPiece, `${u} ${key}`);
+    return { source: list.source, streets: streets.map(exactStreet) };
+  });
+};
 // One piece of a list that is cut up by first letters, {} when nothing starts that way. Kept, so typing on asks for nothing twice.
 const keeper = <P extends object>(folder: string, is: Check<P>, none: P) => {
   const pieces = new Map<string, Promise<P>>();

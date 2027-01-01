@@ -1,4 +1,4 @@
-// Does the search box find real addresses? Asks about 57 public buildings in tools/addresses.json, as a player's browser would: the same
+// Does the search box find real addresses? Asks about 81 public buildings in tools/addresses.json, as a player's browser would: the same
 // code, the same files, from the live site. Run it after a release: make live. It notices a file that is missing on Cloudflare.
 //   --local us[,newer]   the files on this computer instead, those in the last folder first
 //   --code <checkout>    the search code of another checkout, one with .ts files, to compare before and after
@@ -6,7 +6,7 @@
 //   --all                print every address, not only the misses
 //   --accept             write what each address gets now into the list. Look at the change before you commit it
 // "right" is a house number placed within 150 m of the building. Where the building is comes from OpenStreetMap, the house numbers from
-// the Census, so neither can hide a mistake in the other. A large building or a coarse range can be further off: the list says how far.
+// the Census or the county, so neither can hide a mistake in the other. A large building or a coarse range can be further off: the list says how far.
 import './need-node.mjs';
 import '../tests/js/fake-canvas.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ export const typed = (a) => `${a.number} ${a.street}, ${a.city}, ${a.state} ${a.
 
 const R = 6378137,
   rad = Math.PI / 180;
-const local = ([lat, lon], [la, lo]) => {
+export const local = ([lat, lon], [la, lo]) => {
   const k = Math.cos(la * rad),
     y = (d) => Math.asinh(Math.tan(d * rad));
   return [R * (lon - lo) * rad * k, R * (y(lat) - y(la)) * k];
@@ -29,9 +29,10 @@ const local = ([lat, lon], [la, lo]) => {
 
 // One address: {got: 'house', 'street' or 'nothing', metres from the building, title}. from: {us, numbers, pieces, origin, streets}.
 export async function check(a, from, code) {
-  const r = await code.lookFor(typed(a), from.us, from.numbers, from.pieces),
+  const r = await code.lookFor(typed(a), from.us, from.numbers, from.pieces, from.exact),
+    published = !!(await from.points?.(from.us.zips[a.zip]?.[0])),
     row = r?.found || r?.missing?.find((m) => m.kind === 'street');
-  if (!row) return { got: 'nothing' };
+  if (!row) return { got: 'nothing', published };
   const q = new URLSearchParams(row.href.slice(1)),
     county = q.get('town') || '36061',
     origin = await from.origin(county),
@@ -49,11 +50,18 @@ export async function check(a, from, code) {
     metres: Math.round(Math.hypot(at[0] - here[0], at[1] - here[1])),
     title: row.title,
     county,
+    exact: row.how === 'exact',
+    published, // whether its county has exact numbers here
   };
 }
 export const right = (r) => r.got === 'house' && r.metres <= 150;
-// Whether an address gets at least what the list says.
-export const asExpected = (a, r) =>
+// Whether an address gets at least what the list says. exact in the list: where the county's exact numbers are online it has to be one of
+// them, and this many metres or less from the middle of the building.
+export const asExpected = (a, r) => {
+  if (a.exact && r.published) return r.exact === true && r.metres <= a.exact;
+  return atLeast(a, r);
+};
+const atLeast = (a, r) =>
   a.gets === 'house'
     ? r.got === 'house' && r.metres <= (a.within || 150)
     : a.gets === 'street'
@@ -66,9 +74,10 @@ async function main(args) {
   const places = new Map(),
     file = (path) => folders.map((f) => join(f, path)).find(existsSync);
   // The page's own fetching code, pointed at the site or at a folder.
-  globalThis.fetch = ((real) => async (u) => {
-    if (!folders) return real(new URL(u, SITE), { signal: AbortSignal.timeout(30000) });
-    const path = u.startsWith('data/us/') ? u.slice(8) : u.startsWith('us/streets/') ? u.slice(3) : u,
+  globalThis.fetch = ((real) => async (address, how) => {
+    if (!folders) return real(new URL(address, SITE), { ...how, signal: AbortSignal.timeout(30000) });
+    const u = address.split('?')[0],
+      path = u.startsWith('data/us/') ? u.slice(8) : u.startsWith('us/streets/') ? u.slice(3) : u,
       found = file(path);
     return found ? new Response(readFileSync(found)) : new Response('', { status: 404 });
   })(globalThis.fetch);
@@ -83,7 +92,7 @@ async function main(args) {
     folders && !file('us-places.json.gz')
       ? JSON.parse(gunzipSync(readFileSync(join(ROOT, 'web/us-places.json.gz'))))
       : await net.gz('us-places.json.gz', isUsPlaces);
-  const kept = { numbers: {}, pieces: {}, origin: {}, streets: {} },
+  const kept = { numbers: {}, pieces: {}, origin: {}, streets: {}, exact: {}, points: {} },
     keep = (kind, key, value) => (kept[kind][key] = value),
     missing = new Set();
   const from = {
@@ -93,6 +102,12 @@ async function main(args) {
       if (!list.length) missing.add(`house numbers of ${c}`);
       return keep('numbers', c, list);
     },
+    exact: async (c, street) => {
+      // The test also asks without exact numbers, so what that needs is kept too.
+      if (args.includes('--record')) await from.numbers(c);
+      return keep('exact', `${c} ${street}`, await net.exactOf?.(c, street));
+    },
+    points: async (c) => keep('points', c, !!(c && (await net.pointsOf?.(c)))),
     pieces: async (s) => keep('pieces', s, await net.streetPiece(us.streets, s)),
     origin: async (c) => keep('origin', c, await net.originOf(c)),
     streets: async (c) => {
@@ -114,11 +129,13 @@ async function main(args) {
       asked: 0,
       house: 0,
       right: 0,
+      exact: 0,
       street: 0,
       nothing: 0,
     });
     c.asked++;
     c.right += ok;
+    c.exact += !!r.exact;
     if (r.got in c) c[r.got]++;
     else c.nothing++;
     if (!ok || args.includes('--all'))
@@ -140,13 +157,14 @@ async function main(args) {
 function accept(results) {
   const path = join(ROOT, 'tools/addresses.json'),
     { about } = JSON.parse(readFileSync(path, 'utf8'));
-  const list = LIST.map(({ gets, within, ...a }, n) => ({
-    ...a,
-    gets: results[n].got,
-    ...(results[n].got === 'house' && results[n].metres > 150
-      ? { within: Math.ceil(results[n].metres / 50) * 50 + 50 }
-      : {}),
-  }));
+  const list = LIST.map((old, n) => {
+    const r = results[n],
+      { gets, within, exact, ...a } = old;
+    // What it gets without exact numbers stays as it was: run it once without them for that.
+    if (r.exact) return { ...old, exact: Math.ceil(r.metres / 10) * 10 + 10 };
+    const far = r.got === 'house' && r.metres > 150;
+    return { ...a, gets: r.got, ...(far && { within: Math.ceil(r.metres / 50) * 50 + 50 }), ...(exact && { exact }) };
+  });
   writeFileSync(
     path,
     `{"about": ${JSON.stringify(about)},\n "addresses": [\n  ${list.map((a) => JSON.stringify(a)).join(',\n  ')}\n]}\n`,
@@ -165,8 +183,22 @@ function record(kept, us, key, fit) {
   const own = LIST.map((a) => key(a.street)),
     zips = new Set(LIST.map((a) => a.zip.slice(0, 3))),
     same = (list) =>
-      list.filter(
-        ([name, zip]) => zips.has(zip.slice(0, 3)) && own.some((k) => fit(k, key(name)) || key(name).startsWith(k)),
+      list.filter(([name, zip]) => {
+        if (!zips.has(zip.slice(0, 3))) return false;
+        const k = key(name);
+        return own.some((o) => fit(o, k) || k.startsWith(o));
+      });
+  const asked = new Set(LIST.map((a) => `${a.number} ${key(a.street)}`)),
+    onlyAsked = (all) =>
+      Object.fromEntries(
+        Object.entries(all).flatMap(([k, piece]) => {
+          const street = k.slice(6),
+            streets = (piece?.streets ?? []).flatMap((s) => {
+              const spots = s.spots.filter(([n]) => asked.has(`${n} ${street}`));
+              return fit(street, s.key) && spots.length ? [{ ...s, spots }] : [];
+            });
+          return streets.length ? [[k, { ...piece, streets }]] : [];
+        }),
       );
   const counties = new Set([...Object.keys(kept.numbers), ...Object.keys(kept.origin)]);
   const small = {
@@ -176,6 +208,9 @@ function record(kept, us, key, fit) {
       counties: Object.fromEntries([...counties].map((c) => [c, us.counties[c]])),
     },
     numbers: each(kept.numbers, same),
+    // Of the exact numbers only those in the list: all others may be somebody's home.
+    exact: onlyAsked(kept.exact),
+    points: kept.points,
     pieces: each(kept.pieces, (p) =>
       each(few(p), (rows) => (Array.isArray(rows) ? rows.filter(([c]) => counties.has(c)) : rows)),
     ),

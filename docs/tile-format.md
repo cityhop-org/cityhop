@@ -142,6 +142,8 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
 
+The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
+
 ## `beside.json.gz`, which counties are next door
 
 One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
@@ -175,6 +177,9 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
+| exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |
+| | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
+| exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |

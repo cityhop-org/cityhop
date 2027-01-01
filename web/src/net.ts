@@ -97,6 +97,11 @@ interface Wanted extends Piece {
   no: (e: unknown) => void;
 }
 const countyOf = (u: string) => /\b\d{5}\b/.exec(u)?.[0] ?? '';
+// What a pack holds, for the list of downloads.
+const inPack = (u: string) => {
+  if (u.includes('points')) return 'house numbers';
+  return u.includes('photo') ? 'photos' : 'squares';
+};
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
@@ -109,13 +114,13 @@ const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer
   seen(r);
   if (r.status === 206) {
     const b = await r.arrayBuffer();
-    note(`${countyOf(u)} ${u.includes('photo') ? 'photos' : 'squares'}`, b.byteLength, t0, sourceOf(u));
+    note(`${countyOf(u)} ${inPack(u)}`, b.byteLength, t0, sourceOf(u));
     return b;
   }
   const pack = r.arrayBuffer();
   whole.set(u, pack);
   const b = await pack;
-  note(`${countyOf(u)} whole pack`, b.byteLength, t0);
+  note(`${countyOf(u)} whole pack`, b.byteLength, t0, sourceOf(u));
   return b.slice(at, at + n);
 };
 // The first answer shows whether this server sends pieces, so the rest wait for it. Online it always does, so there nothing waits.

@@ -191,6 +191,9 @@ test('the card of a home, its label and what is nearby are those of the county i
     };
     made[`/data/us/${code}.addr.json.gz`] = [
       [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
+      ...(code === '08059'
+        ? [['Stone Street', '80214', [0, 1].flatMap((side) => [2, 98, side, x - 500, y, x, y])]]
+        : []),
     ];
   }
   const page = await visit(DENVER);
@@ -220,6 +223,17 @@ test('the card of a home, its label and what is nearby are those of the county i
   c = await card(-1);
   assert.match(c.text, /Store of 08059/);
   assert.match(c.label, /Street of 08059/);
+  // An address over there is a ride, and no other page.
+  await page.keyboard.press('Escape');
+  await page.fill('#q', '12 Stone Street, Lakewood, CO 80214');
+  await until(page, () => /^12 Stone/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
+  await page.keyboard.press('Enter');
+  await titled(page, 'Jefferson County');
+  assert.ok(await page.evaluate(() => !!window.log), 'the page was not loaded again');
+  assert.ok(await page.evaluate((line) => ride.me.x < line && ride.me.x > line - 600, line));
+  await until(page, async () => (await import('/src/target.ts')).lookedUp()?.title.startsWith('12 Stone'));
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0 }), line + 275);
+  await titled(page, 'Denver');
   // And once over the line, with the card open, and what is around the rider.
   await turn(page, 270, 25);
   await titled(page, 'Jefferson County');

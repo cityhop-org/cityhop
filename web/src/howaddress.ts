@@ -2,12 +2,12 @@
 import type { Houses } from './formats.ts';
 import { isUsPlaces } from './formats.ts';
 import { figure, part } from './howdata.ts';
-import { addressIndex, parse, streetKey } from './addresses.ts';
+import { addressIndex, exactHits, parse, start, streetKey } from './addresses.ts';
 import type { Asked } from './addresses.ts';
 import type { Found } from './search.ts';
-import { suggest, start } from './streets.ts';
+import { suggest } from './streets.ts';
 import { gz, net } from './net.ts';
-import { numbersOf, streetPiece } from './files.ts';
+import { exactOf, numbersOf, streetPiece } from './files.ts';
 const el = <K extends keyof HTMLElementTagNameMap>(
   t: K,
   p: Partial<HTMLElementTagNameMap[K]> = {},
@@ -66,6 +66,18 @@ function live() {
       `${number} is ${Math.round(b.share * 100)}% of the way along, on the ${b.right ? 'right' : 'left'}. That is where you land.`,
     );
   };
+  // The last steps where the county publishes its addresses: no working out needed. Whether the number was there.
+  const showExact = async (county: string, name: string, ask: string) => {
+    const [points, c] = await cost(() => exactOf(county, streetKey(ask.replace(/^\d+ /, '').split(',')[0]))),
+      hit = points && exactHits(points.streets, ask, { x: 0, y: 0 }).find((h) => h.fit === 2 && ask.endsWith(h.zip));
+    if (!hit) return false;
+    step(
+      `Open the exact addresses of ${name}.`,
+      `${points.source.name} publishes where each house is (${points.source.licence}). Only the streets with the same first letters come. ${c}.`,
+    );
+    step('The number is there.', 'So nothing has to be worked out. The spot is exact.');
+    return true;
+  };
   // Every step for one question. current() says whether it is still the last one asked.
   const look = async (q: string, a: Asked, current: () => boolean) => {
     const us = await gz('us-places.json.gz', isUsPlaces),
@@ -86,9 +98,10 @@ function live() {
     }
     const { county, ask } = r;
     step(`Keep the streets that have a number ${a.number}.`, `Best match: ${r.title}, ${r.sub}.`);
+    if (!us.counties) throw Error('No names of counties');
+    if (await showExact(county, us.counties[county], ask)) return;
     const [list, c2] = await cost(() => numbersOf(county));
     if (!current()) return;
-    if (!us.counties) throw Error('No names of counties');
     step(`Open the house numbers of ${us.counties[county]}.`, `${list.length.toLocaleString('en')} streets. ${c2}.`);
     showBlock(list, a.number, r, ask);
   };
@@ -154,6 +167,10 @@ export function finding() {
       ),
     ),
     part(
+      'Exact where a county says so',
+      'Some counties publish the exact place of every address. Where the licence allows it, we use that first, and say \u201cexact\u201d and who published it. Everywhere else the spot is worked out from the range, and we say \u201cabout here\u201d.',
+    ),
+    part(
       'Why it is quick',
       '',
       el(
@@ -163,7 +180,7 @@ export function finding() {
           'The name of the file is worked out from what you type, so nothing has to be looked up to find it.',
           'Where a file would get too big, as with \u201cmain street\u201d, it is cut again by more letters.',
           'Your browser keeps every file it has opened, so the next letters cost nothing.',
-          'The price of all this: a house can be off by a few doors, because it is placed by its share of the block.',
+          'The price of all this: where only ranges are known, a house can be off by a few doors, because it is placed by its share of the block.',
         ].map((t) => el('li', { textContent: t })),
       ),
     ),

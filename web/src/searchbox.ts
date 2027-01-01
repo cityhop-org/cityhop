@@ -1,18 +1,19 @@
 // The search box and its list. Type, then click a result or press Enter to go there. The list of homes and places is
 // only downloaded when someone first uses the box, so it never slows the start.
-import type { IndexFile, UsPlaces } from './formats.ts';
+import type { IndexFile, PointsSource, UsPlaces } from './formats.ts';
 import { isPlaces, isUsPlaces } from './formats.ts';
 import type * as Names from './names.ts';
 import { isString, parsed } from './read.ts';
 import type { Found } from './search.ts';
 import type { Spot } from './types.ts';
 import { gz } from './net.ts';
-import { DATA, TOWNS, town } from './town.ts';
-import { now, onEnter } from './county.ts';
-import { findable, numbers, numbersOf, streetPiece, namePiece } from './files.ts';
-import { addressIndex, parse, streetKey, fit } from './addresses.ts';
-import { cityMatches, zipPoint, link, nationwide } from './cities.ts';
-import { fullAddress, lookFor } from './anywhere.ts';
+import { DATA, FIRST, TOWNS, town } from './town.ts';
+import { counties, now, onEnter } from './county.ts';
+import { exactOf, findable, numbers, numbersOf, streetPiece, namePiece } from './files.ts';
+import type { ExactPiece } from './files.ts';
+import { addressIndex, exactFirst, exactHits, parse, pieceKey, streetKey, fit } from './addresses.ts';
+import { cityMatches, landing, zipPoint, link, nationwide } from './cities.ts';
+import { certainty, fullAddress, lookFor } from './anywhere.ts';
 import { suggest } from './streets.ts';
 import { searchIndex, withoutNumber } from './search.ts';
 import { hopTo } from './hop.ts';
@@ -101,7 +102,8 @@ interface Box {
   extra: Record<string, Spot>;
   me: { x: number; y: number };
   special: (query: string) => Found[];
-  go: (point: Spot, home?: string) => string | undefined; // what went wrong, if anything
+  // Returns what went wrong, if anything. from: who published the point, when it is the exact one of a house.
+  go: (point: Spot, home?: string, from?: PointsSource) => string | undefined;
   metric: () => boolean;
 }
 // What is known about a question that was looked up elsewhere. busy: not yet.
@@ -125,6 +127,25 @@ interface Wide extends Partial<Names.Everywhere> {
 const homeNow = () => now.county ?? (town === 'nyc' ? '36061' : '');
 // A spot in a county's own metres, in those of this page.
 const inOurs = (code: string, p: Spot) => (code !== town && now.beyond ? now.beyond.move.spot(code, p) : p);
+// The same for a list of exact house numbers.
+const here = (code: string, p: ExactPiece): ExactPiece => ({
+  ...p,
+  streets: p.streets.map((s) => ({
+    ...s,
+    spots: s.spots.map(([n, x, y]): [number: number, x: number, y: number] => {
+      const [a, b] = inOurs(code, [x, y]);
+      return [n, a, b];
+    }),
+  })),
+});
+// Where a link to a spot leads when the county it is in is here too: then it is a ride, and no other page. null for any other link.
+export function rideTo(href: string): Spot | null {
+  const q = new URLSearchParams(href.split('?')[1] ?? ''),
+    id = q.get('town') ?? FIRST,
+    code = Object.hasOwn(TOWNS, id) && !TOWNS[id].county ? '' : id,
+    at = landing(href.slice(Math.max(0, href.indexOf('?'))));
+  return at && now.beyond && counties().includes(code) ? inOurs(code || town, at) : null;
+}
 export function searchBox(form: HTMLFormElement, { streets, extra, me, special, go, metric }: Box) {
   const input = form.querySelector('input'),
     list = document.createElement('div');
@@ -145,24 +166,50 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     all: Record<string, Spot | undefined> = {},
     loading: Promise<void> | null = null,
     rows: Found[] = [],
-    at = -1;
+    at = -1,
+    picked = false; // with the arrow keys
   let us: UsPlaces = {},
     house: ReturnType<typeof addressIndex> | null = null,
     asking: Promise<void> | null = null;
+  // Exact numbers of the streets that start like the one being typed, where the county has them. Asked for with the first letters.
+  const exact = new Map<string, { piece: ExactPiece | null; done: Promise<void> }>();
+  const exactly = (code: string, street: string) => {
+    const key = pieceKey(street),
+      known = exact.get(key);
+    if (known) return known;
+    const e: { piece: ExactPiece | null; done: Promise<void> } = {
+      piece: null,
+      done: exactOf(code, street).then((p) => {
+        e.piece = p && here(code, p);
+        if (!p) exact.delete(key); // after a failure the next letter asks again
+        if (p && document.activeElement === input && input.value.trim()) draw(true);
+      }),
+    };
+    exact.set(key, e);
+    return e;
+  };
   const houses = (q: string): Found[] => {
-    if (!now.county || !parse(q)) return [];
+    const typed = parse(q);
+    if (!now.county || !typed) return [];
+    const points = exactly(now.county, typed.street).piece;
     asking ??= numbers().then((s) => {
       house = addressIndex(s);
       if (document.activeElement === input && input.value.trim()) draw(true);
     });
-    return (house?.(q, me) ?? []).map((h) => ({
-      name: h.title,
+    const hits = exactFirst(
+      exactHits(points?.streets ?? [], q, me),
+      house?.(q, me) ?? [],
+      (zip) => !typed.zip || zip === typed.zip,
+    );
+    return hits.map((h) => ({
+      name: h.title + (h.twin ?? ''),
       title: h.title,
       sub: h.zip ? 'Zip ' + h.zip : 'Address',
       kind: 'address',
       fit: h.fit,
       point: h.point,
-      go: () => go(h.point, h.title),
+      go: () => go(h.point, h.title, h.exact ? points?.source : undefined),
+      ...certainty(h, points?.source),
     }));
   };
   // A full address in another county: looked up once typing pauses. What was found, or that nothing was, is kept for each question.
@@ -173,7 +220,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     if (known) return known.done;
     const e: Answer = { busy: true };
     asked.set(q, e);
-    return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s))
+    return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s), exactOf)
       .then((r) => {
         Object.assign(e, r);
         e.busy = false;
@@ -402,20 +449,27 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
   };
+  // Goes there, and says what went wrong, if anything. near: where its link leads, when that is a ride from here.
+  const arrive = (r: Found, near: Spot | null) => {
+    if (near) return go(near, r.kind === 'address' ? r.title : undefined, r.from);
+    return r.go ? r.go() : r.point && go(r.point);
+  };
   const choose = (r: Found) => {
+    picked = false;
     if (r.without && r.point) say(`Number ${r.without} is not on record. This is ${r.name}.`);
     if (r.ask) {
       input.value = r.ask;
       form.requestSubmit();
       return;
     }
-    if (r.href) {
+    const near = r.href ? rideTo(r.href) : null;
+    if (r.href && !near) {
       close();
       input.blur();
       hopTo(r.href);
       return;
     }
-    const bad = r.go ? r.go() : r.point && go(r.point);
+    const bad = arrive(r, near);
     if (bad) {
       note(bad);
       return;
@@ -445,6 +499,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
   const heading = (q: string) => {
     const gone = afar(q);
     if (!q) return 'Recent';
+    if (rows[0].twin) return 'This address is in two places. Choose one:';
     if (gone?.missing && rows.every((r) => r.href))
       return gone.street
         ? 'That number is not on record. The closest we have:'
@@ -477,7 +532,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
         s.setAttribute('aria-hidden', 'true');
         p.setAttribute('d', ICON[r.kind] ?? PLACE);
         s.append(p);
-        t.append(el('b', '', r.title), el('small', '', r.sub));
+        t.append(el('b', '', r.title), el('small', '', r.how ? `${r.sub} · ${r.how}` : r.sub));
         o.append(s, t);
         if (r.point) o.append(el('em', '', away(Math.hypot(r.point[0] - me.x, r.point[1] - me.y), !metric())));
         o.onpointerdown = (e) => {
@@ -492,17 +547,14 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
         return o;
       }),
     );
+    const by = new Set(rows.flatMap(({ from }) => (from ? [`${from.name}, ${from.licence}`] : [])));
+    if (by.size) list.append(el('p', 'by', `Exact addresses: ${[...by].join('; ')}`));
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    mark(
-      input.value.trim()
-        ? Math.max(
-            0,
-            rows.findIndex((r) => r.name === was),
-          )
-        : -1,
-    );
-    if (rows[0].similar && !was) mark(-1);
+    const same = rows.findIndex((r) => r.name === was);
+    picked &&= same >= 0;
+    mark(input.value.trim() ? Math.max(0, same) : -1);
+    if ((rows[0].similar && !was) || (rows[0].twin && !picked)) mark(-1);
   }
   // New York has its streets from the start, in its list of squares.
   const ofTown = { ...streets };
@@ -512,7 +564,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     if (!now.county) Object.assign(streets, ofTown);
     all = {};
     find = house = loading = asking = null;
-    for (const m of [asked, guesses, wider]) m.clear();
+    for (const m of [asked, guesses, wider, exact]) m.clear();
     if (document.activeElement === input) void load();
   });
   input.onfocus = () => {
@@ -520,6 +572,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     draw();
   };
   input.oninput = () => {
+    picked = false;
     draw();
   };
   input.onblur = close;
@@ -527,6 +580,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (list.hidden) draw();
+      picked = rows.length > 0;
       if (rows.length) mark((at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -536,19 +590,33 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       } else input.blur();
     }
   };
-  const submit = async () => {
-    input.focus();
-    if (!input.value.trim()) return;
-    await load();
-    const q = input.value.trim();
-    await usHere;
+  // What is on its way for this question is worth a moment: names from the whole US, and the numbers that say which house it is.
+  const soon = (p: Promise<unknown> | undefined) => Promise.race([p, new Promise((ok) => setTimeout(ok, 2500))]);
+  const namesAndNumbers = async (q: string) => {
     if (
       wide(q) &&
       !find?.(q)[0]
         ?.name.toLowerCase()
         .startsWith(q.toLowerCase() + ' ')
     )
-      await Promise.race([wideNow(q), new Promise((ok) => setTimeout(ok, 2500))]);
+      await soon(wideNow(q));
+    const street = parse(q)?.street;
+    if (!street) return;
+    houses(q); // asks for them
+    await soon(Promise.all([asking, exact.get(pieceKey(street))?.done]));
+  };
+  const submit = async () => {
+    input.focus();
+    if (!input.value.trim()) return;
+    const chosen = picked && rows.at(at);
+    if (chosen) {
+      choose(chosen);
+      return;
+    }
+    await load();
+    const q = input.value.trim();
+    await usHere;
+    await namesAndNumbers(q);
     if (input.value.trim() !== q) return;
     if (!houses(q).some((r) => r.fit) && fullAddress(q, us)) {
       draw();
@@ -559,7 +627,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     }
     draw();
     const r = rows.at(Math.max(0, at));
-    if (r && (at >= 0 || !r.similar)) choose(r);
+    if (r && !r.twin && (at >= 0 || !r.similar)) choose(r);
   };
   form.onsubmit = (e) => {
     e.preventDefault();

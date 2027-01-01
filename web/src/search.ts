@@ -1,3 +1,4 @@
+import type { PointsSource } from './formats.ts';
 import type { Point, Spot } from './types.ts';
 // A row in the list of the search box. A click goes to `point`, or does `go`, or opens `href`, or asks for `ask`. county: for rows from streets.ts.
 export interface Found {
@@ -13,6 +14,9 @@ export interface Found {
   here?: boolean; // a zip code of the town you are in
   fit?: number; // how well an address fits, see fit() in addresses.ts
   without?: number | boolean; // a street whose house number is not on record
+  how?: string; // of an address: 'exact', or 'about here' when it is worked out from a range
+  twin?: boolean; // the same address is in two places, so a person has to choose
+  from?: PointsSource; // who published an exact one
   similar?: boolean; // only a name that looks like it
 }
 const words: Record<string, string | undefined> = {
