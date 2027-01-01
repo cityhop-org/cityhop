@@ -41,7 +41,7 @@ const light=sky(scene),before=scene.children.length,cars=traffic(scene,tiles),ca
 $('time').oninput=clock;clock();
 // Ride picker: four buttons that act as one radio group.
 const rides=RIDES.map((r,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.type='button';b.setAttribute('role','radio');b.append(r.name,m);b.onclick=()=>{ride(i);b.blur()};return{b,m,r}});
-function ride(i){pick(i);$('fly').hidden=$('flight').hidden=RIDES[i].kind!=='rocket';rides.forEach(({b},j)=>{b.setAttribute('aria-checked',i===j);b.tabIndex=i===j?0:-1})}
+function ride(i){pick(i);$('fly').hidden=!['rocket','bunny'].includes(RIDES[i].kind);$('flight').hidden=RIDES[i].kind!=='rocket';rides.forEach(({b},j)=>{b.setAttribute('aria-checked',i===j);b.tabIndex=i===j?0:-1})}
 for(const[id,k]of[['up','u'],['down','n']]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k,true)};b.onpointerup=b.onpointercancel=()=>press(k,false)}
 $('ride').append(...rides.map(r=>r.b));$('ride').onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const i=(rides.findIndex(r=>r.b===document.activeElement)+d+rides.length)%rides.length;ride(i);rides[i].b.focus()};ride(DEFAULT);
 // Move the rider to a spot; returns what went wrong, if anything.
@@ -79,7 +79,7 @@ const asked=new URLSearchParams(location.search).has('spot'),shared=sharedSpot(l
 const landed=spot&&!arrive(spot);if(asked&&!(shared&&landed))say('That link does not lead to a spot on this map.');
 if(landed){if(shared?.z)Object.assign(me,{z:shared.z,held:true})}else if(home)Object.assign(me,{x:home.x,y:home.y,a:home.a});else if(world.idx.start)arrive(world.idx.start);else jump('Mount Vernon Road')||jump(Object.keys(world.idx.streets)[0]);
 // Read before the address is tidied up, see testride.js.
-const test=testing?testRide(me,world,say):null;if(test){$('by').open=false;setConfig({graph:true,...(ui.hud==='off'&&{hud:'compact'})})}
+const test=testing?testRide(me,world,say):null;if(test){ride(RIDES.findIndex(r=>r.kind==='bunny'));$('by').open=false;setConfig({graph:true,...(ui.hud==='off'&&{hud:'compact'})})}
 let last=performance.now(),tick=0,fr=0,ft=last;
 // Speed, height, distance and direction, in the units chosen in Customize.
 const POINTS=['N','NE','E','SE','S','SW','W','NW'];

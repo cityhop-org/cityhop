@@ -2,7 +2,7 @@
 // every time: fast and straight, turning only where the map ends. Afterwards it says how many frames were late.
 import {S} from './tile-mesh.js';
 import {frames} from './frames.js';
-export const SPEED=150,HEIGHT=120,SECONDS=20,AHEAD=400,TURN=.9;      // metres a second, metres up, metres it looks ahead, radians a second
+export const SPEED=250,HEIGHT=120,SECONDS=20,AHEAD=400,TURN=1.2;      // metres a second, metres up, metres it looks ahead, radians a second
 // Where the rider is dt seconds later. has(square) says whether the map goes on there.
 export function fly({x,y,a},dt,has){const on=b=>has(Math.floor((x+Math.sin(b)*AHEAD)/S)+'_'+Math.floor((y+Math.cos(b)*AHEAD)/S));if(!on(a))a+=TURN*dt;return{x:x+Math.sin(a)*SPEED*dt,y:y+Math.cos(a)*SPEED*dt,a}}
 export const verdict=(late,all,worst,opened)=>`Opened in ${(opened/1e3).toFixed(1)} s. ${late} of ${all} frames were late, the worst took ${Math.round(worst)} ms.`;
