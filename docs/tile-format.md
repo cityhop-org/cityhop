@@ -59,6 +59,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `canopy` | pump roof of a petrol station: `amenity=fuel` with `building=roof`, or crossed by a service road, or the roof next to a fuel point. Where no roof is mapped: over `covered=yes` pump lanes, else 18 x 9 m on the nearest open ground, which is a guess. Always 5 m high |
 | `store` | the station's shop: a `shop=convenience`, else the nearest small untagged building within 40 m |
 | `roof` | any other `building=roof`. Always 4 m high |
+| `brick_office` | Small brick offices in a row, found by size, neighbours and businesses close by, or by a measured height. See pipeline/kinds.py |
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
