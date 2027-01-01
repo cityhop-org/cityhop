@@ -23,7 +23,19 @@ import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
 import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, sameFlat, whatIs, withFlat } from './homes.ts';
+import {
+  buildings,
+  facts,
+  hit,
+  homeAt,
+  homeOf,
+  nearest,
+  ahead,
+  flatNamed,
+  sameFlat,
+  whatIs,
+  withFlat,
+} from './homes.ts';
 import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
@@ -260,7 +272,11 @@ export function homeCard(
       const q = homeOf(P);
       return open(q && withFlat(q, flat));
     },
-    openAt: (x: number, y: number) => open(homeAt(x, y)),
+    // flat: the key of one in that building. Without it, or when its sale is no longer on record, the card is about the building.
+    openAt: (x: number, y: number, flat = '') => {
+      const q = homeAt(x, y);
+      return open(q && flatNamed(q, flat));
+    },
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {

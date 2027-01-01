@@ -161,6 +161,22 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
       await facts.locator('.est').click();
       assert.match(await page.textContent('#home .why:not([hidden])'), /no public record says on which side/);
       assert.ok((await page.textContent('#homelabel .say')).includes(`Unit ${unit} sold`));
+      // Each flat is a saved home of its own, and comes back as that flat.
+      assert.equal(await page.textContent('#home .save'), 'Save this home');
+      await page.click('#home .save:enabled');
+      await page.waitForSelector('#home .save.on');
+      assert.equal(await page.textContent('#saves b'), String(k + 1));
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.getElementById('home').hidden);
+      await page.evaluate(async () => {
+        const [{ openSaved }, { savedHomes }, card] = await Promise.all([
+          import('/src/saved-home.ts'),
+          import('/src/saved.ts'),
+          ride.homes(),
+        ]);
+        await openSaved(savedHomes()[0], () => {}, card);
+      });
+      assert.ok((await page.textContent('#home .cost')).includes(`unit ${unit}`), 'from the list');
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.getElementById('home').hidden);
     });

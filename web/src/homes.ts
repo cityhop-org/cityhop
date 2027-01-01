@@ -236,6 +236,11 @@ function lit(q: Home, [x, y, z]: number[]): Home {
   const piece = pieceAt(piecesIn(q), x - q.t.i * S, y - q.t.j * S, z, (p) => p.flats.some((f) => passes(f.record)));
   return piece ? withFlat(q, piece) : q;
 }
+export const flatNamed = (q: Home, key: string) =>
+  withFlat(
+    q,
+    piecesIn(q).find((p) => p.key === key),
+  );
 // A building with the flat of that name. Its square may have been built again since, and then its flats light up a little later.
 export const sameFlat = (q: Home, flat: Piece | undefined) =>
   withFlat(q, flat && (piecesIn(q).find((p) => p.key === flat.key) ?? flat));
