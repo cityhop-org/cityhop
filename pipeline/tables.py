@@ -113,6 +113,19 @@ def ids_in_steps(folder, t, where):
     return out
 
 
+def ids_in(folder, t, where, box, deep=3):
+    """The numbers in a box. When it holds too many for the server, its four quarters are asked for."""
+    try:
+        return ids_of(folder, t["address"], where, box=box)
+    except (OSError, RuntimeError, ValueError):
+        if not box or not deep:
+            raise
+    west, south, east, north = map(float, box.split(","))
+    x, y = (west + east) / 2, (south + north) / 2
+    quarters = [(west, south, x, y), (x, south, east, y), (west, y, x, north), (x, y, east, north)]
+    return sorted({n for q in quarters for n in ids_in(folder, t, where, ",".join(map(str, q)), deep - 1)})
+
+
 @kept
 def rows_of(url, ids, columns, shape, factor=1):
     """The facts and the position of some rows. Of an outline only its middle is kept."""
@@ -195,7 +208,7 @@ def read(t, folder, wanted, where="1=1", box=None):
             "supportsReturningGeometryCentroid"
         ):
             shape = "middle"
-        ids = ids_in_steps(folder, t, where) if "step" in t else ids_of(folder, t["address"], where, box=box)
+        ids = ids_in_steps(folder, t, where) if "step" in t else ids_in(folder, t, where, box)
         size = min(about.get("maxRecordCount") or 1000, 2000)
         factor, out = t.get("pages_at_once", 1), []
         for at in range(0, len(ids), size * factor):

@@ -246,6 +246,19 @@ def test_a_very_large_layer_is_looked_through_in_steps(monkeypatch):
     assert asked[1:] == [f"OBJECTID >= {n} AND OBJECTID < {n + 10} AND a = 1" for n in (0, 10, 20)]
 
 
+def test_a_box_with_too_many_rows_is_asked_for_in_quarters(monkeypatch):
+    def answer(url, geometry, **_):
+        west, south, east, north = map(float, geometry.split(","))
+        if east - west > 1:
+            raise OSError("took too long")
+        return {"objectIds": [int(west * 10 + south), 99]}
+
+    monkeypatch.setattr(tables, "arcgis", answer)
+    assert tables.ids_in("x", {**GOOD, **MAP}, "1=1", "0,0,2,2") == [0, 1, 10, 11, 99]
+    with pytest.raises(OSError, match="too long"):
+        tables.ids_in("x", {**GOOD, **MAP}, "1=1", "0,0,2,2", deep=0)
+
+
 def test_a_ckan_table_is_asked_for_named_columns(monkeypatch):
     asked = []
 
