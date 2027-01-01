@@ -2,7 +2,7 @@
 
 Planes measured the country with lasers, and the points on a roof say how high it is and how it slopes. This reads the public
 Entwine copy of those scans, only the part a square needs, and writes us/<code>.roofs.json.gz:
-{"source", "scan", "updated", "squares": {"i_j": [buildings, [wall height, ...], [roof, ...]]}}, in the order of the buildings in the square.
+{"source", "scan", "updated", "squares": {"i_j": [buildings, [wall height, ...], [roof, ...], fingerprint, see match.py]}}, in the order of the buildings in the square.
 A height is in 10 cm steps and means the same as in the square: top of the walls above the middle of the slope. 0: not sure, keep the estimate.
 A roof is 0 not known, 1 flat, else rise * 16 + 8 when hipped + the direction of the ridge in steps of 22.5 degrees from east.
 Needs laspy, which only this job uses: it is in the dependency group "scans"."""
@@ -22,6 +22,7 @@ import numpy as np
 from . import tiles
 from .buildings import FIXED
 from .geo import TILE, Projection
+from .match import print_of
 
 BUCKET = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/"
 # Which scan covers a county, and when it was flown. Buildings that are newer keep their estimate.
@@ -330,7 +331,7 @@ def square(buildings, points, newer=None):
         walls.append(wall)
         roofs.append(roof)
     why["outlines moved"] = all_
-    return [len(buildings), walls, roofs], why
+    return [len(buildings), walls, roofs, print_of(buildings)], why
 
 
 def main(code, wanted=(), us=US, say=print):

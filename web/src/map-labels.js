@@ -1,5 +1,6 @@
 // Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
 import {homes} from './net.js';
+import {onSource} from './sources.js';
 import {S} from './tile-mesh.js';
 import {money,when,alike,MANY} from './sold.js';
 import {typeOf,isSchool} from './place-types.js';
@@ -25,7 +26,7 @@ export function arrange(points,wide,w,h,taken,most){const used=[...taken],out=[]
  return out}
 export const closest=(points,x,y,far)=>{let best=null,d=far;for(const p of points){const e=Math.hypot(p.x-x,p.y-y);if(e<=d){d=e;best=p}}return best};
 // The layer on a map: draw() once per paint. Only the squares on view are looked at, and the nearest dots are sorted again only after a move.
-export function mapLabels(canvas,tiles){let squares={},mouse=null,near=[],spot=null;const made=new Map;homes().then(d=>{squares=d.squares||{};spot=null});
+export function mapLabels(canvas,tiles){let squares={},mouse=null,near=[],spot=null;const made=new Map;const fill=()=>homes().then(d=>{squares=d.squares||{};spot=null;made.clear()});fill();onSource('sold',fill);
  canvas.addEventListener?.('pointermove',e=>{if(e.pointerType!=='mouse')return;const b=canvas.getBoundingClientRect();mouse=[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]});canvas.addEventListener?.('pointerleave',()=>mouse=null);
  const county=k=>{if(!made.has(k))made.set(k,rows(k,squares[k]));return made.get(k)};
  // Every dot of the layers that are on, within a box of metres.

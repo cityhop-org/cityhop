@@ -66,7 +66,7 @@ def test_an_outline_that_is_off_is_moved_onto_the_building():
 def test_rows_canopies_and_newer_buildings_keep_what_they_have():
     line, points = [200, 200, 200, 0, 0, 120, -200, 0], scan(lambda x, y: np.full(len(x), 6.0), ring=HOUSE)
     b = [[56, 2, 0, [300, 260, 200, 120, 0, 1]], [50, 4, 0, line, "canopy", "", []], [56, 1, 0, line]]
-    assert laser.square(b, points, [False, False, True])[0] == [3, [0, 0, 0], [0, 0, 0]]
+    assert laser.square(b, points, [False, False, True])[0][:3] == [3, [0, 0, 0], [0, 0, 0]]
 
 
 def test_the_small_numbers():
