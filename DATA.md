@@ -4,7 +4,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 
 | Source | Used for | Terms |
 |---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, some heights | ODbL: credit, and share improved data under the same licence |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, some heights; names of places, neighbourhoods and landmarks for search | ODbL: credit, and share improved data under the same licence |
 | USGS National Map aerials | Ground photos, roof colours, tree positions | US government, credit requested |
 | AWS Terrain Tiles | Hills | Several open sources, credit required |
 | US Census (TIGER, ACS) | City, county and zip outlines; sea, lakes and rivers; house number ranges; home values by area | US government |

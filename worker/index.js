@@ -1,6 +1,6 @@
 // Serves the US counties from R2, on the same address as the game. Everything else is a plain file and never gets here.
 // Only these kinds of map file can be asked for: no listing, no history, nothing else that may be in the bucket.
-const KEY = /^(versions\/\d{2}\.json|streets\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
+const KEY = /^(versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
 const BIGGEST = 4e6;    // bytes in one answer from a pack; a square is a few KB
 
 export function wanted(header, size) {      // "bytes=100-199" to {offset, length}, or null when it makes no sense
