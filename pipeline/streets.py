@@ -7,6 +7,7 @@ Writes us/streets/<print>/<start>.json.gz, where start is the first three letter
 anything that is not a letter or a digit: {name: [[county, zip, lowest number, highest number], ...]}. When that would be too much for
 one download the file holds only {"": n}: look again with the first n letters. <print> changes with the content and is also written
 to web/us-places.json.gz, so the page always asks for the list it was made with."""
+
 import collections
 import glob
 import gzip
@@ -23,14 +24,22 @@ import numpy as np
 from . import tiles
 
 OUT, PLACES = "us/streets", "web/us-places.json.gz"
-FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000     # letters, letters more each time, and rows in one file
+FIRST, STEP, DEEPEST, MOST = 3, 3, 24, 20000  # letters, letters more each time, and rows in one file
 
 
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
-    script = ("import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
-              "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))")
-    done = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(names), capture_output=True, text=True, check=True)
+    script = (
+        "import {streetKey} from './web/src/addresses.js';let s='';for await(const c of process.stdin)s+=c;"
+        "process.stdout.write(JSON.stringify(JSON.parse(s).map(streetKey)))"
+    )
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        input=json.dumps(names),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return dict(zip(names, json.loads(done.stdout)))
 
 
@@ -49,6 +58,7 @@ def rows(streets):
 def unnumbered(find, numbered, zips, keys):
     """[name, zip, 0, 0] for the streets on the map that the Census has no number for. zips: {code: [flat ring, ...]}, as in around.json.gz."""
     from .around import inside
+
     known = {keys[n] for n in numbered}
     left = [n for n in find if keys[n] not in known]
     points, where = np.array([find[n][:2] for n in left], float).reshape(-1, 2), [""] * len(left)
@@ -90,11 +100,15 @@ def main(args=()):
     for path in files:
         code = os.path.basename(path)[:5]
         counties[code] = list(rows(load(path)))
-    finds = {c: (load(f"{newer}/{c}.find.json.gz") or load(f"us/{c}.find.json.gz")).get("streets", {}) for c in counties}
+    finds = {
+        c: (load(f"{newer}/{c}.find.json.gz") or load(f"us/{c}.find.json.gz")).get("streets", {}) for c in counties
+    }
     keys = spelled(list({n for r in counties.values() for n, *_ in r} | {n for f in finds.values() for n in f}))
     without = 0
     for code, numbered in counties.items():
-        more = unnumbered(finds[code], [r[0] for r in numbered], load(f"us/{code}.around.json.gz").get("zips", {}), keys)
+        more = unnumbered(
+            finds[code], [r[0] for r in numbered], load(f"us/{code}.around.json.gz").get("zips", {}), keys
+        )
         without += len(more)
         for name, *row in numbered + more:
             names[name].append([code, *row])
@@ -109,7 +123,9 @@ def main(args=()):
     shutil.rmtree(f"{target}/{mark}", ignore_errors=True)
     os.rename(building, f"{target}/{mark}")
     tiles.write_json(places_to, {**load(PLACES), "streets": mark})
-    print(f"{mark}: {len(names)} street names, {without} streets without numbers, in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB")
+    print(
+        f"{mark}: {len(names)} street names, {without} streets without numbers, in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB"
+    )
 
 
 if __name__ == "__main__":

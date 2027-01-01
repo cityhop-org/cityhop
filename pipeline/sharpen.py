@@ -2,6 +2,7 @@
 
 The server is slow, about 20 seconds a photo, so this is separate from the build. Stop and restart it freely:
 photos already in raw/ are skipped, and the next build uses whatever is there."""
+
 import json
 import os
 import sys
@@ -24,6 +25,7 @@ def main(town="local/town.json", raw="raw"):
             aerials.sharp_photo(*key)
         except Exception as error:
             failed.append((key, str(error)[:80]))
+
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(fetch, missing))
     print(f"{len(missing) - len(failed)} downloaded, {len(failed)} failed {failed[:3]}")

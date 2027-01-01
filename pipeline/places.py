@@ -1,13 +1,14 @@
 """Places people recognise by shape: petrol stations, churches, parking decks and so on. Only what tags support.
 
 mark() reads the tags, before heights are known. finish() adds the types that depend on height: blocks of flats, towers."""
+
 import math
 from collections import defaultdict
 
 from .buildings import HOUSE, OFFICE, PLACE, STOREFRONTS, Building
 from .geo import TILE, distance_to_segment, inside, signed_area, smallest_rect, tile_of
 
-NEAR_FUEL = 40              # metres from a pump roof or fuel point to its store
+NEAR_FUEL = 40  # metres from a pump roof or fuel point to its store
 TENANTS = STOREFRONTS + ("place_of_worship", "fire_station", "school")
 ANCHORS = ("supermarket", "department_store")
 
@@ -27,25 +28,38 @@ class Nearby:
     def at(self, spot, reach=0):
         """Those whose cells come within reach metres, in their first order."""
         x, y = spot
-        found = {n: item for i in range(int((x - reach) // 256), int((x + reach) // 256) + 1)
-                 for j in range(int((y - reach) // 256), int((y + reach) // 256) + 1) for n, item in self.cells.get((i, j), ())}
+        found = {
+            n: item
+            for i in range(int((x - reach) // 256), int((x + reach) // 256) + 1)
+            for j in range(int((y - reach) // 256), int((y + reach) // 256) + 1)
+            for n, item in self.cells.get((i, j), ())
+        }
         return [found[n] for n in sorted(found)]
 
 
 def mark(tiles, elements, projection):
     """Set place, and name, on every building whose tags, or the point inside it, name a known type."""
     tags = {e["id"]: e["tags"] for e in elements if e["type"] == "way" and "building" in e.get("tags", {})}
-    points = [(projection.to_local(e["lat"], e["lon"]), e["tags"]) for e in elements
-              if e["type"] == "node" and ("amenity" in e.get("tags", {}) or "shop" in e.get("tags", {}))]
+    points = [
+        (projection.to_local(e["lat"], e["lon"]), e["tags"])
+        for e in elements
+        if e["type"] == "node" and ("amenity" in e.get("tags", {}) or "shop" in e.get("tags", {}))
+    ]
     tenants = defaultdict(list)
     for at, t in points:
         around = [b for b in near(tiles, at) if inside(at, b.ring)]
         if around:
             tenants[min(around, key=lambda b: b.area).id].append(t)
-    zones = [(e["tags"]["landuse"], [projection.to_local(p["lat"], p["lon"]) for p in e["geometry"]])
-             for e in elements if e["type"] == "way" and e.get("tags", {}).get("landuse") and "geometry" in e]
-    lanes = [(e["tags"], [projection.to_local(p["lat"], p["lon"]) for p in e["geometry"]]) for e in elements
-             if e["type"] == "way" and e.get("tags", {}).get("highway") == "service" and "geometry" in e]
+    zones = [
+        (e["tags"]["landuse"], [projection.to_local(p["lat"], p["lon"]) for p in e["geometry"]])
+        for e in elements
+        if e["type"] == "way" and e.get("tags", {}).get("landuse") and "geometry" in e
+    ]
+    lanes = [
+        (e["tags"], [projection.to_local(p["lat"], p["lon"]) for p in e["geometry"]])
+        for e in elements
+        if e["type"] == "way" and e.get("tags", {}).get("highway") == "service" and "geometry" in e
+    ]
 
     zones, lanes = Nearby(zones, lambda z: z[1]), Nearby(lanes, lambda l: l[1])
     everything = [b for t in list(tiles.values()) for b in t.buildings]
@@ -60,8 +74,13 @@ def mark(tiles, elements, projection):
 
 def near(tiles, at):
     i, j = tile_of(*at)
-    return [b for di in (-1, 0, 1) for dj in (-1, 0, 1) if (i + di, j + dj) in tiles
-            for b in tiles[i + di, j + dj].buildings]
+    return [
+        b
+        for di in (-1, 0, 1)
+        for dj in (-1, 0, 1)
+        if (i + di, j + dj) in tiles
+        for b in tiles[i + di, j + dj].buildings
+    ]
 
 
 def place_type(own, inside_it, area):
@@ -74,7 +93,7 @@ def place_type(own, inside_it, area):
     name = t.get("name") or next((o["name"] for o in tenants if o.get("name") and o.get("amenity") == amenity), "")
     if tag == "roof":
         return ("canopy" if amenity == "fuel" else "roof"), name, False
-    if amenity == "fuel":       # a point in a large building says nothing about that building
+    if amenity == "fuel":  # a point in a large building says nothing about that building
         return ("store" if t is own or area < 700 else ""), name, False
     if tag == "parking" or own.get("amenity") == "parking":
         return "parking", own.get("name", ""), False
@@ -104,10 +123,14 @@ def fuel_stations(tiles, buildings, tags, tenants, points, lanes, roads):
     """Each station gets a pump roof, when the map shows where it is, and its store."""
     for b in [b for b in buildings if b.place == "store"]:
         if any(length_inside(line, b.ring) > 5 for _, line in lanes.at(b.centre, 60) if touches(line, b.centre, 60)):
-            b.place = "canopy"      # cars drive through it, so it is not the store
-    loose = [(at, t) for at, t in points if t.get("amenity") == "fuel"
-             and not any(b.place in ("canopy", "store") and inside(at, b.ring) for b in near(tiles, at))]
-    for at, t in loose:             # a fuel point beside its pump roof
+            b.place = "canopy"  # cars drive through it, so it is not the store
+    loose = [
+        (at, t)
+        for at, t in points
+        if t.get("amenity") == "fuel"
+        and not any(b.place in ("canopy", "store") and inside(at, b.ring) for b in near(tiles, at))
+    ]
+    for at, t in loose:  # a fuel point beside its pump roof
         roofs = [b for b in near(tiles, at) if b.place == "roof" and gap(at, b.ring) < NEAR_FUEL]
         if roofs:
             roof = min(roofs, key=lambda b: gap(at, b.ring))
@@ -115,9 +138,15 @@ def fuel_stations(tiles, buildings, tags, tenants, points, lanes, roads):
         else:
             add_roof(tiles, open_ground(tiles, at, roads), t.get("name", ""))
     stores = [b for b in buildings if b.place == "store"]
-    for b in stores:                # a store without a mapped roof: pump lanes tagged "covered" show where it is
+    for b in stores:  # a store without a mapped roof: pump lanes tagged "covered" show where it is
         if not any(c.place == "canopy" and gap(b.centre, c.ring) < NEAR_FUEL for c in near(tiles, b.centre)):
-            ring = roof_over([line for t, line in lanes.at(b.centre, 60) if t.get("covered") == "yes" and touches(line, b.centre, 60)])
+            ring = roof_over(
+                [
+                    line
+                    for t, line in lanes.at(b.centre, 60)
+                    if t.get("covered") == "yes" and touches(line, b.centre, 60)
+                ]
+            )
             add_roof(tiles, ring or open_ground(tiles, b.centre, roads), b.name)
     buildings = [b for t in tiles.values() for b in t.buildings]
     for canopy in [b for b in buildings if b.place == "canopy"]:
@@ -125,8 +154,15 @@ def fuel_stations(tiles, buildings, tags, tenants, points, lanes, roads):
         if any(b.place == "store" for b in close):
             continue
         shops = [b for b in close if tags.get(b.id, {}).get("shop") == "convenience"]
-        plain = [b for b in close if not b.place and b.tag in ("yes", "retail", "commercial") and 40 < b.area < 600
-                 and not b.business and not tenants[b.id]]
+        plain = [
+            b
+            for b in close
+            if not b.place
+            and b.tag in ("yes", "retail", "commercial")
+            and 40 < b.area < 600
+            and not b.business
+            and not tenants[b.id]
+        ]
         if shops or plain:
             store = min(shops or plain, key=lambda b: gap(canopy.centre, b.ring))
             store.place, store.name = "store", store.name or canopy.name
@@ -137,7 +173,8 @@ def add_roof(tiles, ring, name):
     if ring:
         centre = sum(p[0] for p in ring) / 4, sum(p[1] for p in ring) / 4
         tiles[tile_of(*centre)].buildings.append(
-            Building(0, ring, signed_area(ring), centre, "roof", True, OFFICE, 0, 5, name, place="canopy"))
+            Building(0, ring, signed_area(ring), centre, "roof", True, OFFICE, 0, 5, name, place="canopy")
+        )
 
 
 def open_ground(tiles, at, roads, size=(18, 9)):
@@ -155,7 +192,8 @@ def open_ground(tiles, at, roads, size=(18, 9)):
                 spot = lambda s, t: (cx + s * vx - t * vy, cy + s * vy + t * vx)
                 grid = [spot(s * size[0] / 4, t * size[1] / 2) for s in range(-2, 3) for t in (-1, 0, 1)]
                 if not any(gap(p, b.ring) < 3 for p in grid for b in around) and not any(
-                        touches(line, p, clear) for p in grid for clear, line in streets):
+                    touches(line, p, clear) for p in grid for clear, line in streets
+                ):
                     x, y = size[0] / 2, size[1] / 2
                     return [spot(-x, -y), spot(x, -y), spot(x, y), spot(-x, y)]
     return None
@@ -187,8 +225,14 @@ def length_inside(line, ring):
     total = 0
     for a, b in zip(line, line[1:]):
         n = math.ceil(math.dist(a, b) * 2) or 1
-        total += math.dist(a, b) / n * sum(
-            inside((a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n), ring) for k in range(n))
+        total += (
+            math.dist(a, b)
+            / n
+            * sum(
+                inside((a[0] + (b[0] - a[0]) * (k + 0.5) / n, a[1] + (b[1] - a[1]) * (k + 0.5) / n), ring)
+                for k in range(n)
+            )
+        )
     return total
 
 
@@ -205,8 +249,10 @@ def finish(tiles):
     for (i, j), some in blocks.items():
         around = [o for di in (-1, 0, 1) for dj in (-1, 0, 1) for o in blocks.get((i + di, j + dj), ())]
         for b, length, depth, centre in some:
-            twin = any(o[0] is not b and abs(o[1] - length) < 1.5 and abs(o[2] - depth) < 1.5
-                       and math.dist(o[3], centre) < 200 for o in around)
+            twin = any(
+                o[0] is not b and abs(o[1] - length) < 1.5 and abs(o[2] - depth) < 1.5 and math.dist(o[3], centre) < 200
+                for o in around
+            )
             if twin or (b.kind == HOUSE and b.height >= 8.5):
                 b.kind, b.place = PLACE, "flats"
 
@@ -220,4 +266,4 @@ def could_be_flats(b):
     if not 380 <= b.area <= 2500 or b.height < 4:
         return False
     _, length, depth, _ = smallest_rect(b.ring)
-    return length >= 28 and 11 <= depth <= 22 and b.area > .93 * length * depth
+    return length >= 28 and 11 <= depth <= 22 and b.area > 0.93 * length * depth

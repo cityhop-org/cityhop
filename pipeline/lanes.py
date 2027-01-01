@@ -3,6 +3,7 @@
 A full build does this by itself (tiles.sort_into_tiles). This reads only the service roads of each county's map file, so it takes
 minutes instead of hours and touches nothing but us/<code>.find.json.gz. Running it again changes nothing. With --out the new files go
 to another folder and us/ stays as it is. Needs the osmium tool."""
+
 import gzip
 import json
 import os
@@ -25,7 +26,11 @@ def read(path):
     """{name: [x, y, heading]} needs these: [(tags, [(lat, lon), ...])] of the service roads with a name."""
     with tempfile.TemporaryDirectory() as folder:
         part = f"{folder}/service.osm.pbf"
-        subprocess.run(["osmium", "tags-filter", "--no-progress", "-o", part, path, "w/highway=service"], check=True, capture_output=True)
+        subprocess.run(
+            ["osmium", "tags-filter", "--no-progress", "-o", part, path, "w/highway=service"],
+            check=True,
+            capture_output=True,
+        )
         out = []
         for o in osmium.FileProcessor(part).with_locations().with_filter(osmium.filter.KeyFilter("name")):
             if o.is_way():
@@ -42,13 +47,17 @@ def county(job):
         find = json.load(f)
     with gzip.open(f"{US}/{code}.json.gz") as f:
         projection = Projection(*json.load(f)["origin"])
-    lanes = {tags["name"]: tiles.halfway([projection.to_local(*p) for p in points]) for tags, points in read(f"{RAW}/{code}.osm.pbf") if tiles.is_lane(tags)}
+    lanes = {
+        tags["name"]: tiles.halfway([projection.to_local(*p) for p in points])
+        for tags, points in read(f"{RAW}/{code}.osm.pbf")
+        if tiles.is_lane(tags)
+    }
     new = {n: at for n, at in lanes.items() if n not in find["streets"]}
     if not new:
         return code, 0, 0
     path = f"{out}/{code}.find.json.gz"
     size = tiles.write_json(f"{path}.part", {**find, "streets": {**new, **find["streets"]}})
-    os.replace(f"{path}.part", path)        # an upload may be reading the folder
+    os.replace(f"{path}.part", path)  # an upload may be reading the folder
     return code, len(new), size
 
 
@@ -63,7 +72,10 @@ def main(args):
         for n, (code, more, written) in enumerate(pool.map(county, [(c, out) for c in codes], chunksize=4), 1):
             files, roads, size = files + bool(more), roads + more, size + written
             if n % 500 == 0 or n == len(codes):
-                print(f"{n} of {len(codes)} counties, {files} files changed, {roads} roads added, {size / 1e6:.1f} MB, {time.time() - began:.0f} s", flush=True)
+                print(
+                    f"{n} of {len(codes)} counties, {files} files changed, {roads} roads added, {size / 1e6:.1f} MB, {time.time() - began:.0f} s",
+                    flush=True,
+                )
 
 
 if __name__ == "__main__":

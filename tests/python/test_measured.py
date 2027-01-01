@@ -16,8 +16,8 @@ def square(x, y, size):
 
 def test_flat_roof_uses_full_height_and_pitched_uses_eaves():
     h = measured.Heights([feature(0, 0, 20, 100), feature(100, 0, 20, 30, 20, "Hip")], P)
-    assert abs(h.wall_height(*square(1, 1, 18)) - 30.48) < .01
-    assert abs(h.wall_height(*square(101, 1, 18)) - 6.096) < .01
+    assert abs(h.wall_height(*square(1, 1, 18)) - 30.48) < 0.01
+    assert abs(h.wall_height(*square(101, 1, 18)) - 6.096) < 0.01
 
 
 def test_no_match_or_silly_height_gives_none():
@@ -28,22 +28,24 @@ def test_no_match_or_silly_height_gives_none():
 
 def test_largest_overlapping_building_wins():
     h = measured.Heights([feature(0, 0, 40, 100), feature(15, 15, 5, 300)], P)
-    assert abs(h.wall_height(*square(0, 0, 40)) - 30.48) < .01
+    assert abs(h.wall_height(*square(0, 0, 40)) - 30.48) < 0.01
 
 
 def test_slope_is_taken_off():
     class B:
         ring, centre = square(0, 0, 20)
         height, kind = 5, 0
+
     b = B()
     assert measured.apply([b], measured.Heights([feature(0, 0, 20, 100)], P), lambda x, y: x / 10) == 1
-    assert abs(b.height - 29.48) < .01
+    assert abs(b.height - 29.48) < 0.01
 
 
 def test_unlikely_heights_for_homes():
     class B:
         ring, centre = square(0, 0, 20)
         height, kind = 9, 2
+
     low, tall = B(), B()
     flat = lambda x, y: 0
     assert measured.apply([low], measured.Heights([feature(0, 0, 20, 9)], P), flat) == 0 and low.height == 9

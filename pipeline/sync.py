@@ -9,6 +9,7 @@ python -m pipeline.sync back GA <date>   make an earlier version live again
 Files are never overwritten: a changed county gets a new name, made from its content, and versions/<state>.json says which
 names are live. That list goes up last, so a stopped upload is never visible. The list it replaces is kept in history/.
 The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket."""
+
 import datetime
 import gzip
 import hashlib
@@ -21,26 +22,39 @@ from concurrent.futures import ThreadPoolExecutor
 from . import match
 
 US, PLACES, MEMORY = "us", "web/us-places.json.gz", "raw/us/sync.json"
-PARTS = {"map": ("pack", "json.gz"), "find": ("find.json.gz",), "around": ("around.json.gz",),
-         "photo": ("photo.pack", "photo.json.gz"), "water": ("water.json.gz",),
-         "addr": ("addr.json.gz",), "objects": ("objects.json.gz",), "roofs": ("roofs.json.gz",),
-         "near": ("near.json.gz",)}      # what goes up together
+PARTS = {
+    "map": ("pack", "json.gz"),
+    "find": ("find.json.gz",),
+    "around": ("around.json.gz",),
+    "photo": ("photo.pack", "photo.json.gz"),
+    "water": ("water.json.gz",),
+    "addr": ("addr.json.gz",),
+    "objects": ("objects.json.gz",),
+    "roofs": ("roofs.json.gz",),
+    "near": ("near.json.gz",),
+}  # what goes up together
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
-MOST_GB = 40            # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
+MOST_GB = 40  # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
 
 
 class R2:
     def __init__(self):
         import boto3
         from botocore.config import Config
+
         missing = [k for k in ("R2_ACCOUNT", "R2_BUCKET", "R2_KEY_ID", "R2_SECRET") if not os.environ.get(k)]
         if missing:
             sys.exit("Not set: " + ", ".join(missing) + ". See docs/storage.md")
         self.bucket = os.environ["R2_BUCKET"]
-        self.s3 = boto3.client("s3", endpoint_url=f"https://{os.environ['R2_ACCOUNT']}.r2.cloudflarestorage.com", region_name="auto",
-                               aws_access_key_id=os.environ["R2_KEY_ID"], aws_secret_access_key=os.environ["R2_SECRET"],
-                               config=Config(retries={"max_attempts": 6, "mode": "standard"}))
+        self.s3 = boto3.client(
+            "s3",
+            endpoint_url=f"https://{os.environ['R2_ACCOUNT']}.r2.cloudflarestorage.com",
+            region_name="auto",
+            aws_access_key_id=os.environ["R2_KEY_ID"],
+            aws_secret_access_key=os.environ["R2_SECRET"],
+            config=Config(retries={"max_attempts": 6, "mode": "standard"}),
+        )
 
     def get(self, key):
         try:
@@ -49,8 +63,13 @@ class R2:
             return None
 
     def put(self, key, body, cache):
-        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, CacheControl=cache,
-                           ContentType="application/json" if key.endswith(".json") else "application/octet-stream")
+        self.s3.put_object(
+            Bucket=self.bucket,
+            Key=key,
+            Body=body,
+            CacheControl=cache,
+            ContentType="application/json" if key.endswith(".json") else "application/octet-stream",
+        )
 
     def size(self):
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
@@ -101,12 +120,18 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
                 if not all(map(os.path.exists, paths)):
                     continue
                 mark = fingerprint(paths, known)
-                if part in match.KINDS and (live.get(code, {}).get(part) != mark or live.get(code, {}).get("map") != new.get(code, {}).get("map")):
+                if part in match.KINDS and (
+                    live.get(code, {}).get(part) != mark
+                    or live.get(code, {}).get("map") != new.get(code, {}).get("map")
+                ):
                     if not os.path.exists(f"{folder}/{code}.pack"):
                         print(f"{code}: {part} has no map beside it to compare it with, left out", flush=True)
                         continue
                     if bad := match.unfit(folder, code, part):
-                        print(f"{code}: {part} was made for another version of the map ({len(bad)} squares), left out. Make it again", flush=True)
+                        print(
+                            f"{code}: {part} was made for another version of the map ({len(bad)} squares), left out. Make it again",
+                            flush=True,
+                        )
                         new.get(code, {}).pop(part, None)
                         continue
                 if live.get(code, {}).get(part) != mark:
@@ -115,7 +140,9 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
 
         more = sum(os.path.getsize(p) for _, p in jobs)
         if held + more > MOST_GB * 1e9:
-            raise RuntimeError(f"{state} would bring the bucket to {(held + more) / 1e9:.1f} GB, over the limit of {MOST_GB} GB. Nothing of it was sent")
+            raise RuntimeError(
+                f"{state} would bring the bucket to {(held + more) / 1e9:.1f} GB, over the limit of {MOST_GB} GB. Nothing of it was sent"
+            )
         held += more
 
         def send(job):
@@ -125,7 +152,7 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished):
             return len(body)
 
         with ThreadPoolExecutor(6) as pool:
-            sizes = list(pool.map(send, jobs))      # raises here if one failed, before the list changes
+            sizes = list(pool.map(send, jobs))  # raises here if one failed, before the list changes
         if new != live:
             if raw:
                 store.put(f"history/{state}/{now}.json", raw, FOREVER)
@@ -147,7 +174,9 @@ def streets(store, folder=US, places=PLACES, what="streets"):
     jobs = [n for n in sorted(os.listdir(f"{folder}/{what}/{mark}")) if f"{what}/{mark}/{n}" not in there]
     size = sum(os.path.getsize(f"{folder}/{what}/{mark}/{n}") for n in jobs)
     if jobs and store.size() + size > MOST_GB * 1e9:
-        raise RuntimeError(f"The list of {what} would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent")
+        raise RuntimeError(
+            f"The list of {what} would bring the bucket over the limit of {MOST_GB} GB. Nothing of it was sent"
+        )
 
     def send(name):
         with open(f"{folder}/{what}/{mark}/{name}", "rb") as f:
@@ -173,7 +202,9 @@ def back(store, state, when, now=None):
 def main(args):
     store = R2()
     if args[:1] == ["dates"]:
-        print("\n".join(n.split("/")[-1].removesuffix(".json") for n in store.names(f"history/{args[1]}/")) or "none yet")
+        print(
+            "\n".join(n.split("/")[-1].removesuffix(".json") for n in store.names(f"history/{args[1]}/")) or "none yet"
+        )
         return
     if args[:1] == ["back"]:
         print("live again:", back(store, args[1], args[2]))

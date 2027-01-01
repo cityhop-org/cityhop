@@ -11,6 +11,7 @@ letters, and the best known names, so that a few letters already find something.
 
 Fame is counted, not chosen: in how many languages the map has the name, whether Wikipedia has an article, what it is and how large.
 A chain has none and goes by distance. Run after counties are built: osmium tool needed, about ten minutes."""
+
 import collections
 import gzip
 import hashlib
@@ -41,10 +42,20 @@ nwr/boundary=national_park
 nwr/amenity=university,college
 nwr/man_made=lighthouse,bridge
 """
-PLACE, HOOD, CITY, PARK, STADIUM, SIGHT, MUSEUM, NATURE, SCHOOL, AIRPORT, STATION, BRIDGE, BUILDING, ISLAND, STREET = range(15)     # the page has a word for each
-FIRST, STEP, DEEPEST, MOST, BEST = 3, 2, 21, 1500, 40     # letters, letters more each time, rows in a file, and names kept where it is cut
-KNOWN = 3               # from this fame on, a name is found by any of its words
-SMALL = set("the of and at in on a an for to de la el los las san santa saint street north south east west new park center centre national memorial state county city house building school high church".split())
+PLACE, HOOD, CITY, PARK, STADIUM, SIGHT, MUSEUM, NATURE, SCHOOL, AIRPORT, STATION, BRIDGE, BUILDING, ISLAND, STREET = (
+    range(15)
+)  # the page has a word for each
+FIRST, STEP, DEEPEST, MOST, BEST = (
+    3,
+    2,
+    21,
+    1500,
+    40,
+)  # letters, letters more each time, rows in a file, and names kept where it is cut
+KNOWN = 3  # from this fame on, a name is found by any of its words
+SMALL = set(
+    "the of and at in on a an for to de la el los las san santa saint street north south east west new park center centre national memorial state county city house building school high church".split()
+)
 
 
 def main_article(t):
@@ -56,30 +67,59 @@ def kind(t):
     """What something is, from its tags. None for what nobody would search for here: borders, roads, rivers, bus routes."""
     g = t.get
     if g("place") in ("neighbourhood", "suburb", "quarter", "borough"):
-        return None if g("boundary") == "administrative" and g("type") == "boundary" else HOOD       # a border: the point has the facts
+        return (
+            None if g("boundary") == "administrative" and g("type") == "boundary" else HOOD
+        )  # a border: the point has the facts
     if g("place") in ("city", "town"):
         return CITY
     if g("place") in ("island", "islet", "archipelago"):
         return ISLAND
     if g("man_made") == "bridge" or g("bridge") and (g("highway") or g("railway")):
         return BRIDGE
-    if g("highway") in ("primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "pedestrian") and main_article(t):
+    if g("highway") in (
+        "primary",
+        "secondary",
+        "tertiary",
+        "residential",
+        "unclassified",
+        "living_street",
+        "pedestrian",
+    ) and main_article(t):
         return STREET
-    if g("highway") or g("route") or g("type") in ("route", "route_master", "waterway", "associatedStreet", "network") or g("waterway") or g("power"):
+    if (
+        g("highway")
+        or g("route")
+        or g("type") in ("route", "route_master", "waterway", "associatedStreet", "network")
+        or g("waterway")
+        or g("power")
+    ):
         return None
     if g("leisure") == "stadium" or g("building") == "stadium":
         return STADIUM
     if g("tourism") in ("museum", "gallery"):
         return MUSEUM
-    if g("tourism") in ("attraction", "theme_park", "zoo", "aquarium", "viewpoint", "artwork") or g("leisure") == "water_park":
+    if (
+        g("tourism") in ("attraction", "theme_park", "zoo", "aquarium", "viewpoint", "artwork")
+        or g("leisure") == "water_park"
+    ):
         return SIGHT
-    if g("boundary") in ("national_park", "protected_area") or g("leisure") in ("park", "nature_reserve", "garden", "golf_course", "dog_park"):
+    if g("boundary") in ("national_park", "protected_area") or g("leisure") in (
+        "park",
+        "nature_reserve",
+        "garden",
+        "golf_course",
+        "dog_park",
+    ):
         return PARK
     if g("boundary") or g("admin_level") or g("type") == "boundary":
         return None
     if g("aeroway") in ("aerodrome", "heliport"):
         return AIRPORT
-    if g("railway") in ("station", "halt", "stop") or g("public_transport") or g("amenity") in ("bus_station", "ferry_terminal"):
+    if (
+        g("railway") in ("station", "halt", "stop")
+        or g("public_transport")
+        or g("amenity") in ("bus_station", "ferry_terminal")
+    ):
         return STATION
     if g("railway"):
         return None
@@ -106,22 +146,34 @@ def fame(t, what, metres=0):
     points = known[0] + 2 * known[1] + 2 * main_article(t) + min(languages, 30)
     if points:
         people = re.sub(r"\D", "", t.get("population", "").split(".")[0])
-        points += WORTH.get(what, 0) + 5 * (t.get("tourism") == "theme_park") + (min(10, max(0, 4 * math.log10(int(people) / 1e4))) if what == HOOD and int(people or 0) else 0) + 3 * (t.get("boundary") == "national_park")
-        points += 3 * bool(t.get("iata")) if what == AIRPORT else min(3, math.log10(metres / 1000)) if what in (PARK, SIGHT) and metres > 1000 else 0
+        points += (
+            WORTH.get(what, 0)
+            + 5 * (t.get("tourism") == "theme_park")
+            + (min(10, max(0, 4 * math.log10(int(people) / 1e4))) if what == HOOD and int(people or 0) else 0)
+            + 3 * (t.get("boundary") == "national_park")
+        )
+        points += (
+            3 * bool(t.get("iata"))
+            if what == AIRPORT
+            else min(3, math.log10(metres / 1000))
+            if what in (PARK, SIGHT) and metres > 1000
+            else 0
+        )
     return round(points)
 
 
 def collect(path=FOUND):
     """Everything with a name worth finding: [name, other names, lat, lon, kind, fame, people living there]."""
     import osmium
+
     boxes, out = {}, []
 
     def grow(box, x, y):
         box[0], box[1], box[2], box[3] = min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)
 
-    untagged = osmium.filter.EmptyTagFilter().enable_for(osmium.osm.NODE)      # the corners of everything, millions of them
+    untagged = osmium.filter.EmptyTagFilter().enable_for(osmium.osm.NODE)  # the corners of everything, millions of them
     for o in osmium.FileProcessor(path).with_locations().with_filter(untagged):
-        box = [999., 999., -999., -999.]
+        box = [999.0, 999.0, -999.0, -999.0]
         if o.is_node():
             grow(box, o.lon, o.lat)
         elif o.is_way():
@@ -143,10 +195,28 @@ def collect(path=FOUND):
         wide = (box[2] - box[0]) * 111320 * math.cos(math.radians(box[1])) + (box[3] - box[1]) * 110900
         score = fame(t, what, wide) if what is not None else 0
         if what is None or not score and (what in (BUILDING, STATION, SCHOOL, NATURE) or t.get("historic")):
-            continue            # without an article these are in the county's own list, or known to nobody
-        others = [t[k] for k in ("alt_name", "official_name", "short_name", "name:en", "old_name") if t.get(k) and t[k] != t["name"]] if score >= KNOWN else []
+            continue  # without an article these are in the county's own list, or known to nobody
+        others = (
+            [
+                t[k]
+                for k in ("alt_name", "official_name", "short_name", "name:en", "old_name")
+                if t.get(k) and t[k] != t["name"]
+            ]
+            if score >= KNOWN
+            else []
+        )
         people = re.sub(r"\D", "", t.get("population", "").split(".")[0])
-        out.append([t["name"], [n.strip() for o_ in others for n in o_.split(";") if n.strip()][:5], round((box[1] + box[3]) / 2, 6), round((box[0] + box[2]) / 2, 6), what, score, int(people or 0)])
+        out.append(
+            [
+                t["name"],
+                [n.strip() for o_ in others for n in o_.split(";") if n.strip()][:5],
+                round((box[1] + box[3]) / 2, 6),
+                round((box[0] + box[2]) / 2, 6),
+                what,
+                score,
+                int(people or 0),
+            ]
+        )
     return out
 
 
@@ -155,7 +225,20 @@ def extract():
         os.makedirs(os.path.dirname(FOUND), exist_ok=True)
         with open("raw/search/filter.txt", "w") as f:
             f.write(WANTED)
-        subprocess.run(["osmium", "tags-filter", "-O", "--no-progress", "-e", "raw/search/filter.txt", "-o", "raw/search/part.osm.pbf", MAP], check=True)
+        subprocess.run(
+            [
+                "osmium",
+                "tags-filter",
+                "-O",
+                "--no-progress",
+                "-e",
+                "raw/search/filter.txt",
+                "-o",
+                "raw/search/part.osm.pbf",
+                MAP,
+            ],
+            check=True,
+        )
         os.replace("raw/search/part.osm.pbf", FOUND)
     if not os.path.exists(RAW):
         tiles.write_json(RAW, collect())
@@ -169,6 +252,7 @@ def by_county(found):
 
     from . import borders
     from .around import Counties, inside
+
     counties = Counties(borders.read(borders.COUNTIES, "NAMELSAD"))
     cells, out = collections.defaultdict(list), collections.defaultdict(list)
     for q in found:
@@ -185,7 +269,11 @@ def by_county(found):
                     out[c].append(group[n])
         # Just off the coast, such as a pier or an island the border file leaves out: the closest county.
         for n in np.flatnonzero(left):
-            best = min(near, key=lambda c: min(float(np.hypot(*(r - points[n]).T).min()) for r in counties.rings[c]), default=None)
+            best = min(
+                near,
+                key=lambda c: min(float(np.hypot(*(r - points[n]).T).min()) for r in counties.rings[c]),
+                default=None,
+            )
             if best:
                 out[best].append(group[n])
     return out
@@ -199,7 +287,7 @@ def stand(x, y, square):
         for v in range(j - 1, j + 2):
             t = square(u, v)
             for w, n, path, delta in t["r"] if t else ():
-                if path or not t["names"][n] or w >= 150:       # a path, a road without a name, a motorway
+                if path or not t["names"][n] or w >= 150:  # a path, a road without a name, a motorway
                     continue
                 a, b = u * TILE + delta[0] / 10, v * TILE + delta[1] / 10
                 for k in range(2, len(delta), 2):
@@ -229,7 +317,9 @@ def county(job):
         if other:
             x, y = other.to_local(*projection.to_latlon(x, y))
         return [round(x), round(y), round(a, 1)]
+
     with open(f"{US}/{code}.pack", "rb") as pack:
+
         def square(i, j):
             k = f"{i}_{j}"
             if k not in kept:
@@ -241,12 +331,13 @@ def county(job):
                 else:
                     kept[k] = None
             return kept[k]
+
         for name, others, lat, lon, what, score, _ in sorted(found, key=lambda q: (math.floor(q[3] * 200), q[2])):
             if len(kept) > 400:
                 kept.clear()
             x, y = projection.to_local(lat, lon)
             p = stand(x, y, square)
-            if not p:       # far from any street: the closest beginning of one
+            if not p:  # far from any street: the closest beginning of one
                 s = min(find["streets"].values(), key=lambda s: math.hypot(s[0] - x, s[1] - y), default=None)
                 if not s:
                     continue
@@ -255,16 +346,24 @@ def county(job):
             if name not in rows or rows[name][1][5] < score:
                 rows[name] = others, row
     for name, p in find["places"].items():
-        if name not in rows and not re.match(r"\d+\s", name):       # an address, which the street list finds
+        if name not in rows and not re.match(r"\d+\s", name):  # an address, which the street list finds
             rows[name] = [], [code, *put(p)]
     return [(n, *r) for n, r in rows.items()]
 
 
 def spelled(names):
     """{name: how the search box spells it}. Asks the search box's own code, so the two can never disagree."""
-    script = ("import {nameKey} from './web/src/names.js';let s='';for await(const c of process.stdin)s+=c;"
-              "process.stdout.write(JSON.stringify(JSON.parse(s).map(nameKey)))")
-    done = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(names), capture_output=True, text=True, check=True)
+    script = (
+        "import {nameKey} from './web/src/names.js';let s='';for await(const c of process.stdin)s+=c;"
+        "process.stdout.write(JSON.stringify(JSON.parse(s).map(nameKey)))"
+    )
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        input=json.dumps(names),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return dict(zip(names, json.loads(done.stdout)))
 
 
@@ -304,9 +403,14 @@ def states(found):
     import io
     import shapefile
     from . import borders
+
     with zipfile.ZipFile(borders.STATES) as z:
-        parts = {n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))}
-    by = {r["STATEFP"]: [r["STUSPS"], r["NAME"]] for r in (i.as_dict() for i in shapefile.Reader(**parts).iterRecords())}
+        parts = {
+            n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))
+        }
+    by = {
+        r["STATEFP"]: [r["STUSPS"], r["NAME"]] for r in (i.as_dict() for i in shapefile.Reader(**parts).iterRecords())
+    }
     out = {}
     for code, group in found.items():
         for q in group:
@@ -320,8 +424,16 @@ def states(found):
 def big(found, people=100000):
     """["Austin, TX", ...]: cities that must not lose to a neighbourhood with the same name."""
     from . import borders
+
     state = {c: v["state"] for c, v in borders.read(borders.COUNTIES, "NAMELSAD").items()}
-    return sorted({f"{q[0]}, {state[c]}" for c, group in found.items() for q in group if q[4] == CITY and q[6] >= people and c in state})
+    return sorted(
+        {
+            f"{q[0]}, {state[c]}"
+            for c, group in found.items()
+            for q in group
+            if q[4] == CITY and q[6] >= people and c in state
+        }
+    )
 
 
 def main():
@@ -333,13 +445,23 @@ def main():
     names = collections.defaultdict(list)
     also = []
     with ProcessPoolExecutor(3) as pool:
-        for n, rows in enumerate(pool.map(county, [(c, [q for q in found.get(c, []) if q[4] != CITY], nyc if c == nyc.get("county") else None) for c in codes], chunksize=8), 1):
+        for n, rows in enumerate(
+            pool.map(
+                county,
+                [
+                    (c, [q for q in found.get(c, []) if q[4] != CITY], nyc if c == nyc.get("county") else None)
+                    for c in codes
+                ],
+                chunksize=8,
+            ),
+            1,
+        ):
             for name, others, row in rows:
                 names[name].append(row)
                 also += [(o, row) for o in others]
             if n % 500 == 0 or n == len(codes):
                 print(f"{n} of {len(codes)} counties", flush=True)
-    for name, row in also:          # other names, where nothing better has that name already
+    for name, row in also:  # other names, where nothing better has that name already
         if not any(len(r) > 5 and r[0] == row[0] for r in names.get(name, ())):
             names[name].append(row)
     for rows in names.values():
@@ -355,8 +477,10 @@ def main():
     with gzip.open(PLACES) as f:
         places = json.load(f)
     size = tiles.write_json(PLACES, {**places, "names": mark, "states": states(found), "big": big(found)})
-    print(f"{mark}: {len(names)} names, {sum(map(len, names.values()))} places, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, middle {sizes[len(sizes) // 2]} bytes, "
-          f"19 of 20 under {sizes[int(len(sizes) * .95)] / 1e3:.1f} KB, largest {sizes[-1] / 1e3:.0f} KB. {PLACES} {size / 1e3:.0f} KB")
+    print(
+        f"{mark}: {len(names)} names, {sum(map(len, names.values()))} places, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, middle {sizes[len(sizes) // 2]} bytes, "
+        f"19 of 20 under {sizes[int(len(sizes) * 0.95)] / 1e3:.1f} KB, largest {sizes[-1] / 1e3:.0f} KB. {PLACES} {size / 1e3:.0f} KB"
+    )
 
 
 if __name__ == "__main__":

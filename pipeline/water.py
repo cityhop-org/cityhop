@@ -4,6 +4,7 @@ Water comes from the Census AREAWATER files, one per county, public domain. They
 OpenStreetMap stores as relations that the map build does not read. Beaches come from OpenStreetMap. Writes us/<code>.water.json.gz:
 {"squares": {"i_j": [[kind, ring, ring, ...], ...]}} with kind 0 water, 1 sand, 2 sea, and rings as whole metres from the square's
 south-west corner. A point inside an odd number of rings is in the shape, so islands are simply more rings."""
+
 import functools
 import gzip
 import io
@@ -23,9 +24,15 @@ RAW, OUT = "raw/us", "us"
 YEAR = 2024
 BEACHES = f"{RAW}/water/beaches.jsonl"
 WATER, SAND, SEA = 0, 1, 2
-NOT_WATER = {"H2025", "H2081"}      # swamps and glaciers
+NOT_WATER = {"H2025", "H2081"}  # swamps and glaciers
 TOWNS = (("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "36005", "34017", "34003"]),)
-TIDAL = {"Hudson Riv", "East Riv", "Harlem Riv", "Upper New York Bay", "New York Bay"}      # around Manhattan, drawn as sea: it goes on past the last square
+TIDAL = {
+    "Hudson Riv",
+    "East Riv",
+    "Harlem Riv",
+    "Upper New York Bay",
+    "New York Bay",
+}  # around Manhattan, drawn as sea: it goes on past the last square
 
 
 def areas(code, tidal=()):
@@ -33,18 +40,27 @@ def areas(code, tidal=()):
     path = f"{RAW}/water/{code}.zip"
     if not os.path.exists(path):
         os.makedirs(f"{RAW}/water", exist_ok=True)
-        data = sources.download(f"https://www2.census.gov/geo/tiger/TIGER{YEAR}/AREAWATER/tl_{YEAR}_{code}_areawater.zip")
+        data = sources.download(
+            f"https://www2.census.gov/geo/tiger/TIGER{YEAR}/AREAWATER/tl_{YEAR}_{code}_areawater.zip"
+        )
         zipfile.ZipFile(io.BytesIO(data)).testzip()
         with open(path, "wb") as f:
             f.write(data)
     with zipfile.ZipFile(path) as z:
-        parts = {n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))}
+        parts = {
+            n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))
+        }
     out = []
     for item in shapefile.Reader(**parts).iterShapeRecords():
         kind = item.record["MTFCC"]
         if kind not in NOT_WATER:
             starts = [*item.shape.parts, len(item.shape.points)]
-            out.append((kind == "H2053" or bool(tidal) and item.record["FULLNAME"] in tidal, [item.shape.points[a:b] for a, b in zip(starts, starts[1:])]))
+            out.append(
+                (
+                    kind == "H2053" or bool(tidal) and item.record["FULLNAME"] in tidal,
+                    [item.shape.points[a:b] for a, b in zip(starts, starts[1:])],
+                )
+            )
     return out
 
 
@@ -53,9 +69,27 @@ def beaches():
     so they come from the original file once: several minutes the first time."""
     if not os.path.exists(BEACHES):
         some = BEACHES.replace(".jsonl", ".osm.pbf")
-        subprocess.run(["osmium", "tags-filter", "--no-progress", "-O", "-o", some, "raw/bulk/osm/us.osm.pbf", "wr/natural=beach"], check=True)
-        subprocess.run(["osmium", "export", "--no-progress", "-O", "-f", "geojsonseq", "-x", "print_record_separator=false",
-                        "--geometry-types=polygon", "-o", BEACHES, some], check=True)
+        subprocess.run(
+            ["osmium", "tags-filter", "--no-progress", "-O", "-o", some, "raw/bulk/osm/us.osm.pbf", "wr/natural=beach"],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "osmium",
+                "export",
+                "--no-progress",
+                "-O",
+                "-f",
+                "geojsonseq",
+                "-x",
+                "print_record_separator=false",
+                "--geometry-types=polygon",
+                "-o",
+                BEACHES,
+                some,
+            ],
+            check=True,
+        )
     out = []
     with open(BEACHES) as f:
         for line in f:
@@ -116,8 +150,12 @@ def build(keys, projection, codes, tidal=()):
     for i, j in keys:
         wanted.setdefault(i, set()).add(j)
     local = lambda ring: [projection.to_local(lat, lon) for lon, lat in ring]
-    (south, west), (north, east) = (projection.to_latlon(*(f(k[a] for k in keys) * TILE + m for a in (0, 1))) for f, m in ((min, 0), (max, TILE)))
-    shapes = [(SAND, rings) for b, rings in all_beaches() if b[0] <= east and b[2] >= west and b[1] <= north and b[3] >= south]
+    (south, west), (north, east) = (
+        projection.to_latlon(*(f(k[a] for k in keys) * TILE + m for a in (0, 1))) for f, m in ((min, 0), (max, TILE))
+    )
+    shapes = [
+        (SAND, rings) for b, rings in all_beaches() if b[0] <= east and b[2] >= west and b[1] <= north and b[3] >= south
+    ]
     shapes += [(SEA if sea else WATER, rings) for code in codes for sea, rings in areas(code, tidal)]
     for kind, rings in shapes:
         for (i, j), parts in by_square([local(r) for r in rings], wanted).items():
@@ -136,7 +174,7 @@ def county(code):
 def try_county(code):
     try:
         return county(code)
-    except Exception as error:      # one county must not stop the rest
+    except Exception as error:  # one county must not stop the rest
         return code, -1, str(error)[:120]
 
 
@@ -150,8 +188,12 @@ def town(raw, out, codes):
 def main(codes):
     everything = not codes
     if everything:
-        codes = sorted(n[:5] for n in os.listdir(OUT) if n == f"{n[:5]}.json.gz" and not os.path.exists(f"{OUT}/{n[:5]}.water.json.gz"))
-    all_beaches()       # before the other processes start, so that only one of them makes the file
+        codes = sorted(
+            n[:5]
+            for n in os.listdir(OUT)
+            if n == f"{n[:5]}.json.gz" and not os.path.exists(f"{OUT}/{n[:5]}.water.json.gz")
+        )
+    all_beaches()  # before the other processes start, so that only one of them makes the file
     total = failed = 0
     with ProcessPoolExecutor(3) as pool:
         for n, (code, squares, size) in enumerate(pool.map(try_county, codes), 1):

@@ -1,4 +1,5 @@
 """Runs the whole build on the made-up town and reads the files back."""
+
 import gzip
 import json
 
@@ -25,7 +26,7 @@ def read(path):
 
 def test_index(out):
     index = read(out / "index.json.gz")
-    assert index["tiles"] == ["-1_0", "0_-1", "0_0"]     # nothing is built in the fourth corner
+    assert index["tiles"] == ["-1_0", "0_-1", "0_0"]  # nothing is built in the fourth corner
     assert index["origin"] == [40.0, -100.0]
     assert index["streets"] == {"Long Street": [-500, 10, 1.57], "Cross Road": [10, -500, 0]}
     assert index["zips"] == {"00001": [[-600, -600, 600, -600, 600, 600, -600, 600, -600, -600]]}
@@ -38,16 +39,21 @@ def test_tile(out):
     assert house[:2] == [56, 1] and house[3] == [600, 300, 140, 0, 0, 100, -140, 0]
     assert row[:2] == [90, 2] and row[3][:4] == [1250, 460, 500, 120] and len(row[3]) == 6
     assert [[w, tile["names"][n], foot] for w, n, foot, _ in tile["r"]] == [
-        [80, "Long Street", 0], [130, "Cross Road", 0]]
+        [80, "Long Street", 0],
+        [130, "Cross Road", 0],
+    ]
     assert tile["p"] == [[200, 40, "Test Cafe", "cafe"]]
     assert tile["g"] == [["gate", 100, 20, 0, 10]]
 
 
-@pytest.mark.parametrize("x,tags,kind,rest", [
-    (512 + 8, {"amenity": "cafe"}, SHOP, [[[520, 105, "Test Place", "cafe"]]]),    # in the next tile, still inside
-    (524, {"amenity": "cafe"}, HOUSE, None),            # two metres outside
-    (505, {"amenity": "school"}, PLACE, ["school", "Test Place", []]),
-])
+@pytest.mark.parametrize(
+    "x,tags,kind,rest",
+    [
+        (512 + 8, {"amenity": "cafe"}, SHOP, [[[520, 105, "Test Place", "cafe"]]]),  # in the next tile, still inside
+        (524, {"amenity": "cafe"}, HOUSE, None),  # two metres outside
+        (505, {"amenity": "school"}, PLACE, ["school", "Test Place", []]),
+    ],
+)
 def test_place_inside_a_building_decides_its_kind(x, tags, kind, rest):
     p = made_up_town.projection
     lat, lon = p.to_latlon(x, 105)
@@ -58,7 +64,7 @@ def test_place_inside_a_building_decides_its_kind(x, tags, kind, rest):
     classify_tile(tiles, *where, np.full((512, 512, 3), 100.0), {})
     entry = encode_building(tile.buildings[0], 0, 0)
     assert entry[1] == kind and entry[4:] == (rest or [])
-    assert [t[2] for t in tiles[x // 512, 0].places] == ["Test Place"]      # the pin stays
+    assert [t[2] for t in tiles[x // 512, 0].places] == ["Test Place"]  # the pin stays
 
 
 def test_shop_in_the_files(out):
@@ -74,9 +80,11 @@ def test_petrol_station_in_the_files(out):
 
 def test_parking_aisle_is_marked():
     p = made_up_town.projection
-    ways = [made_up_town.way(1, [(20, 20), (60, 20)], highway="service", service="parking_aisle"),
-            made_up_town.way(2, [(20, 60), (60, 60)], highway="service"),
-            made_up_town.way(3, [(20, 80), (60, 80)], highway="footway")]
+    ways = [
+        made_up_town.way(1, [(20, 20), (60, 20)], highway="service", service="parking_aisle"),
+        made_up_town.way(2, [(20, 60), (60, 60)], highway="service"),
+        made_up_town.way(3, [(20, 80), (60, 80)], highway="footway"),
+    ]
     tiles, *_ = sort_into_tiles(ways, p)
     tile = encode_tile(tiles[0, 0], 0, 0, lambda x, y: 300, [])
     assert [(r[0], r[2]) for r in tile["r"]] == [(45, 2), (45, 0), (18, 1)]
@@ -90,7 +98,7 @@ def test_heights(out):
         heights.append(h / 10)
     assert len(heights) == 33 * 33 and min(heights) == tile["base"] / 10
     assert all(300 <= h <= 364 for h in heights)
-    assert heights[:33] == heights[33:66]       # this slope only runs east
+    assert heights[:33] == heights[33:66]  # this slope only runs east
 
 
 def test_trees_stay_off_roads_and_buildings(out):
@@ -115,8 +123,9 @@ def test_zip_rings_keep_holes_and_find_the_code():
     p = made_up_town.projection
     outer, hole = ([p.to_latlon(*c)[::-1] for c in made_up_town.rect(*r)] for r in ((0, 0, 90, 90), (30, 30, 9, 9)))
     features = [{"attributes": {"ZCTA5": None, "BASENAME": 12345}, "geometry": {"rings": [outer, hole]}}]
-    assert zip_rings(features, p) == {"12345": [[0, 0, 90, 0, 90, 90, 0, 90, 0, 0],
-                                                [30, 30, 39, 30, 39, 39, 30, 39, 30, 30]]}
+    assert zip_rings(features, p) == {
+        "12345": [[0, 0, 90, 0, 90, 90, 0, 90, 0, 0], [30, 30, 39, 30, 39, 39, 30, 39, 30, 30]]
+    }
 
 
 def test_query_is_filled_in_with_the_town_area():
@@ -134,6 +143,7 @@ def test_empty_download_is_not_cached(tmp_path, monkeypatch):
 def test_a_town_can_end_at_its_border():
     from pipeline.build import within
     from pipeline.geo import TILE
+
     square = [(10, 10), (2 * TILE - 10, 10), (2 * TILE - 10, TILE - 10), (10, TILE - 10)]
     assert within([square]) == {(0, 0), (1, 0)}
     hole = [(TILE, 0), (2 * TILE, 0), (2 * TILE, TILE), (TILE, TILE)]
@@ -142,5 +152,9 @@ def test_a_town_can_end_at_its_border():
 
 def test_park_trees_are_only_added_where_the_city_lists_none():
     from pipeline.build import in_parks
+
     park = [(0, 0), (300, 0), (300, 300), (0, 300)]
-    assert in_parks([10, 10, 100, 100, 200, 200], [12, 12], [park], 0, 0) == [100, 100]     # beside a listed one, alone, outside
+    assert in_parks([10, 10, 100, 100, 200, 200], [12, 12], [park], 0, 0) == [
+        100,
+        100,
+    ]  # beside a listed one, alone, outside

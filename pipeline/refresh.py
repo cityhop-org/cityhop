@@ -2,6 +2,7 @@
 
 Builds New York again from today's sources, fetches the newest typical prices for every city, and puts the result in
 public-data/. Stops with an error, changing nothing, when the new data looks wrong next to the old."""
+
 import glob
 import gzip
 import json
@@ -15,7 +16,15 @@ from . import build, dates, fetch, layers, prices, publish
 NEW = "web/data/nyc"
 OLD = "public-data/nyc"
 # (measure, how far it may move in a month, as a share of the old number)
-LIMITS = {"buildings": .15, "sales": .4, "middle sale price": .3, "trees": .3, "streets": .15, "middle home value": .15, "middle rent": .2}
+LIMITS = {
+    "buildings": 0.15,
+    "sales": 0.4,
+    "middle sale price": 0.3,
+    "trees": 0.3,
+    "streets": 0.15,
+    "middle home value": 0.15,
+    "middle rent": 0.2,
+}
 
 
 def read(path):
@@ -29,19 +38,41 @@ def measure(folder):
     sold = [s[2] for t in tiles for _, _, found in t.get("s", []) for s in found]
     typical = read(f"{folder}/prices.json.gz")["zips"].values()
     middle = lambda key: statistics.median([z[key] for z in typical if key in z] or [0])
-    return {"buildings": sum(len(t["b"]) for t in tiles), "sales": len(sold), "middle sale price": statistics.median(sold or [0]),
-            "trees": sum(len(t["t"]) for t in tiles) // 2, "streets": len(read(f"{folder}/index.json.gz")["streets"]),
-            "middle home value": middle("value"), "middle rent": middle("rent")}
+    return {
+        "buildings": sum(len(t["b"]) for t in tiles),
+        "sales": len(sold),
+        "middle sale price": statistics.median(sold or [0]),
+        "trees": sum(len(t["t"]) for t in tiles) // 2,
+        "streets": len(read(f"{folder}/index.json.gz")["streets"]),
+        "middle home value": middle("value"),
+        "middle rent": middle("rent"),
+    }
 
 
 def problems(old, new):
     """What moved more than it should in a month, in words."""
-    return [f"{k}: {old[k]:,.0f} before, {new[k]:,.0f} now" for k, limit in LIMITS.items() if abs(new[k] - old[k]) > limit * max(old[k], 1)]
+    return [
+        f"{k}: {old[k]:,.0f} before, {new[k]:,.0f} now"
+        for k, limit in LIMITS.items()
+        if abs(new[k] - old[k]) > limit * max(old[k], 1)
+    ]
 
 
 def summary(old, new, rows):
-    lines = ["| | Before | Now |", "|---|---|---|"] + [f"| {k.capitalize()} | {old[k]:,.0f} | {new[k]:,.0f} |" for k in LIMITS]
-    return "\n".join(["New York", "", *lines, "", "| Data | Last updated |", "|---|---|", *(f"| {r['what']} | {r['date']} |" for r in rows)])
+    lines = ["| | Before | Now |", "|---|---|---|"] + [
+        f"| {k.capitalize()} | {old[k]:,.0f} | {new[k]:,.0f} |" for k in LIMITS
+    ]
+    return "\n".join(
+        [
+            "New York",
+            "",
+            *lines,
+            "",
+            "| Data | Last updated |",
+            "|---|---|",
+            *(f"| {r['what']} | {r['date']} |" for r in rows),
+        ]
+    )
 
 
 def main(report):
@@ -60,7 +91,7 @@ def main(report):
     print(summary(old, new, rows))
     if wrong:
         sys.exit("This does not look right, so nothing was changed:\n" + "\n".join(wrong))
-    for name in ("water", "near"):      # made on their own, from sources too large to fetch each month
+    for name in ("water", "near"):  # made on their own, from sources too large to fetch each month
         if os.path.exists(f"{OLD}/{name}.json.gz") and not os.path.exists(f"{NEW}/{name}.json.gz"):
             shutil.copy(f"{OLD}/{name}.json.gz", NEW)
     shutil.rmtree(OLD)

@@ -3,6 +3,7 @@
 Gets USGS photos (about 2 m per pixel) for the squares where people live and writes us/<code>.photo.pack and its list,
 us/<code>.photo.json.gz. The map packs are read, never changed. The public server is shared with everyone, so this asks for a
 few pictures a second at most and takes hours for a large county. Stop and start it freely: pictures already here are kept."""
+
 import gzip
 import io
 import json
@@ -22,8 +23,8 @@ from .geo import TILE, Projection
 from .match import print_of
 
 RAW, OUT = "raw/us/aerials", "us"
-LIVED_IN = 25           # buildings in a square. Four in five buildings are in such squares, though few squares are like that
-A_SECOND = 3            # requests
+LIVED_IN = 25  # buildings in a square. Four in five buildings are in such squares, though few squares are like that
+A_SECOND = 3  # requests
 
 
 class Slowly:
@@ -69,7 +70,7 @@ def roofs(photo, buildings):
     for b in buildings:
         x, y = middle(b)
         px, py = (int(min(TILE - 1, max(0, v))) for v in (x, TILE - y))
-        patch = photo[max(0, py - 3):py + 4, max(0, px - 3):px + 4].reshape(-1, 3)
+        patch = photo[max(0, py - 3) : py + 4, max(0, px - 3) : px + 4].reshape(-1, 3)
         out += bytes(int(v) for v in np.median(patch, axis=0))
     return bytes(out)
 
@@ -82,26 +83,32 @@ def build(code, slowly):
     aerials = sources.Aerials(raw, Projection(*index["origin"]))
     need = sorted({t for key in found for t in aerials.map_tiles_for(*key)})
     missing = [t for t in need if not os.path.exists(f"{raw}/u_{t[0]}_{t[1]}.jpg")]
-    print(f"{code} {index['name']}: {len(found)} of {len(index['squares'])} squares, {len(missing)} pictures to get", flush=True)
+    print(
+        f"{code} {index['name']}: {len(found)} of {len(index['squares'])} squares, {len(missing)} pictures to get",
+        flush=True,
+    )
     failed = set()
 
     def get(tile):
         slowly.wait()
         try:
             aerials.map_tile(*tile)
-        except Exception:       # tried four times by then
+        except Exception:  # tried four times by then
             failed.add(tile)
+
     with ThreadPoolExecutor(6) as pool:
         for n, _ in enumerate(pool.map(get, missing), 1):
             if n % 500 == 0:
-                print(f"  {n} of {len(missing)}, {len(failed)} failed, {(time.time() - start) / 60:.0f} min", flush=True)
-    if len(failed) > len(need) * .05:
+                print(
+                    f"  {n} of {len(missing)}, {len(failed)} failed, {(time.time() - start) / 60:.0f} min", flush=True
+                )
+    if len(failed) > len(need) * 0.05:
         raise RuntimeError(f"{len(failed)} of {len(need)} pictures failed, run it again later")
     listed, at = {}, 0
     with open(f"{OUT}/{code}.photo.part", "wb") as pack:
         for key, buildings in found.items():
             if failed.intersection(aerials.map_tiles_for(*key)):
-                continue        # keeps its painted ground
+                continue  # keeps its painted ground
             photo = aerials.photo(*key)
             buffer = io.BytesIO()
             photo.resize((256, 256), Image.LANCZOS).save(buffer, "WEBP", quality=60, method=6)
@@ -111,7 +118,7 @@ def build(code, slowly):
             at += len(colours) + len(buffer.getvalue())
     os.replace(f"{OUT}/{code}.photo.part", f"{OUT}/{code}.photo.pack")
     tiles.write_json(f"{OUT}/{code}.photo.json.gz", {"source": "USGS", "squares": listed})
-    shutil.rmtree(raw)          # only the downloads of this county, which the pack replaces
+    shutil.rmtree(raw)  # only the downloads of this county, which the pack replaces
     print(f"{code} done: {len(listed)} squares, {at / 1e6:.1f} MB, {(time.time() - start) / 60:.0f} min", flush=True)
 
 
@@ -131,7 +138,7 @@ def main(args):
     for code in biggest(int(args[1])) if args[:1] == ["top"] else args:
         try:
             build(code, slowly)
-        except Exception as error:      # one county must not stop the rest
+        except Exception as error:  # one county must not stop the rest
             print(f"{code} not done: {error}", flush=True)
 
 

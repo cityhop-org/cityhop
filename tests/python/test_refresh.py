@@ -1,6 +1,14 @@
 from pipeline.refresh import LIMITS, problems, summary
 
-OLD = {"buildings": 10000, "sales": 3000, "middle sale price": 1000, "trees": 14000, "streets": 190, "middle home value": 1000000, "middle rent": 5000}
+OLD = {
+    "buildings": 10000,
+    "sales": 3000,
+    "middle sale price": 1000,
+    "trees": 14000,
+    "streets": 190,
+    "middle home value": 1000000,
+    "middle rent": 5000,
+}
 
 
 def test_an_ordinary_month_passes():

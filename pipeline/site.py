@@ -2,6 +2,7 @@
 
 Copies the viewer and the committed map files in public-data/. GitHub runs this on every push, so it needs only
 Python itself, and Node with the packages of `npm ci` to pack the code. `make public-data` is the step before it, run by hand on the machine that has the full data."""
+
 import argparse
 import gzip
 import json
@@ -13,9 +14,31 @@ import time
 
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
-SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz", "water.json.gz", "objects.json.gz", "near.json.gz")
-PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
-CODE = ("index.html", "style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "coverage.json.gz", "robots.txt", "src", "vendor")
+SHARED = (
+    "index.json.gz",
+    "minimap.json.gz",
+    "prices.json.gz",
+    "destinations.json.gz",
+    "layers.json.gz",
+    "dates.json.gz",
+    "water.json.gz",
+    "objects.json.gz",
+    "near.json.gz",
+)
+PRIVATE_KEYS = ("v", "vp", "w")  # full home records, their public copy, wall types
+CODE = (
+    "index.html",
+    "style.css",
+    "ui.json",
+    "logo.svg",
+    "icon.png",
+    "preview.jpg",
+    "us-places.json.gz",
+    "coverage.json.gz",
+    "robots.txt",
+    "src",
+    "vendor",
+)
 HEADERS = """/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -49,7 +72,9 @@ def check(data):
 def version():
     """(day, commit) of the code being published, empty outside a git checkout."""
     try:
-        commit, stamp = subprocess.run(["git", "log", "-1", "--format=%H %ct"], capture_output=True, text=True, check=True).stdout.split()
+        commit, stamp = subprocess.run(
+            ["git", "log", "-1", "--format=%H %ct"], capture_output=True, text=True, check=True
+        ).stdout.split()
         return time.strftime("%Y.%m.%d", time.gmtime(int(stamp))), commit
     except (OSError, ValueError, subprocess.CalledProcessError):
         return "", ""

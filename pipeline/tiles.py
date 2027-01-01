@@ -1,4 +1,5 @@
 """Sorts the map into 512 m tiles and turns each into its two files. Format: docs/tile-format.md."""
+
 import gzip
 import io
 import json
@@ -14,16 +15,35 @@ from . import places
 from .buildings import HOUSE, PLACE, SHOP, add_place, classify, read_building
 from .geo import TILE, decimetres, delta_line, inside, runs_by_tile, tile_of
 
-GRID = 16       # metres between height samples, so 33 x 33 per tile
-ROAD_WIDTH = {"motorway": 15, "motorway_link": 7, "trunk": 14, "primary": 14, "secondary": 13, "secondary_link": 7,
-              "tertiary": 10, "residential": 8, "unclassified": 8, "living_street": 7, "service": 4.5,
-              "footway": 1.8, "cycleway": 2.5, "path": 1.5}
+GRID = 16  # metres between height samples, so 33 x 33 per tile
+ROAD_WIDTH = {
+    "motorway": 15,
+    "motorway_link": 7,
+    "trunk": 14,
+    "primary": 14,
+    "secondary": 13,
+    "secondary_link": 7,
+    "tertiary": 10,
+    "residential": 8,
+    "unclassified": 8,
+    "living_street": 7,
+    "service": 4.5,
+    "footway": 1.8,
+    "cycleway": 2.5,
+    "path": 1.5,
+}
 PATHS = ("footway", "cycleway", "path")
-STREET = re.compile(r"\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|cir|place|pl|way|trace|trail|terrace|boulevard|blvd|parkway|square|walk|"
-                    r"row|alley|mews|crossing|close|loop|run|path|point|ridge|glen|cove|landing|commons|plaza)( (north|south|east|west)+| [nsew]{1,2})?$", re.I)
-NOT_A_STREET = re.compile(r"^\d+ |driveway|parking|entrance|entry|\bexit|\bramp|access|service r(oa)?d|maintenance|fire (road|lane)|bus (lane|loop)|drop.?off|"
-                          r"drive.?(thru|through)|private|aqueduct|campground|loading|car wash|residence", re.I)
-APRON = 17      # metres: a parking aisle with a row of cars on each side
+STREET = re.compile(
+    r"\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|cir|place|pl|way|trace|trail|terrace|boulevard|blvd|parkway|square|walk|"
+    r"row|alley|mews|crossing|close|loop|run|path|point|ridge|glen|cove|landing|commons|plaza)( (north|south|east|west)+| [nsew]{1,2})?$",
+    re.I,
+)
+NOT_A_STREET = re.compile(
+    r"^\d+ |driveway|parking|entrance|entry|\bexit|\bramp|access|service r(oa)?d|maintenance|fire (road|lane)|bus (lane|loop)|drop.?off|"
+    r"drive.?(thru|through)|private|aqueduct|campground|loading|car wash|residence",
+    re.I,
+)
+APRON = 17  # metres: a parking aisle with a row of cars on each side
 
 
 @dataclass
@@ -32,14 +52,14 @@ class Road:
     width: float
     name: str
     highway: str
-    aisle: bool = False     # the lane between two rows of parked cars
+    aisle: bool = False  # the lane between two rows of parked cars
 
 
 @dataclass
 class Tile:
     buildings: list = field(default_factory=list)
     roads: list = field(default_factory=list)
-    places: list = field(default_factory=list)      # (x, y, name, category)
+    places: list = field(default_factory=list)  # (x, y, name, category)
 
 
 def halfway(points):
@@ -51,7 +71,12 @@ def halfway(points):
 def is_lane(tags):
     """A service road that people give as their address, such as one inside a townhouse complex. Not a driveway, a ramp or a car park."""
     name, kind = tags.get("name", ""), tags.get("service")
-    if tags.get("highway") != "service" or tags.get("tunnel") == "yes" or not re.search("[^\\W\\d_]{3}", name) or NOT_A_STREET.search(name):
+    if (
+        tags.get("highway") != "service"
+        or tags.get("tunnel") == "yes"
+        or not re.search("[^\\W\\d_]{3}", name)
+        or NOT_A_STREET.search(name)
+    ):
         return False
     return kind in (None, "alley") or kind == "driveway" and bool(STREET.search(name))
 
@@ -85,10 +110,12 @@ def sort_into_tiles(elements, projection):
                 elif is_lane(tags):
                     lanes[name] = halfway(points)
                 for key, run in runs_by_tile(points):
-                    tiles[key].roads.append(Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle"))
+                    tiles[key].roads.append(
+                        Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle")
+                    )
     for x, y, tags in points_of_interest:
         around = [b for t in neighbours(tiles, *tile_of(x, y)) for b in t.buildings if inside((x, y), b.ring)]
-        if around:      # outlines can overlap: a store inside a mall belongs to the store
+        if around:  # outlines can overlap: a store inside a mall belongs to the store
             add_place(min(around, key=lambda b: b.area), tags, x, y)
     places.mark(tiles, elements, projection)
     return tiles, streets, {n: at for n, at in lanes.items() if n not in streets}
@@ -106,7 +133,7 @@ def classify_tile(tiles, i, j, photo, overrides):
     for b in tiles[i, j].buildings:
         px = int(min(TILE - 1, max(0, b.centre[0] - i * TILE)))
         py = int(min(TILE - 1, max(0, TILE - (b.centre[1] - j * TILE))))
-        patch = photo[max(0, py - 4):py + 5, max(0, px - 4):px + 5].reshape(-1, 3)
+        patch = photo[max(0, py - 4) : py + 5, max(0, px - 4) : px + 5].reshape(-1, 3)
         classify(b, np.median(patch, axis=0), roads, overrides.get(str(b.id), {}))
 
 
@@ -137,7 +164,7 @@ def find_trees(photo, mask, i, j):
             y = min(TILE - 1, int(row * 8 + rng.integers(0, 8)))
             if mask[y, x]:
                 continue
-            r, g, b = photo[max(0, y - 2):y + 3, max(0, x - 2):x + 3].reshape(-1, 3).mean(0)
+            r, g, b = photo[max(0, y - 2) : y + 3, max(0, x - 2) : x + 3].reshape(-1, 3).mean(0)
             if g > r * 1.02 and g > b * 1.02 and g < 118:
                 trees += [x // 2, (TILE - 1 - y) // 2]
     return trees
@@ -152,8 +179,14 @@ def encode_building(b, ox, oy):
     rgb = (int(b.roof[0]) << 16) | (int(b.roof[1]) << 8) | int(b.roof[2])
     if b.row:
         u, length, depth, c, side = b.row
-        shape = [decimetres(c[0] - ox), decimetres(c[1] - oy), decimetres(length), decimetres(depth),
-                 round(math.atan2(u[1], u[0]), 3), side]
+        shape = [
+            decimetres(c[0] - ox),
+            decimetres(c[1] - oy),
+            decimetres(length),
+            decimetres(depth),
+            round(math.atan2(u[1], u[0]), 3),
+            side,
+        ]
         if b.row_units:
             shape.append(b.row_units)
     else:
@@ -165,7 +198,9 @@ def encode_building(b, ox, oy):
 
 
 def encode_homes(homes, ox, oy):
-    return [[round(h.x - ox), round(h.y - oy), round(h.value / 1000), h.year, h.beds, h.units, h.address] for h in homes]
+    return [
+        [round(h.x - ox), round(h.y - oy), round(h.value / 1000), h.year, h.beds, h.units, h.address] for h in homes
+    ]
 
 
 def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}, shared=()):
@@ -179,21 +214,34 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
         "b": [encode_building(b, ox, oy) for b in tile.buildings],
         "w": "".join(str(walls.get(b.id, 0)) for b in tile.buildings),
         "v": encode_homes(homes, ox, oy),
-        "r": [[decimetres(r.width), names.index(r.name), 2 if r.aisle else int(r.highway in PATHS), delta_line(r.points, ox, oy)]
-              for r in tile.roads],
+        "r": [
+            [
+                decimetres(r.width),
+                names.index(r.name),
+                2 if r.aisle else int(r.highway in PATHS),
+                delta_line(r.points, ox, oy),
+            ]
+            for r in tile.roads
+        ],
         "names": names,
         "p": [[round(x - ox), round(y - oy), name, category] for x, y, name, category in tile.places],
         "t": trees,
-        "g": [[g["type"], round(g["x"] - ox, 1), round(g["y"] - oy, 1), g["a"], g["w"]] for g in props
-              if tile_of(g["x"], g["y"]) == (i, j)],
+        "g": [
+            [g["type"], round(g["x"] - ox, 1), round(g["y"] - oy, 1), g["a"], g["w"]]
+            for g in props
+            if tile_of(g["x"], g["y"]) == (i, j)
+        ],
     }
-    if shared:      # the homes the public site may show; publish.py puts them in place of v
+    if shared:  # the homes the public site may show; publish.py puts them in place of v
         data["vp"] = encode_homes(shared, ox, oy)
     if any(b.year for b in tile.buildings):
         data["y"] = [b.year for b in tile.buildings]
-    if sold:        # [building number, floors, [[unit, floor or 0, price in thousands, "2026-07"], ...]]
-        data["s"] = [[n, sold[b.id][0], [[s.unit, s.floor, round(s.price / 1000), s.month] for s in sold[b.id][1]]]
-                     for n, b in enumerate(tile.buildings) if b.id in sold]
+    if sold:  # [building number, floors, [[unit, floor or 0, price in thousands, "2026-07"], ...]]
+        data["s"] = [
+            [n, sold[b.id][0], [[s.unit, s.floor, round(s.price / 1000), s.month] for s in sold[b.id][1]]]
+            for n, b in enumerate(tile.buildings)
+            if b.id in sold
+        ]
     return data
 
 
@@ -202,8 +250,10 @@ def zip_rings(features, projection):
     out = {}
     for f in features:
         code = next(str(f["attributes"][n]) for n in ("ZCTA5", "ZCTA5CE20", "BASENAME") if f["attributes"].get(n))
-        out[code] = [[round(c) for lon, lat, *_ in ring for c in projection.to_local(lat, lon)]
-                     for ring in f["geometry"]["rings"]]
+        out[code] = [
+            [round(c) for lon, lat, *_ in ring for c in projection.to_local(lat, lon)]
+            for ring in f["geometry"]["rings"]
+        ]
     return out
 
 
