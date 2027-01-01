@@ -4,6 +4,7 @@ import {ui,setConfig,onConfig,OVER} from './config.js';
 import {gz,DATA,county,around,homes} from './net.js';
 import {world,tiles} from './world.js';
 import {TYPES,typeOf} from './markers.js';
+import {isSchool} from './place-types.js';
 import {S} from './tile-mesh.js';
 import {me} from './rider.js';
 import {prices,dollars} from './prices.js';
@@ -75,7 +76,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
   if(m.whole&&view<2)for(const t of tiles.values())if(t.lines){const[wide,thin]=lines(t);g.globalAlpha=view?.4:.55;stroke(thin,colors.muted,view?.6:1.6);g.globalAlpha=view?.8:.95;stroke(wide,colors.text,view?1.3:3);g.globalAlpha=1}
   flat();const[X,Y]=px(me.x,me.y);
   if(on('sold')){const all=soldNow();if(view===1&&m.whole&&m.home){g.globalAlpha=.25;dotted(all,SOLD,2.4);g.globalAlpha=1;g.save();world_();g.clip(m.home.p);flat();dotted(all,SOLD,2.4);g.restore()}else if(view)dotted(all,SOLD,view===1?2.4:1.4);else{g.fillStyle=SOLD;for(const[x,y]of all){const[a,b]=px(x,y);if(a>-3&&b>-3&&a<w+3&&b<h+3){g.beginPath();g.arc(a,b,3,0,7);g.fill()}}}}
-  if(!view)for(const t of tiles.values())for(const p of t.places||[]){const k=p.cat&&typeOf(p.cat);if(!k||!CLOSE.includes(k)||!on(k))continue;const[a,b]=px(p.x,p.y);if(a<0||b<0||a>w||b>h)continue;g.beginPath();g.arc(a,b,3.6,0,7);g.fillStyle=TYPES[k][1];g.strokeStyle=colors.panel;g.lineWidth=1.5;g.stroke();g.fill()}
+  if(!view)for(const t of tiles.values())for(const p of t.places||[]){const k=p.cat&&typeOf(p.cat);if(!k||!CLOSE.includes(k)||!on(k)||k==='civic'&&!isSchool(p.cat))continue;const[a,b]=px(p.x,p.y);if(a<0||b<0||a>w||b>h)continue;g.beginPath();g.arc(a,b,3.6,0,7);g.fillStyle=TYPES[k][1];g.strokeStyle=colors.panel;g.lineWidth=1.5;g.stroke();g.fill()}
   if(ui.listings&&view<=1){
    const points=[];
    g.fillStyle='#1f6feb';g.strokeStyle='#fff';g.lineWidth=1.25;

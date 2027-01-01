@@ -4,3 +4,5 @@ export const TYPES={food:['Food','#ff9f5a','M7 3v6a2.5 2.5 0 0 0 5 0V3M9.500 11.
  health:['Health','#5fe0c0','M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z'],civic:['Schools and civic','#ffd166','M5 21V4h13l-3 4 3 4H5'],home:['Home tax values','#4ade80','M4 11l8-7 8 7v10H4zM10 21v-6h4v6'],building:['Named buildings','#aab3c0','M6 21V3h12v18M10 7h4M10 11h4M10 15h4']};
 const OF={restaurant:'food',fast_food:'food',pub:'food',bar:'food',ice_cream:'food',cafe:'coffee',fuel:'fuel',bank:'bank',atm:'bank',dentist:'health',clinic:'health',hospital:'health',doctors:'health',pharmacy:'health',veterinary:'health',building:'building',shop:'shop',car_rental:'shop'};
 export const typeOf=c=>OF[c]||'civic';
+// civic also catches every kind not named above, from post boxes to bike rentals, so the small map's Schools needs its own list.
+const SCHOOLS=new Set(['school','kindergarten','prep_school','college','university']);export const isSchool=c=>SCHOOLS.has(c);

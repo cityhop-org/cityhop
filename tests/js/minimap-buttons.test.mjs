@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
 import './fake-canvas.mjs';
-const stroked=[],pen=new Proxy({},{get:(o,k)=>k==='stroke'?p=>stroked.push(p):o[k]??(()=>({width:0,addColorStop(){}})),set:(o,k,v)=>(o[k]=v,true)});
+const stroked=[],arcs=[],pen=new Proxy({},{get:(o,k)=>k==='stroke'?p=>stroked.push(p):k==='arc'?(...a)=>arcs.push(a):o[k]??(()=>({width:0,addColorStop(){}})),set:(o,k,v)=>(o[k]=v,true)});
 class Thing{constructor(){Object.assign(this,{kids:[],style:{},dataset:{},attributes:{},hidden:false,disabled:false,title:'',clientWidth:440,clientHeight:300})}
  append(...k){for(const c of k){this.kids.push(c);if(c instanceof Thing)c.parent=this}} remove(){this.parent.kids=this.parent.kids.filter(k=>k!==this)} prepend(...k){this.kids.unshift(...k)} replaceChildren(...k){this.kids=k} blur(){} getContext(){return pen}
  setAttribute(k,v){this.attributes[k]=String(v)}
@@ -45,4 +45,9 @@ test('Sold is hidden until there are sales to show, then works on City',async()=
  begin('City');assert.ok(chip('Sold').hidden);
  sales(zip({newest:'2026-11',squares:{'0_0':[[10,10]]}}));for(let i=0;i<50&&chip('Sold').hidden;i++)await new Promise(r=>setTimeout(r,10));
  assert.ok(!chip('Sold').hidden);chip('Sold').click();assert.ok(on(chip('Sold'))&&on(view('City')));
+});
+test('Schools shows schools, and not everything else without a name of its own',()=>{
+ const dots=cats=>{street.places=cats.map(cat=>({cat,x:5,y:5}));arcs.length=0;paint();return arcs.filter(a=>a[2]===3.6).length};
+ begin('Near','civic');assert.equal(dots(['school','kindergarten','university','college']),4);assert.equal(dots(['bicycle_rental','post_box','theatre','fortune_teller','place_of_worship']),0);
+ begin('Near','food');assert.equal(dots(['restaurant','school']),1);street.places=[];
 });
