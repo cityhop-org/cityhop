@@ -200,6 +200,14 @@ The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and
 
 One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
 
+## status/jobs.json
+
+One for the whole site, in storage only, made by `pipeline/records.py`. Plain JSON, kept for a minute by browsers.
+
+`{"made": "2027-01-08T09:00:00Z", "jobs": [{"id", "name", "where", "old_after", "runs": [...]}, ...]}`. `where` is "On GitHub" or "By hand". `old_after` is how many days old its newest data may be, `null` when there is no limit. A job without a record yet has no `runs`.
+
+A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
