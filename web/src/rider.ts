@@ -10,6 +10,7 @@ import { fall, lift, onHill } from './physics.ts';
 import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
 import { ownCar } from './traffic.ts';
+import { typing } from './keys.ts';
 import { press as presses } from './tap.ts';
 interface Base {
   name: string;
@@ -315,12 +316,7 @@ export const press = (k: string, on: boolean) => {
 };
 for (const n of ['keydown', 'keyup'] as const)
   addEventListener(n, (e) => {
-    if (
-      (e.target instanceof Element && e.target.matches('input,select')) ||
-      document.querySelector('dialog[open]') ||
-      ((e.metaKey || e.ctrlKey) && n === 'keydown')
-    )
-      return;
+    if (typing(e) || document.querySelector('dialog[open]') || ((e.metaKey || e.ctrlKey) && n === 'keydown')) return;
     const k = map[e.key];
     if (k) {
       keys[k] = n === 'keydown';

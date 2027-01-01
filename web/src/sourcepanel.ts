@@ -1,7 +1,8 @@
 // One switch for each source this place has, and what it really downloaded. In "What covers this place", and in the small panel that stays open while riding.
 import type { ObjectsFile } from './formats.ts';
+import { rideOn } from './keys.ts';
 import { net } from './net.ts';
-import { objects, sourcesHere } from './files.ts';
+import { objects, sourcesHere, sourcesMissing } from './files.ts';
 import { me } from './rider.ts';
 import { onConfig } from './config.ts';
 import { on, turn, bones, everything } from './sources.ts';
@@ -113,8 +114,26 @@ export async function layerPanel(button: HTMLElement) {
   // switches() asks this at once, before there is a box.
   let visible = false;
   const shown = await switches(() => visible, 'lay-'),
-    title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 });
+    title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 }),
+    absent = el('div');
   shown.root.querySelector('h3')?.replaceWith(title);
+  shown.root.append(absent);
+  const list = async () => {
+    const missing = await sourcesMissing();
+    absent.hidden = !missing.length;
+    absent.replaceChildren(
+      el('h3', { textContent: 'Not in this area yet' }),
+      el(
+        'ul',
+        { className: 'sources missing' },
+        ...missing.map((s) =>
+          el('li', { className: 'fixed' }, el('span', {}, s.name, el('small', { textContent: s.by }))),
+        ),
+      ),
+    );
+  };
+  await list();
+  onJoin(() => void list());
   const box = el(
     'aside',
     { id: 'layered', className: 'p side', hidden: true },
@@ -132,13 +151,14 @@ export async function layerPanel(button: HTMLElement) {
   );
   box.setAttribute('aria-labelledby', 'layert');
   document.getElementById('go')?.after(box);
-  // Keys used in the panel must not drive the ride, and Escape closes it. L closes what L opened.
+  rideOn(box);
+  // Escape closes it, and L closes what L opened.
   box.onkeydown = (e) => {
     if (e.key === 'Escape' || e.key.toLowerCase() === 'l') {
       toggle(false);
       button.focus();
+      e.stopPropagation();
     }
-    e.stopPropagation();
   };
   function toggle(open = !visible) {
     visible = open;

@@ -1,6 +1,6 @@
 // Where each kind of file lives, and the loaders for the ones that come whole. Each asks once, and not at all while its source is off.
 import { ask, gz } from './net.ts';
-import { here, on, SOURCES } from './sources.ts';
+import { here, notHere, on, SOURCES } from './sources.ts';
 import { counties, now } from './county.ts';
 import type { Mover } from './county.ts';
 import { COUNTIES, county, DATA, town, TOWNS } from './town.ts';
@@ -274,11 +274,18 @@ export function joinedObjects(all: ObjectsFile[]): ObjectsFile {
   return { ...all[0], types, squares };
 }
 // The sources this place has, for the switches: those of every county that is here. Asks for nothing but the list of files.
+const ofAll = async (list: typeof here) => {
+  const all = await Promise.all(
+    counties().map(async (c) => (c ? list(await placeOf(c), c, false) : list(null, null, town === 'local'))),
+  );
+  return new Set(all.flat());
+};
 export const sourcesHere = async () => {
-  const all = (
-    await Promise.all(
-      counties().map(async (c) => (c ? here(await placeOf(c), c, false) : here(null, null, town === 'local'))),
-    )
-  ).flat();
-  return SOURCES.filter((s) => all.includes(s));
+  const all = await ofAll(here);
+  return SOURCES.filter((s) => all.has(s));
+};
+// And those none of them has.
+export const sourcesMissing = async () => {
+  const [all, some] = await Promise.all([ofAll(notHere), ofAll(here)]);
+  return SOURCES.filter((s) => all.has(s) && !some.has(s));
 };

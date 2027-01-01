@@ -1,5 +1,6 @@
 // The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
 // filter.ts, so a new filter needs no code here.
+import { rideOn } from './keys.ts';
 import type { SaleRecord } from './formats.ts';
 import type { Choice, Range as Span } from './filter.ts';
 import { ui, setConfig, onConfig } from './config.ts';
@@ -141,13 +142,13 @@ export function filterPanel(button: HTMLElement) {
   count.setAttribute('aria-live', 'polite');
   scale.setAttribute('aria-label', 'Colour by when it sold');
   document.getElementById('go')?.after(box);
-  // Keys used in the panel must not drive the ride, and Escape closes it.
+  rideOn(box);
   box.onkeydown = (e) => {
     if (e.key === 'Escape') {
       toggle(false);
       button.focus();
+      e.stopPropagation();
     }
-    e.stopPropagation();
   };
   let shape = '',
     controls: (() => void)[] = [];

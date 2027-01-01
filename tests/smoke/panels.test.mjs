@@ -69,6 +69,23 @@ test('every window opens on the first click', async (t) => {
         () => false,
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
+      // It stays open while riding, also after a click on a switch in it.
+      if (button !== 'cover') {
+        const panel = button === 'lay' ? '#layered' : '#filter',
+          choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
+        if (await choice.count()) await choice.click();
+        const was = await page.evaluate(() => ride.me.dist);
+        await page.keyboard.down('w');
+        const rode = await page
+          .waitForFunction((d) => ride.me.dist > d + 1, was, { timeout: 8000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        await page.keyboard.up('w');
+        assert.ok(rode, `${name}: W does not ride while #${button} is open`);
+        assert.ok(await page.isVisible(inside), `${name}: riding closed #${button}`);
+      }
       assert.deepEqual(errors, [], `${name}: #${button}`);
       await page.close();
     }
