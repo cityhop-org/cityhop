@@ -88,7 +88,11 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     web/src/sold.ts        New York flats sold in the last year, on their floor
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
-    web/src/home-card.ts   the card about a home and the light around it; openAt(x, y) opens it from anywhere
+    web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-label.ts  the label over the roof of that home
+    web/src/home-outline.ts  the thin line around it
+    web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
     pipeline/towers.py     New York's measured heights, building years and stepped towers

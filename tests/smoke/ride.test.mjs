@@ -172,7 +172,7 @@ async function ride(t, data) {
     const a = await at();
     await page.mouse.click(...spot);
     await page.waitForSelector('#home:not([hidden])', { timeout: 10000 });
-    assert.match(await page.textContent('#home'), /Kind.*Source|Kind.*OpenStreetMap/);
+    assert.match(await page.textContent('#home .src'), /OpenStreetMap contributors/);
     assert.deepEqual(await at(), a, 'a click does not move the rider');
     await page.keyboard.press('Escape');
     assert.ok(!(await page.isVisible('#home')), 'Escape closes it');
