@@ -4,8 +4,8 @@ import {mLeaf, mTree, shared} from '../materials.js';
 import {rng, rgb} from './kit.js';
 
 // Shapes are in tree units: height 0..1, crown radius 1. The instance matrix gives each tree its real size.
-const BARK = rgb('#6b5a48'), PINEBARK = rgb('#7a5a45'), OAK = rgb('#6d8a3c'), PINE = rgb('#547843');
-const blobs = {oak: [[0, .68, 0, .78, .25], [.45, .6, .2, .55, .17], [-.4, .62, .35, .55, .18], [-.25, .58, -.5, .55, .17], [.35, .72, -.38, .5, .17], [.05, .86, .05, .5, .14]], pine: [[0, .9, 0, .4, .1], [.3, .78, .1, .5, .08], [-.32, .72, .2, .52, .08], [.05, .64, -.38, .5, .08], [.25, .55, .3, .42, .06], [-.2, .83, -.2, .45, .08]]};
+const BARK = rgb('#6b5a48'), PINEBARK = rgb('#7a5a45'), OAK = rgb('#6d8a3c'), PINE = rgb('#547843'), BLOOM = rgb('#d9d2d0'), CROWN = {oak: OAK, pine: PINE, bloom: BLOOM};
+const blobs = {bloom: [[0, .62, 0, .8, .26], [.5, .52, .2, .55, .18], [-.45, .55, .35, .55, .18], [-.25, .5, -.55, .55, .18], [.35, .7, -.38, .5, .18]], oak: [[0, .68, 0, .78, .25], [.45, .6, .2, .55, .17], [-.4, .62, .35, .55, .18], [-.25, .58, -.5, .55, .17], [.35, .72, -.38, .5, .17], [.05, .86, .05, .5, .14]], pine: [[0, .9, 0, .4, .1], [.3, .78, .1, .5, .08], [-.32, .72, .2, .52, .08], [.05, .64, -.38, .5, .08], [.25, .55, .3, .42, .06], [-.2, .83, -.2, .45, .08]]};
 
 function start() { return {p: [], n: [], c: [], u: [], i: []}; }
 function done(G) {
@@ -21,9 +21,9 @@ function lump(G, [x, y, z, r, h], c, detail, dark = 1, rough = .14) {
   const g = new T.IcosahedronGeometry(1, detail).attributes.position;
   for (let i = 0; i < g.count; i++) { const a = g.getX(i), b = g.getY(i), d = g.getZ(i), s = 1 + rough * Math.sin(a * 7 + b * 9 + d * 5), k = dark * (.62 + .38 * b); G.p.push(x + a * r * s, y + b * h * s, z + d * r * s); G.n.push(a, b + .25, d); G.c.push(c.r * k, c.g * k, c.b * k); G.u.push(.02, .02); G.i.push(G.p.length / 3 - 1); }
 }
-function near(kind, cards, size, tall) {
-  const G = start(), r = rng(kind === 'oak' ? 5 : 9), c = kind === 'oak' ? OAK : PINE, bark = kind === 'oak' ? BARK : PINEBARK, B = blobs[kind];
-  limb(G, [0, 0, 0], [0, kind === 'oak' ? .62 : .93, 0], .085, kind === 'oak' ? .04 : .02, bark, 7);
+export function nearTree(kind, cards, size, tall, trunk = .085) {
+  const G = start(), r = rng(kind === 'oak' ? 5 : 9), c = CROWN[kind], bark = kind === 'pine' ? PINEBARK : BARK, B = blobs[kind];
+  limb(G, [0, 0, 0], [0, kind === 'pine' ? .93 : .62, 0], trunk, kind === 'pine' ? .02 : .04, bark, 7);
   for (const [x, y, z] of B.slice(1)) limb(G, [0, y - .17, 0], [x * .9, y, z * .9], .03, .012, bark, 4);
   for (const q of B) lump(G, [q[0], q[1], q[2], q[3] * .5, q[4] * .5], c, 1, .6);
   for (let i = 0; i < cards; i++) {
@@ -34,11 +34,11 @@ function near(kind, cards, size, tall) {
   }
   return done(G);
 }
-function far(kind, detail) {
-  const G = start(), oak = kind === 'oak'; limb(G, [0, 0, 0], [0, oak ? .5 : .75, 0], .085, .04, oak ? BARK : PINEBARK, detail ? 5 : 3);
-  lump(G, oak ? [0, .66, 0, 1.02, .33] : [0, .75, 0, .72, .24], oak ? OAK : PINE, detail, 1.15, .24); return done(G);
+export function farTree(kind, detail, trunk = .085) {
+  const G = start(), oak = kind !== 'pine'; limb(G, [0, 0, 0], [0, oak ? .5 : .75, 0], trunk, .04, oak ? BARK : PINEBARK, detail ? 5 : 3);
+  lump(G, oak ? [0, .66, 0, 1.02, .33] : [0, .75, 0, .72, .24], CROWN[kind], detail, 1.15, .24); return done(G);
 }
-const SHAPE = {oak: [near('oak', 150, .4, .085), far('oak', 1), far('oak', 0)], pine: [near('pine', 110, .34, .05), far('pine', 1), far('pine', 0)]};
+const SHAPE = {oak: [nearTree('oak', 150, .4, .085), farTree('oak', 1), farTree('oak', 0)], pine: [nearTree('pine', 110, .34, .05), farTree('pine', 1), farTree('pine', 0)]};
 
 // Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
 export function trees(cells, height, blocked) {

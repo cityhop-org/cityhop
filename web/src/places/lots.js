@@ -7,6 +7,7 @@ const HALF = 8.5, STALL = 2.7, ASPHALT = new T.Color('#5f6164'), WALK = new T.Co
 // aisles: [[x, y], ...] lines. put(x, y, lift, colour) adds a road vertex, busy(x, y) keeps trees away. Returns the stall lines as one mesh, or null.
 export function lots(aisles, tile, put, busy) {
   const pos = [], quad = (a, b, c, d, up, col) => { for (const p of [a, b, c, a, c, d]) put(p[0], p[1], up, col); for (const p of [a, b, c, d]) busy(p[0], p[1]); };
+  tile.stalls = [];      // the middle of every marked bay: [x, y, direction away from the aisle, first or last of its row], for garden.js
   const open = (x, y) => !tile.solid(x, y) && !tile.streets.some(s => { const c = nearest([s], x, y, s.w / 2 + 1.2); return c; });
   for (const P of aisles) for (let i = 0; i + 1 < P.length; i++) {
     const [ax, ay] = P[i], l = Math.hypot(P[i + 1][0] - ax, P[i + 1][1] - ay); if (l < .5) continue;
@@ -16,11 +17,14 @@ export function lots(aisles, tile, put, busy) {
       const reach = Array.from({length: m}, (_, j) => { let e = 1.5; while (e < HALF && open(...at((j + .5) * l / m, side * (e + .8)))) e += 1; return Math.min(e, HALF); });
       reach.forEach((e, j) => { const s0 = j * l / m, s1 = (j + 1) * l / m; for (let d = 0; d < e - .01; d += 3) { const o = Math.min(e, d + 3); quad(at(s0, side * d), at(s1, side * d), at(s1, side * o), at(s0, side * o), .08, ASPHALT); } });
       const n = Math.floor((l - 2) / STALL), gap = (l - n * STALL) / 2;
+      const row = []; let last = -9;
       for (let j = 0; j <= n && n > 0; j++) {
         const s = gap + j * STALL; if (reach[Math.min(m - 1, Math.floor(s / l * m))] < 7.5) continue;
         if ([3.4, 5.6, 8].some(d => { const q = at(s, side * d); return nearest(tile.lanes, q[0], q[1], 2.9); })) continue;
         for (const [d0, d1] of [[3.2, 5.7], [5.7, 8.2]]) { const c = [at(s - .06, side * d0), at(s + .06, side * d0), at(s + .06, side * d1), at(s - .06, side * d1)]; for (const k of side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) pos.push(c[k][0], tile.ground(...c[k]) + .11, -c[k][1]); }
+        if (last === j - 1) row.push([...at(s - STALL / 2, side * 5.7), -uy * side, ux * side, false]); last = j;
       }
+      if (row.length > 5) row[0][4] = row.at(-1)[4] = true; tile.stalls.push(...row);
     }
   }
   if (aisles.length) tile.entries.forEach((b, n) => { // pave from the shop's wall to the car park

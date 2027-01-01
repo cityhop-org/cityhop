@@ -12,18 +12,20 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 // vS = kind, light seed, frame painted (far view), style. c = colour, gB = bump slope along u and v (what a normal map would hold),
 // gG = how glassy, gL = window light at night. Fine patterns fade out before they get smaller than a pixel.
 const night = {value: 0};
+// 1 when the estimated details close by are on, see garden.js: then bricks differ more, walls are darker at the foot, and asphalt has cracks and patches.
+export const rich = {value: 1};
 export const mBuild = new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide});
 mBuild.onBeforeCompile = s => {
-  s.uniforms.uNight = night;
+  s.uniforms.uNight = night; s.uniforms.uRich = rich;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS;flat varying vec4 vS;varying vec2 vU;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor*=vColor;vS=aS;vU=uv;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-flat varying vec4 vS;varying vec2 vU;uniform float uNight;float gG,gL;vec2 gB;vec3 gE;${NOISE}
+flat varying vec4 vS;varying vec2 vU;uniform float uNight,uRich;float gG,gL;vec2 gB;vec3 gE;${NOISE}
 float bar(float x,float c,float w,float a){return 1.-smoothstep(w,w+a,abs(x-c));}
 vec2 bricks(vec2 p,vec2 z,vec2 w,out vec2 b){float r=floor(p.y/z.y);p.x+=mod(r,2.)*z.x*.5;vec2 i=floor(p/z),f=p-i*z,d=min(f,z-f),e=1.-smoothstep(vec2(.005),vec2(.005)+max(vec2(.004),w),d);b=-e*sign(f-z*.5);return vec2(h2(i+7.),max(e.x,e.y));}`)
   .replace('#include <color_fragment>', `#include <color_fragment>
 {vec3 c=diffuseColor.rgb;vec2 u=vU,w=fwidth(u),b=vec2(0.),q;gG=0.;gL=0.;gB=vec2(0.);gE=vec3(0.);int k=int(vS.x+.5);
 if(k==1||k==12){if(k==12){u=u.yx;w=w.yx;}float near=1.-smoothstep(.009,.026,max(w.y,w.x*.35));q=bricks(u,vec2(.21,.075),w,b);float t=ns(u*vec2(1.3,2.1))*.5+ns(u*vec2(4.7,13.))*.5;
- c*=.82+.34*t;c=mix(c,vec3(.42,.39,.34),.13*(1.-near));c=mix(c,c*(.68+.66*q.x)*mix(vec3(1.),vec3(1.06,.97,.9),q.x),near);c=mix(c,mix(vec3(.42,.39,.34),c,.25),q.y*near*.8);gB=b*near*.55;if(k==12)gB=gB.yx;}
+ c*=.82+.34*t;c=mix(c,vec3(.42,.39,.34),.13*(1.-near));c=mix(c,c*(.68+.66*q.x)*mix(vec3(1.),vec3(1.06,.97,.9),q.x),near);c=mix(c,mix(vec3(.42,.39,.34),c,.25),q.y*near*.8);c*=mix(vec3(1.),q.x>.9?vec3(.5,.47,.5):q.x>.74?vec3(.78,.74,.76):q.x<.13?vec3(1.3,1.22,1.1):vec3(1.04),near*(1.-q.y)*uRich);gB=b*near*.55;if(k==12)gB=gB.yx;}
 else if(k==2){float e=.17,f=fract(u.y/e),near=1.-smoothstep(.02,.06,w.y),i=floor(u.y/e);c*=.94+.1*ns(vec2(u.x*.6+i*9.,i));float l=1.-smoothstep(0.,.16+w.y/e,f);c*=1.-near*.34*l;gB=vec2(0.,near*(.5*l-.1));c*=1.-step(.995,fract(u.x/3.6+h2(vec2(i,3.))))*.2*near;}
 else if(k==3){vec2 z=vec2(.33,.145);float near=1.-smoothstep(.03,.085,w.y),r=floor(u.y/z.y),x=u.x/z.x+h2(vec2(r,1.));vec2 f=vec2(fract(x),fract(u.y/z.y));float t=h2(vec2(floor(x),r));
  c*=.72+.24*ns(u*.7)+.16*ns(u*vec2(3.,7.));c*=mix(1.,.74+.5*t,near);c*=1.-near*(.45*(1.-smoothstep(0.,.14+w.y/z.y,f.y))+.3*bar(f.x,0.,.02,w.x/z.x+.02));c*=1.+(h2(floor(u*90.))-.5)*.14*near;gB=vec2((t-.5)*.12,-.18)*near;}
@@ -43,7 +45,8 @@ else if(k==7||k==13){float near=1.-smoothstep(.02,.12,w.x),t=ns(u*22.)*.6+ns(u*4
 else if(k==8||k==10){c*=.88+.1*ns(u*1.1)+.1*ns(u*6.);c*=1.+(h2(floor(u*70.))-.5)*.14*(1.-smoothstep(.008,.03,w.x));}
 else if(k==11){float n=.075,f=fract(u.y/n),near=1.-smoothstep(.02,.07,w.y);c*=1.-near*.5*(1.-smoothstep(0.,.45,f));gB=vec2(0.,.5*(f-.3))*near;}
 else if(k==14){float f=fract(u.x/.4),near=1.-smoothstep(.05,.2,w.x);c*=1.-near*.35*bar(f,.13,.015,.03);gB=vec2(near*(bar(f,.1,.01,.04)-bar(f,0.,.01,.04)),0.);}
-else if(k==16)gE=c*vS.y/255.*(1.+vS.z);
+if(uRich>0.&&(k==1||k==2||k==8||k==10||k==14)){float y=vU.y+.5*ns(vec2(vU.x*.9,3.));c*=1.-uRich*(.34*(1.-smoothstep(-.1,1.1,y))+.1*smoothstep(.55,.9,ns(vec2(vU.x*1.7,vU.y*.16))));}
+if(k==16)gE=c*vS.y/255.*(1.+vS.z);
 diffuseColor.rgb=c;}`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 t=px*uy.y-py*ux.y,b=py*ux.x-px*uy.x;float d=max(dot(t,t),dot(b,b)),z=ux.x*uy.y-ux.y*uy.x;if(d>0.&&dot(gB,gB)>0.)normal=normalize(normal+(t*gB.x+b*gB.y)*inversesqrt(d)*sign(z));}`)
@@ -66,10 +69,15 @@ export const mPool = new T.MeshBasicMaterial({vertexColors: true, transparent: t
 export const setNight = k => { night.value = k; mPool.opacity = k; mPool.visible = k > .02; for (const m of signs) m.emissiveIntensity = .12 + .8 * k; };
 
 export const mRoad = new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60});
-mRoad.onBeforeCompile = s => { // grain on asphalt and concrete, blades on planted strips
+mRoad.onBeforeCompile = s => { s.uniforms.uRich = rich; // grain on asphalt and concrete, blades on planted strips
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
-{float d=length(vViewPosition),n=1.-smoothstep(10.,45.,d),grass=step(1.12*diffuseColor.r,diffuseColor.g);diffuseColor.rgb*=1.+(ns(vG*1.3)-.5)*mix(.12,.4,grass)+(ns(vG*vec2(38.,31.))-.5)*n*mix(.16,.75,grass)+(ns(vG.yx*83.)-.5)*n*mix(.12,.5,grass);}`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform float uRich;${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+{float d=length(vViewPosition),n=1.-smoothstep(10.,45.,d),grass=step(1.12*diffuseColor.r,diffuseColor.g);diffuseColor.rgb*=1.+(ns(vG*1.3)-.5)*mix(.12,.4,grass)+(ns(vG*vec2(38.,31.))-.5)*n*mix(.16,.75,grass)+(ns(vG.yx*83.)-.5)*n*mix(.12,.5,grass);
+if(uRich>0.&&diffuseColor.r<.22&&abs(diffuseColor.r-diffuseColor.b)<.04){float f=1.-smoothstep(25.,70.,d);vec2 p=vG/vec2(6.3,4.1),i=floor(p),e=abs(fract(p)-.5);float patch_=step(.9,h2(i+3.))*step(e.x,.38)*step(e.y,.3);
+// Cracks run where a noise crosses its middle. Divided by its slope, that is a distance in metres, so they are equally thin everywhere.
+float px=length(fwidth(vG))*.6,a=ns(vG*.34+ns(vG*1.9)*.35)-.5,b=ns(vG.yx*.95+17.+ns(vG*3.1)*.3)-.5,worn=smoothstep(.5,.72,ns(vG*.09+5.)),w=max(.012,px*.7),thin=min(1.,.03/px);
+float crack=max((1.-smoothstep(w*.5,w*1.5,abs(a)*px/max(fwidth(a),1e-5)))*smoothstep(.42,.6,ns(vG*.07+31.)),(1.-smoothstep(w*.4,w*1.2,abs(b)*px/max(fwidth(b),1e-5)))*worn)*thin*(1.-patch_)*f;
+diffuseColor.rgb*=1.+uRich*((ns(vG*.13)-.45)*.5+worn*.12);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.68,patch_*uRich);diffuseColor.rgb*=1.-.42*crack*uRich;}}`);
 };
 
 // 1 in a dense city: paved between the buildings, where a suburb has lawns.

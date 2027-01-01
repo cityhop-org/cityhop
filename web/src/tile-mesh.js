@@ -39,7 +39,7 @@ export function build(t,o,tex){const g=t.g=new T.Group(),H=t.H=new Float32Array(
  const boxes=outlines.map(P=>P&&P.reduce((b,q)=>[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[0]),Math.max(b[3],q[1])],[1e9,1e9,-1e9,-1e9]));
  const solid=(x,y,me)=>{for(let n=0;n<boxes.length;n++){const c=boxes[n];if(c&&n!==me&&x>c[0]&&x<c[2]&&y>c[1]&&y<c[3]&&inside(outlines[n],x,y))return true}return false};
  const ctx={photo:o.photo,entries:o.b,walls:o.w,roofs:o.roofs,outlines,streets,lanes,aisles,drives,lawns,ground:(x,y)=>hgt(t,x,y),solid,blocked:(a,b,me)=>{for(let i=0;i<=8;i++)if(solid(a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8,me))return true;return false}};
- const doors=[],list=[];o.b.forEach((b,n)=>{let kit=b[1]===2?townhouse:b[1]===1?house:b[1]===place.PLACE?place:block,spec=kit===townhouse?townhouse.plan(b,n,ctx):kit.plan(outlines[n],b,n,ctx);if(!spec&&(kit===house||kit===place)){kit=block;spec=block.plan(outlines[n],b.slice(0,4),n,ctx)}if(spec)list.push({draw:kit.draw,spec});if(spec&&kit===house)doors[n]=[spec.x+spec.u[1]*spec.reach,spec.y-spec.u[0]*spec.reach]});
+ t.ctx=ctx;const doors=[],list=[];o.b.forEach((b,n)=>{let kit=b[1]===2?townhouse:b[1]===1?house:b[1]===place.PLACE?place:block,spec=kit===townhouse?townhouse.plan(b,n,ctx):kit.plan(outlines[n],b,n,ctx);if(!spec&&(kit===house||kit===place)){kit=block;spec=block.plan(outlines[n],b.slice(0,4),n,ctx)}if(spec)list.push({draw:kit.draw,spec});if(spec&&kit===house)doors[n]=[spec.x+spec.u[1]*spec.reach,spec.y-spec.u[0]*spec.reach]});
  const far=farMesh(list);t.far=far.mesh;t.items=far.items;t.close=0;if(t.far)g.add(t.far);
  const names=list.flatMap(q=>q.spec.signs||[]),sign=signs(names);if(sign)g.add(sign);
  const pool=place.pools(list.map(q=>q.spec),ctx.ground);if(pool)g.add(pool);
