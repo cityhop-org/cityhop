@@ -5,10 +5,10 @@ import type { NamePiece, NameRow, StreetPiece, UsPlaces, Zip } from './formats.t
 import type { Found } from './search.ts';
 import type { Get as GetStreets } from './streets.ts';
 import type { Point, Spot } from './types.ts';
-import { streetKey, plain } from './addresses.ts';
+import { start, streetKey, plain } from './addresses.ts';
 import { link } from './cities.ts';
 import { normalize } from './search.ts';
-import { start, pieceFor, fits } from './streets.ts';
+import { pieceFor, fits } from './streets.ts';
 const FIRST = 3,
   NYC = '36061';
 type Get = (start: string) => Promise<NamePiece>;
