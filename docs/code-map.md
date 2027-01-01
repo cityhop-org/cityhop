@@ -15,7 +15,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
     web/src/places/        those places, one file per family, and car parks (lots.js)
     web/src/materials.js   textures and shaders, all drawn in code
-    web/src/rider.js       runner, bikes, car, rocket, controls, camera
+    web/src/rider.js       every ride in one list (RIDES), most of their models, controls, camera
+    web/src/rides/         models with a file of their own: falcon.js
     web/src/listings.js    pins for homes for rent and sale, from data/listings.json if there is one
     web/src/geo.js         lat/lon and zip lookups
     web/src/about.js       the "How it works" window
@@ -46,6 +47,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/searchbox.js   the search box and its list (search.js does the matching)
     web/src/links.js       buttons to Zillow and Redfin for the zip you are in
     web/src/quality.js     how good the data is at each spot, and the overlay for it
+    web/src/hover.js       the light outline around the home under the mouse
+    web/src/walls.js       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.js     gravity, jumps, thrust, hills
     web/src/flight.js      quick rocket settings in the panel
     web/src/minimap.js     the small map: near, city, county
