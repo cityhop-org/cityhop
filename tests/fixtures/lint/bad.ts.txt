@@ -1,0 +1,57 @@
+import { one } from './other.ts'; // no-duplicates
+import { two } from './other.ts';
+import { Three } from './other.ts'; // consistent-type-imports
+declare const anything: any; // no-explicit-any
+declare const unknown: unknown;
+declare const maybe: Three | null;
+declare const three: Three;
+declare const list: number[];
+declare function load(): Promise<number>;
+declare function take(n: number): void;
+export const used = [one, two];
+
+// Casts
+export const cast = unknown as Three; // consistent-type-assertions
+export const angle = <Three>unknown; // consistent-type-assertions
+export const twice = unknown as unknown as Three; // consistent-type-assertions no-unnecessary-type-assertion
+export const fine = ['a'] as const;
+export const bang = maybe!.a; // no-non-null-assertion
+export const bangs = maybe?.a!; // no-non-null-assertion no-non-null-asserted-optional-chain
+export const hidden: number = 'x'; // @ts-ignore // ban-ts-comment
+// @ts-ignore // ban-ts-comment
+export const ignored: number = 'x';
+// @ts-expect-error
+export const expected: number = 'x';
+
+// Unsafe values
+export const a1: number = anything; // no-unsafe-assignment
+export const a2 = () => anything.x.y; // no-unsafe-member-access no-unsafe-return
+export const a3 = () => void anything(); // no-unsafe-call
+take(anything); // no-unsafe-argument
+export const a4 = -three; // no-unsafe-unary-minus
+export const a5: Function = take; // no-unsafe-function-type
+
+// Promises
+load(); // no-floating-promises
+if (load()) take(1); // no-misused-promises
+list.forEach(async () => { await load(); }); // no-misused-promises
+export const p1 = async () => { await three; }; // await-thenable
+export const p2 = async () => 1; // require-await
+export const p3 = () => Promise.reject('text'); // prefer-promise-reject-errors
+export const p4 = new Promise(async (done) => { done(await load()); }); // no-async-promise-executor no-misused-promises
+
+// Habits
+export const h1 = `${three}`; // restrict-template-expressions no-base-to-string
+export const h2 = 1 + 'a'; // restrict-plus-operands
+export const h3 = three?.a; // no-unnecessary-condition
+export const h4 = three.a == 1; // eqeqeq
+export const h5 = three.a ? 1 : three.a > 2 ? 3 : 4; // no-nested-ternary
+export const h6 = (n: number) => { n = 2; return n; }; // no-param-reassign
+export const h7 = [later]; // no-use-before-define
+const later = 1;
+const unused = 1; // no-unused-vars
+var old = 1; // no-var no-unused-vars
+let same = 2; // prefer-const
+export const h8 = [same];
+export const h9 = () => { throw 'text'; }; // only-throw-error
+export const h10 = () => { if (one) { if (two) { if (same) { if (later) { if (used) take(1); } } } } }; // max-depth no-unnecessary-condition

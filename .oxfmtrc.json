@@ -1,0 +1,6 @@
+{
+  // How `make format` lays out our code. Only our own: not the library, and not files a program writes.
+  "printWidth": 120,
+  "singleQuote": true,
+  "ignorePatterns": ["web/vendor/", "web/data/", "public-data/", "tests/fixtures/", "look/"]
+}

@@ -13,16 +13,12 @@
     "build": "pnpm test && python3 -m pipeline.site"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
     "@types/three": "0.170.0",
     "esbuild": "0.28.2",
-    "eslint": "9.39.5",
-    "eslint-plugin-import-x": "4.20.5",
-    "eslint-plugin-unicorn": "64.0.0",
-    "globals": "17.11.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
     "playwright-core": "1.66.1",
-    "prettier": "3.10.3",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.79.0"
+    "typescript": "7.1.2"
   }
 }

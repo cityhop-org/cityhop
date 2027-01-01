@@ -12,6 +12,7 @@ You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](ht
 
     make hooks    # once: checks each commit and push for keys and passwords
     make format   # lays out the code the same way everywhere; CI checks it
+    make lint     # only the types and rules, about two seconds
     make test     # types, Python and TypeScript, a few seconds, no network
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
