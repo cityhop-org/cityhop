@@ -2,6 +2,8 @@
 
 The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without a framework) share only the tile file format, described in [tile-format.md](tile-format.md). Keep it that way.
 
+A plan for one description of the world behind those files, with the source of each value: [world.md](world.md).
+
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
     pipeline/sources.py    downloads, kept in raw/
