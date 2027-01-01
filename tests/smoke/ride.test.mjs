@@ -165,6 +165,7 @@ test('a copied link opens at the same spot, looking the same way', {skip: !exist
   // In the air you stay up there until you move.
   const up = await visit(ground.slice(server.url.length) + ',120');
   await up.waitForTimeout(700); assert.ok(Math.abs((await me(up)).z - 120) < 2, 'fell at once');
+  await up.keyboard.press('6');        // the rocket falls, the bunny would not
   await up.keyboard.press('ArrowUp', {delay: 300}); await up.waitForFunction(() => ride.me.z < 110, null, {timeout: 10000});
   // A refused clipboard leaves the link on screen.
   await up.evaluate(() => { window.refuse = true; }); await up.click('#share'); await up.waitForSelector('#said input');
