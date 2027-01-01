@@ -3,7 +3,7 @@ import type { PlaceBuilding } from '../formats.ts';
 import type { Point, Site, Vec3 } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K } from '../materials.ts';
-import { area, box, nearest, rects } from '../buildings/footprint.ts';
+import { area, box, counterclockwise, footing, nearest, rects } from '../buildings/footprint.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from '../buildings/kit.ts';
 import type { Kit, Opening, Plane } from '../buildings/kit.ts';
 import type { SignBoard } from '../buildings/signs.ts';
@@ -85,26 +85,16 @@ export interface Shell {
 
 // Ground, middle, size and edges of an outline. An edge's face is 1 when it looks straight at the street.
 export function shell(
-  P: Point[],
+  outline: Point[],
   e: PlaceBuilding,
   n: number,
   tile: Pick<Site, 'ground' | 'streets' | 'lanes'>,
   look?: { x: number; y: number } | false | null,
 ): Shell | null {
-  if (P.length < 3) return null;
-  if (area(P) < 0) P = [...P].reverse();
-  let lo = 1e9,
-    hi = -1e9,
-    cx = 0,
-    cy = 0;
-  for (const q of P) {
-    const h = tile.ground(...q);
-    lo = Math.min(lo, h);
-    hi = Math.max(hi, h);
-    cx += q[0] / P.length;
-    cy += q[1] / P.length;
-  }
-  const z = (lo + hi) / 2,
+  if (outline.length < 3) return null;
+  const P = counterclockwise(outline),
+    { lo, hi, cx, cy } = footing(P, tile.ground),
+    z = (lo + hi) / 2,
     edges: Edge[] = [];
   P.forEach((q, i) => {
     const r = P[(i + 1) % P.length],

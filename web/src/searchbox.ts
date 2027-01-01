@@ -50,14 +50,10 @@ export function describe(name: string, streets: Record<string, Spot>) {
   if (/\b(school|academy|elementary|middle|high)\b/i.test(name)) return { kind: 'school', title: name, sub: 'School' };
   return { kind: 'place', title: name, sub: 'Place' };
 }
-export const away = (m: number, mi = true) =>
-  mi
-    ? m < 160
-      ? `${Math.round((m * 3.281) / 10) * 10} ft`
-      : `${(m / 1609).toFixed(1)} mi`
-    : m < 1000
-      ? `${Math.round(m / 10) * 10} m`
-      : `${(m / 1000).toFixed(1)} km`;
+export function away(m: number, mi = true) {
+  if (!mi) return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+  return m < 160 ? `${Math.round((m * 3.281) / 10) * 10} ft` : `${(m / 1609).toFixed(1)} mi`;
+}
 const recents = (): string[] => {
   try {
     const r = parsed(localStorage.getItem(KEY));
@@ -91,6 +87,12 @@ export function streetsFor(q: string, streets: Record<string, Spot>): Found[] {
           without: a.number,
         }))
     : [];
+}
+// One list of rows: what is here before what is far away, but with room for some of that. What is only similar comes last.
+function inOrder(first: Found[], near: Found[], far: Found[]) {
+  if (near.at(0)?.similar && far.length) return [...first, ...far.slice(0, MAX - 2), ...near.slice(0, 2)].slice(0, MAX);
+  const most = Math.max(1, MAX - first.length - Math.min(4, far.length));
+  return [...first, ...near.slice(0, most), ...far].slice(0, MAX);
 }
 // special(query) gives extra rows such as a zip code or coordinates: {name, title, sub, kind, go}. go(point) moves the rider.
 interface Box {
@@ -161,31 +163,31 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
   // A full address in another county: looked up once typing pauses. What was found, or that nothing was, is kept for each question.
   const asked = new Map<string, Answer>();
   let pause: ReturnType<typeof setTimeout> | undefined;
+  const look = (q: string): Promise<void> | undefined => {
+    const known = asked.get(q);
+    if (known) return known.done;
+    const e: Answer = { busy: true };
+    asked.set(q, e);
+    return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s))
+      .then((r) => {
+        Object.assign(e, r);
+        e.busy = false;
+      })
+      .catch(() => asked.delete(q))
+      .then(() => {
+        if (document.activeElement === input && input.value.trim() === q) draw(true);
+      }));
+  };
   const afar = (q: string): Answer | null => {
-      if (!fullAddress(q, us)) return null;
-      const known = asked.get(q);
-      if (known) return known;
-      clearTimeout(pause);
-      pause = setTimeout(() => {
-        if (input.value.trim() === q) void look(q);
-      }, 350);
-      return { busy: true };
-    },
-    look = (q: string): Promise<void> | undefined => {
-      const known = asked.get(q);
-      if (known) return known.done;
-      const e: Answer = { busy: true };
-      asked.set(q, e);
-      return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s))
-        .then((r) => {
-          Object.assign(e, r);
-          e.busy = false;
-        })
-        .catch(() => asked.delete(q))
-        .then(() => {
-          if (document.activeElement === input && input.value.trim() === q) draw(true);
-        }));
-    };
+    if (!fullAddress(q, us)) return null;
+    const known = asked.get(q);
+    if (known) return known;
+    clearTimeout(pause);
+    pause = setTimeout(() => {
+      if (input.value.trim() === q) void look(q);
+    }, 350);
+    return { busy: true };
+  };
   // A house number and part of a street: the same street names across the US, once typing pauses.
   const guesses = new Map<string, Guess>();
   let rest: ReturnType<typeof setTimeout> | undefined;
@@ -254,22 +256,6 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     idx: Pick<IndexFile, 'streets'> & Partial<IndexFile>;
     find: ReturnType<typeof searchIndex>;
   }[] = []; // others: {id, name, idx, find} for every other city
-  const load = () =>
-    (loading ??= (
-      county
-        ? findable(town).then((f) => {
-            Object.assign(streets, f.streets);
-            return f.places;
-          })
-        : gz(DATA + 'destinations.json.gz', isPlaces)
-    )
-      .catch((): Record<string, Spot> => ({}))
-      .then((d) => {
-        all = { ...d, ...extra, ...streets };
-        find = searchIndex({ ...d, ...extra }, streets);
-        if (document.activeElement === input) draw();
-        loadOthers();
-      }));
   let usHere: Promise<void> | null = null;
   const loadOthers = () => {
     usHere = Promise.all([gz('us-places.json.gz', isUsPlaces), import('./names.ts').catch(() => null)])
@@ -288,6 +274,22 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
           })
           .catch(() => {});
   };
+  const load = () =>
+    (loading ??= (
+      county
+        ? findable(town).then((f) => {
+            Object.assign(streets, f.streets);
+            return f.places;
+          })
+        : gz(DATA + 'destinations.json.gz', isPlaces)
+    )
+      .catch((): Record<string, Spot> => ({}))
+      .then((d) => {
+        all = { ...d, ...extra, ...streets };
+        find = searchIndex({ ...d, ...extra }, streets);
+        if (document.activeElement === input) draw();
+        loadOthers();
+      }));
   const elsewhere = (q: string) =>
     others.flatMap((o): Found[] => {
       const zip = /^\d{5}$/.test(q) && zipPoint(o.idx, q);
@@ -311,61 +313,65 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     point,
     ...(kind ? { kind } : {}),
   });
-  const matches = (): Found[] => {
-    const q = input.value.trim();
-    if (!q)
-      return recents().flatMap((n) => {
-        const point = all[n];
-        return point ? [row(n, point, 'recent')] : [];
-      });
-    const own = houses(q);
-    if (fullAddress(q, us)) {
-      const sure = own.filter((r) => r.fit);
-      if (sure.length) return sure;
-      const f = afar(q);
-      return f?.found ? [f.found] : (f?.missing ?? []);
-    }
-    let far = elsewhere(q),
-      all_ = nationwide(us, q);
-    const zip = far.some((r) => r.kind === 'area') || all_.some((r) => /^Zip/.test(r.sub));
-    if (far.some((r) => r.kind === 'area')) all_ = [];
-    const here = zip ? special(q).at(0) : undefined;
-    if (here?.here) return [here];
-    const found = wide(q);
-    if (names && found && !zip) {
-      const own = (find?.(q) ?? []).map((r) => row(r.name, r.point)),
-        top = names.blend(q, own, nationwide(us, q), found, MAX),
-        have = new Set(top.map((r) => r.title.toLowerCase()));
-      return [...cityMatches(q), ...special(q), ...top, ...far.filter((r) => !have.has(r.title.toLowerCase()))].slice(
-        0,
-        MAX,
-      );
-    }
-    const wider_ = (guess(q)?.rows ?? []).filter(
+  // A full address: the one here when it is sure, else what was found elsewhere.
+  const addressed = (q: string, own: Found[]): Found[] => {
+    const sure = own.filter((r) => r.fit);
+    if (sure.length) return sure;
+    const f = afar(q);
+    return f?.found ? [f.found] : (f?.missing ?? []);
+  };
+  // With the list of names across the US at hand, the best of everything goes in one list. far: rows of the other cities.
+  const blended = (q: string, found: Wide, blend: typeof Names.blend, far: Found[]) => {
+    const own = (find?.(q) ?? []).map((r) => row(r.name, r.point)),
+      top = blend(q, own, nationwide(us, q), found, MAX),
+      have = new Set(top.map((r) => r.title.toLowerCase()));
+    return [...cityMatches(q), ...special(q), ...top, ...far.filter((r) => !have.has(r.title.toLowerCase()))].slice(
+      0,
+      MAX,
+    );
+  };
+  // Addresses elsewhere that start like this one, without those that are listed already.
+  const guessed = (q: string, own: Found[]) =>
+    (guess(q)?.rows ?? []).filter(
       (r) =>
         !own.some((h) => h.title === r.title && h.sub === 'Zip ' + r.sub.slice(0, 5)) &&
         !(r.without && r.county === home && streetsFor(q, streets).length),
     );
-    far = [...wider_, ...all_.slice(0, far.length ? 4 : 6), ...far];
-    const first = [...cityMatches(q), ...(zip ? [] : special(q))],
-      known = own.some((r) => r.fit) ? own : [...streetsFor(q, streets), ...own],
-      hits = known.length || !find ? [] : find(q),
-      similar = !known.length && !hits.length,
-      near: Found[] = known.length
-        ? known
-        : similar
-          ? (find?.(withoutNumber(q)) ?? []).map((r) => ({
-              ...row(r.name, r.point),
-              similar: true,
-              sub: 'Similar name, without the number',
-            }))
-          : hits.map((r) => row(r.name, r.point));
-    if (near.at(0)?.similar && far.length)
-      return [...first, ...far.slice(0, MAX - 2), ...near.slice(0, 2)].slice(0, MAX);
-    return [...first, ...near.slice(0, Math.max(1, MAX - first.length - Math.min(4, far.length))), ...far].slice(
-      0,
-      MAX,
-    );
+  // What is here: the address or its street, else places with this name, else those with a similar one.
+  const nearby = (q: string, own: Found[]): Found[] => {
+    const known = own.some((r) => r.fit) ? own : [...streetsFor(q, streets), ...own];
+    if (known.length || !find) return known;
+    const hits = find(q);
+    if (hits.length) return hits.map((r) => row(r.name, r.point));
+    return find(withoutNumber(q)).map((r) => ({
+      ...row(r.name, r.point),
+      similar: true,
+      sub: 'Similar name, without the number',
+    }));
+  };
+  // What was chosen last, as far as it is in this city.
+  const lately = () =>
+    recents().flatMap((n) => {
+      const point = all[n];
+      return point ? [row(n, point, 'recent')] : [];
+    });
+  const matches = (): Found[] => {
+    const q = input.value.trim();
+    if (!q) return lately();
+    const own = houses(q);
+    if (fullAddress(q, us)) return addressed(q, own);
+    const cities = elsewhere(q),
+      inCity = cities.some((r) => r.kind === 'area'),
+      towns = inCity ? [] : nationwide(us, q),
+      zip = inCity || towns.some((r) => /^Zip/.test(r.sub)),
+      here = zip ? special(q).at(0) : undefined;
+    if (here?.here) return [here];
+    const found = wide(q);
+    if (names && found && !zip) return blended(q, found, names.blend, cities);
+    const far = [...guessed(q, own), ...towns.slice(0, cities.length ? 4 : 6), ...cities],
+      first = [...cityMatches(q), ...(zip ? [] : special(q))],
+      near = nearby(q, own);
+    return inOrder(first, near, far);
   };
   const close = () => {
     list.hidden = true;
@@ -383,6 +389,13 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       }
     });
     if (i < 0) input.removeAttribute('aria-activedescendant');
+  };
+  const note = (t: string) => {
+    const p = document.createElement('p');
+    p.textContent = t;
+    list.replaceChildren(p);
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
   };
   const choose = (r: Found) => {
     if (r.without && r.point) say(`Number ${r.without} is not on record. This is ${r.name}.`);
@@ -407,13 +420,6 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     close();
     input.blur();
   };
-  const note = (t: string) => {
-    const p = document.createElement('p');
-    p.textContent = t;
-    list.replaceChildren(p);
-    list.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
-  };
   const el = <K extends keyof HTMLElementTagNameMap>(t: K, c: string, text?: string): HTMLElementTagNameMap[K] => {
       const e = document.createElement(t);
       if (c) e.className = c;
@@ -421,51 +427,38 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       return e;
     },
     NS = 'http://www.w3.org/2000/svg';
+  // What to say while there are no rows.
+  const nothing = (q: string) => {
+    const g = guess(q);
+    if (afar(q)?.busy || g?.busy || (asking && !house)) return 'Looking up the address';
+    if (g?.more) return 'Keep typing the street name';
+    if (g) return 'No such address in our records. Check the number, or type only the street.';
+    if (wide(q)?.busy) return 'Looking across the US';
+    return find ? 'Nothing here by that name. Try a street, a shop or a town.' : 'Loading places';
+  };
+  // The line above the rows, when they are not simply what was asked for.
+  const heading = (q: string) => {
+    const gone = afar(q);
+    if (!q) return 'Recent';
+    if (gone?.missing && rows.every((r) => r.href))
+      return gone.street
+        ? 'That number is not on record. The closest we have:'
+        : 'That street is not in our records. The closest we have:';
+    if (rows[0].similar) return 'No street here is called exactly that. Similar names:';
+    return rows[0].without && rows[0].href ? 'That number is not on record. The street is:' : '';
+  };
   function draw(keep?: boolean) {
     if (!input) return;
     const was = keep === true ? rows[at]?.name : null;
     rows = matches();
     if (!rows.length) {
       const q = input.value.trim();
-      if (!q) {
-        close();
-        return;
-      }
-      const g = guess(q);
-      note(
-        afar(q)?.busy || g?.busy || (asking && !house)
-          ? 'Looking up the address'
-          : g
-            ? g.more
-              ? 'Keep typing the street name'
-              : 'No such address in our records. Check the number, or type only the street.'
-            : wide(q)?.busy
-              ? 'Looking across the US'
-              : find
-                ? 'Nothing here by that name. Try a street, a shop or a town.'
-                : 'Loading places',
-      );
+      if (q) note(nothing(q));
+      else close();
       return;
     }
-    const gone = afar(input.value.trim()),
-      lost = gone?.missing && rows.every((r) => r.href),
-      head = input.value.trim()
-        ? lost
-          ? [
-              el(
-                'p',
-                '',
-                gone.street
-                  ? 'That number is not on record. The closest we have:'
-                  : 'That street is not in our records. The closest we have:',
-              ),
-            ]
-          : rows[0].similar
-            ? [el('p', '', 'No street here is called exactly that. Similar names:')]
-            : rows[0].without && rows[0].href
-              ? [el('p', '', 'That number is not on record. The street is:')]
-              : []
-        : [el('p', '', 'Recent')];
+    const top = heading(input.value.trim()),
+      head = top ? [el('p', '', top)] : [];
     list.replaceChildren(
       ...head,
       ...rows.map((r, i) => {

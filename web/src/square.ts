@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { fileOf, photos, roofs, water } from './files.ts';
 import { isSquare } from './formats.ts';
-import type { Building, Measured, Square, Where } from './formats.ts';
+import type { Building, Measured, Shot, Square, Where } from './formats.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -44,37 +44,52 @@ export function floor(o: Pick<Square, 'base' | 'h'>) {
     return d;
   });
 }
+// A town of its own has no painted ground: every square has a photo. Without it: pavement, and green where trees stand. And roofs in the
+// shades that counties without photos have.
+const TAR = [0xa8a6a0, 0x969490, 0xb0aca4, 0x807e7a],
+  TILES = [0x706862, 0x5c5856, 0x7c6856, 0x64686e, 0x867c72];
+const unseen = (b: Building[]) => {
+  b.forEach((q, n) => {
+    const c = q[1] === 1 || q[1] === 2 ? TILES : TAR;
+    q[2] = c[(n * 7) % c.length];
+  });
+};
+// A square of a town, which has files of its own for it.
+async function ofTown(s: Kept, k: string): Promise<[Square, T.Texture]> {
+  const [a, g] = await Promise.all([
+    s.shapes ?? raw(`${DATA}${k}.json.gz`),
+    on('photo') ? (s.photo ?? raw(`${DATA}${k}.webp`)) : null,
+  ]);
+  s.shapes = a;
+  if (g) s.photo = g;
+  const o = await unzip(a, isSquare, k);
+  if (g) return [o, await webp(g)];
+  unseen(o.b);
+  return [o, plain(o)];
+}
+// A square of a county with an aerial photo: the painted ground stays behind and the roofs get their real colours.
+async function withPhoto(s: Kept, k: string, map: string, [at, shapes]: Where, ph: Shot): Promise<[Square, T.Texture]> {
+  const [a, p] = await Promise.all([
+    s.shapes ?? part(map, at, shapes),
+    s.photo ?? part(await fileOf('photo', 'photo.pack'), ph[0], ph[1] + ph[2]),
+  ]);
+  s.shapes = a;
+  s.photo = p;
+  const o: Square = await unzip(a, isSquare, k);
+  recolour(o.b, new Uint8Array(p, 0, ph[1]), ph[3]);
+  o.photo = true;
+  return [o, await webp(p.slice(ph[1]))];
+}
 async function dry(k: string, where?: Where): Promise<[Square, T.Texture]> {
   const s: Kept = kept.get(k) ?? {};
   kept.set(k, s);
-  if (!where) {
-    const [a, g] = await Promise.all([
-      s.shapes ?? raw(`${DATA}${k}.json.gz`),
-      on('photo') ? (s.photo ?? raw(`${DATA}${k}.webp`)) : null,
-    ]);
-    s.shapes = a;
-    if (g) s.photo = g;
-    const o = await unzip(a, isSquare, k);
-    if (g) return [o, await webp(g)];
-    unseen(o.b);
-    return [o, plain(o)];
-  }
+  if (!where) return ofTown(s, k);
   const [at, shapes, painted] = where,
     map = await fileOf('map', 'pack'),
     ph = on('photo') ? (await photos())[k] : undefined;
-  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
   if (ph)
     try {
-      const [a, p] = await Promise.all([
-        s.shapes ?? part(map, at, shapes),
-        s.photo ?? part(await fileOf('photo', 'photo.pack'), ph[0], ph[1] + ph[2]),
-      ]);
-      s.shapes = a;
-      s.photo = p;
-      const o: Square = await unzip(a, isSquare, k);
-      recolour(o.b, new Uint8Array(p, 0, ph[1]), ph[3]);
-      o.photo = true;
-      return [o, await webp(p.slice(ph[1]))];
+      return await withPhoto(s, k, map, where, ph);
     } catch (e) {
       console.warn('No photo for', k, e instanceof Error ? e.message : e);
     }
@@ -86,16 +101,6 @@ async function dry(k: string, where?: Where): Promise<[Square, T.Texture]> {
   s.painted ??= await part(map, at + shapes, painted);
   return Promise.all([unzip(s.shapes, isSquare, k), webp(s.painted)]);
 }
-// A town of its own has no painted ground: every square has a photo. Without it: pavement, and green where trees stand. And roofs in the
-// shades that counties without photos have.
-const TAR = [0xa8a6a0, 0x969490, 0xb0aca4, 0x807e7a],
-  TILES = [0x706862, 0x5c5856, 0x7c6856, 0x64686e, 0x867c72];
-const unseen = (b: Building[]) => {
-  b.forEach((q, n) => {
-    const c = q[1] === 1 || q[1] === 2 ? TILES : TAR;
-    q[2] = c[(n * 7) % c.length];
-  });
-};
 function plain(o: Square) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;

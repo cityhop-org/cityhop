@@ -17,6 +17,8 @@ import { prices, loadPrices, dollars } from './prices.ts';
 import { on as source, onSource } from './sources.ts';
 import { mapLabels } from './map-labels.ts';
 import { AGES, passes, colourOf, record, records, version } from './filter.ts';
+// Colours for home values, low to high.
+const HUES = ['#2b4a6b', '#2f7f8f', '#4fae7b', '#c9b84a', '#e07b39'];
 const VIEWS = ['Near', 'City', 'County'],
   SOLD = AGES[0][1],
   NAMES: Record<Over, string> = {
@@ -31,15 +33,16 @@ const VIEWS = ['Near', 'City', 'County'],
   KINDS: Record<string, readonly string[] | undefined> = TYPES,
   tone = (k: string) => (k === 'sold' ? SOLD : KINDS[k]?.[1]) || HUES[2];
 // Whether a point lies in a town's outline: inside an odd number of its rings, so holes work.
-export const within = (rings: Point[][], x: number, y: number) =>
-  rings.reduce((hit, P) => {
+export function within(rings: Point[][], x: number, y: number) {
+  let hit = false;
+  for (const P of rings)
     for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
       const [a, b] = P[i],
         [c, d] = P[j];
       if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) hit = !hit;
     }
-    return hit;
-  }, false);
+  return hit;
+}
 // The smallest town around a point, since some lie inside others. Undefined out in the country.
 export const townAt = <Q extends { l: Point[][]; b: Box }>(towns: Q[], x: number, y: number): Q | undefined =>
   towns
@@ -93,8 +96,6 @@ export function saleLabels(
     }
   }
 }
-// Colours for home values, low to high.
-const HUES = ['#2b4a6b', '#2f7f8f', '#4fae7b', '#c9b84a', '#e07b39'];
 type Scale = [below: number, colour: string][];
 // Five steps with about as many neighbourhoods in each, so a cheap town and a dear city both show their differences.
 export function scaleOf(values: number[]): Scale {
@@ -153,6 +154,12 @@ interface Town {
   b: Box;
 }
 type Dot = [x: number, y: number, sale: SaleRecord];
+// Oldest first. Those without a month stay where they are.
+function byMonth([, , { month: a }]: Dot, [, , { month: b }]: Dot) {
+  if (a == null || b == null || a === b) return 0;
+  return a < b ? -1 : 1;
+}
+const overlap = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 export async function minimap(root: HTMLElement, sales: { x: number; y: number; text?: string }[] = []) {
   const c = root.querySelector('canvas'),
     seg = root.querySelector('.seg'),
@@ -260,6 +267,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     part = town && !data.whole && area({ b: mapped }) < 0.4 * area(town); // only a piece of this city is built: show that piece
   const big = cities.filter((q) => q !== town).sort((a, b) => area(b) - area(a));
   // Homes sold, as dots. A county's are all known at once; in New York they come with the squares nearby.
+  const sheet = { c: document.createElement('canvas'), key: '' };
   let dots: Dot[] | null = null;
   const fill = () => {
     void homes().then((d) => {
@@ -282,23 +290,21 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     else paint();
   });
   // Oldest first, so the newest lie on top. What the filters leave of a county is kept until the next choice.
-  const byAge = (l: Dot[]) =>
-    l.sort(([, , { month: a }], [, , { month: b }]) => (a == null || b == null ? 0 : a < b ? -1 : a > b ? 1 : 0));
   let left: Dot[] = [],
     from: Dot[] | null = null,
     at = -1;
   const soldNow = () => {
     if (!dots)
-      return byAge(
-        [...tiles.values()].flatMap((t) =>
+      return [...tiles.values()]
+        .flatMap((t) =>
           (t.sold ?? []).flatMap(({ q, records }): Dot[] => {
             const r = records.find((r) => passes(r));
             return r ? [[t.i * S + (q.x0 + q.x1) / 2, t.j * S + (q.y0 + q.y1) / 2, r]] : [];
           }),
-        ),
-      );
+        )
+        .sort(byMonth);
     if (at !== version() || from !== dots) {
-      left = byAge(dots.filter((d) => passes(d[2])));
+      left = dots.filter((d) => passes(d[2])).sort(byMonth);
       from = dots;
       at = version();
     }
@@ -307,27 +313,26 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   // Thousands of dots do not move on the screen while the view stands still, so they are drawn once on a sheet of their own.
   const words = mapLabels(c, tiles),
     css = getComputedStyle(document.documentElement);
-  const sheet = { c: document.createElement('canvas'), key: '' },
-    dotted = (list: Dot[], size: number) => {
-      const key = [version(), view, w, h, v.x, v.y, v.k, list.length].join();
-      if (key !== sheet.key) {
-        sheet.key = key;
-        sheet.c.width = w * r;
-        sheet.c.height = h * r;
-        const s = sheet.c.getContext('2d');
-        if (!s) return;
-        for (const [x, y, sale] of list) {
-          s.fillStyle = colourOf(sale.month);
-          s.fillRect(
-            r * (w / 2 + (x - v.x) * v.k - size / 2),
-            r * (h / 2 - (y - v.y) * v.k - size / 2),
-            r * size,
-            r * size,
-          );
-        }
+  const dotted = (list: Dot[], size: number) => {
+    const key = [version(), view, w, h, v.x, v.y, v.k, list.length].join();
+    if (key !== sheet.key) {
+      sheet.key = key;
+      sheet.c.width = w * r;
+      sheet.c.height = h * r;
+      const s = sheet.c.getContext('2d');
+      if (!s) return;
+      for (const [x, y, sale] of list) {
+        s.fillStyle = colourOf(sale.month);
+        s.fillRect(
+          r * (w / 2 + (x - v.x) * v.k - size / 2),
+          r * (h / 2 - (y - v.y) * v.k - size / 2),
+          r * size,
+          r * size,
+        );
       }
-      g.drawImage(sheet.c, 0, 0, w, h);
-    };
+    }
+    g.drawImage(sheet.c, 0, 0, w, h);
+  };
   const lines = (t: Tile) =>
     (t.plan ??= [true, false].map((wide) =>
       path(
@@ -341,12 +346,10 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     last = [me.x, me.y];
     m.home = townAt(cities, me.x, me.y);
   };
-  const view2 = () =>
-    view === 0
-      ? { k: w / (w > 300 ? 2200 : 1500), x: me.x, y: me.y }
-      : view === 1 && m.home
-        ? fit(part ? mapped : m.home.b, w, h, 10)
-        : fit(counties[0].b, w, h);
+  const viewNow = () => {
+    if (view === 0) return { k: w / (w > 300 ? 2200 : 1500), x: me.x, y: me.y };
+    return view === 1 && m.home ? fit(part ? mapped : m.home.b, w, h, 10) : fit(counties[0].b, w, h);
+  };
   const ink = (k: string) => colors[k] ?? '';
   const areas = (clip: Path2D | null) => {
     g.save();
@@ -362,195 +365,158 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     }
     g.restore();
   };
-  paint = () => {
-    if (root.hidden) return;
-    if (!colors.brand) readColors();
-    if (!colors.brand) return; // the stylesheet may still be loading
-    fitCanvas();
-    here();
-    const over: readonly string[] = ui.over,
-      on = (k: string) =>
-        over.includes(k) && (k !== 'prices' || m.areas.length > 0) && (k !== 'sold' || source('sold'));
+  const on = (k: string) => {
+    const over: readonly string[] = ui.over;
+    if (!over.includes(k)) return false;
+    return k === 'prices' ? m.areas.length > 0 : k !== 'sold' || source('sold');
+  };
+  // Layers that have nothing to show here have no button.
+  const empty = (k: Over) => {
+    if (k === 'sold') return (!!m.whole && !dots) || !source('sold');
+    return k === 'prices' && !m.areas.length;
+  };
+  const showButtons = () => {
     chips.forEach((b, i) => {
       const far = view > 0 && CLOSE.includes(OVER[i]);
       b.setAttribute('aria-pressed', String(on(OVER[i]) && !far));
-      b.hidden =
-        (OVER[i] === 'sold' && ((!!m.whole && !dots) || !source('sold'))) || (OVER[i] === 'prices' && !m.areas.length);
+      b.hidden = empty(OVER[i]);
       b.title = far ? 'Shows what is near you' : '';
     });
     buttons.forEach((b, i) => {
       b.setAttribute('aria-pressed', String(i === view));
     });
-    v = view2();
-    const px = (x: number, y: number): Point => [w / 2 + (x - v.x) * v.k, h / 2 - (y - v.y) * v.k],
-      world_ = () => {
-        g.setTransform(r * v.k, 0, 0, r * v.k, r * (w / 2 - v.x * v.k), r * (h / 2 + v.y * v.k));
-      },
-      flat = () => {
-        g.setTransform(r, 0, 0, r, 0, 0);
-      },
-      stroke = (p: Path2D, col: string, size: number) => {
-        g.strokeStyle = col;
-        g.lineWidth = size / v.k;
-        g.stroke(p);
-      };
-    flat();
-    g.clearRect(0, 0, w, h);
-    world_();
-    g.lineJoin = 'round';
-    if (view === 2) {
-      for (const q of m.counties.slice(1)) stroke(q.p, ink('line-strong'), 1);
-      g.fillStyle = ink('line-strong');
-      g.globalAlpha = 0.3;
-      g.fill(m.counties[0].p);
-      g.globalAlpha = 0.55;
-      for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7);
+  };
+  // Metres to pixels, and the same for everything drawn after world_(), until flat().
+  const px = (x: number, y: number): Point => [w / 2 + (x - v.x) * v.k, h / 2 - (y - v.y) * v.k],
+    world_ = () => {
+      g.setTransform(r * v.k, 0, 0, r * v.k, r * (w / 2 - v.x * v.k), r * (h / 2 + v.y * v.k));
+    },
+    flat = () => {
+      g.setTransform(r, 0, 0, r, 0, 0);
+    },
+    stroke = (p: Path2D, col: string, size: number, alpha = 1) => {
+      g.globalAlpha = alpha;
+      g.strokeStyle = col;
+      g.lineWidth = size / v.k;
+      g.stroke(p);
       g.globalAlpha = 1;
-      stroke(m.counties[0].p, ink('muted'), 1.2);
-    }
-    if (on('prices') && view !== 1) areas(view === 2 ? m.counties[0].p : null);
-    if (m.home && view === 2 && !on('prices')) {
-      g.fillStyle = ink('brand');
-      g.globalAlpha = m.whole ? 0.35 : 0.75;
-      g.fill(m.home.p);
+    },
+    fill_ = (p: Path2D, col: string, alpha: number) => {
+      g.fillStyle = col;
+      g.globalAlpha = alpha;
+      g.fill(p);
       g.globalAlpha = 1;
+    };
+  const drawCounty = () => {
+    for (const q of m.counties.slice(1)) stroke(q.p, ink('line-strong'), 1);
+    fill_(m.counties[0].p, ink('line-strong'), 0.3);
+    for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.55);
+    stroke(m.counties[0].p, ink('muted'), 1.2);
+    if (on('prices')) areas(m.counties[0].p);
+    else if (m.home) fill_(m.home.p, ink('brand'), m.whole ? 0.35 : 0.75);
+  };
+  // The streets of the town you are in, and its border.
+  const drawTown = (home: Town) => {
+    const town = view === 1;
+    fill_(home.p, ink('text'), 0.07);
+    if (town && on('prices')) {
+      areas(home.p);
+      stroke(m.main, ink('panel'), 1.2, 0.45);
+    } else if (town) {
+      const small = w < 300;
+      if (!small) stroke(m.side, ink('muted'), 0.6, 0.35);
+      stroke(m.main, ink('text'), small ? 1 : 1.4, 0.8);
+    } else {
+      stroke(m.side, ink('muted'), 1.8, 0.6);
+      stroke(m.main, ink('text'), 3.2, 0.95);
     }
-    if (view === 1 && m.whole)
-      for (const q of m.cities)
-        if (q !== m.home) {
-          g.globalAlpha = 0.4;
-          stroke(q.p, ink('muted'), 0.7);
-          g.globalAlpha = 1;
-        }
-    if (m.home && view !== 2) {
-      g.fillStyle = ink('text');
-      g.globalAlpha = 0.07;
-      g.fill(m.home.p);
+    if (town) stroke(home.p, ink('text'), 1.4, 0.8);
+    else if (m.whole) stroke(home.p, ink('text'), 1, 0.45);
+  };
+  // A county's streets come with its squares, so the town shows those around you.
+  const drawStreets = () => {
+    for (const t of tiles.values()) {
+      if (!t.lines) continue;
+      const [wide, thin] = lines(t);
+      stroke(thin, ink('muted'), view ? 0.6 : 1.6, view ? 0.4 : 0.55);
+      stroke(wide, ink('text'), view ? 1.3 : 3, view ? 0.8 : 0.95);
+    }
+  };
+  const drawSold = () => {
+    const all = soldNow();
+    if (view === 1 && m.whole && m.home) {
+      g.globalAlpha = 0.25;
+      dotted(all, 2.4);
       g.globalAlpha = 1;
-      if (view === 1 && on('prices')) {
-        areas(m.home.p);
-        g.globalAlpha = 0.45;
-        stroke(m.main, ink('panel'), 1.2);
-        g.globalAlpha = 1;
-      } else {
-        const small = view === 1 && w < 300;
-        if (!small) {
-          g.globalAlpha = view ? 0.35 : 0.6;
-          stroke(m.side, ink('muted'), view ? 0.6 : 1.8);
-          g.globalAlpha = 1;
-        }
-        g.globalAlpha = view ? 0.8 : 0.95;
-        stroke(m.main, ink('text'), view ? (small ? 1 : 1.4) : 3.2);
-        g.globalAlpha = 1;
-      }
-      g.globalAlpha = view ? 0.8 : 0.45;
-      if (view || m.whole) stroke(m.home.p, ink('text'), view ? 1.4 : 1);
-      g.globalAlpha = 1;
-    }
-    // A county's streets come with its squares, so the town shows those around you.
-    if (m.whole && view < 2)
-      for (const t of tiles.values())
-        if (t.lines) {
-          const [wide, thin] = lines(t);
-          g.globalAlpha = view ? 0.4 : 0.55;
-          stroke(thin, ink('muted'), view ? 0.6 : 1.6);
-          g.globalAlpha = view ? 0.8 : 0.95;
-          stroke(wide, ink('text'), view ? 1.3 : 3);
-          g.globalAlpha = 1;
-        }
-    flat();
-    const [X, Y] = px(me.x, me.y);
-    if (on('sold')) {
-      const all = soldNow();
-      if (view === 1 && m.whole && m.home) {
-        g.globalAlpha = 0.25;
-        dotted(all, 2.4);
-        g.globalAlpha = 1;
-        g.save();
-        world_();
-        g.clip(m.home.p);
-        flat();
-        dotted(all, 2.4);
-        g.restore();
-      } else if (view) dotted(all, view === 1 ? 2.4 : 1.4);
-      else {
-        for (const [x, y, sale] of all) {
-          const [a, b] = px(x, y);
-          if (a > -3 && b > -3 && a < w + 3 && b < h + 3) {
-            g.fillStyle = colourOf(sale.month);
-            g.beginPath();
-            g.arc(a, b, 3, 0, 7);
-            g.fill();
-          }
-        }
-      }
-    }
-    if (!view)
-      for (const t of tiles.values())
-        for (const p of t.places ?? []) {
-          const k = p.cat && typeOf(p.cat);
-          if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && !isSchool(p.cat))) continue;
-          const [a, b] = px(p.x, p.y);
-          if (a < 0 || b < 0 || a > w || b > h) continue;
+      g.save();
+      world_();
+      g.clip(m.home.p);
+      flat();
+      dotted(all, 2.4);
+      g.restore();
+    } else if (view) dotted(all, view === 1 ? 2.4 : 1.4);
+    else
+      for (const [x, y, sale] of all) {
+        const [a, b] = px(x, y);
+        if (a > -3 && b > -3 && a < w + 3 && b < h + 3) {
+          g.fillStyle = colourOf(sale.month);
           g.beginPath();
-          g.arc(a, b, 3.6, 0, 7);
-          g.fillStyle = tone(k);
-          g.strokeStyle = ink('panel');
-          g.lineWidth = 1.5;
-          g.stroke();
+          g.arc(a, b, 3, 0, 7);
           g.fill();
         }
-    if (ui.listings && view <= 1) {
-      const points: [number, number, string?][] = [];
-      g.fillStyle = '#1f6feb';
-      g.strokeStyle = '#fff';
-      g.lineWidth = 1.25;
-      for (const home of sales) {
-        const [x, y] = px(home.x, home.y);
-        if (x < 0 || x > w || y < 0 || y > h) continue;
-        points.push([x, y, home.text?.split(',')[0]]);
-        g.beginPath();
-        g.arc(x, y, w > 300 ? 4 : 3, 0, 2 * Math.PI);
-        g.fill();
-        g.stroke();
       }
-      saleLabels(g, points, w, h, X, Y);
+  };
+  const drawPlaces = (t: Tile) => {
+    for (const p of t.places ?? []) {
+      const k = p.cat && typeOf(p.cat);
+      if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && !isSchool(p.cat))) continue;
+      const [a, b] = px(p.x, p.y);
+      if (a < 0 || b < 0 || a > w || b > h) continue;
+      g.beginPath();
+      g.arc(a, b, 3.6, 0, 7);
+      g.fillStyle = tone(k);
+      g.strokeStyle = ink('panel');
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fill();
     }
-    if (view === 2 || (m.whole && view === 1)) {
-      g.font = '600 11px ' + getComputedStyle(root).fontFamily;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const used: Box[] = [[X - 30, Y - 12, X + 30, Y + 12]],
-        put = (t: string, x: number, y: number, col: string) => {
-          const n = g.measureText(t).width / 2,
-            b: Box = [x - n - 3, y - 8, x + n + 3, y + 8];
-          if (
-            b[0] < 2 ||
-            b[2] > w - 2 ||
-            b[1] < 2 ||
-            b[3] > h - 2 ||
-            used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])
-          )
-            return;
-          used.push(b);
-          g.lineWidth = 3;
-          g.strokeStyle = ink('panel');
-          g.strokeText(t, x, y);
-          g.fillStyle = col;
-          g.fillText(t, x, y);
-        };
-      for (const q of big.slice(0, w > 300 ? 40 : 9)) put(q.n, ...px(...q.at), ink('text'));
+  };
+  // Homes for sale. X, Y: where the rider is on the map.
+  const drawHomes = (X: number, Y: number) => {
+    const points: [number, number, string?][] = [];
+    g.fillStyle = '#1f6feb';
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.25;
+    for (const home of sales) {
+      const [x, y] = px(home.x, home.y);
+      if (x < 0 || x > w || y < 0 || y > h) continue;
+      points.push([x, y, home.text?.split(',')[0]]);
+      g.beginPath();
+      g.arc(x, y, w > 300 ? 4 : 3, 0, 2 * Math.PI);
+      g.fill();
+      g.stroke();
     }
-    words.draw(g, {
-      view,
-      w,
-      h,
-      v,
-      me,
-      on,
-      colour: tone,
-      ink: (n: string) => css.getPropertyValue(n).trim(),
-    });
+    saleLabels(g, points, w, h, X, Y);
+  };
+  const drawNames = (X: number, Y: number) => {
+    g.font = '600 11px ' + getComputedStyle(root).fontFamily;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const used: Box[] = [[X - 30, Y - 12, X + 30, Y + 12]];
+    for (const q of big.slice(0, w > 300 ? 40 : 9)) {
+      const [x, y] = px(...q.at),
+        n = g.measureText(q.n).width / 2,
+        b: Box = [x - n - 3, y - 8, x + n + 3, y + 8];
+      if (b[0] < 2 || b[2] > w - 2 || b[1] < 2 || b[3] > h - 2 || used.some((u) => overlap(b, u))) continue;
+      used.push(b);
+      g.lineWidth = 3;
+      g.strokeStyle = ink('panel');
+      g.strokeText(q.n, x, y);
+      g.fillStyle = ink('text');
+      g.fillText(q.n, x, y);
+    }
+  };
+  const drawRider = (X: number, Y: number) => {
     g.save();
     g.translate(X, Y);
     g.rotate(me.a);
@@ -574,43 +540,87 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     g.stroke();
     g.fill();
     g.restore();
-    const county_ = m.whole ? data.town : m.counties[0].n + ' County',
-      legend = on('prices') && m.areas.length > 0,
-      tag = legend
-        ? ''
-        : view === 0
-          ? '500 m'
-          : view === 1 && !m.whole
-            ? data.town
-            : view === 1 && m.home
-              ? m.home.n
-              : county_;
+  };
+  // What the map shows, in a word.
+  const placeName = () => {
+    const whole = m.whole ? data.town : m.counties[0].n + ' County';
+    if (view === 0) return '500 m';
+    if (view === 2) return whole;
+    return m.whole ? (m.home?.n ?? whole) : data.town;
+  };
+  // The colours of the home values, with the lowest and the highest limit beside them.
+  const showScale = () => {
+    m.scale.forEach(([top, c], i) => {
+      const e = document.createElement('em'),
+        most = top === Infinity && i > 0;
+      e.style.background = c;
+      e.title = most ? 'over ' + dollars(m.scale[i - 1][0]) : 'under ' + dollars(top);
+      name.append(e);
+    });
+    if (m.scale.length < 2) return;
+    name.prepend('<' + dollars(m.scale[0][0]));
+    name.append(dollars(m.scale[m.scale.length - 2][0]) + '+');
+  };
+  const caption = () => {
+    const legend = on('prices'),
+      tag = legend ? '' : placeName();
     if (name.dataset.t !== `${view}${tag}`) {
       name.dataset.t = `${view}${tag}`;
       name.replaceChildren(tag);
-      if (legend)
-        m.scale.forEach(([top, c], i) => {
-          const e = document.createElement('em');
-          e.style.background = c;
-          e.title =
-            i && m.scale.length > 1
-              ? (top === Infinity ? 'over ' : 'under ') + dollars(top === Infinity ? m.scale[i - 1][0] : top)
-              : 'under ' + dollars(top);
-          name.append(e);
-        });
-      if (legend) {
-        if (m.scale.length > 1) {
-          name.prepend('<' + dollars(m.scale[0][0]));
-          name.append(dollars(m.scale[m.scale.length - 2][0]) + '+');
-        }
-      }
+      if (legend) showScale();
     }
-    if (view === 0 && !legend) {
-      g.fillStyle = ink('text');
-      g.globalAlpha = 0.7;
-      g.fillRect(12, h - 4, 500 * v.k, 1.5);
-      g.globalAlpha = 1;
+    if (view || legend) return;
+    g.fillStyle = ink('text');
+    g.globalAlpha = 0.7;
+    g.fillRect(12, h - 4, 500 * v.k, 1.5);
+    g.globalAlpha = 1;
+  };
+  // In metres: areas, borders and streets.
+  const drawGround = () => {
+    world_();
+    g.lineJoin = 'round';
+    if (view === 2) {
+      drawCounty();
+      return;
     }
+    if (!view && on('prices')) areas(null);
+    if (view && m.whole) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
+    if (m.home) drawTown(m.home);
+    if (m.whole) drawStreets();
+  };
+  // In pixels: dots and words.
+  const drawDots = (X: number, Y: number) => {
+    if (on('sold')) drawSold();
+    if (!view) for (const t of tiles.values()) drawPlaces(t);
+    if (ui.listings && view <= 1) drawHomes(X, Y);
+    if (view === 2 || (m.whole && view === 1)) drawNames(X, Y);
+  };
+  paint = () => {
+    if (root.hidden) return;
+    if (!colors.brand) readColors();
+    if (!colors.brand) return; // the stylesheet may still be loading
+    fitCanvas();
+    here();
+    showButtons();
+    v = viewNow();
+    flat();
+    g.clearRect(0, 0, w, h);
+    drawGround();
+    flat();
+    const [X, Y] = px(me.x, me.y);
+    drawDots(X, Y);
+    words.draw(g, {
+      view,
+      w,
+      h,
+      v,
+      me,
+      on,
+      colour: tone,
+      ink: (n: string) => css.getPropertyValue(n).trim(),
+    });
+    drawRider(X, Y);
+    caption();
   };
   c.onclick = (e) => {
     const b = c.getBoundingClientRect(),

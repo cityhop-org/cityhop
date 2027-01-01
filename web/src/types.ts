@@ -134,8 +134,8 @@ export interface SoldHome {
   at?: Point;
 }
 // A building as homes.ts sees it when someone clicks. home is its place in a row of townhouses.
-export interface Home extends Rect {
-  t: Tile;
+interface Picked<Square> extends Rect {
+  t: Square;
   n: number;
   home: number;
   P: Point[];
@@ -209,5 +209,6 @@ export interface Tile {
   homes?: SoldHome[];
   soldMesh?: T.Mesh;
   again?: (() => T.Mesh | undefined) | null;
-  picks?: Home[] | null;
+  picks?: Picked<Tile>[] | null;
 }
+export type Home = Picked<Tile>;

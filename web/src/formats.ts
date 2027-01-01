@@ -302,6 +302,12 @@ export const isCounty: Check<CountyFile> = mending(
       isObject(x) ? Object.fromEntries(Object.entries(x).filter(([k, v]) => isKey(k) && isWhere(v))) : x,
   }),
 );
+// When one source was made, for the page about sources.
+export interface DateRow {
+  what: string;
+  source: string;
+  date: string;
+}
 // What a running game knows about its town. `at` holds the squares as numbers, made when first needed.
 export interface Index extends IndexFile {
   shots?: Record<string, Shot | undefined>;
@@ -531,11 +537,6 @@ export const isObjects: Check<ObjectsFile> = mending(
   },
 );
 
-export interface DateRow {
-  what: string;
-  source: string;
-  date: string;
-}
 export const isDates: Check<{ rows: DateRow[]; built?: string }> = fields({
   built: maybe(isString),
   rows: list(fields({ what: isString, source: isString, date: isString })),

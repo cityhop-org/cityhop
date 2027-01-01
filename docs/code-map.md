@@ -124,7 +124,7 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 - In a class write `declare n: number;`. Without `declare` the field is made again, empty, and the code behaves differently.
 - No casts: no `as` but `as const`, no `any`, no `!`. Give the thing its real type, or check it. `make lint` refuses them.
 - What comes from outside (map files, the address bar, saved settings) is `unknown` until a check in `web/src/formats.ts` has looked at it. `web/src/read.ts` has the small checks to build one from.
-- Old code may still break some rules about shape, such as how long a function is. `eslint-suppressions.json` counts where. When you fix one: `pnpm exec eslint . --prune-suppressions`.
+- A function too long or nested too deep? Cut it into small ones with names, as the rest is. There is no list of exceptions: code that breaks a rule is fixed, and the rule stays.
 
 ## Where new things go in a square
 

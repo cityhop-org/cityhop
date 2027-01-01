@@ -7,12 +7,12 @@ interface Flying {
   dive: boolean;
 }
 // How far the wings are folded (0 out, 1 in) and how hard they beat (0 to 1).
-export const wings = ({ air, v, vz, dive }: Flying) =>
-  !air
-    ? { fold: 0.92, beat: 0 }
-    : dive
-      ? { fold: 0.8, beat: 0 }
-      : { fold: 0.06, beat: vz > 1 ? 1 : v < 12 ? 0.7 : 0.12 };
+export function wings({ air, v, vz, dive }: Flying) {
+  if (!air) return { fold: 0.92, beat: 0 };
+  if (dive) return { fold: 0.8, beat: 0 };
+  const level = v < 12 ? 0.7 : 0.12;
+  return { fold: 0.06, beat: vz > 1 ? 1 : level };
+}
 export function falcon() {
   const g = new T.Group(),
     body = new T.Group(),

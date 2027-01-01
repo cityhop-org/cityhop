@@ -1,7 +1,7 @@
 // Turns one tile's shape into meshes: ground, roads, buildings, trees, pins. The heavy work is done in tile-shape.ts, in a worker.
 import type { Square } from './formats.ts';
 import type { Packed, Shape } from './tile-shape.ts';
-import type { Item, Place, Point, Tile } from './types.ts';
+import type { Ground, Item, Place, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
 import { signs } from './buildings/signs.ts';
@@ -63,6 +63,39 @@ function gate(w: number) {
   });
   return { group: G, leaves };
 }
+const thousands = (k: number) => '$' + (k >= 1000 ? (k / 1000).toFixed(2) + 'M' : `${k}K`);
+// What is for sale by the tax records and what is on the map, each with a height for its label: higher over a sign of the same name.
+function placesOf(t: Tile, o: Square, names: Shape['signs'], height: Ground): Place[] {
+  return (o.v || [])
+    .map(([x, y, k, year, beds, units, address]): Place => ({
+      x: t.i * S + x,
+      y: t.j * S + y,
+      z: height(x, y) + 9,
+      name: [thousands(k), units > 1 ? `${units} units` : beds && `${beds} bed`, year].filter(Boolean).join(', '),
+      type: 'home',
+      address,
+    }))
+    .concat(
+      o.p.map(([x, y, name, cat]) => ({
+        x: t.i * S + x,
+        y: t.j * S + y,
+        z: height(x, y) + (names.some((q) => q.name === name) ? 8 : 10),
+        name,
+        cat,
+      })),
+    );
+}
+function gatesOf(o: Square, height: Ground) {
+  return (o.g || [])
+    .filter((p) => p[0] === 'gate')
+    .map(([, x, y, a, w]) => {
+      const made = gate(w),
+        s = made.group;
+      s.position.set(x, height(x, y) + 0.1, -y);
+      s.rotation.y = -a;
+      return made;
+    });
+}
 // d: the square's shape when a worker has made it. tex: the picture of the ground.
 export function build(
   t: Tile,
@@ -92,8 +125,7 @@ export function build(
   t.close = 0;
   let drawing: ReturnType<typeof plans> | null = null;
   t.design = (n) => (drawing ??= plans({ H }, o)).plan(n);
-  const names = d.signs,
-    sign = signs(names);
+  const sign = signs(d.signs);
   if (sign) g.add(sign);
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
@@ -118,34 +150,9 @@ export function build(
   t.planted = d.planted;
   t.trees = trees(d.trees);
   g.add(t.trees.group);
-  t.places = (o.v || [])
-    .map(([x, y, k, year, beds, units, address]): Place => ({
-      x: t.i * S + x,
-      y: t.j * S + y,
-      z: height(x, y) + 9,
-      name: `$${k >= 1000 ? (k / 1000).toFixed(2) + 'M' : `${k}K`}${units > 1 ? `, ${units} units` : beds ? `, ${beds} bed` : ''}${year ? `, ${year}` : ''}`,
-      type: 'home',
-      address,
-    }))
-    .concat(
-      o.p.map(([x, y, name, cat]) => ({
-        x: t.i * S + x,
-        y: t.j * S + y,
-        z: height(x, y) + (names.some((q) => q.name === name) ? 8 : 10),
-        name,
-        cat,
-      })),
-    );
-  t.gates = (o.g || [])
-    .filter((p) => p[0] === 'gate')
-    .map(([, x, y, a, w]) => {
-      const made = gate(w),
-        s = made.group;
-      s.position.set(x, height(x, y) + 0.1, -y);
-      s.rotation.y = -a;
-      g.add(s);
-      return made;
-    });
+  t.places = placesOf(t, o, d.signs, height);
+  t.gates = gatesOf(o, height);
+  for (const q of t.gates) g.add(q.group);
   g.position.set(t.i * S, 0, -t.j * S);
   return g;
 }

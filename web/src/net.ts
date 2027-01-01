@@ -98,19 +98,6 @@ interface Wanted extends Piece {
 }
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
-// Online it always does, so there nothing waits.
-let first: Promise<void> | null = null;
-const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
-  if (u.startsWith('us/')) return fetchPiece(u, at, n);
-  if (first) await first;
-  let done: (() => void) | undefined;
-  first ??= new Promise((ok) => (done = ok));
-  try {
-    return await fetchPiece(u, at, n);
-  } finally {
-    done?.();
-  }
-}; // the first answer shows whether this server sends pieces
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
 const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
   const all = whole.get(u);
@@ -129,6 +116,19 @@ const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer
   const b = await pack;
   note(`${county} whole pack`, b.byteLength, t0);
   return b.slice(at, at + n);
+};
+// The first answer shows whether this server sends pieces, so the rest wait for it. Online it always does, so there nothing waits.
+let first: Promise<void> | null = null;
+const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
+  if (u.startsWith('us/')) return fetchPiece(u, at, n);
+  if (first) await first;
+  let done: (() => void) | undefined;
+  first ??= new Promise((ok) => (done = ok));
+  try {
+    return await fetchPiece(u, at, n);
+  } finally {
+    done?.();
+  }
 };
 export const part = (u: string, at: number, n: number) =>
   new Promise<ArrayBuffer>((ok, no) => {

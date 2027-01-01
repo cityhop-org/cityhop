@@ -1,5 +1,6 @@
 // Hands squares to the worker and back. Without a worker, or while it is still starting, the answer is null and the game does the work
 // itself when it builds the square.
+import { paved } from './materials.ts';
 import type { Square } from './formats.ts';
 import type { Shape } from './tile-shape.ts';
 
@@ -10,16 +11,6 @@ interface Job {
   done: (d: Shape | null) => void;
   slow?: ReturnType<typeof setTimeout>;
 }
-// What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.
-export interface Question {
-  id: number;
-  o: ReturnType<typeof part>;
-  wet: Uint8Array | null | undefined;
-  city: number;
-}
-// What the worker says: that it is there, or the shape it made.
-export type Answer = { ready: true } | { ready?: undefined; id: number; d: Shape | null };
-import { paved } from './materials.ts';
 // What the worker needs of a square. Sales, records and places stay here.
 const part = (o: Square) => ({
   base: o.base,
@@ -33,6 +24,15 @@ const part = (o: Square) => ({
   photo: o.photo,
   water: o.water,
 });
+// What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.
+export interface Question {
+  id: number;
+  o: ReturnType<typeof part>;
+  wet: Uint8Array | null | undefined;
+  city: number;
+}
+// What the worker says: that it is there, or the shape it made.
+export type Answer = { ready: true } | { ready?: undefined; id: number; d: Shape | null };
 // Two squares at a time lie with the worker, one it works on and one so that it never waits. The rest stay here, and the closest goes next.
 export function desk(make: () => Worker, patience = 8000) {
   let w: Worker | null = null,

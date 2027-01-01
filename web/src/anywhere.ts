@@ -42,6 +42,35 @@ export function candidates([county, lat, lon]: Zip, zips: Record<string, Zip>, m
   }
   return [...out];
 }
+// The street itself, for when it is known but the number is not.
+function streetRow(mine: Houses[], a: Full, county: string, where: string): Found | null {
+  const [name, zip, p] = mine.find((r) => fit(a.street, streetKey(r[0])) === 2) || mine[0],
+    by = nearestNumber(p, a.number);
+  return (
+    by && {
+      name,
+      title: spellOut(name),
+      sub: `Street in ${zip || where}. Number ${a.number} is not on record, ${by.number} is the closest`,
+      kind: 'street',
+      href: link(county, by.point),
+    }
+  );
+}
+function areaRow({ zip, at: [county, lat, lon] }: Full, counties: UsPlaces['counties']): Found {
+  return {
+    name: zip || 'Town',
+    title: zip || 'The middle of town',
+    sub: 'In ' + (counties?.[county] || 'this county'),
+    kind: 'area',
+    href: `?town=${county}&near=${lat},${lon}`,
+  };
+}
+// Whether a street lies where the address says: in its zip code, or in the same part of the country when that is on no map.
+const inZip = (a: Full, zip: string) => (a.zip ? zip === a.zip : !a.like || zip.slice(0, 3) === a.like.slice(0, 3));
+// The same address one zip over, or in the same town when the zip is on no map. Offered, never chosen: it may be another place.
+const closeBy = (a: Full, zip: string) => !!a.like || (!!a.zip && zip.slice(0, 3) === a.zip.slice(0, 3));
+// Whether these hits are one address: a full match, or the only one there is.
+const sure = (hits: Address[]) => hits.at(0)?.fit === 2 || new Set(hits.map((h) => h.title)).size === 1;
 // {found: row} or {missing: [row, ...]}: the street and the zip code, for when the number is not known. street says whether
 // the street is. numbers(county) gives its list, pieces(start) a piece of the list of US streets.
 export async function lookFor(
@@ -71,39 +100,18 @@ export async function lookFor(
     });
     const whole = (r: Houses) => fit(a.street, streetKey(r[0])),
       same = list.filter(whole),
-      mine = same.filter((r) => (a.zip ? r[1] === a.zip : !a.like || r[1].slice(0, 3) === a.like.slice(0, 3))),
+      mine = same.filter((r) => inZip(a, r[1])),
       plain = `${a.number} ${a.street}`;
     const hits = addressIndex(mine)(plain, near);
     const first = hits.at(0);
-    if (first && (first.fit === 2 || new Set(hits.map((h) => h.title)).size === 1)) return { found: row(first) };
+    if (first && sure(hits)) return { found: row(first) };
     other.push(...hits.map(row)); // Main Street NE or NW: which one was not said
-    // The same address one zip over, or in the same town when the zip is on no map. Offered, never chosen: it may be another place.
-    if ((a.zip || a.like) && other.length < 3)
-      other.push(
-        ...addressIndex(same.filter((r) => a.like || r[1].slice(0, 3) === a.zip.slice(0, 3)))(plain, near, 3).map(row),
-      );
-    if (!mine.length) continue;
-    if (!street) {
-      const [name, zip, p] = mine.find((r) => fit(a.street, streetKey(r[0])) === 2) || mine[0],
-        by = nearestNumber(p, a.number);
-      if (by)
-        street = {
-          name,
-          title: spellOut(name),
-          sub: `Street in ${zip || where}. Number ${a.number} is not on record, ${by.number} is the closest`,
-          kind: 'street',
-          href: link(county, by.point),
-        };
-    }
+    if (other.length < 3) other.push(...addressIndex(same.filter((r) => closeBy(a, r[1])))(plain, near, 3).map(row));
+    if (mine.length) street ??= streetRow(mine, a, county, where);
   }
   if (!street && pieces) street = await streetOf(a, us, pieces).catch(() => null);
-  const [county, lat, lon] = a.at,
-    area = {
-      name: a.zip || 'Town',
-      title: a.zip || 'The middle of town',
-      sub: 'In ' + (us.counties?.[county] || 'this county'),
-      kind: 'area',
-      href: `?town=${county}&near=${lat},${lon}`,
-    };
-  return { missing: [...other.slice(0, 3), ...(street ? [street] : []), area], street: !!street };
+  return {
+    missing: [...other.slice(0, 3), ...(street ? [street] : []), areaRow(a, us.counties)],
+    street: !!street,
+  };
 }

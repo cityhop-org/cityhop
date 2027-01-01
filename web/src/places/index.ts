@@ -91,30 +91,31 @@ function nearCanopy(P: Point[], tile: Site) {
   return best;
 }
 
+// One pool of light, as corners that fade out towards the edge.
+function addPool({ R, L, D }: Pool, ground: Ground, pos: number[], col: number[], idx: number[]) {
+  const nx = Math.ceil(L / 3),
+    ny = Math.ceil(D / 3),
+    n0 = pos.length / 3;
+  for (let j = 0; j <= ny; j++)
+    for (let i = 0; i <= nx; i++) {
+      const a = (i / nx) * 2 - 1,
+        b = (j / ny) * 2 - 1,
+        p = loc(R, (a * L) / 2, (b * D) / 2),
+        v = Math.min(1, ((1 - Math.abs(a)) * L) / 14) * Math.min(1, ((1 - Math.abs(b)) * D) / 14) * 0.3;
+      pos.push(p[0], ground(...p) + 0.24, -p[1]);
+      col.push(v, v * 0.97, v * 0.88);
+      if (i < nx && j < ny) {
+        const m = n0 + j * (nx + 1) + i;
+        idx.push(m, m + 1, m + nx + 2, m, m + nx + 2, m + nx + 1);
+      }
+    }
+}
 // The shape of the light under its lit roofs. A spec asks for it with pool: {R, L, D}, a rectangle in tile metres.
 export function pools(specs: Planned[], ground: Ground) {
   const pos: number[] = [],
     col: number[] = [],
     idx: number[] = [];
-  for (const { pool } of specs)
-    if (pool) {
-      const nx = Math.ceil(pool.L / 3),
-        ny = Math.ceil(pool.D / 3),
-        n0 = pos.length / 3;
-      for (let j = 0; j <= ny; j++)
-        for (let i = 0; i <= nx; i++) {
-          const a = (i / nx) * 2 - 1,
-            b = (j / ny) * 2 - 1,
-            p = loc(pool.R, (a * pool.L) / 2, (b * pool.D) / 2),
-            v = Math.min(1, ((1 - Math.abs(a)) * pool.L) / 14) * Math.min(1, ((1 - Math.abs(b)) * pool.D) / 14) * 0.3;
-          pos.push(p[0], ground(...p) + 0.24, -p[1]);
-          col.push(v, v * 0.97, v * 0.88);
-          if (i < nx && j < ny) {
-            const m = n0 + j * (nx + 1) + i;
-            idx.push(m, m + 1, m + nx + 2, m, m + nx + 2, m + nx + 1);
-          }
-        }
-    }
+  for (const { pool } of specs) if (pool) addPool(pool, ground, pos, col, idx);
   if (!idx.length) return null;
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));

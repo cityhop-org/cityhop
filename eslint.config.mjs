@@ -1,28 +1,9 @@
 // What `make lint` asks of our code. Prettier decides the layout, so there are no rules about that here.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import js from '@eslint/js';
 import importX from 'eslint-plugin-import-x';
 import unicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-
-// Code from before these rules may break some of them: how often is counted per file in eslint-suppressions.json, and only new cases fail.
-// That is for rules about shape, such as how long a function is. What makes the types worth trusting gets no such list.
-const MAY_WAIT = [
-  'complexity',
-  'max-depth',
-  'max-lines',
-  'no-param-reassign',
-  'no-nested-ternary',
-  '@typescript-eslint/no-use-before-define',
-];
-const list = join(import.meta.dirname, 'eslint-suppressions.json');
-if (existsSync(list))
-  for (const [file, rules] of Object.entries(JSON.parse(readFileSync(list, 'utf8'))))
-    for (const rule of Object.keys(rules))
-      if (!MAY_WAIT.includes(rule))
-        throw Error(`${file}: ${rule} may not be in eslint-suppressions.json. Fix the code instead`);
 
 const SHARED = {
   'max-lines': ['error', { max: 1000, skipBlankLines: true, skipComments: true }],

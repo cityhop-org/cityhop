@@ -5,7 +5,7 @@ import type { Building, Line } from '../formats.ts';
 import type { Ground, Point, Site } from '../types.ts';
 import { K } from '../materials.ts';
 import { rgb, rng, plane, wall, wallQuad, board, opening, roof } from './kit.ts';
-import type { Kit, Opening } from './kit.ts';
+import type { Kit, Opening, Plane, Skin } from './kit.ts';
 
 const PALETTES = [
   ['#8a5546', '#7a4d41', '#c9c2b2'],
@@ -122,172 +122,222 @@ export function plan(
   };
 }
 
+// Everything the parts of one home need to draw themselves. G is its garage wall, D its street wall.
+interface Spot {
+  k: Kit;
+  S: Row;
+  q: Home;
+  i: number;
+  near: boolean;
+  fl: number; // height of a floor
+  ups: number[]; // the floors above the ground floor
+  G: Plane;
+  D: Plane;
+  brick: Skin;
+  bw: number; // half the width of the bay
+  bay: Plane;
+  ds: number; // where the front door is, along D
+  sill: number;
+}
+const GARAGE = 2.45; // half the width of its door
+
+// Garage side: brick around a two-car door, boards above, a shallow bay under its own gable.
+function garageSide({ k, S, q, near, fl, ups, G, brick, bw, bay }: Spot) {
+  const { F, H, w } = S,
+    c = w / 2,
+    side = (b: Kit) => b.ink(S.siding, K.SIDING),
+    door: Opening = {
+      t: 'garage',
+      s0: c - GARAGE,
+      s1: c + GARAGE,
+      h0: 0,
+      h1: 2.3,
+      style: 1,
+      color: TRIM,
+      lit: 255,
+      trim: TRIM,
+    };
+  wall(k, G, 0, w, -0.6, fl, [door], brick);
+  wall(k, G, 0, c - bw, fl, H, [], side, true);
+  wall(k, G, c + bw, w, fl, H, [], side, true);
+  const wins = ups.flatMap((f) =>
+    [-1, 1].map((e): Opening => ({
+      t: 'window',
+      s0: bw + e * bw * 0.48 - 0.55,
+      s1: bw + e * bw * 0.48 + 0.55,
+      h0: fl * f + 0.7,
+      h1: fl * f + Math.min(2.3, fl - 0.4),
+      lit: q.lit[f * 2 + (e > 0 ? 1 : 0)],
+      style: 0,
+      trim: TRIM,
+    })),
+  );
+  wall(k, bay, 0, bw * 2, fl, H, wins, side);
+  wall(k, plane(q.x - bw, -F, 0, -1), 0, 0.4, fl, H, [], side);
+  wall(k, plane(q.x + bw, -F - 0.4, 0, 1), 0, 0.4, fl, H, [], side);
+  k.ink(TRIM);
+  k.shade(0.6);
+  k.quad([q.x - bw, -F - 0.4, fl], [q.x + bw, -F - 0.4, fl], [q.x + bw, -F, fl], [q.x - bw, -F, fl]);
+  k.shade(1);
+  opening(k, G, door, near);
+  for (const o of wins) opening(k, bay, o, near);
+}
+// Street side: all brick, door up a few steps. The window on the ground floor is wider than those above.
+function streetSide({ k, S, q, near, fl, ups, D, brick, ds, sill }: Spot) {
+  const { H, w } = S,
+    front: Opening[] = [
+      {
+        t: 'door',
+        s0: ds - 0.52,
+        s1: ds + 0.52,
+        h0: sill,
+        h1: sill + 2.2,
+        color: q.door,
+        style: 0,
+        lit: q.lit[0],
+        trim: TRIM,
+      },
+    ],
+    add = (f: number, s: number, half: number, low: number, style: number) => {
+      front.push({
+        t: 'window',
+        s0: s - half,
+        s1: s + half,
+        h0: f * fl + low,
+        h1: f * fl + Math.min(2.35, fl - 0.4),
+        lit: q.lit[5 + f * 2 + (s > w / 2 ? 1 : 0)],
+        style,
+        trim: TRIM,
+        lintel: q.brick,
+      });
+    };
+  add(0, w - ds, 0.9, 0.95, 2);
+  for (const f of ups) for (const s of [w * 0.24, w * 0.76]) add(f, s, 0.55, 0.65, 1);
+  wall(k, D, 0, w, q.low, H, front, brick, true);
+  for (const o of front) opening(k, D, o, near);
+}
+// Ends of the row are full brick walls; between homes only the step in the roofline shows.
+function endWall({ k, S, q, near, fl, ups, brick }: Spot, W: Plane, last: boolean) {
+  const { F, H } = S,
+    ops = (last ? ups : []).flatMap((f) =>
+      [F * 0.6, F * 1.4].map((s): Opening => ({
+        t: 'window',
+        s0: s - 0.45,
+        s1: s + 0.45,
+        h0: f * fl + 0.8,
+        h1: f * fl + Math.min(2.3, fl - 0.4),
+        lit: q.lit[f + (s > F ? 6 : 1)],
+        style: 1,
+        trim: TRIM,
+        lintel: q.brick,
+      })),
+    );
+  wall(k, W, 0, 2 * F, last ? q.low - 1 : H - 2.5, H, ops, brick, last);
+  for (const o of ops) opening(k, W, o, near);
+}
+function roofs({ k, S, q, i, near, brick, bw }: Spot) {
+  const { F, H } = S;
+  roof(k, { x0: q.x0, x1: q.x1, y0: -F, y1: F }, 'x', {
+    h: H,
+    pitch: PITCH,
+    ends: [i ? 'wall' : 'gable', i === S.homes.length - 1 ? 'gable' : 'wall'],
+    roof: S.roofC,
+    gable: brick,
+    trim: TRIM,
+    near,
+  });
+  roof(k, { x0: q.x - bw, x1: q.x + bw, y0: -F - 0.4, y1: -F }, 'y', {
+    h: H,
+    pitch: 0.95,
+    ends: ['gable', 'into'],
+    into: [0, (bw * 0.95) / PITCH + 0.4],
+    roof: S.roofC,
+    gable: (b) => b.ink(S.siding, K.BATTEN),
+    trim: TRIM,
+    near,
+  });
+}
+// Steps to the front door at px.
+function steps({ k, S, q, sill }: Spot, px: number) {
+  const { F } = S,
+    drop = sill - q.back,
+    n = Math.max(2, Math.round(drop / 0.17));
+  k.ink(STONE, K.STONE);
+  k.box(px - 0.85, px + 0.85, F, F + 1.1, q.low, sill - 0.03);
+  for (let s = 1; s < n; s++)
+    k.box(px - 0.85, px + 0.85, F + 1.1 + (s - 1) * 0.28, F + 1.1 + s * 0.28, q.low, sill - 0.03 - (s * drop) / n);
+}
+// What only shows close by: trim, lamps, railings and the planting under the front window.
+function details({ k, S, q, i, fl, ups, G, D, bw, bay, ds, sill }: Spot, px: number) {
+  const { F, H, w } = S,
+    c = w / 2;
+  k.ink(TRIM);
+  board(k, G, 0, w, fl - 0.1, fl + 0.12, 0.06);
+  board(k, bay, -0.02, 0.1, fl, H, 0.03);
+  board(k, bay, bw * 2 - 0.1, bw * 2 + 0.02, fl, H, 0.03);
+  board(k, D, 0, w, H - 0.32, H - 0.06, 0.08);
+  board(k, D, w - 0.16, w - 0.06, q.low, H - 0.1, 0.1);
+  board(k, G, 0.06, 0.16, 0, H - 0.1, 0.1);
+  k.ink(q.brick, K.SOLDIER);
+  for (const f of ups) wallQuad(k, D, 0, w, f * fl - 0.1, f * fl + 0.12, 0.025);
+  k.ink(rgb('#1c1e20'));
+  board(k, G, c - GARAGE - 0.5, c - GARAGE - 0.32, 1.75, 2.1, 0.16);
+  board(k, G, c + GARAGE + 0.32, c + GARAGE + 0.5, 1.75, 2.1, 0.16);
+  board(k, D, ds + 0.75, ds + 0.9, sill + 1.6, sill + 1.95, 0.14); // lamps
+  for (const e of [-1, 1]) {
+    k.box(px + e * 0.8 - 0.02, px + e * 0.8 + 0.02, F + 1, F + 1.04, sill, sill + 0.9);
+    k.box(px + e * 0.8 - 0.02, px + e * 0.8 + 0.02, F, F + 1.04, sill + 0.86, sill + 0.9, true);
+  }
+  const gx = q.x1 - (w - ds),
+    top = (x: number, y: number) => S.ground(x, y) - q.z;
+  k.ink(MULCH, K.MULCH);
+  k.quad(
+    [gx - 1.9, F, top(gx - 1.9, F) + 0.06],
+    [gx + 1.9, F, top(gx + 1.9, F) + 0.06],
+    [gx + 1.9, F + 1.5, top(gx + 1.9, F + 1.5) + 0.06],
+    [gx - 1.9, F + 1.5, top(gx - 1.9, F + 1.5) + 0.06],
+    0,
+    0,
+    3.8,
+    1.5,
+  );
+  for (let s = -1; s <= 1; s++) {
+    k.ink(SHRUB[(i + 1) % 3], K.LEAF);
+    k.ball(gx + s * 1.15, F + 0.8, top(gx + s * 1.15, F + 0.8) + 0.25, 0.56, 0.5, 0.55);
+  }
+}
+
 export function draw(k: Kit, S: Row, near: boolean) {
   const { F, H, w, floors } = S,
     fl = H / floors,
     ups = Array.from({ length: floors - 1 }, (_, i) => i + 1),
-    trim = TRIM,
-    N = S.homes.length;
+    bw = w * 0.34;
   S.homes.forEach((q, i) => {
     k.frame(S.x, S.y, q.z, ...S.u);
-    const brick = (b: Kit) => b.ink(q.brick, K.BRICK),
-      side = (b: Kit) => b.ink(S.siding, K.SIDING),
-      G = plane(q.x0, -F, 1, 0),
-      D = plane(q.x1, F, -1, 0),
-      c = w / 2,
-      gw = 2.45;
-    // Garage side: brick around a two-car door, boards above, a shallow bay under its own gable.
-    const g: Opening[] = [
-        { t: 'garage', s0: c - gw, s1: c + gw, h0: 0, h1: 2.3, style: 1, color: TRIM, lit: 255, trim },
-      ],
-      bw = w * 0.34,
-      bay = plane(q.x - bw, -F - 0.4, 1, 0),
-      wins: Opening[] = [];
-    wall(k, G, 0, w, -0.6, fl, g, brick);
-    wall(k, G, 0, c - bw, fl, H, [], side, true);
-    wall(k, G, c + bw, w, fl, H, [], side, true);
-    for (const f of ups)
-      for (const e of [-1, 1])
-        wins.push({
-          t: 'window',
-          s0: bw + e * bw * 0.48 - 0.55,
-          s1: bw + e * bw * 0.48 + 0.55,
-          h0: fl * f + 0.7,
-          h1: fl * f + Math.min(2.3, fl - 0.4),
-          lit: q.lit[f * 2 + (e > 0 ? 1 : 0)],
-          style: 0,
-          trim,
-        });
-    wall(k, bay, 0, bw * 2, fl, H, wins, side);
-    wall(k, plane(q.x - bw, -F, 0, -1), 0, 0.4, fl, H, [], side);
-    wall(k, plane(q.x + bw, -F - 0.4, 0, 1), 0, 0.4, fl, H, [], side);
-    k.ink(trim);
-    k.shade(0.6);
-    k.quad([q.x - bw, -F - 0.4, fl], [q.x + bw, -F - 0.4, fl], [q.x + bw, -F, fl], [q.x - bw, -F, fl]);
-    k.shade(1);
-    for (const o of g) opening(k, G, o, near);
-    for (const o of wins) opening(k, bay, o, near);
-    // Street side: all brick, door up a few steps.
-    const sill = Math.max(0.5, Math.min(1.2, q.back + 0.5)),
-      ds = q.left ? w * 0.24 : w * 0.76,
-      front: Opening[] = [
-        {
-          t: 'door',
-          s0: ds - 0.52,
-          s1: ds + 0.52,
-          h0: sill,
-          h1: sill + 2.2,
-          color: q.door,
-          style: 0,
-          lit: q.lit[0],
-          trim,
-        },
-      ];
-    for (let f = 0; f < floors; f++)
-      for (const s of f ? [w * 0.24, w * 0.76] : [w - ds])
-        front.push({
-          t: 'window',
-          s0: s - (f ? 0.55 : 0.9),
-          s1: s + (f ? 0.55 : 0.9),
-          h0: f * fl + (f ? 0.65 : 0.95),
-          h1: f * fl + Math.min(2.35, fl - 0.4),
-          lit: q.lit[5 + f * 2 + (s > c ? 1 : 0)],
-          style: f ? 1 : 2,
-          trim,
-          lintel: q.brick,
-        });
-    wall(k, D, 0, w, q.low, H, front, brick, true);
-    for (const o of front) opening(k, D, o, near);
-    // Ends of the row are full brick walls; between homes only the step in the roofline shows.
-    for (const e of [0, 1]) {
-      const W = e ? plane(q.x1, -F, 0, 1) : plane(q.x0, F, 0, -1),
-        last = e ? i === N - 1 : !i,
-        ops: Opening[] = [];
-      if (last)
-        for (const f of ups)
-          for (const s of [F * 0.6, F * 1.4])
-            ops.push({
-              t: 'window',
-              s0: s - 0.45,
-              s1: s + 0.45,
-              h0: f * fl + 0.8,
-              h1: f * fl + Math.min(2.3, fl - 0.4),
-              lit: q.lit[f + (s > F ? 6 : 1)],
-              style: 1,
-              trim,
-              lintel: q.brick,
-            });
-      wall(k, W, 0, 2 * F, last ? q.low - 1 : H - 2.5, H, ops, brick, last);
-      for (const o of ops) opening(k, W, o, near);
-    }
-    roof(k, { x0: q.x0, x1: q.x1, y0: -F, y1: F }, 'x', {
-      h: H,
-      pitch: PITCH,
-      ends: [i ? 'wall' : 'gable', i === N - 1 ? 'gable' : 'wall'],
-      roof: S.roofC,
-      gable: brick,
-      trim,
-      near,
-    });
-    roof(k, { x0: q.x - bw, x1: q.x + bw, y0: -F - 0.4, y1: -F }, 'y', {
-      h: H,
-      pitch: 0.95,
-      ends: ['gable', 'into'],
-      into: [0, (bw * 0.95) / PITCH + 0.4],
-      roof: S.roofC,
-      gable: (b) => b.ink(S.siding, K.BATTEN),
-      trim,
-      near,
-    });
-    // Steps to the front door.
-    const px = q.x1 - ds,
-      drop = sill - q.back,
-      steps = Math.max(2, Math.round(drop / 0.17));
-    k.ink(STONE, K.STONE);
-    k.box(px - 0.85, px + 0.85, F, F + 1.1, q.low, sill - 0.03);
-    for (let s = 1; s < steps; s++)
-      k.box(
-        px - 0.85,
-        px + 0.85,
-        F + 1.1 + (s - 1) * 0.28,
-        F + 1.1 + s * 0.28,
-        q.low,
-        sill - 0.03 - (s * drop) / steps,
-      );
-    if (!near) return;
-    k.ink(trim);
-    board(k, G, 0, w, fl - 0.1, fl + 0.12, 0.06);
-    board(k, bay, -0.02, 0.1, fl, H, 0.03);
-    board(k, bay, bw * 2 - 0.1, bw * 2 + 0.02, fl, H, 0.03);
-    board(k, D, 0, w, H - 0.32, H - 0.06, 0.08);
-    board(k, D, w - 0.16, w - 0.06, q.low, H - 0.1, 0.1);
-    board(k, G, 0.06, 0.16, 0, H - 0.1, 0.1);
-    k.ink(q.brick, K.SOLDIER);
-    for (const f of ups) wallQuad(k, D, 0, w, f * fl - 0.1, f * fl + 0.12, 0.025);
-    k.ink(rgb('#1c1e20'));
-    board(k, G, c - gw - 0.5, c - gw - 0.32, 1.75, 2.1, 0.16);
-    board(k, G, c + gw + 0.32, c + gw + 0.5, 1.75, 2.1, 0.16);
-    board(k, D, ds + 0.75, ds + 0.9, sill + 1.6, sill + 1.95, 0.14); // lamps
-    for (const e of [-1, 1]) {
-      k.box(px + e * 0.8 - 0.02, px + e * 0.8 + 0.02, F + 1, F + 1.04, sill, sill + 0.9);
-      k.box(px + e * 0.8 - 0.02, px + e * 0.8 + 0.02, F, F + 1.04, sill + 0.86, sill + 0.9, true);
-    }
-    const gx = q.x1 - (w - ds),
-      top = (x: number, y: number) => S.ground(x, y) - q.z; // planting under the front window
-    k.ink(MULCH, K.MULCH);
-    k.quad(
-      [gx - 1.9, F, top(gx - 1.9, F) + 0.06],
-      [gx + 1.9, F, top(gx + 1.9, F) + 0.06],
-      [gx + 1.9, F + 1.5, top(gx + 1.9, F + 1.5) + 0.06],
-      [gx - 1.9, F + 1.5, top(gx - 1.9, F + 1.5) + 0.06],
-      0,
-      0,
-      3.8,
-      1.5,
-    );
-    for (let s = -1; s <= 1; s++) {
-      k.ink(SHRUB[(i + 1) % 3], K.LEAF);
-      k.ball(gx + s * 1.15, F + 0.8, top(gx + s * 1.15, F + 0.8) + 0.25, 0.56, 0.5, 0.55);
-    }
+    const ds = q.left ? w * 0.24 : w * 0.76,
+      px = q.x1 - ds,
+      at: Spot = {
+        k,
+        S,
+        q,
+        i,
+        near,
+        fl,
+        ups,
+        G: plane(q.x0, -F, 1, 0),
+        D: plane(q.x1, F, -1, 0),
+        brick: (b) => b.ink(q.brick, K.BRICK),
+        bw,
+        bay: plane(q.x - bw, -F - 0.4, 1, 0),
+        ds,
+        sill: Math.max(0.5, Math.min(1.2, q.back + 0.5)),
+      };
+    garageSide(at);
+    streetSide(at);
+    endWall(at, plane(q.x0, F, 0, -1), !i);
+    endWall(at, plane(q.x1, -F, 0, 1), i === S.homes.length - 1);
+    roofs(at);
+    steps(at, px);
+    if (near) details(at, px);
   });
 }

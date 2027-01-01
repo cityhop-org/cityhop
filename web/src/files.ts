@@ -55,8 +55,8 @@ export const placeOf = (code: string): Promise<Address> => {
     .catch(() => null)
     .then((v): Address => {
       const f = v && Object.hasOwn(v, code) ? v[code] : null;
-      return (kind, end) =>
-        f ? (f[kind] ? `us/${kind}/${code}/${f[kind]}.${end}` : null) : `${COUNTIES}${code}.${end}`;
+      if (!f) return (kind, end) => `${COUNTIES}${code}.${end}`;
+      return (kind, end) => (f[kind] ? `us/${kind}/${code}/${f[kind]}.${end}` : null);
     });
   places.set(code, made);
   return made;

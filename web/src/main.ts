@@ -51,6 +51,17 @@ import { traffic, sedan, suv, PAINT } from './traffic.ts';
 // Lights, poles and signs on the street, once they are there. See street-objects.ts.
 let furnish: ReturnType<typeof streetObjects> | null = null,
   told: { wordFor: typeof wordFor; photosAt: typeof photosAt } | null = null;
+// A part of the page, and what kind of element it has to be.
+const must = <E extends Element>(e: Element | null, kind: new () => E, name: string): E => {
+    if (e instanceof kind) return e;
+    throw Error(`The page has no ${name}`);
+  },
+  $ = (id: string) => must(document.getElementById(id), HTMLElement, id),
+  time = must($('time'), HTMLInputElement, 'time'),
+  credits = must($('by'), HTMLDetailsElement, 'by'),
+  R = new T.WebGLRenderer({ antialias: true }),
+  scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card: Promise<ReturnType<typeof homeCard>> | null = null;
 const homes3d = () =>
@@ -94,17 +105,6 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     }
     if (world.firstMs) void homes3d().then((c) => c.tap(ray));
   };
-// A part of the page, and what kind of element it has to be.
-const must = <E extends Element>(e: Element | null, kind: new () => E, name: string): E => {
-    if (e instanceof kind) return e;
-    throw Error(`The page has no ${name}`);
-  },
-  $ = (id: string) => must(document.getElementById(id), HTMLElement, id),
-  time = must($('time'), HTMLInputElement, 'time'),
-  credits = must($('by'), HTMLDetailsElement, 'by'),
-  R = new T.WebGLRenderer({ antialias: true }),
-  scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
 R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.append(R.domElement);
 controls(R.domElement, sight, tapped);
@@ -195,11 +195,11 @@ $('ride').onkeydown = (e) => {
 };
 ride(DEFAULT);
 // Move the rider to a spot; returns what went wrong, if anything.
-const arrive = ([x, y, a = me.a]: Spot): string | undefined => {
+function arrive([x, y, a = me.a]: Spot): string | undefined {
   if (!index().set.has(`${Math.floor(x / S)}_${Math.floor(y / S)}`)) return 'That spot is outside this town';
   Object.assign(me, { x, y, a, v: 0, z: 0, vz: 0, h: null });
   return undefined;
-};
+}
 // A zip code or "lat, lon" typed into the search box becomes a row of its own.
 function special(q: string): Found[] {
   const ll = /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/.exec(q);
@@ -238,6 +238,7 @@ LEVELS.forEach((l) => {
   d.append(i, l.name);
   $('dk').append(d);
 });
+let fps = 0;
 const stats = () => ({
   ...net,
   firstMs: world.firstMs,
@@ -251,7 +252,6 @@ const stats = () => ({
   loaded: tiles.size,
   missing: missing(),
 });
-let fps = 0;
 let explain: Promise<ReturnType<typeof about>> | undefined;
 const details = (i: number) =>
   (explain ??= import('./about.ts').then((m) =>
@@ -266,11 +266,11 @@ $('data').onclick = () => {
   $('data').blur();
   void details(5);
 };
-const menu = (open = !$('set').classList.contains('open')) => {
+function menu(open = !$('set').classList.contains('open')) {
   $('set').classList.toggle('open', open);
   $('menu').setAttribute('aria-expanded', String(open));
   $('menu').textContent = open ? 'Close' : 'Menu';
-};
+}
 $('menu').onclick = () => {
   menu();
   $('menu').blur();
@@ -367,6 +367,42 @@ settings($('cust'));
 await loadConfig();
 flight($('flight'));
 flight($('float'), BUNNY);
+// What each letter does. The digits choose a ride.
+const closestHome = () => void homes3d().then((c) => c.nearest());
+const KEYS: Record<string, (e: KeyboardEvent) => void> = {
+  m() {
+    menu();
+  },
+  '/'(e) {
+    e.preventDefault();
+    $('q').focus();
+  },
+  i: () => void details(0),
+  n: closestHome,
+  e: closestHome,
+  b: () =>
+    void homes3d().then((c) => {
+      c.spot();
+    }),
+  g() {
+    setConfig({ graph: !ui.graph, ...(!ui.graph && readout()) });
+  },
+  l() {
+    $('lay').click();
+  },
+  p() {
+    say(quick() ? 'Street details on' : 'Street details off');
+  },
+  h() {
+    document.body.classList.toggle('bare');
+  },
+  f() {
+    if (!$('flight').hidden) setConfig({ hover: !ui.hover });
+    if ($('float').hidden) return;
+    setConfig({ float: !ui.float });
+    say(ui.float ? 'Gravity off' : 'Gravity on');
+  },
+};
 addEventListener('keydown', (e) => {
   if (
     (e.target instanceof Element && e.target.matches('input,select')) ||
@@ -378,27 +414,8 @@ addEventListener('keydown', (e) => {
     return;
   const k = e.key.toLowerCase(),
     n = Number(k) - 1;
-  if (k === 'm') menu();
-  if (k === '/') {
-    e.preventDefault();
-    $('q').focus();
-  }
   if (rides[n]) ride(n);
-  if (k === 'i') void details(0);
-  if (k === 'n' || k === 'e') void homes3d().then((c) => c.nearest());
-  if (k === 'b')
-    void homes3d().then((c) => {
-      c.spot();
-    });
-  if (k === 'g') setConfig({ graph: !ui.graph, ...(!ui.graph && readout()) });
-  if (k === 'l') $('lay').click();
-  if (k === 'p') say(quick() ? 'Street details on' : 'Street details off');
-  if (k === 'h') document.body.classList.toggle('bare');
-  if (k === 'f' && !$('flight').hidden) setConfig({ hover: !ui.hover });
-  if (k === 'f' && !$('float').hidden) {
-    setConfig({ float: !ui.float });
-    say(ui.float ? 'Gravity off' : 'Gravity on');
-  }
+  else if (Object.hasOwn(KEYS, k)) KEYS[k](e);
 });
 await opening.catch((e: unknown) => {
   notReady();
@@ -666,6 +683,52 @@ for (const id of ['plants', 'surfaces'])
 onConfig(() => (rich.value = on('surfaces') ? 1 : 0));
 let drawMap = () => {};
 const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
+// Frames a second, worked out once a second.
+function count(now: number) {
+  fr++;
+  if (now - ft <= 1000) return;
+  fps = Math.round((fr * 1000) / (now - ft));
+  fr = 0;
+  ft = now;
+}
+// What only needs doing a few times a second: squares to load, labels and pins, and the readout.
+function lookAround() {
+  stream(me);
+  timed('traffic for new streets', () => {
+    cars.sync();
+  });
+  walkers.sync(me);
+  showListings(me, ui.listings);
+  places.pick(me, ui, prices3d.pick(me, ui), isListed);
+  showQuality(ui.photos);
+  $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
+  $('st').textContent = where(me) || 'Unnamed road or path';
+  const [la, lo] = toLatLon(me.x, me.y),
+    z = zipAt(me.x, me.y);
+  showLinks($('links'), z);
+  cost(z);
+  $('ll').textContent = `${la.toFixed(5)}, ${lo.toFixed(5)}${z ? `  zip ${z}` : ''}`;
+  gauges();
+  $('net').textContent = `${(net.bytes / 1e6).toFixed(2)} MB  ${latency() ?? 0} ms  ${fps} fps`;
+}
+// What came after the start, as far as it is here. Each has a frame of its own.
+function extras() {
+  const dress = furnish,
+    sown = plant,
+    under = pointed;
+  if (dress && on('objects') && tick % 15 === 7)
+    timed('things on the street', () => {
+      dress(me);
+    });
+  if (sown && tick % 15 === 11)
+    timed('hedges, trees and parked cars', () => {
+      sown(me);
+    });
+  if (under)
+    timed('the home under the mouse', () => {
+      under.frame();
+    });
+}
 function frame(now: number) {
   const gap = now - last,
     dt = Math.min(0.05, gap / 1000);
@@ -684,52 +747,13 @@ function frame(now: number) {
   timed('detail on nearby houses', () => {
     refine(tiles, me);
   });
-  fr++;
-  if (now - ft > 1000) {
-    fps = Math.round((fr * 1000) / (now - ft));
-    fr = 0;
-    ft = now;
-  }
+  count(now);
   turnCompass(me.a);
   if (tick % 8 === 0) drawMap();
   if (ui.graph && tick % 6 === 3) drawPace();
-  if (tick++ % 15 === 0 || !world.firstMs) {
-    stream(me);
-    timed('traffic for new streets', () => {
-      cars.sync();
-    });
-    walkers.sync(me);
-    showListings(me, ui.listings);
-    places.pick(me, ui, prices3d.pick(me, ui), isListed);
-    showQuality(ui.photos);
-    $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
-    $('st').textContent = where(me) || 'Unnamed road or path';
-    {
-      const [la, lo] = toLatLon(me.x, me.y),
-        z = zipAt(me.x, me.y);
-      showLinks($('links'), z);
-      cost(z);
-      $('ll').textContent = `${la.toFixed(5)}, ${lo.toFixed(5)}${z ? `  zip ${z}` : ''}`;
-    }
-    gauges();
-    $('net').textContent = `${(net.bytes / 1e6).toFixed(2)} MB  ${latency() ?? 0} ms  ${fps} fps`;
-  }
+  if (tick++ % 15 === 0 || !world.firstMs) lookAround();
   if (ui.graph) chip?.start(frames.at);
-  const dress = furnish,
-    sown = plant,
-    under = pointed;
-  if (dress && on('objects') && tick % 15 === 7)
-    timed('things on the street', () => {
-      dress(me);
-    });
-  if (sown && tick % 15 === 11)
-    timed('hedges, trees and parked cars', () => {
-      sown(me);
-    });
-  if (under)
-    timed('the home under the mouse', () => {
-      under.frame();
-    });
+  extras();
   timed('drawing', () => {
     R.render(scene, cam);
   });

@@ -1,10 +1,10 @@
 // Flat-roofed buildings on their real outline: offices and flats (kind 0), and shops (kind 3).
 // Any of them may carry signs: [x, y, name, category] in tile metres.
 import type { Sign } from '../formats.ts';
-import type { Point, Site } from '../types.ts';
+import type { Point, Site, Vec3 } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K, paved } from '../materials.ts';
-import { area, inside, nearest } from './footprint.ts';
+import { counterclockwise, footing, inside, nearest } from './footprint.ts';
 import { here } from './region.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
 import type { Kit, Opening, Paint, Plane } from './kit.ts';
@@ -30,6 +30,7 @@ const SHOPWALL = [
 ];
 const BAND = ['#e4ddcd', '#d5c8ae', '#efece4'].map(rgb),
   AWNING = ['#5a2b28', '#25402f', '#26384d', '#3a3d40'].map(rgb),
+  NARROW = 2, // metres: an office wall too short for windows
   INK = ['#b3231f', '#1d4f91', '#1f6b3a', '#22262a', '#8a3b12', '#5b2a6e', '#0f6470'];
 const hash = (s: string) => {
   let h = 7;
@@ -76,42 +77,155 @@ export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'la
   letters?: boolean;
 }
 
+// What the walls are made of: glass for towers, brick or plaster for shops, and for the rest what is usual around here.
+function walling(S: Pick<Block, 'shop' | 'tower'>, r: () => number, k: number): Paint {
+  const plaster = (here?.stucco ?? 0) > 0.5;
+  if (S.tower) return [GLASS[(r() * GLASS.length) | 0], K.OFFICE];
+  if (S.shop) return SHOPWALL[plaster ? 1 + 2 * ((r() * 3) | 0) : (r() * SHOPWALL.length) | 0];
+  if (plaster) return [PALEWALL[k % 5], K.OFFICE];
+  return [paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
+}
+// How straight the middle m of wall i looks at a road: 1 is straight at it, more is at the car park of a shop.
+function facing(W: Plane, m: Vec3, i: number, shop: boolean, tile: Around) {
+  const lot = shop && nearest(tile.aisles, m[0], m[1], 40),
+    near = lot || nearest(tile.streets, m[0], m[1], 260) || nearest(tile.lanes, m[0], m[1], 80);
+  if (near) return ((W.dy * (near.x - m[0]) - W.dx * (near.y - m[1])) / (near.d || 1)) * (lot ? 1.3 : 1);
+  return i ? 0 : 1;
+}
+function edgesOf(P: Point[], shop: boolean, tile: Around, r: () => number) {
+  // A courtyard is joined to the outer wall by a cut, walked in and back out. There is no wall on it.
+  const way = (a: Point, b: Point) => a.join() + ' ' + b.join(),
+    walked = new Set(P.map((q, i) => way(q, P[(i + 1) % P.length]))),
+    edges: Edge[] = [];
+  P.forEach((q, i) => {
+    const e = P[(i + 1) % P.length],
+      l = Math.hypot(e[0] - q[0], e[1] - q[1]);
+    if (l < 0.05 || walked.has(way(e, q))) return;
+    const W = plane(q[0], q[1], (e[0] - q[0]) / l, (e[1] - q[1]) / l),
+      face = facing(W, at(W, l / 2, 0), i, shop, tile);
+    edges.push({ W, l, face, ops: [], front: false, seed: (r() * 255) | 0 });
+  });
+  return edges;
+}
+function chooseFronts(edges: Edge[]) {
+  const good = edges.filter((e) => e.l > 4),
+    best = Math.max(...good.map((e) => e.face), -1);
+  for (const e of good) e.front = e.face > 0.45 || e.face === best;
+}
+// Shop windows and doors along a front wall, some under an awning, and windows above them where there is room.
+function shopWindows(S: Block, e: Edge, awning: T.Color | null, r: () => number) {
+  const n = Math.max(1, Math.round(e.l / 3.8)),
+    w = e.l / n,
+    d0 = (r() * 3) | 0;
+  for (let i = 0; i < n; i++) {
+    const door = (i + d0) % 3 === 0 || n === 1;
+    e.ops.push({
+      t: 'shop',
+      s0: i * w + 0.3,
+      s1: (i + 1) * w - 0.3,
+      h0: door ? 0.02 : 0.45,
+      h1: S.glassTop,
+      color: FRAME,
+      trim: FRAME,
+      style: door ? 1 : 0,
+      lit: (r() * 255) | 0,
+      awning: awning && r() < 0.6 ? awning : null,
+    });
+    if (S.H > 7.2 && w > 2.6)
+      e.ops.push({
+        t: 'window',
+        s0: (i + 0.5) * w - 1,
+        s1: (i + 0.5) * w + 1,
+        h0: 5.3,
+        h1: 6.8,
+        style: 2,
+        lit: (r() * 255) | 0,
+        trim: S.band,
+      });
+  }
+}
+// Puts a sign on the closest front wall.
+function hang([x, y, name, cat]: Sign, fronts: Edge[]) {
+  let pick: Edge | null = null,
+    bd = 1e9,
+    bs = 0;
+  for (const e of fronts) {
+    const s = Math.max(0, Math.min(e.l, (x - e.W.x) * e.W.dx + (y - e.W.y) * e.W.dy)),
+      p = at(e.W, s, 0),
+      d = Math.hypot(p[0] - x, p[1] - y);
+    if (d < bd) {
+      bd = d;
+      pick = e;
+      bs = s;
+    }
+  }
+  if (pick) (pick.signs ??= []).push({ s: bs, w: 0, name, cat });
+}
+// Pushes the signs along a wall apart until none overlap, and adds them to the building. boards: as boards, or else as plain letters.
+function spread(S: Block, e: Edge, signs: NonNullable<Edge['signs']>, boards: boolean) {
+  const A = signs.sort((a, b) => a.s - b.s),
+    room = e.l / A.length,
+    need = A.reduce((t, g) => t + boardWidth(g.name), 0),
+    tight = Math.min(1, (e.l - 0.3 * (A.length + 1)) / need),
+    letters = S.shop ? 0.72 : 1,
+    h = boards ? BOARD : letters;
+  for (const g of A)
+    g.w = boards ? boardWidth(g.name) * tight : Math.min(g.name.length * h * 0.85 + 0.3, room - 0.3, 14);
+  let x = 0.15;
+  for (const g of A) {
+    g.s = Math.max(g.s, x + g.w / 2);
+    x = g.s + g.w / 2 + 0.3;
+  }
+  x = e.l - 0.15;
+  for (const g of [...A].reverse()) {
+    g.s = Math.min(g.s, x - g.w / 2);
+    x = g.s - g.w / 2 - 0.3;
+  }
+  for (const g of A)
+    if (g.w > 0.8)
+      S.signs.push({
+        W: e.W,
+        s: g.s,
+        w: g.w,
+        h,
+        z: S.z + (S.shop ? Math.min(S.H - 0.45, S.glassTop + 0.8) : Math.min(S.H - 0.8, 4.3)),
+        name: g.name,
+        board: boards && typeOf(g.cat || 'shop'),
+        color: INK[hash(g.name) % INK.length],
+      });
+}
+function putUpSigns(S: Block, signs: Sign[], fronts: Edge[], boards: boolean) {
+  if (!fronts.length) return;
+  for (const g of signs) if (g[2]) hang(g, fronts);
+  for (const e of fronts) if (e.signs) spread(S, e, e.signs, boards);
+}
+const CORNERS_AND_MIDDLE = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [0, 0],
+];
+
 export function plan(
-  P: Point[],
+  outline: Point[],
   [ht, kind, roofRgb, , signs = []]: [height: number, kind: number, colour: number, shape: unknown, signs?: Sign[]],
   n: number,
   tile: Around,
 ): Block | null {
-  if (P.length < 3) return null;
-  if (area(P) < 0) P = [...P].reverse();
-  let lo = 1e9,
-    hi = -1e9,
-    cx = 0,
-    cy = 0;
-  for (const q of P) {
-    const h = tile.ground(...q);
-    lo = Math.min(lo, h);
-    hi = Math.max(hi, h);
-    cx += q[0] / P.length;
-    cy += q[1] / P.length;
-  }
-  const H = ht / 10,
+  if (outline.length < 3) return null;
+  const P = counterclockwise(outline),
+    { lo, hi, cx, cy } = footing(P, tile.ground),
+    H = ht / 10,
     z = (lo + hi) / 2,
     r = rng(n * 331 + Math.round(cx * 5 + cy)),
     shop = kind === 3,
-    k = (roofRgb + n * 7) % 997,
     reach = Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))),
     band = BAND[(r() * 3) | 0],
     tower = !shop && H > 24,
-    plaster = (here?.stucco ?? 0) > 0.5;
-  const [color, skin]: Paint = tower
-    ? [GLASS[(r() * GLASS.length) | 0], K.OFFICE]
-    : shop
-      ? SHOPWALL[plaster ? 1 + 2 * ((r() * 3) | 0) : (r() * SHOPWALL.length) | 0]
-      : [plaster ? PALEWALL[k % 5] : paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
-  const awn = AWNING[(r() * 4) | 0],
-    awnings = r() < 0.55,
-    glassTop = H > 4.4 ? 3 : Math.max(2.2, H - 1.5),
+    [color, skin] = walling({ shop, tower }, r, (roofRgb + n * 7) % 997),
+    awn = AWNING[(r() * 4) | 0],
+    awning = r() < 0.55 ? awn : null,
     a = reach * 0.22;
   const S: Block = {
     x: 0,
@@ -123,7 +237,7 @@ export function plan(
     tower,
     P,
     roofC: rgb(roofRgb).lerp(rgb('#4c4a48'), 0.1),
-    edges: [],
+    edges: edgesOf(P, shop, tile, r),
     signs: [],
     reach,
     cx,
@@ -131,197 +245,85 @@ export function plan(
     band,
     color,
     kind: skin,
-    glassTop,
+    glassTop: H > 4.4 ? 3 : Math.max(2.2, H - 1.5),
     // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
-    plant:
-      H > 16 &&
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-        [0, 0],
-      ].every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7))
-        ? a
-        : 0,
+    plant: H > 16 && CORNERS_AND_MIDDLE.every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7)) ? a : 0,
   };
-  // A courtyard is joined to the outer wall by a cut, walked in and back out. There is no wall on it.
-  const way = (a: Point, b: Point) => a.join() + ' ' + b.join(),
-    walked = new Set(P.map((q, i) => way(q, P[(i + 1) % P.length])));
-  P.forEach((q, i) => {
-    const e = P[(i + 1) % P.length],
-      l = Math.hypot(e[0] - q[0], e[1] - q[1]);
-    if (l < 0.05 || walked.has(way(e, q))) return;
-    const W = plane(q[0], q[1], (e[0] - q[0]) / l, (e[1] - q[1]) / l),
-      m = at(W, l / 2, 0),
-      lot = shop && nearest(tile.aisles, m[0], m[1], 40),
-      near = lot || nearest(tile.streets, m[0], m[1], 260) || nearest(tile.lanes, m[0], m[1], 80);
-    const face = near
-      ? ((W.dy * (near.x - m[0]) - W.dx * (near.y - m[1])) / (near.d || 1)) * (lot ? 1.3 : 1)
-      : i
-        ? 0
-        : 1; // 1 = looks straight at the road, more = at the car park
-    S.edges.push({ W, l, face, ops: [], front: false, seed: (r() * 255) | 0 });
-  });
-  if (shop || signs.length) {
-    const good = S.edges.filter((e) => e.l > 4),
-      best = Math.max(...good.map((e) => e.face), -1);
-    for (const e of good) e.front = e.face > 0.45 || e.face === best;
-  }
-  if (shop)
-    for (const e of S.edges)
-      if (e.front) {
-        const n = Math.max(1, Math.round(e.l / 3.8)),
-          w = e.l / n,
-          d0 = (r() * 3) | 0;
-        for (let i = 0; i < n; i++) {
-          const door = (i + d0) % 3 === 0 || n === 1;
-          e.ops.push({
-            t: 'shop',
-            s0: i * w + 0.3,
-            s1: (i + 1) * w - 0.3,
-            h0: door ? 0.02 : 0.45,
-            h1: glassTop,
-            color: FRAME,
-            trim: FRAME,
-            style: door ? 1 : 0,
-            lit: (r() * 255) | 0,
-            awning: awnings && r() < 0.6 ? awn : null,
-          });
-          if (H > 7.2 && w > 2.6)
-            e.ops.push({
-              t: 'window',
-              s0: (i + 0.5) * w - 1,
-              s1: (i + 0.5) * w + 1,
-              h0: 5.3,
-              h1: 6.8,
-              style: 2,
-              lit: (r() * 255) | 0,
-              trim: S.band,
-            });
-        }
-      }
-  // Each sign goes on the closest front wall; along a wall they are pushed apart until none overlap.
+  if (shop || signs.length) chooseFronts(S.edges);
   const fronts = S.edges.filter((e) => e.front);
-  for (const [x, y, name, cat] of signs) {
-    if (!name || !fronts.length) continue;
-    let pick: Edge | null = null,
-      bd = 1e9,
-      bs = 0;
-    for (const e of fronts) {
-      const s = Math.max(0, Math.min(e.l, (x - e.W.x) * e.W.dx + (y - e.W.y) * e.W.dy)),
-        p = at(e.W, s, 0),
-        d = Math.hypot(p[0] - x, p[1] - y);
-      if (d < bd) {
-        bd = d;
-        pick = e;
-        bs = s;
-      }
-    }
-    if (pick) (pick.signs ??= []).push({ s: bs, w: 0, name, cat });
-  }
-  for (const e of fronts)
-    if (e.signs) {
-      const A = e.signs.sort((a, b) => a.s - b.s),
-        room = e.l / A.length,
-        boards = !tile.letters,
-        need = A.reduce((t, g) => t + boardWidth(g.name), 0),
-        tight = Math.min(1, (e.l - 0.3 * (A.length + 1)) / need),
-        h = boards ? BOARD : shop ? 0.72 : 1;
-      for (const g of A)
-        g.w = boards ? boardWidth(g.name) * tight : Math.min(g.name.length * h * 0.85 + 0.3, room - 0.3, 14);
-      let x = 0.15;
-      for (const g of A) {
-        g.s = Math.max(g.s, x + g.w / 2);
-        x = g.s + g.w / 2 + 0.3;
-      }
-      x = e.l - 0.15;
-      for (const g of [...A].reverse()) {
-        g.s = Math.min(g.s, x - g.w / 2);
-        x = g.s - g.w / 2 - 0.3;
-      }
-      for (const g of A)
-        if (g.w > 0.8)
-          S.signs.push({
-            W: e.W,
-            s: g.s,
-            w: g.w,
-            h,
-            z: z + (shop ? Math.min(H - 0.45, glassTop + 0.8) : Math.min(H - 0.8, 4.3)),
-            name: g.name,
-            board: boards && typeOf(g.cat || 'shop'),
-            color: INK[hash(g.name) % INK.length],
-          });
-    }
+  if (shop) for (const e of fronts) shopWindows(S, e, awning, r);
+  putUpSigns(S, signs, fronts, !tile.letters);
   return S;
+}
+
+// A sloped cloth over a shop window, from s0 to s1, with its front edge and both sides.
+function drawAwning(k: Kit, W: Plane, { s0, s1 }: Hole, glassTop: number, color: T.Color) {
+  const a = s0 - 0.1,
+    b = s1 + 0.1,
+    t = glassTop + 0.25;
+  k.ink(color);
+  k.quad(at(W, a, t - 0.75, 1.25), at(W, b, t - 0.75, 1.25), at(W, b, t, 0.05), at(W, a, t, 0.05));
+  k.shade(0.8);
+  k.quad(at(W, a, t - 0.98, 1.25), at(W, b, t - 0.98, 1.25), at(W, b, t - 0.75, 1.25), at(W, a, t - 0.75, 1.25));
+  for (const s of [a, b]) k.tri(at(W, s, t - 0.75, 1.25), at(W, s, t, 0.05), at(W, s, t - 0.75, 0.05));
+}
+function drawShopWall(k: Kit, S: Block, e: Edge, near: boolean) {
+  const { W, l } = e;
+  wall(k, W, 0, l, S.low, S.H, e.ops, (b) => b.ink(S.color, S.kind));
+  for (const o of e.ops) opening(k, W, o, near);
+  if (!e.front) return;
+  k.ink(S.band, K.STUCCO);
+  board(k, W, 0, l, S.glassTop + 0.3, Math.min(S.H - 0.12, S.glassTop + 1.35), 0.18);
+  for (const o of e.ops) if (o.awning) drawAwning(k, W, o, S.glassTop, o.awning);
+  if (!near) return;
+  k.ink(STONE, K.STONE);
+  for (const o of e.ops) if (o.t === 'shop' && o.h0 > 0.1) board(k, W, o.s0, o.s1, S.low, 0.42, 0.06);
+}
+// Bands between the floors of an office wall, every fourth one on a tower, and ribs between its windows.
+function drawBands(k: Kit, S: Block, { W, l }: Edge, floors: number, cols: number) {
+  const fh = S.H / floors;
+  k.ink(S.color, K.STUCCO);
+  for (let f = 0; f < floors; f++)
+    if (!S.tower) board(k, W, 0, l, f * fh + fh * 0.86, f * fh + fh * (f + 1 < floors ? 1.2 : 1), 0.12);
+    else if (f % 4 === 3) board(k, W, 0, l, f * fh + fh * 0.94, f * fh + fh, 0.1);
+  if (l <= 6 || cols * floors >= 160) return;
+  for (let c = 0; c <= cols; c += 2) {
+    const s = Math.min(l - 0.12, Math.max(0.12, (c * l) / cols));
+    board(k, W, s - 0.12, s + 0.12, 0, S.H, 0.16);
+  }
+}
+function drawOfficeWall(k: Kit, S: Block, e: Edge, near: boolean) {
+  const { W, l } = e,
+    { H } = S,
+    n = Math.max(1, Math.floor(H / 3.8 + 0.3)),
+    fh = H / n,
+    cols = Math.max(1, Math.round(l / 3.6));
+  k.ink(S.color, K.STUCCO);
+  wallQuad(k, W, 0, l, S.low, 0, 0);
+  if (l < NARROW) {
+    wallQuad(k, W, 0, l, 0, H, 0);
+    return;
+  }
+  for (let f = 0; f < n; f++) {
+    k.ink(S.color, K.OFFICE, (e.seed + f * 37) & 255, 0, S.tower ? 1 : 0);
+    wallQuad(k, W, 0, l, f * fh, (f + 1) * fh, 0, 0, 0, cols, 1);
+  }
+  if (near) drawBands(k, S, e, n, cols);
+  if (!e.signs) return;
+  const h = Math.min(H - 0.8, 4.3);
+  k.ink(S.band, K.STUCCO);
+  board(k, W, 0, l, h - 0.75, h + 0.75, 0.18);
 }
 
 export function draw(k: Kit, S: Block, near: boolean) {
   const { H, P } = S;
   k.frame(0, 0, S.z, 1, 0);
   for (const e of S.edges) {
-    const { W, l } = e;
-    if (S.shop) {
-      wall(k, W, 0, l, S.low, H, e.ops, (b) => b.ink(S.color, S.kind));
-      for (const o of e.ops) opening(k, W, o, near);
-      if (!e.front) continue;
-      k.ink(S.band, K.STUCCO);
-      board(k, W, 0, l, S.glassTop + 0.3, Math.min(H - 0.12, S.glassTop + 1.35), 0.18);
-      for (const o of e.ops)
-        if (o.awning) {
-          const a = o.s0 - 0.1,
-            b = o.s1 + 0.1,
-            t = S.glassTop + 0.25;
-          k.ink(o.awning);
-          k.quad(at(W, a, t - 0.75, 1.25), at(W, b, t - 0.75, 1.25), at(W, b, t, 0.05), at(W, a, t, 0.05));
-          k.shade(0.8);
-          k.quad(
-            at(W, a, t - 0.98, 1.25),
-            at(W, b, t - 0.98, 1.25),
-            at(W, b, t - 0.75, 1.25),
-            at(W, a, t - 0.75, 1.25),
-          );
-          for (const s of [a, b]) k.tri(at(W, s, t - 0.75, 1.25), at(W, s, t, 0.05), at(W, s, t - 0.75, 0.05));
-        }
-      if (near) {
-        k.ink(STONE, K.STONE);
-        for (const o of e.ops) if (o.t === 'shop' && o.h0 > 0.1) board(k, W, o.s0, o.s1, S.low, 0.42, 0.06);
-      }
-    } else {
-      const n = Math.max(1, Math.floor(H / 3.8 + 0.3)),
-        fh = H / n,
-        cols = l < 2 ? 0 : Math.max(1, Math.round(l / 3.6));
-      k.ink(S.color, K.STUCCO);
-      wallQuad(k, W, 0, l, S.low, 0, 0);
-      if (!cols) {
-        wallQuad(k, W, 0, l, 0, H, 0);
-        continue;
-      }
-      for (let f = 0; f < n; f++) {
-        k.ink(S.color, K.OFFICE, (e.seed + f * 37) & 255, 0, S.tower ? 1 : 0);
-        wallQuad(k, W, 0, l, f * fh, (f + 1) * fh, 0, 0, 0, cols, 1);
-      }
-      if (near) {
-        k.ink(S.color, K.STUCCO);
-        for (let f = 0; f < n; f++)
-          if (S.tower) {
-            if (f % 4 === 3) board(k, W, 0, l, f * fh + fh * 0.94, f * fh + fh, 0.1);
-          } else board(k, W, 0, l, f * fh + fh * 0.86, f * fh + fh * (f + 1 < n ? 1.2 : 1), 0.12);
-        if (l > 6 && cols * n < 160)
-          for (let c = 0; c <= cols; c += 2) {
-            const s = Math.min(l - 0.12, Math.max(0.12, (c * l) / cols));
-            board(k, W, s - 0.12, s + 0.12, 0, H, 0.16);
-          }
-      }
-    }
-    if (!S.shop && e.signs) {
-      k.ink(S.band, K.STUCCO);
-      const h = Math.min(H - 0.8, 4.3);
-      board(k, W, 0, l, h - 0.75, h + 0.75, 0.18);
-    }
-    if (near) {
+    if (S.shop) drawShopWall(k, S, e, near);
+    else drawOfficeWall(k, S, e, near);
+    if (near && (S.shop ? e.front : e.l >= NARROW)) {
       k.ink(COPING);
-      board(k, W, -0.05, l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
+      board(k, e.W, -0.05, e.l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
     }
   }
   // Roof sits a little below the wall tops, which leaves a parapet.

@@ -38,116 +38,134 @@ export interface Shop extends block.Block {
   board?: PlacedSign;
 }
 
-export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Shop | null {
-  const type = e[4],
-    signs: Sign[] = e[6].length ? e[6] : e[5] ? [[0, 0, e[5], '']] : [];
-  // A station's store looks at its pumps, everything else at the street.
-  const pumps = type === 'store' && tile.canopy(P),
-    look: Pick<PlaceSite, 'aisles' | 'streets'> | null = pumps
-      ? { aisles: [], streets: [{ x: pumps.x, y: pumps.y, dx: 0, dy: 0, l2: 1, w: 0 }] }
-      : null;
-  const base = block.plan(P, [e[0], 3, e[2], 0, signs], n, { ...tile, ...look, letters: true }),
-    q = shell(P, e, n, tile, pumps);
-  if (!base || !q) return null;
-  const r = rng(q.seed);
-  // One glass front, not one on every side near a road.
-  const main = base.edges.reduce((a, b) =>
-    (b.face + 1.2) * Math.min(b.l, 18) > (a.face + 1.2) * Math.min(a.l, 18) ? b : a,
-  );
-  const S: Shop = { ...base, type, name: e[5], accent: pumps ? pumps.accent : q.accent, front: main };
-  if (type === 'bank') {
+// The names on it: those of its tenants, or else its own.
+function namesOf(e: PlaceBuilding): Sign[] {
+  if (e[6].length) return e[6];
+  return e[5] ? [[0, 0, e[5], '']] : [];
+}
+const ink = (S: Shop) => (S.type === 'fast_food' ? '#f4f1e8' : S.accent);
+// The walls and the band over the windows, for each kind of shop.
+function dress(S: Shop, r: () => number) {
+  if (S.type === 'bank') {
     S.color = BRICKS[(r() * 4) | 0];
     S.kind = K.BRICK;
     S.band = WHITE;
   }
-  if (type === 'store') {
+  if (S.type === 'store') {
     S.color = PALE[(r() * 4) | 0];
     S.kind = K.STUCCO;
     S.band = WHITE;
   }
-  if (type === 'fast_food') {
+  if (S.type === 'fast_food') {
     S.color = r() < 0.5 ? BRICKS[(r() * 4) | 0] : PALE[(r() * 4) | 0];
     S.kind = r() < 0.5 ? K.BRICK : K.STUCCO;
     S.band = rgb(S.accent);
   }
-  for (const g of S.signs) g.color = type === 'fast_food' ? '#f4f1e8' : S.accent;
-  if (type === 'market') return market(S, e[6].length);
+  for (const g of S.signs) g.color = ink(S);
+}
+// One glass front, not one on every side near a road.
+function closeOthers(S: Shop) {
   for (const x of S.edges)
-    if (x.front && x !== main && type !== 'fast_food') {
+    if (x.front && x !== S.front) {
       x.front = false;
       x.ops = [];
       S.signs = S.signs.filter((g) => g.W !== x.W);
     }
-  if (type === 'store') secondFront(S, shell(P, e, n, tile), main);
-  if (type === 'bank') {
-    main.ops.forEach((o) => {
-      if (o.t === 'shop' && !o.style) {
-        const m = (o.s0 + o.s1) / 2;
-        o.t = 'window';
-        o.s0 = m - 0.7;
-        o.s1 = m + 0.7;
-        o.h0 = 0.9;
-        o.h1 = Math.min(2.7, S.H - 1.4);
-        o.style = 1;
-        o.trim = WHITE;
-      }
-    });
-    for (const o of main.ops) o.awning = null;
-    if (S.H > 3.6) S.portico = main;
+}
+// A bank has plain windows in place of shop windows, and a porch where it is high enough.
+function bankFront(S: Shop) {
+  for (const o of S.front.ops) {
+    if (o.t !== 'shop' || o.style) continue;
+    const m = (o.s0 + o.s1) / 2;
+    o.t = 'window';
+    o.s0 = m - 0.7;
+    o.s1 = m + 0.7;
+    o.h0 = 0.9;
+    o.h1 = Math.min(2.7, S.H - 1.4);
+    o.style = 1;
+    o.trim = WHITE;
   }
-  if (type !== 'bank') for (const x of S.edges) for (const o of x.ops) o.awning = null;
-  // Plain windows on the walls that have no shop front. A fast food place keeps its back, the kitchen, closed.
-  const rear = S.edges.reduce((a, b) => (b.face * b.l < a.face * a.l ? b : a));
-  if (type !== 'store')
-    for (const x of S.edges)
-      if (!x.ops.length && x.l > 5 && !(type === 'fast_food' && x === rear)) {
-        const m = Math.floor(x.l / 3.6),
-          w = x.l / m;
-        for (let i = 0; i < m; i++)
-          x.ops.push({
-            t: 'window',
-            s0: (i + 0.5) * w - 0.75,
-            s1: (i + 0.5) * w + 0.75,
-            h0: 0.9,
-            h1: Math.min(2.7, S.H - 1.4),
-            style: type === 'bank' ? 1 : 0,
-            lit: (r() * 255) | 0,
-            trim: type === 'bank' ? WHITE : FRAME,
-          });
-      }
+  if (S.H > 3.6) S.portico = S.front;
+}
+// Plain windows on the walls that have no shop front. A fast food place keeps its back, the kitchen, closed.
+function plainWindows(S: Shop, r: () => number) {
+  const bank = S.type === 'bank',
+    rear = S.edges.reduce((a, b) => (b.face * b.l < a.face * a.l ? b : a));
+  for (const x of S.edges) {
+    if (x.ops.length || x.l <= 5 || (S.type === 'fast_food' && x === rear)) continue;
+    const m = Math.floor(x.l / 3.6),
+      w = x.l / m;
+    for (let i = 0; i < m; i++)
+      x.ops.push({
+        t: 'window',
+        s0: (i + 0.5) * w - 0.75,
+        s1: (i + 0.5) * w + 0.75,
+        h0: 0.9,
+        h1: Math.min(2.7, S.H - 1.4),
+        style: bank ? 1 : 0,
+        lit: (r() * 255) | 0,
+        trim: bank ? WHITE : FRAME,
+      });
+  }
+}
+// The name over the front if no sign hangs there, then all signs where this kind of shop has them: on a sloped band, or on the beam of a porch.
+function placeSigns(S: Shop) {
+  const main = S.front;
   if (S.name && !S.signs.some((g) => g.W === main.W))
-    letter(
-      S,
-      main.W,
-      main.l / 2,
-      Math.min(S.H - 0.45, S.glassTop + 0.8),
-      S.name,
-      0.72,
-      main.l - 1,
-      type === 'fast_food' ? '#f4f1e8' : S.accent,
-    );
-  if (type === 'fast_food')
+    letter(S, main.W, main.l / 2, Math.min(S.H - 0.45, S.glassTop + 0.8), S.name, 0.72, main.l - 1, ink(S));
+  if (S.type === 'fast_food')
     for (const g of S.signs) {
       const p = at(g.W, 0, 0, 0.52);
       g.at = g.W;
       g.W = { ...g.W, x: p[0], y: p[1] };
       g.z = S.z + S.H - 0.12;
-    } // on the sloped band
-  if (type === 'bank')
+    }
+  if (S.portico)
     for (const g of S.signs)
-      if (S.portico && g.W === main.W) {
+      if (g.W === main.W) {
         const p = at(g.W, 0, 0, 2.1);
         g.W = { ...g.W, x: p[0], y: p[1] };
         g.s = main.l / 2;
         g.w = Math.min(6.4, main.l * 0.55);
         g.h = 0.42;
         g.z = S.z + Math.min(S.H - 0.5, 3.6) + 0.25;
-      } // on the porch beam
+      }
+}
+
+// A spot as the only road there is, for what has to look at it.
+const streetAt = ({ x, y }: { x: number; y: number }): Pick<PlaceSite, 'aisles' | 'streets'> => ({
+  aisles: [],
+  streets: [{ x, y, dx: 0, dy: 0, l2: 1, w: 0 }],
+});
+// How good a front an edge makes: long, and facing the road.
+const seenWell = (e: block.Edge) => (e.face + 1.2) * Math.min(e.l, 18);
+function addLowSign(S: Shop, tile: PlaceSite) {
+  if (!S.name) return;
+  const w = Math.min(4, Math.max(2.6, S.name.length * 0.4));
+  roadSign(S, tile, { w, bottom: 1.1, top: 2.6, low: true, color: S.accent });
+}
+
+export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Shop | null {
+  const type = e[4],
+    // A station's store looks at its pumps, everything else at the street.
+    pumps = type === 'store' && tile.canopy(P),
+    look = pumps ? streetAt(pumps) : null;
+  const base = block.plan(P, [e[0], 3, e[2], 0, namesOf(e)], n, { ...tile, ...look, letters: true }),
+    q = shell(P, e, n, tile, pumps);
+  if (!base || !q) return null;
+  const r = rng(q.seed),
+    main = base.edges.reduce((a, b) => (seenWell(b) > seenWell(a) ? b : a)),
+    S: Shop = { ...base, type, name: e[5], accent: pumps ? pumps.accent : q.accent, front: main };
+  dress(S, r);
+  if (type === 'market') return market(S, e[6].length);
+  if (type !== 'fast_food') closeOthers(S);
+  if (type === 'store') secondFront(S, shell(P, e, n, tile), main);
+  for (const x of S.edges) for (const o of x.ops) o.awning = null;
+  if (type === 'bank') bankFront(S);
+  if (type !== 'store') plainWindows(S, r);
+  placeSigns(S);
   if (e[7]) driveThrough(S, main, tile, n);
-  if (type === 'fast_food' && S.name) {
-    const w = Math.min(4, Math.max(2.6, S.name.length * 0.4));
-    roadSign(S, tile, { w, bottom: 1.1, top: 2.6, low: true, color: S.accent });
-  }
+  if (type === 'fast_food') addLowSign(S, tile);
   return S;
 }
 

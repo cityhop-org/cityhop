@@ -228,55 +228,60 @@ export function trees(grown: Grown[]): Trees {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
+  const clear = (S: Stand, N: T.InstancedMesh) => {
+    N.removeFromParent();
+    N.dispose();
+    S.N = null;
+  };
+  // All trees of a set back among the far ones.
+  const join = (S: Stand, N: T.InstancedMesh) => {
+    clear(S, N);
+    S.F.instanceMatrix.array.set(S.mat);
+    S.F.instanceColor?.array.set(S.col);
+    S.F.count = S.n;
+    changed(S.F);
+  };
+  // The trees of a set within 90 m go to the near ones, the rest to the far ones.
+  const split = (S: Stand, x: number, y: number) => {
+    const hit: number[] = [];
+    for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
+    if (S.N && S.N.instanceMatrix.count < hit.length) clear(S, S.N);
+    if (!S.N && hit.length) {
+      S.N = new T.InstancedMesh(SHAPE[S.kind][0], mLeaf, Math.min(S.n, hit.length + 60));
+      S.N.instanceColor = new T.InstancedBufferAttribute(new Float32Array(S.N.instanceMatrix.count * 3), 3);
+      S.N.boundingSphere = S.sphere;
+      group.add(S.N);
+    }
+    let a = 0,
+      b = 0,
+      h = 0;
+    for (let i = 0; i < S.n; i++)
+      if (hit[h] === i) {
+        h++;
+        if (S.N) place(S.N, a++, S, i);
+      } else place(S.F, b++, S, i);
+    S.F.count = b;
+    changed(S.F);
+    if (S.N) {
+      S.N.count = a;
+      changed(S.N);
+    }
+  };
+  const nearness = (d: number) => {
+    if (d < 95) return 2;
+    return d < 260 ? 1 : 0;
+  };
   return {
     group,
     update(x, y) {
-      const d = Math.hypot(Math.max(0, -x, x - 512), Math.max(0, -y, y - 512)),
-        state = d < 95 ? 2 : d < 260 ? 1 : 0;
+      const state = nearness(Math.hypot(Math.max(0, -x, x - 512), Math.max(0, -y, y - 512)));
       if (state === was && (state < 2 || Math.hypot(x - px, y - py) < 8)) return false;
       px = x;
       py = y;
       for (const S of sets) {
         S.F.geometry = SHAPE[S.kind][state ? 1 : 2];
-        if (state < 2) {
-          if (S.N) {
-            S.N.removeFromParent();
-            S.N.dispose();
-            S.N = null;
-            S.F.instanceMatrix.array.set(S.mat);
-            S.F.instanceColor?.array.set(S.col);
-            S.F.count = S.n;
-            changed(S.F);
-          }
-          continue;
-        }
-        const hit: number[] = [];
-        for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
-        if (S.N && S.N.instanceMatrix.count < hit.length) {
-          S.N.removeFromParent();
-          S.N.dispose();
-          S.N = null;
-        }
-        if (!S.N && hit.length) {
-          S.N = new T.InstancedMesh(SHAPE[S.kind][0], mLeaf, Math.min(S.n, hit.length + 60));
-          S.N.instanceColor = new T.InstancedBufferAttribute(new Float32Array(S.N.instanceMatrix.count * 3), 3);
-          S.N.boundingSphere = S.sphere;
-          group.add(S.N);
-        }
-        let a = 0,
-          b = 0,
-          h = 0;
-        for (let i = 0; i < S.n; i++)
-          if (hit[h] === i) {
-            h++;
-            if (S.N) place(S.N, a++, S, i);
-          } else place(S.F, b++, S, i);
-        S.F.count = b;
-        changed(S.F);
-        if (S.N) {
-          S.N.count = a;
-          changed(S.N);
-        }
+        if (state === 2) split(S, x, y);
+        else if (S.N) join(S, S.N);
       }
       was = state;
       return true;
