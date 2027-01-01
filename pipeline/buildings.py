@@ -40,6 +40,7 @@ class Building:
     drive: bool = False     # has a drive-through
     zone: str = ""          # landuse around it, for untagged and residential buildings
     row_units: int | None = None
+    year: int = 0           # built, where a city says so
     measured: float = 0     # height tagged on the map, metres; 0 when there is none
 
 
@@ -52,11 +53,17 @@ def number(text, most):
     return value if 0 < value <= most else 0
 
 
+def buried(tags):
+    """Under the ground, such as a subway station, which would lie over the streets like a slab. A layer below zero alone does not
+    tell: people also give it to ordinary buildings."""
+    return tags.get("location") == "underground" or (str(tags.get("layer", "")).startswith("-") and tags["building"] in ("train_station", "subway", "bunker"))
+
+
 def read_building(way, ring):
     """Building from an OSM way, or None when it is too small to matter. ring repeats its first point."""
     ring = ring[:-1]
     area = signed_area(ring)
-    if abs(area) < 12:
+    if abs(area) < 12 or buried(way["tags"]):
         return None
     if area < 0:
         ring.reverse()
@@ -70,7 +77,7 @@ def read_building(way, ring):
     centre = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
     business = bool(tags.get("shop") or tags.get("amenity") or tags.get("office"))
     b = Building(way["id"], ring, area, centre, tag, business, int(house), levels, height, tags.get("name", ""))
-    b.measured = tagged
+    b.measured, b.year = tagged, int(number(tags.get("cityhop:year"), 2100))
     add_storefront(b, tags, *centre)
     return b
 
