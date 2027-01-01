@@ -4,7 +4,7 @@ import { isCoverage } from './formats.ts';
 import type { Covered, CoverageFile, CoverPlace } from './formats.ts';
 import type { Point } from './types.ts';
 import { gz } from './net.ts';
-import { county, town } from './town.ts';
+import { now, placeNow } from './county.ts';
 import { placeOf } from './files.ts';
 import { age } from './howdata.ts';
 import { LINKS } from './project.ts';
@@ -78,7 +78,7 @@ export function totals(data: CoverageFile) {
   });
 }
 // In how many counties a source is, in words.
-function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
+export function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
   if (counties) return `${count(counties)} of ${count(of)}`;
   if (towns.length) return 'Only ' + towns.join(', ');
   return planned ? 'Planned' : 'None yet';
@@ -272,10 +272,11 @@ function chooser(data: CoverageFile, go: (code: string) => void) {
       );
     };
   state.onchange = fill;
-  const now = county && placeAt(data, county)?.state;
-  if (now) state.value = now;
+  const code = now.county,
+    mine = code && placeAt(data, code)?.state;
+  if (mine) state.value = mine;
   fill();
-  if (county) place.value = county;
+  if (code) place.value = code;
   return el(
     'div',
     { className: 'pick' },
@@ -338,9 +339,9 @@ export async function coverage(
   };
   open();
   try {
-    const [data, f] = await Promise.all([gz('coverage.json.gz', isCoverage), county ? placeOf(county) : null]),
+    const [data, f] = await Promise.all([gz('coverage.json.gz', isCoverage), now.county ? placeOf(now.county) : null]),
       shown = await switches(() => d.open),
-      me = county || town,
+      me = placeNow(),
       about = placeAt(data, me);
     // Online the list of live files has the last word. On the computer that builds the map there is no such list.
     const live = (part: string) => {
@@ -445,6 +446,21 @@ export async function coverage(
         us,
         el('p', { className: 'per', textContent: `Counted on ${date(data.made)} from the files that are online.` }),
         el('p', {}, away('Know a source? Tell us', SUGGEST)),
+        el('button', {
+          type: 'button',
+          className: 'live',
+          textContent: 'Live numbers: jobs, storage, version',
+          onclick: () => {
+            void import('./numbers.ts')
+              .then((m) => {
+                d.close();
+                return m.numbers();
+              })
+              .catch((e: unknown) => {
+                console.error(e);
+              });
+          },
+        }),
       ),
     );
     pick(-1);

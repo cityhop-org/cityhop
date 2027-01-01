@@ -107,6 +107,7 @@ export function words(f: Facts): Words {
     own = last?.deal ? ownPrice(last.deal, last.source) : null,
     facts = rowFacts(f.rows);
   if (f.title) facts.unshift(kind);
+  if (f.place) facts.unshift({ text: f.place.text, why: why(f.place.why) });
   if (f.note && !unsure) facts.push({ text: f.note });
   return {
     title,

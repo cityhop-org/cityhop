@@ -1,0 +1,402 @@
+// Rides over county lines, with pieces of real counties from tests/fixtures/lines/: from Denver into Jefferson County and back, and from New
+// York's own map into Brooklyn. Then to where no county is, or where it does not come. Nowhere may the ground end with sky behind it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
+import { read } from '../../tools/ts.mjs';
+const ROOT = join(import.meta.dirname, '../..'),
+  TYPES = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.ts': 'text/javascript',
+    '.json': 'application/json',
+    '.svg': 'image/svg+xml',
+    '.css': 'text/css',
+  };
+const places = (path) => {
+  if (path === '/') return 'web/index.html';
+  if (path.startsWith('/data/us/')) return 'tests/fixtures/lines/' + path.slice(9);
+  return path.startsWith('/data/') ? 'public-data/' + path.slice(6) : 'web' + path;
+};
+// Files that are made up here, by their address.
+const made = {};
+let asked = [],
+  broken = () => false;
+const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname,
+      file = join(ROOT, places(path));
+    asked.push(path);
+    if (broken(path)) return res.writeHead(503).end();
+    if (made[path]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[path])));
+    if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+    const type = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' };
+    if (extname(file) === '.ts') return res.writeHead(200, type).end(read(file));
+    const part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || ''),
+      from = part ? +part[1] : 0,
+      to = Math.min(part ? +part[2] : Infinity, statSync(file).size - 1),
+      body = Buffer.alloc(to - from + 1),
+      f = openSync(file);
+    readSync(f, body, 0, body.length, from);
+    closeSync(f);
+    res.writeHead(part ? 206 : 200, type).end(body);
+  }),
+  browser = await chromium.launch({
+    channel: CHANNEL,
+    headless: true,
+    args:
+      process.platform === 'darwin'
+        ? ['--use-angle=metal']
+        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+test.after(async () => {
+  await browser.close();
+  server.close();
+});
+const errors = [];
+async function visit(query, bad = () => false) {
+  asked = [];
+  errors.length = 0;
+  broken = bad;
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = (t) => ((window.copied = t), Promise.resolve());
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 40000 });
+  // Rides without a stop, above the roofs. Notes when that fails, and when there is nothing below or ahead.
+  await page.evaluate(() => {
+    const me = ride.me,
+      log = (window.log = { stops: 0, nothing: 0, deepest: 0, was: null });
+    window.go = { v: 0 };
+    const look = () => {
+      const was = log.was;
+      if (window.go.v) {
+        Object.assign(me, { v: window.go.v, z: 40, held: true });
+        if (was && Math.hypot(me.x - was.x, me.y - was.y) < 0.001) log.stops++;
+        if (was && me.h !== null && was.h !== null) log.deepest = Math.max(log.deepest, Math.abs(me.h - was.h));
+      }
+      // While the squares around come and go, this land is laid again now and then: what counts is that it does not stay away.
+      const ahead = [0, 200, 500, 900].map((d) => ride.ground(me.x + Math.sin(me.a) * d, me.y + Math.cos(me.a) * d));
+      log.nothing = ahead.includes(null) ? log.nothing + 1 : 0;
+      log.ahead = ahead;
+      log.was = { x: me.x, y: me.y, h: me.h };
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return page;
+}
+const turn = (page, degrees, v) =>
+    page.evaluate(
+      ([a, v]) => {
+        ride.me.a = (a * Math.PI) / 180;
+        window.log.was = null;
+        window.go.v = v;
+      },
+      [degrees, v],
+    ),
+  until = (page, what, arg) => page.waitForFunction(what, arg, { timeout: 60000 }),
+  titled = (page, name) => until(page, (n) => document.title.includes(n), name),
+  solid = (page) => until(page, () => window.log.nothing === 0 && window.log.ahead && !window.log.ahead.includes(null)),
+  settled = (page) =>
+    until(page, () => [...ride.tiles.values()].every((t) => t.g && !t.stale) && !ride.stats().missing),
+  text = (page, id) => page.textContent('#' + id),
+  // Buildings and named streets within 400 m of the rider, west and east of a line in metres of the page.
+  around = (page, line) =>
+    page.evaluate((line) => {
+      const sides = { west: { homes: 0, streets: 0 }, east: { homes: 0, streets: 0 } },
+        put = (x, y, what) => {
+          if (Math.hypot(x - ride.me.x, y - ride.me.y) < 400) sides[x < line ? 'west' : 'east'][what]++;
+        };
+      for (const t of ride.tiles.values()) {
+        for (const P of t.outlines ?? []) if (P?.length) put(t.i * 512 + P[0][0], t.j * 512 + P[0][1], 'homes');
+        for (const [, P] of t.roads ?? []) put(t.i * 512 + P[0][0], t.j * 512 + P[0][1], 'streets');
+      }
+      return sides;
+    }, line);
+
+// Waits for them, for a slow machine takes its time.
+async function both(page, line, what) {
+  let sides = {};
+  for (let n = 0; n < 200; n++) {
+    sides = await around(page, line);
+    if (Object.values(sides).every((s) => s.homes > 20 && s.streets > 2)) return;
+    await page.waitForTimeout(300);
+  }
+  assert.fail(`${what}, one side is missing: ${JSON.stringify(sides)}`);
+}
+
+const DENVER = '?town=08031&spot=39.758500,-105.050000,270';
+test('from Denver into Jefferson County and back, without a stop', async () => {
+  const page = await visit(DENVER);
+  await until(page, () => document.getElementById('ll').textContent.includes('zip'));
+  await settled(page);
+  // The line is Sheridan Boulevard.
+  const line = (await page.evaluate(() => ride.me.x)) - 275,
+    row = await page.evaluate(() => ride.me.y);
+  await until(page, () =>
+    [...ride.tiles.values()].some((t) => t.i * 512 + 512 < ride.me.x - 500 && t.outlines?.length),
+  );
+  await settled(page);
+  await both(page, line, 'seen from Denver');
+  assert.ok((await page.title()).includes('Denver'));
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  assert.equal(await page.evaluate(() => window.log.stops), 0, 'it went on');
+  assert.ok((await page.evaluate(() => window.log.deepest)) < 1.5, 'over level ground');
+  await settled(page);
+  await both(page, line, 'seen from Jefferson County');
+  // All that is said about the place is about this county now.
+  await until(page, () => /\$\d/.test(document.getElementById('ph').textContent));
+  assert.match(await text(page, 'll'), /zip 80(212|214|033)/);
+  await page.click('#share');
+  await until(page, () => window.copied);
+  assert.match(await page.evaluate(() => window.copied), /\?town=08059&spot=39\.75/);
+  // A place of this county is a ride, not another page.
+  const { x } = await page.evaluate(() => ({ x: ride.me.x }));
+  await page.fill('#q', 'Wheat Ridge Library');
+  await until(page, () => /Library/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
+  await page.keyboard.press('Enter');
+  await until(page, (x) => Math.abs(ride.me.x - x) > 1, x);
+  assert.ok(
+    (await page.evaluate(() => Math.hypot(ride.me.x, ride.me.y))) < 20000,
+    'it lies here, in the metres of this page',
+  );
+  assert.ok(
+    (await page.title()).includes('Jefferson'),
+    `${await page.title()} ${await text(page, 'll')} ${await page.evaluate((l) => ride.me.x - l, line)}`,
+  );
+  // Back from near the line. From the library it is so far that a slow machine, which rides less in each second, would not get there in time.
+  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y }), [line - 250, row]);
+  await settled(page);
+  await turn(page, 90, 25);
+  await titled(page, 'Denver');
+  await turn(page, 90, 0);
+  assert.equal(await page.evaluate(() => window.log.stops), 0);
+  await solid(page);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('the card of a home, its label and what is nearby are those of the county it is in', async () => {
+  // Each county has a store of its own, and one street with a number for every house, all in its own metres.
+  for (const code of ['08031', '08059']) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`)))),
+      [x, y] = start;
+    made[`/data/us/${code}.near.json.gz`] = {
+      updated: '2026-01-01',
+      kinds: { grocery: [[x, y + 100, `Store of ${code}`]] },
+    };
+    made[`/data/us/${code}.addr.json.gz`] = [
+      [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
+      ...(code === '08059'
+        ? [['Stone Street', '80214', [0, 1].flatMap((side) => [2, 98, side, x - 500, y, x, y])]]
+        : []),
+    ];
+  }
+  const page = await visit(DENVER);
+  await settled(page);
+  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  await both(page, line, 'seen from Denver');
+  const card = async (side) => {
+    const found = await page.evaluate(
+      async ([line, side]) => {
+        const { buildings } = await import('/src/homes.ts'),
+          all = [...ride.tiles.values()].flatMap((t) => buildings(t)).filter((q) => q.kind === 1),
+          far = (q) => Math.hypot(q.at[0] - line - side * 60, q.at[1] - ride.me.y),
+          home = all.filter((q) => side * (q.at[0] - line) > 30).sort((a, b) => far(a) - far(b))[0];
+        await (await ride.homes()).openAt(...home.at);
+        return home.at;
+      },
+      [line, side],
+    );
+    await until(page, () => /Store of/.test(document.getElementById('home').textContent));
+    await until(page, () => /\d+ Street of/.test(document.getElementById('homelabel').textContent));
+    return { text: await text(page, 'home'), label: await text(page, 'homelabel'), found };
+  };
+  // Standing in Denver: a house here, and one over there.
+  let c = await card(1);
+  assert.match(c.text, /Store of 08031/);
+  assert.match(c.label, /Street of 08031/);
+  c = await card(-1);
+  assert.match(c.text, /Store of 08059/);
+  assert.match(c.label, /Street of 08059/);
+  // An address over there is a ride, and no other page.
+  await page.keyboard.press('Escape');
+  await page.fill('#q', '12 Stone Street, Lakewood, CO 80214');
+  await until(page, () => /^12 Stone/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
+  await page.keyboard.press('Enter');
+  await titled(page, 'Jefferson County');
+  assert.ok(await page.evaluate(() => !!window.log), 'the page was not loaded again');
+  assert.ok(await page.evaluate((line) => ride.me.x < line && ride.me.x > line - 600, line));
+  await until(page, async () => (await import('/src/target.ts')).lookedUp()?.title.startsWith('12 Stone'));
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0 }), line + 275);
+  await titled(page, 'Denver');
+  // And once over the line, with the card open, and what is around the rider.
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  c = await card(-1);
+  assert.match(c.text, /Store of 08059/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('b');
+  await until(page, () => /Store of 08059/.test(document.getElementById('home').textContent));
+  // The store is a ride away, and it is where the county says it is.
+  await page.click('#home button[title*="Store of 08059"]');
+  await until(page, (line) => Math.abs(ride.me.x - line) < 150, line);
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('a home saved after riding over a line belongs to the county it stands in', async () => {
+  for (const code of ['08031', '08059']) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`))));
+    made[`/data/us/${code}.near.json.gz`] = {
+      updated: '2026-01-01',
+      kinds: { [code === '08059' ? 'park' : 'cafe']: [[start[0], start[1] + 100, `Place of ${code}`]] },
+    };
+  }
+  const page = await visit(DENVER);
+  await settled(page);
+  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  await both(page, line, 'seen from Denver');
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await settled(page);
+  const save = async (side) => {
+      await page.evaluate(
+        async ([line, side]) => {
+          const { buildings } = await import('/src/homes.ts'),
+            far = (q) => Math.hypot(q.at[0] - line - side * 60, q.at[1] - ride.me.y),
+            home = [...ride.tiles.values()]
+              .flatMap((t) => buildings(t))
+              .filter((q) => q.kind === 1 && side * (q.at[0] - line) > 30)
+              .sort((a, b) => far(a) - far(b))[0];
+          await (await ride.homes()).openAt(...home.at);
+        },
+        [line, side],
+      );
+      await page.click('#home .save:not(.on):enabled');
+      await page.waitForSelector('#home .save.on');
+      return page.evaluate(() => JSON.parse(localStorage.getItem('cityhop-homes')).homes[0]);
+    },
+    going = (id) => page.click(`#saved li[data-id="${id}"] a`);
+  const here = await save(-1),
+    behind = await save(1);
+  assert.deepEqual([here.town, here.county], ['08059', 'Jefferson County, CO']);
+  assert.deepEqual(Object.keys(here.facts.near), ['park'], 'what is nearby is from that county too');
+  assert.deepEqual([behind.town, behind.county], ['08031', 'Denver County, CO'], 'a home seen over the line');
+  assert.deepEqual(Object.keys(behind.facts.near), ['cafe']);
+  // Both are on this page, so going to either is a ride.
+  for (const [h, name] of [
+    [behind, 'Denver'],
+    [here, 'Jefferson County'],
+  ]) {
+    await page.click('#saves');
+    await going(h.id);
+    await page.waitForSelector('#home:not([hidden]) .save.on', { timeout: 30000 });
+    await titled(page, name);
+  }
+  assert.ok(await page.evaluate(() => !!window.log), 'the page was not loaded again');
+  // From a page where that county is not, its link opens the county it is in.
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await until(page, () => window.ride?.stats?.().firstMs > 0);
+  await page.click('#saves');
+  await going(here.id);
+  await page.waitForURL(/town=08059/);
+  await page.waitForSelector('#home:not([hidden]) .save.on', { timeout: 60000 });
+  await titled(page, 'Jefferson County');
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('at the sea the ride ends, the water does not, and the screen says so once', async () => {
+  const page = await visit('?town=06073&spot=32.993500,-117.275000,270');
+  await settled(page);
+  await turn(page, 270, 40);
+  await until(page, () => document.getElementById('said').textContent.includes('The map ends here'));
+  await page.waitForTimeout(1500);
+  await solid(page);
+  const at = await page.evaluate(() => ({
+    ahead: window.log.ahead,
+    h: ride.me.h,
+    here: ride.ground(ride.me.x, ride.me.y),
+  }));
+  assert.equal(at.here, 'square', 'the rider stands on the map');
+  assert.ok(at.ahead.includes('plain') && at.h < 1, 'and the sea goes on');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('a county that does not come leaves the one the rider is in as it is', async () => {
+  const page = await visit(DENVER, (path) => path.includes('08059.json'));
+  await until(page, () => window.log.ahead);
+  for (let n = 0; n < 60 && asked.filter((p) => p.includes('08059.json')).length < 4; n++)
+    await page.waitForTimeout(200);
+  await settled(page);
+  assert.equal(asked.filter((p) => p.includes('08059.json')).length, 4, 'asked for again, and then left alone');
+  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  assert.ok((await around(page, line)).east.homes > 20);
+  await turn(page, 270, 40);
+  await page.waitForTimeout(9000);
+  await solid(page);
+  assert.equal(await page.evaluate(() => ride.ground(ride.me.x, ride.me.y)), 'square');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('one that comes on the second try is there', async () => {
+  const bad = new Set(),
+    page = await visit(DENVER, (path) => /08059\.(json|pack)/.test(path) && !bad.has(path) && !!bad.add(path));
+  await until(page, () => {
+    const west = [...ride.tiles.values()].filter((t) => t.i * 512 + 512 < ride.me.x - 300);
+    return west.some((t) => t.outlines?.filter(Boolean).length > 20);
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('from Manhattan over the bridge into Brooklyn', async () => {
+  const page = await visit('?town=nyc&spot=40.715300,-73.977500,112');
+  await settled(page);
+  await turn(page, 112, 35);
+  await titled(page, 'Kings County');
+  await turn(page, 112, 0);
+  assert.equal(await page.evaluate(() => window.log.stops), 0);
+  await settled(page);
+  await solid(page);
+  const homes = await page.evaluate(() => {
+    const t = ride.tiles.get(`${Math.floor(ride.me.x / 512)}_${Math.floor(ride.me.y / 512)}`);
+    return t.outlines.length;
+  });
+  assert.ok(homes > 5, `${homes} buildings`);
+  await turn(page, 292, 35);
+  await titled(page, 'Manhattan');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('New York ends in water where the county behind it does not come', async () => {
+  const page = await visit('?town=nyc&spot=40.715300,-73.977500,112', (path) => path.includes('/us/'));
+  await turn(page, 112, 60);
+  await page.waitForTimeout(12000);
+  await solid(page);
+  const at = await page.evaluate(() => ({ here: ride.ground(ride.me.x, ride.me.y), ahead: window.log.ahead }));
+  assert.equal(at.here, 'square');
+  assert.ok(at.ahead.includes('plain'));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('far from a line nothing is asked for', async () => {
+  const page = await visit('');
+  await page.waitForTimeout(3000);
+  assert.deepEqual(
+    asked.filter((p) => /beside|lines\.ts|seam\.ts|\/us\//.test(p)),
+    [],
+  );
+  await page.close();
+});

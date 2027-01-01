@@ -4,8 +4,9 @@
 import type { Home, Point, Rider, Vec3 } from './types.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
-import { county, town } from './town.ts';
-import { at, tiles } from './world.ts';
+import { town } from './town.ts';
+import { at, onNews, tiles } from './world.ts';
+import { countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { zipAt, toLatLon, toLocal } from './geo.ts';
 import { recheck } from './sold-homes.ts';
@@ -20,18 +21,40 @@ import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
 import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
+import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
+import {
+  buildings,
+  facts,
+  hit,
+  homeAt,
+  homeOf,
+  nearest,
+  ahead,
+  flatNamed,
+  sameFlat,
+  whatIs,
+  withFlat,
+} from './homes.ts';
+import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
 async function numberOf({ t, n, at: middle }: Home) {
   const door = t.doors?.[n],
     at: Point = door ? [t.i * S + door[0], t.j * S + door[1]] : middle;
-  if (county) return numberAt(await numbers(), ...at);
+  const code = countyAt(...at);
+  if (code) return numberAt(await numbers(code), ...at);
   if (town !== 'nyc') return '';
   const [list, origin] = await Promise.all([numbersOf(MANHATTAN), originOf(MANHATTAN)]);
   return origin ? numberAt(list, ...toLocal(...toLatLon(...at), origin)) : '';
+}
+// The same home as its square has it now. That may have been made again since, with more buildings in it.
+function standing(q: Home): Home {
+  const t = tiles.get(`${q.t.i}_${q.t.j}`),
+    close = (b: Home) => b.kind === q.kind && Math.hypot(b.at[0] - q.at[0], b.at[1] - q.at[1]) < 1;
+  const now = t && buildings(t).find(close);
+  return now ? sameFlat(now, q.flat) : q;
 }
 interface Ray {
   from: Vec3;
@@ -62,9 +85,11 @@ export function homeCard(
   go: Go = () => undefined,
 ) {
   let around: Node | null = null,
+    keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
+    known: Parameters<typeof facts>[1] | null = null, // what the open card was made from, once all of it is here
     turn = 0;
   const body = el('div', { className: 'in' }),
     box = el(
@@ -83,6 +108,7 @@ export function homeCard(
       body,
     );
   box.setAttribute('aria-labelledby', 'homet');
+  showSaved();
   rideOn(box);
   document.getElementById('set')?.before(box);
   const label = homeLabel(document.getElementById('marks') ?? document.body, cam, box);
@@ -157,6 +183,7 @@ export function homeCard(
       ),
       el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
+      ...(keep ? [keep.root] : []),
       ...(around ? [around] : []),
       el(
         'nav',
@@ -170,6 +197,12 @@ export function homeCard(
     if (on === 'homet') document.getElementById('homet')?.focus();
     label.say(q, w.label);
   }
+  // All that is known, on the card and for the button that saves it.
+  function tell(q: Home, known: Parameters<typeof facts>[1]) {
+    const all = facts(q, known);
+    show(q, all);
+    keep?.know(all);
+  }
   async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
       close();
@@ -177,8 +210,10 @@ export function homeCard(
     }
     const mine = ++turn;
     now = q;
+    known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
+    keep = saveButton(q);
     lit = outline(q);
     scene.add(lit.all);
     before();
@@ -193,15 +228,24 @@ export function homeCard(
     show(q, facts(q, about));
     if (focus) document.getElementById('homet')?.focus();
     // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
-    const sold = await homesSold();
+    const sold = await homesSold(countyAt(...q.at));
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;
-    const same = buildings(q.t).find((b) => b.id === q.id) || q;
+    const same = standing(q);
     now = same;
-    show(same, facts(same, { ...about, sold, number }));
+    known = { ...about, sold, number };
+    tell(same, known);
     return true;
   }
+  // Its square learned something after that: a sale on this home goes on the open card too.
+  onNews((t) => {
+    if (!known || !now || !('t' in now) || now.t.i !== t.i || now.t.j !== t.j) return;
+    const same = standing(now),
+      more = (same.sales?.length ?? 0) !== (now.sales?.length ?? 0);
+    now = same;
+    if (more) tell(same, known);
+  });
   const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);
     return q && whatIs(q).home !== false ? q : null;
@@ -224,8 +268,15 @@ export function homeCard(
     shown: () => now,
     under,
     tap: (ray: Ray) => open(under(ray)),
-    openOutline: (P: Point[]) => open(homeOf(P)),
-    openAt: (x: number, y: number) => open(homeAt(x, y)),
+    openOutline: (P: Point[], flat?: Piece) => {
+      const q = homeOf(P);
+      return open(q && withFlat(q, flat));
+    },
+    // flat: the key of one in that building. Without it, or when its sale is no longer on record, the card is about the building.
+    openAt: (x: number, y: number, flat = '') => {
+      const q = homeAt(x, y);
+      return open(q && flatNamed(q, flat));
+    },
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {

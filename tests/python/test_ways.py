@@ -234,3 +234,50 @@ def test_all_goes_on_where_it_stopped_and_one_bad_county_stops_nothing(tmp_path,
     assert asked == ["06037"]
     ways.main(["36061"], str(raw), "borders", "map", str(out))  # asked for by name: made again
     assert asked == ["06037", "36061"]
+
+
+def test_a_bridge_all_over_water_leads_on_from_both_sides(tmp_path):
+    # Land, a bridge of two ways over open water, land. No county has any point of the bridge but its two ends.
+    at = [HERE.to_latlon(x, 0) for x in (0, 1000, 4000, 7000, 8000)]
+    lon = [HERE.to_latlon(x, 0)[1] for x in (1100, 6900)]
+    box = lambda a, b: [[[[a, 42.9], [b, 42.9], [b, 43.1], [a, 43.1], [a, 42.9]]]]
+    west, east = box(-79, lon[0]), box(lon[1], -78.7)
+    tags = {"highway": "trunk", "bridge": "yes", "name": "Long Bridge"}
+    far = {"highway": "trunk"}, [[10.0, 10.0], [10.1, 10.0]]
+    water = ways.Water([({"highway": "trunk"}, [at[1], at[2]]), ({"highway": "trunk"}, [at[2], at[3]]), far])
+
+    def side(first, second, polygons):
+        rows, spots = ways.with_bridges([({"highway": "trunk"}, [7, 8])], {7: at[first], 8: at[second]}, water)
+        return ways.network(rows, spots, ways.Area(polygons), HERE)
+
+    a, b = side(0, 1, west), side(3, 4, east)
+    length = lambda made: sum(p[2] for p in unpacked(made).values())
+    assert (
+        length(a) == length(b) == 7000
+    )  # its own kilometre and the six of the bridge, and not the one in the far south
+    ends = [{tuple(e[1:]) for e in made["edge"]} for made in (a, b)]
+    assert {ways.key(at[1]), ways.key(at[3])} <= ends[0] & ends[1]
+    same = [({"highway": "trunk"}, [7, 8])], {7: at[0], 8: at[1]}
+    assert ways.with_bridges(*same, ways.Water()) == same
+
+    nodes = "".join(f'<node id="{k + 1}" lat="{p[0]}" lon="{p[1]}" version="1"/>' for k, p in enumerate(at))
+    rows = "".join(
+        f'<way id="{k}" version="1"><nd ref="{k}"/><nd ref="{k + 1}"/>{"".join(f"""<tag k="{t}" v="{v}"/>""" for t, v in tags.items())}</way>'
+        for k in range(1, 5)
+    )
+    (tmp_path / "bridges.osm").write_text(f'<osm version="0.6">{nodes}{rows}</osm>')
+    # A way that begins on land is in the file of that county, whole.
+    found = ways.over_water(
+        str(tmp_path / "bridges.osm"), ways.Area(box(-79, lon[0] - 0.01) + box(lon[1] + 0.01, -78.7))
+    )
+    assert [(t, len(p)) for t, p in found] == [({"highway": "trunk"}, 2)] * 2
+
+
+def test_roads_in_another_country_are_no_crossings():
+    line = lambda *x: [{"highway": "primary"}, [[43.0, v] for v in x]]
+    pier = [line(1, 2), line(2, 2.5), line(2.5, 4)]  # bridge, island, tunnel
+    abroad = [line(10, 11), line(11, 14), line(14, 19)]  # a bridge over the border river and the roads behind it
+    assert ways.crossings(pier + abroad, [True, False, True, True, False, False]) == pier
+    causeway = [line(30, 30.05)]
+    assert ways.crossings(causeway, [False]) == causeway
+    assert ways.crossings([], []) == []

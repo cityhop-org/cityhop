@@ -1,6 +1,7 @@
 """Streets and paths as a network, to work out how long a trip takes: python -m pipeline.ways 36029 [...] [--out FOLDER]
 
 "all" stands for every county and New York, the largest first. What is there already is skipped, so it can be stopped and started again.
+"water" comes first: it looks for the bridges that are in no county's map file, because all of them is over water, and keeps them.
 "nyc" is Manhattan as the town that opens first, which measures from a place of its own.
 
 The squares are for drawing. They do not say which streets are one-way, how fast they are or where a tunnel goes, so this is a file of its
@@ -11,6 +12,7 @@ both files have its two ends, at exactly the same spot."""
 
 import argparse
 import collections
+import gzip
 import itertools
 import json
 import math
@@ -21,7 +23,7 @@ import sys
 import numpy as np
 import osmium
 
-from . import borders, tiles
+from . import borders, records, tiles
 from .gates import CREDIT, date_of
 from .geo import Projection
 
@@ -30,6 +32,10 @@ KINDS = [  # the kinds of way, as OpenStreetMap names them. New ones go at the e
     *("tertiary", "tertiary_link", "unclassified", "residential", "living_street", "service"),
     *("track", "pedestrian", "footway", "cycleway", "path", "bridleway", "steps"),
 ]
+TAGS = (  # what use_of() and road_of() look at
+    *("highway", "service", "area", "junction", "oneway", "oneway:bicycle", "cycleway", "maxspeed", "access"),
+    *("vehicle", "motor_vehicle", "motorcar", "bicycle", "foot"),
+)
 CARS = KINDS[:14]
 FAST = ("motorway", "motorway_link")  # nobody walks or cycles there
 FEET = ("pedestrian", "footway", "steps")  # bicycles are pushed here
@@ -45,7 +51,9 @@ PRIVATE = {
     "residents",
 }  # to get there, not to drive through
 TOWN = "pipeline/towns/nyc.json"
+WATER = "over-water.json.gz"
 BEND = 15  # metres a street may lie off the straight line before it gets a point in between
+CAUSEWAY = 0.1  # degrees, about 10 km: so much road may lie between the bridges of one crossing
 DRIVEWAY = 60  # metres
 PART = (
     30  # crossings. A smaller piece that hangs together with nothing is left out, unless it goes on in the next county
@@ -116,6 +124,77 @@ def read(path):
         if len(nodes) > 1:
             ways.append((dict(o.tags), [n.ref for n in nodes]))
             spots.update((n.ref, (n.location.lat, n.location.lon)) for n in nodes)
+    return ways, spots
+
+
+def key(spot):
+    """A place as the map keeps it. The files of two counties give the same point different numbers, but never another place."""
+    return tuple(round(v * 1e7) for v in spot)
+
+
+def over_water(path, area):
+    """[[tags, [[lat, lon], ...]], ...] of the ways in this file with no point in any county. area: of all counties together. Reads one way
+    at a time, for the larger roads of the whole US do not fit in memory."""
+    out, built = [], []
+    for o in osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.KeyFilter("highway")):
+        if not o.is_way() or o.tags["highway"] not in KINDS:
+            continue
+        points = [(n.location.lat, n.location.lon) for n in o.nodes if n.location.valid()]
+        if len(points) > 1 and not any(p in area for p in points):
+            out.append([{t.k: t.v for t in o.tags if t.k in TAGS}, points])
+            built.append(any(o.tags.get(k, "no") != "no" for k in ("bridge", "tunnel")))
+    return crossings(out, built)
+
+
+def crossings(ways, built):
+    """Only the ones in groups that are mostly bridge or tunnel, or that are short, such as a causeway in the Florida Keys. The others are
+    roads in Mexico and Canada, which the map file has too: with them a trip from El Paso could lead through another country. built: for
+    each way whether it is a bridge or a tunnel."""
+    at = Water(ways).at
+    left, out = set(range(len(ways))), []
+    while left:
+        group, todo = [], [left.pop()]
+        while todo:
+            k = todo.pop()
+            group.append(k)
+            for p in ways[k][1]:
+                near = [n for n in at[key(p)] if n in left]
+                left.difference_update(near)
+                todo += near
+        size = [0, 0]  # of road, and of bridge and tunnel
+        for k in group:
+            size[built[k]] += sum(math.dist(a, b) for a, b in itertools.pairwise(ways[k][1]))
+        if size[1] > size[0] or size[0] < CAUSEWAY:
+            out += group
+    return [ways[k] for k in sorted(out)]
+
+
+class Water:
+    """The bridges over water, found by any point of them."""
+
+    def __init__(self, ways=()):
+        self.ways, self.at = ways, collections.defaultdict(list)
+        for k, (_, points) in enumerate(ways):
+            for p in points:
+                self.at[key(p)].append(k)
+
+
+def with_bridges(ways, spots, water):
+    """Adds those that lead on from a street of this county, and those that lead on from them. The county across gets the same ones."""
+    known = {key(spot): n for n, spot in spots.items()}
+    ways, spots, todo, added = list(ways), dict(spots), list(known) if water.ways else [], set()
+    while todo:
+        for k in water.at.get(todo.pop(), ()):
+            if k in added:
+                continue
+            added.add(k)
+            tags, points = water.ways[k]
+            for spot in points:
+                if key(spot) not in known:
+                    known[key(spot)] = -len(known) - 1  # the map's own numbers are above 0
+                    spots[known[key(spot)]] = tuple(spot)
+            ways.append((tags, [known[key(spot)] for spot in points]))
+            todo += map(key, points)
     return ways, spots
 
 
@@ -306,10 +385,11 @@ def network(ways, spots, area, projection):
     }
 
 
-def build(code, county, updated, raw="raw/us/counties", out="us", box=None, origin=None):
+def build(code, county, updated, raw="raw/us/counties", out="us", box=None, origin=None, water=None):
     """county: one of borders.read(). box: [south, west, north, east], for a piece of it that the tests use. origin: when it is not the
     middle of the county."""
     ways, spots = read(f"{raw}/{county.get('code', code)}.osm.pbf")
+    ways, spots = with_bridges(ways, spots, water or Water())
     if box:
         south, west, north, east = box
         ways = [w for w in ways if any(south < spots[n][0] < north and west < spots[n][1] < east for n in w[1])]
@@ -329,8 +409,20 @@ def everything(raw):
     return ["nyc", *sorted(size, key=lambda c: (-size[c], c))]
 
 
+def find_water(bridges, border, out):
+    """bridges: a map file with the bridges, tunnels and larger roads of the US."""
+    counties = borders.read(border, "NAMELSAD").values()
+    found = over_water(bridges, Area([p for c in counties for p in c["polygons"]]))
+    tiles.write_json(f"{out}/{WATER}", found)
+    print(f"{len(found)} ways over or under water that no county has", flush=True)
+
+
 def main(codes, raw, border, source, out, box=None):
     """Builds these one after another. Returns {code: what went wrong}."""
+    water = Water()
+    if os.path.exists(f"{out}/{WATER}"):
+        with gzip.open(f"{out}/{WATER}") as f:
+            water = Water(json.load(f))
     again = codes != ["all"]
     codes = codes if again else everything(raw)
     with open(TOWN) as f:
@@ -342,7 +434,7 @@ def main(codes, raw, border, source, out, box=None):
             continue
         at, origin = (town["county"], town["origin"]) if code == "nyc" else (code, None)
         try:
-            build(code, {**counties[at], "code": at}, updated, raw, out, box, origin)
+            build(code, {**counties[at], "code": at}, updated, raw, out, box, origin, water)
         except Exception as e:  # one county must not stop three thousand others
             failed[code] = f"{type(e).__name__}: {e}"
             print(f"{code}: FAILED, {failed[code]}", flush=True)
@@ -357,6 +449,15 @@ if __name__ == "__main__":
     parser.add_argument("--map", default="raw/bulk/osm/us.osm.pbf", help="file they were cut from, for its date")
     parser.add_argument("--out", default="us", help="folder to write to")
     parser.add_argument("--box", type=float, nargs=4, help="only the streets in here: south west north east")
+    parser.add_argument(
+        "--bridges",
+        default="raw/us/ways/bridges.osm.pbf",
+        help="for water: the bridges, tunnels and larger roads of the US. See make ways",
+    )
     a = parser.parse_args()
-    if main(a.codes, a.raw, a.borders, a.map, a.out, a.box):
-        sys.exit(1)
+    if a.codes == ["water"]:
+        find_water(a.bridges, a.borders, a.out)
+        sys.exit()
+    with records.job("ways", newest=lambda _: date_of(a.map), real=a.out == "us" and not a.box):
+        failed = main(a.codes, a.raw, a.borders, a.map, a.out, a.box)
+    sys.exit(1 if failed else 0)

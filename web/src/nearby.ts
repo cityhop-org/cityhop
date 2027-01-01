@@ -4,6 +4,7 @@ import type { NearFile, NearPlace } from './formats.ts';
 import type { Point, Rider, Spot } from './types.ts';
 import { nearby as fetchPlaces } from './files.ts';
 import { index, tiles } from './world.ts';
+import { counties, countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { toLatLon } from './geo.ts';
 import { away } from './searchbox.ts';
@@ -200,16 +201,19 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     const s = mine === trip && Math.hypot(me.x - p.x, me.y - p.y) < 5 && onStreet(p.x, p.y);
     if (s) go(s);
   };
+  // In a county whose map is not here. One next door mostly is, see lines.ts.
+  const elsewhere = (p: Near) => p.county && !counties().includes(p.county);
   // A row is a button when one can go there, a link when that is another map, and plain text when it is on none.
   const row = (p: Near, ...parts: (Node | string)[]) => {
     const name = p.name || 'no name on the map';
-    if (!p.county && there(p.x, p.y))
+    const away = elsewhere(p);
+    if (!away && there(p.x, p.y))
       return el(
         'li',
         {},
         el('button', { type: 'button', title: `Go there: ${name}`, onclick: () => void visit(p) }, ...parts),
       );
-    if (!p.county) return el('li', {}, el('div', { title: name }, ...parts));
+    if (!away) return el('li', {}, el('div', { title: name }, ...parts));
     // Another county has a map of its own, so it opens beside this one and the way back is not lost.
     const [lat, lon] = toLatLon(p.x, p.y),
       href = `?town=${p.county}&near=${lat.toFixed(5)},${lon.toFixed(5)}`,
@@ -226,11 +230,13 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
         p,
         label(p.label),
         el('b', { textContent: p.name || 'No name on the map' }),
-        el('small', { textContent: wayTo(p.far, ui.units === 'mph') + (p.county && ', in the next county (new tab)') }),
+        el('small', {
+          textContent: wayTo(p.far, ui.units === 'mph') + (elsewhere(p) ? ', in the next county (new tab)' : ''),
+        }),
       );
   const load = async () => {
     say.textContent = 'Looking\u2026';
-    const d = await fetchPlaces(),
+    const d = await fetchPlaces(countyAt(x, y)),
       found = d ? closestOf(d, x, y).filter((p) => p.far !== undefined) : [];
     if (!d || !found.length) {
       // On a card about a home, what is not known is left out.

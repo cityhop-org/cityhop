@@ -121,7 +121,8 @@ One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenS
 
 - **Joining two counties.** A street that crosses the border is whole in both files. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
 - A piece ends at each crossing, and where a street bends more than 15 m off the straight line.
-- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries. Counties end at the shore, so a piece of a bridge that is a way of its own, all of it over water, would be missing too. We know of none: the Golden Gate and the Bay Bridge are whole.
+- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries.
+- **Bridges over water.** Counties end at the shore, so a bridge, causeway or tunnel with no point on land is in no county's map file: the Seven Mile Bridge, for one. `pipeline/ways.py water` finds those in the map of the whole US, and each county that one of them starts from gets it.
 - A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
 - `limit` leaves out what cannot be. Somebody typed 302 mph.
 
@@ -196,6 +197,22 @@ To find an address: take the piece of its street. The number is there: that is t
 
 The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
 
+## `beside.json.gz`, which counties are next door
+
+One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
+
+## status/jobs.json
+
+One for the whole site, in storage only, made by `pipeline/records.py`. Plain JSON, kept for a minute by browsers.
+
+`{"made": "2027-01-08T09:00:00Z", "jobs": [{"id", "name", "where", "old_after", "runs": [...]}, ...]}`. `where` is "On GitHub" or "By hand". `old_after` is how many days old its newest data may be, `null` when there is no limit. A job without a record yet has no `runs`.
+
+A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
+
+## status/storage.json
+
+`{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -235,3 +252,4 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
+| jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |

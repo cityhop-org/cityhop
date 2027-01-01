@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { fileOf, photos, roofs, water } from './files.ts';
 import { isSquare } from './formats.ts';
 import type { Building, Measured, Shot, Square, Where } from './formats.ts';
+import { besides } from './level.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -13,21 +14,28 @@ interface Kept {
   painted?: ArrayBuffer;
 }
 const kept = new Map<string, Kept>();
-export const forget = (k: string) => kept.delete(k);
+export const forget = (k: string, code = county ?? '') => kept.delete(`${code} ${k}`);
+// The sources that come inside the squares, as far as this one has them.
+const within = (o: Square) => [
+  ...(o.t.length ? ['trees'] : []),
+  ...(o.s?.length ? ['sold'] : []),
+  ...(o.p.length ? ['places'] : []),
+];
 // A square as the switches want it: [numbers, picture of the ground]. numbers.used says which sources are in it.
-export async function square(k: string, where?: Where): Promise<[Square, T.Texture]> {
-  const [[o, x], wet, tops] = await Promise.all([dry(k, where), water(), roofs()]),
-    used = o.photo || (!county && on('photo')) ? ['photo'] : [];
+// Of another county when `code` says so, and then in that county's own metres: seam.ts puts those into place.
+export async function square(k: string, where?: Where, code = county ?? ''): Promise<[Square, T.Texture]> {
+  const [[o, x], wet, tops] = await Promise.all([dry(k, code, where), water(code), roofs(code)]),
+    used = o.photo || (!code && on('photo')) ? ['photo'] : [];
   if (measured(o, tops[k])) used.push('roofs');
   const sea = wet[k];
   if (sea) {
     o.water = sea;
     used.push('water');
   } else if (!on('water')) floor(o);
+  const beside = besides(wet, k);
+  if (beside.length) o.beside = beside;
   for (const s of SOURCES) if (s.without && !on(s.id)) s.without(o);
-  if (o.t.length) used.push('trees');
-  if (o.s?.length) used.push('sold');
-  if (o.p.length) used.push('places');
+  used.push(...within(o));
   o.used = used.sort().join();
   return [o, x];
 }
@@ -68,10 +76,16 @@ async function ofTown(s: Kept, k: string): Promise<[Square, T.Texture]> {
   return [o, plain(o)];
 }
 // A square of a county with an aerial photo: the painted ground stays behind and the roofs get their real colours.
-async function withPhoto(s: Kept, k: string, map: string, [at, shapes]: Where, ph: Shot): Promise<[Square, T.Texture]> {
+async function withPhoto(
+  s: Kept,
+  k: string,
+  files: [map: string, photo: string],
+  [at, shapes]: Where,
+  ph: Shot,
+): Promise<[Square, T.Texture]> {
   const [a, p] = await Promise.all([
-    s.shapes ?? part(map, at, shapes),
-    s.photo ?? part(await fileOf('photo', 'photo.pack'), ph[0], ph[1] + ph[2]),
+    s.shapes ?? part(files[0], at, shapes),
+    s.photo ?? part(files[1], ph[0], ph[1] + ph[2]),
   ]);
   s.shapes = a;
   s.photo = p;
@@ -80,16 +94,17 @@ async function withPhoto(s: Kept, k: string, map: string, [at, shapes]: Where, p
   o.photo = true;
   return [o, await webp(p.slice(ph[1]))];
 }
-async function dry(k: string, where?: Where): Promise<[Square, T.Texture]> {
-  const s: Kept = kept.get(k) ?? {};
-  kept.set(k, s);
+async function dry(k: string, code: string, where?: Where): Promise<[Square, T.Texture]> {
+  const id = `${code} ${k}`,
+    s: Kept = kept.get(id) ?? {};
+  kept.set(id, s);
   if (!where) return ofTown(s, k);
   const [at, shapes, painted] = where,
-    map = await fileOf('map', 'pack'),
-    ph = on('photo') ? (await photos())[k] : undefined;
+    map = await fileOf('map', 'pack', code),
+    ph = on('photo') ? (await photos(code))[k] : undefined;
   if (ph)
     try {
-      return await withPhoto(s, k, map, where, ph);
+      return await withPhoto(s, k, [map, await fileOf('photo', 'photo.pack', code)], where, ph);
     } catch (e) {
       console.warn('No photo for', k, e instanceof Error ? e.message : e);
     }
