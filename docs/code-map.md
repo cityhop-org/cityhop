@@ -96,6 +96,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/towers.py     New York's measured heights, building years and stepped towers
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
+    pipeline/tables.py     reads public tables from Socrata, ArcGIS and CKAN, and checks their licence
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website
