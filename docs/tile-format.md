@@ -89,3 +89,39 @@ One per county (`us/<code>.near.json.gz`) and one for New York, fetched when som
 | `kinds` | `{kind: [[x, y, name], ...]}`, whole metres from the origin. The kinds are `grocery`, `pharmacy`, `cafe`, `restaurant`, `gym`, `park`, `playground`, `school`, `daycare`, `doctor`, `hospital`, `train`, `bus` |
 
 A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.
+
+## What the viewer checks
+
+`web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
+
+A file that passes is used as it is. One that does not is mended: the bad parts are left out and it is checked again, with one warning in the console. When that does not help, the file counts as one that could not be loaded.
+
+All numbers are finite. Lists of points have a y for every x. Besides that:
+
+| In | Rule | Who needs it | If not |
+|---|---|---|---|
+| square: `h`, `base` | exactly 1089 heights, never more than 1,000 km up or down | `shape` in tile-shape.ts | the square is refused |
+| `b`, `r`, `names` | are there | tile-shape.ts | the square is refused |
+| a building | height 0 to 2 km, a whole colour up to `0xFFFFFF` | buildings/, walls.ts: the work grows with the height, and block.ts picks a wall by the colour | it gets 6 m, or grey. The real files have a house of 3,285 m and one of -3 m |
+| | a kind from 0 to 4, corners within 20 km of the square. A row has a length, a depth, a side of 1 or -1 and at most 1000 homes. A place has an outline and a type | buildings/, places/, walls.ts: the work grows with the size | an empty spot, `[0, 0, 0, []]`, so that all others keep their place in the list |
+| `signs` of a building | `[x, y, name, category]` | buildings/signs.ts | the sign goes |
+| a road | up to 100 m wide, points within 20 km | `strip` in tile-shape.ts | the road goes |
+| | its name is in `names` | tile-shape.ts, tile-mesh.ts | it becomes a road without a name |
+| `t` | from 0 to 255 | `grow` in buildings/trees.ts looks in a grid of 256 x 256 | no trees in this square |
+| `w`, `y` | one for each building | buildings/house.ts, homes.ts | left out |
+| `s` | a building that exists, at least one floor, months as `2026-07` | `soldFloors` in sold.ts divides by the floors | that building's sales go |
+| `p`, `v`, `g` | as above in this page | tile-mesh.ts | the record goes |
+| county list: `squares` | a name such as `12_-3`, and whole numbers from 0 | net.ts asks for these bytes | the square goes |
+| town list: `tiles`, `sharp`, `streets`, `zips` | the same names, a point, rings | world.ts, geo.ts | the record goes |
+| both: `origin` | latitude within 89, longitude within 180 | geo.ts | refused |
+| roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
+| photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
+| water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
+| sold | months as `2026-07` | `when` in sold.ts | the sale goes |
+| house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
+| objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
+| nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
+| small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
+| prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
+| US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
+| sources window | every date is in `dates` | coverage.ts | refused |

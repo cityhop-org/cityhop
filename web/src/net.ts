@@ -1,5 +1,6 @@
 // Fetching files, and counting every byte for the on-screen meter.
 import * as T from '../vendor/three.module.min.js';
+import { saved } from './read.ts';
 import type { Check } from './read.ts';
 import { sourceOf } from './sources.ts';
 import { county, DATA } from './town.ts';
@@ -43,8 +44,11 @@ export const unzip = async <D>(b: ArrayBuffer, is: Check<D>, name: string): Prom
   const x: unknown = JSON.parse(
     await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),
   );
-  if (!is(x)) throw Error(name + ' is not in the format we know');
-  return x;
+  if (is(x)) return x;
+  const y = saved(is, x);
+  if (y === undefined) throw Error(name + ' is not in the format we know');
+  console.warn(`${name}: some parts are not in the format we know and are left out`);
+  return y;
 };
 export async function raw(u: string): Promise<ArrayBuffer> {
   const t0 = performance.now(),

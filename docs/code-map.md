@@ -10,7 +10,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/town.ts        which town or county this is, and where its files are
-    web/src/formats.ts     what is in the map files: square, building, road, sale, and a check for each
+    web/src/formats.ts     what is in the map files: square, building, road, sale, a check for each, and what is left out when a part is bad
     web/src/read.ts        the small checks those are made of
     web/src/types.ts       what every part shares, such as a loaded square. Nothing of it reaches the browser
     web/src/*.d.ts         types of the library and of what browsers can do beyond the official list
