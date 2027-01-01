@@ -227,22 +227,31 @@ def test_a_county_from_start_to_finish(tmp_path, monkeypatch, capsys):
     assert "50%" in capsys.readouterr().out
 
 
-def test_a_map_server_is_read_by_row_number(monkeypatch):
+def server(rows, most=2, count=None):
+    """A made-up map server that names at most so many row numbers at once."""
+
     def ask(url, **query):
         if not query:
-            return {"maxRecordCount": 2}
+            return {"maxRecordCount": 2, "objectIdField": "ID"}
+        if "returnCountOnly" in query:
+            return {"count": count or len(rows)}
         if "returnIdsOnly" in query:
-            return {"objectIds": [7, 5, 9]}
+            after = int(query["where"].split(">")[1]) if ">" in query["where"] else 0
+            return {"objectIds": [n for n in sorted(rows) if n > after][:most] or None}
         assert query["outFields"] == "BUILT"
-        ids = query["objectIds"].split(",")
-        return {"features": [{"attributes": {"BUILT": int(n)}, "geometry": {"rings": []}} for n in ids]}
+        some = [int(n) for n in query["objectIds"].split(",")]
+        return {"features": [{"attributes": {"BUILT": n}, "geometry": {"rings": []}} for n in some if n in rows]}
 
-    monkeypatch.setattr(facts, "ask", ask)
+    return ask
+
+
+def test_a_map_server_is_read_by_row_number_to_the_end(monkeypatch):
     monkeypatch.setattr(facts, "PAUSE", 0)
     at = {"address": "https://example.org/0"}
-    assert [[r["BUILT"] for r in page] for page in facts.arcgis(at, ["BUILT"])] == [[5, 7], [9]]
-    monkeypatch.setattr(facts, "ask", lambda url, **q: {"objectIds": [1, 2, 3], "features": []})
-    with pytest.raises(RuntimeError, match="0 rows when asked for 3"):
+    monkeypatch.setattr(facts, "ask", server([7, 5, 9, 12, 11]))
+    assert [[r["BUILT"] for r in page] for page in facts.arcgis(at, ["BUILT"])] == [[5, 7], [9, 11], [12]]
+    monkeypatch.setattr(facts, "ask", server([5, 7], count=4))
+    with pytest.raises(RuntimeError, match="4 rows but names only 2"):
         list(facts.arcgis(at, ["BUILT"]))
 
 

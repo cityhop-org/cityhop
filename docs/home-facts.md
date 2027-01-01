@@ -64,7 +64,7 @@ Good to know:
 | [Worcester, MA](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.2 million | "can be freely distributed as long as the metadata entry is not modified or deleted" | year, size, storeys, rooms, outline | next |
 | [Clermont County, OH](https://internal.opendata.clermontauditor.org/d/dh49-9zqk) | 0.2 million | "Public Domain" | year, size, beds, baths, storeys, walls, point | next |
 
-Clear licence, but nothing about homes in it: statewide parcels of Washington ("may be freely used, copied, modified, redistributed") and Virginia (CC0). East Baton Rouge, LA has building outlines in the public domain with height (182,198 of 197,273) and floors (162,087), but a year for only 1,714. That fits [#66](https://github.com/cityhop-org/cityhop/issues/66).
+Nothing about homes in it: the statewide parcels of Indiana. The same, with a clear licence: those of Washington ("may be freely used, copied, modified, redistributed") and Virginia (CC0). East Baton Rouge, LA has building outlines in the public domain with height (182,198 of 197,273) and floors (162,087), but a year for only 1,714. That fits [#66](https://github.com/cityhop-org/cityhop/issues/66).
 
 ## Ask first
 
@@ -77,9 +77,9 @@ These publish what we want, but no licence that clearly lets others share it. No
 | [Massachusetts, MassGIS](https://www.arcgis.com/home/item.html?id=73d4c766167848b795f1048cad3919c7) | 7.1 million | only that it is not a legal survey. The state's page refuses programs | year, size, storeys, rooms, outline |
 | [Cook County, IL](https://datacatalog.cookcountyil.gov/d/x54s-btds) | 5.2 million | no licence | year, size, beds, baths, walls |
 | [King County, WA](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) | 2.3 million | "no one is permitted to sell this information". Seattle publishes a part of it as PDDL | year, size, beds, storeys |
+| [Collin](https://data.texas.gov/d/nne4-8riu) and [Williamson](https://data.wcad.org/d/cvyp-ab5t) counties, TX | 2.0 million | no licence | year, size. Williamson also beds and baths |
 | [Philadelphia](https://opendataphilly.org) | 1.6 million | "reserves all rights", on its map data | not checked |
 | [Orange County, FL](https://ocgis4.ocfl.net/arcgis/rest/services/InfoMap_Public_Layers/MapServer/160) | 1.5 million | nothing. OpenAddresses says public domain, without a link | beds, baths and storeys, which the state's table lacks |
-| [Collin](https://data.texas.gov/d/nne4-8riu) and [Williamson](https://data.wcad.org/d/cvyp-ab5t) counties, TX | 2.0 million | no licence | year, size. Williamson also beds and baths |
 | [Fairfax County, VA](https://www.arcgis.com/home/item.html?id=da6bb6ab92d44a80ba1e77dd32a0f3cb) | 1.2 million | "all rights are reserved" but for "internal or personal use" | year, size, beds, baths, walls |
 
 **Outlines and rooms to ask for.** Maryland's [parcel outlines](https://www.arcgis.com/home/item.html?id=b33e5f03d50844b8819a4046ecfe0d97) and Allegheny County's come with a disclaimer only. With them, far more homes there would find their building. [Miami-Dade](https://www.arcgis.com/home/item.html?id=bf92e51f90a8426cae904ebc15018067) (2.8 million) adds beds and baths to what the state has, also with a disclaimer only.
@@ -90,7 +90,7 @@ These publish what we want, but no licence that clearly lets others share it. No
 
 ## The whole country
 
-No open dataset has the year or size of each home in the US.
+We found no open dataset with the year or size of each home in the US.
 
 | Source | What is really in it |
 |---|---|

@@ -155,11 +155,28 @@ def arcgis_says(at):
     return terms({"serviceItemId": at["item"]}), day((edited or 0) / 1000)
 
 
+def numbers(at, about):
+    """The numbers of all rows. A server may give only the first million at once, without saying so, so ask on until there are no more."""
+    row = about.get("objectIdField") or next(f["name"] for f in about["fields"] if f["type"] == "esriFieldTypeOID")
+    where, ids = at.get("where", "1=1"), []
+    while True:
+        after = f"({where}) AND {row} > {ids[-1]}" if ids else where
+        more = ask(f"{at['address']}/query", where=after, returnIdsOnly="true").get("objectIds")
+        if not more:
+            break
+        ids += sorted(more)
+        time.sleep(PAUSE)
+    many = ask(f"{at['address']}/query", where=where, returnCountOnly="true")["count"]
+    if len(ids) < 0.999 * many:
+        raise RuntimeError(f"{at['address']} says it has {many} rows but names only {len(ids)}")
+    return ids
+
+
 def arcgis(at, columns):
     """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows."""
-    size = min(ask(at["address"]).get("maxRecordCount") or 1000, 2000)
-    found = ask(f"{at['address']}/query", where=at.get("where", "1=1"), returnIdsOnly="true")
-    ids = sorted(found.get("objectIds") or [])
+    about = ask(at["address"])
+    size = min(about.get("maxRecordCount") or 1000, 2000)
+    ids = numbers(at, about)
     for start in range(0, len(ids), size):
         time.sleep(PAUSE)
         some = ids[start : start + size]
