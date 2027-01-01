@@ -1,6 +1,7 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { part, photos, place, raw, roofs, unzip, water, webp } from './net.js';
+import { photos, place, roofs, water } from './files.js';
+import { part, raw, unzip, webp } from './net.js';
 import { on, SOURCES } from './sources.js';
 import { county, DATA } from './town.js';
 // What came for a square stays, still packed, for as long as the square does: some KB each. So a switch asks for nothing twice.

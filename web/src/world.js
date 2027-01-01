@@ -1,5 +1,6 @@
 // Which tiles are loaded around the rider, and questions about them (height, street name).
-import { pic, net, openIndex, begin as began, homes, sales } from './net.js';
+import { pic, net } from './net.js';
+import { openIndex, begin as began, homes, sales } from './files.js';
 import { square, forget } from './square.js';
 import { DATA } from './town.js';
 import { SOURCES, on, onSource } from './sources.js';

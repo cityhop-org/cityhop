@@ -11,6 +11,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/town.js        which town or county this is, and where its files are
     web/src/net.js         fetching and the byte counter
+    web/src/files.js       where each kind of file lives, and the loaders for whole files
     web/src/square.js      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.js     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.js the switches for them, in "What covers this place"
@@ -110,7 +111,7 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 2. `tile-mesh.js` makes the meshes from that, and adds what belongs to the page: signs, sold homes, gates.
 
 - **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.js`. Nothing else has to know it.
-- **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `net.js`, `ctx` in `tile-shape.js`, and `part()` in `shapes.js`, which is all the worker gets to see.
+- **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `files.js`, `ctx` in `tile-shape.js`, and `part()` in `shapes.js`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.js` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.js`.
 - **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.js`.
 
@@ -118,7 +119,7 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 
 Add one line to `SOURCES` in `web/src/sources.js`. That gives it a switch, a place in "Only the bones" and "Everything", and a count of its bytes.
 
-- It has a file of its own: give `file` (a county's) or `town`, and ask `on(id)` before fetching it, as the loaders in `net.js` do. If its address is new, add it to `KIND` so its bytes are counted under its name.
+- It has a file of its own: give `file` (a county's) or `town`, and ask `on(id)` before fetching it, as the loaders in `files.js` do. If its address is new, add it to `KIND` so its bytes are counted under its name.
 - It comes inside the squares: give `square:true` and `without`, which takes it out of a square's numbers. Nothing else is needed.
 - It is made up here, such as plants: give `extra:true`, so P switches it too, and ask `on(id)` where it is drawn. Add `square:true` if it is drawn while a square is built.
 

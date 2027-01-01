@@ -1,6 +1,7 @@
 // The "What covers this place" window: what each source knows about the place you are in and about the whole US, and how old it is.
 // Everything comes from coverage.json.gz, made by pipeline/coverage.py, so a new source needs nothing here. Loaded when first opened.
-import { gz, placeOf } from './net.js';
+import { gz } from './net.js';
+import { placeOf } from './files.js';
 import { county, town } from './town.js';
 import { age } from './howdata.js';
 import { LINKS } from './project.js';
