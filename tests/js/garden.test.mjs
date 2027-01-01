@@ -178,3 +178,8 @@ test('houses get pines behind and flowering trees in front, at real places', () 
   for (const [, x, y] of all(p)) assert.ok(Number.isFinite(x + y));
   assert.ok(p.pine.every((q) => q[1] > 440) && p.bloom.every((q) => q[1] < 440));
 });
+test('rows of townhouses get no tall pines', () => {
+  const { c, specs } = town(),
+    homes = specs.slice(2, -1).map((s) => ({ ...s, homes: 4, F: 6 }));
+  assert.equal(plan(c, homes).pine.length, 0);
+});
