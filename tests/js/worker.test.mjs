@@ -87,3 +87,12 @@ test('pieces of the street list can be asked for, and nothing beside them', asyn
   ])
     assert.equal(await code(p), 404);
 });
+test('what the jobs did can be read, for a minute at a time, and nothing beside it', async () => {
+  const env = { MAPS: { get: async () => ({ body: '{}' }) } },
+    ask = (p) => worker.fetch(new Request('https://x.test/us/' + p), env),
+    r = await ask('status/jobs.json');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'public, max-age=60');
+  for (const p of ['status/', 'status/keys.json', 'status/jobs.json.gz', 'status/../jobs.json'])
+    assert.equal((await ask(p)).status, 404, p);
+});

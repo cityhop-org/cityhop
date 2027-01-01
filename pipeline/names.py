@@ -24,7 +24,7 @@ import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-from . import tiles
+from . import records, tiles
 from .geo import TILE, Projection
 from .streets import start
 
@@ -484,4 +484,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    from .gates import date_of
+
+    with records.job("names", newest=lambda _: date_of("raw/bulk/osm/us.osm.pbf")):
+        main()
