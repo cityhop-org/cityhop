@@ -71,3 +71,24 @@ def test_the_uploader_leaves_out_what_does_not_fit(tmp_path, capsys):
     extra(tmp_path, "roofs", {"0_0": [2, [0, 31], [0, 0], match.print_of([B, A])]})
     sync.sync(store, str(tmp_path), {}, "t4")
     assert "roofs" in live()
+
+
+def test_a_new_type_keeps_the_same_building_and_a_moved_or_swapped_one_does_not():
+    house, row = [56, 1, 0, [100, 100, 100, 0, 0, 80, -100, 0]], [90, 2, 0, [1500, 1040, 400, 120, 0, 1]]
+    assert match.spot(house) == (15, 14)
+    assert match.same([house, row], [(15.2, 14), (150, 104)])
+    assert not match.same([house, row], [(150, 104), (15, 14)])
+    assert not match.same([house, row], [(15, 14)])
+
+
+def test_a_rebuilt_county_gets_new_fingerprints_only_for_checked_squares(tmp_path):
+    from pipeline import tiles
+    import gzip
+    import json
+    data = [gzip.compress(json.dumps({"b": [[56, 1, 0, [100, 100, 100, 0, 0, 80]]]}).encode())] * 2
+    (tmp_path / "1.pack").write_bytes(b"".join(data))
+    tiles.write_json(f"{tmp_path}/1.json.gz", {"squares": {"0_0": [0, len(data[0]), 0], "0_1": [len(data[0]), len(data[1]), 0]}})
+    tiles.write_json(f"{tmp_path}/1.roofs.json.gz", {"source": "x", "squares": {k: [1, [60], [1], 5] for k in ("0_0", "0_1", "9_9")}})
+    assert match.refit(str(tmp_path), "1", {"0_0"}) == 1
+    assert list(match.read(f"{tmp_path}/1.roofs.json.gz")["squares"]) == ["0_0"]
+    assert match.unfit(str(tmp_path), "1", "roofs") == []

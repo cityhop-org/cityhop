@@ -112,7 +112,7 @@ function frame(now){const gap=now-last,dt=Math.min(.05,gap/1000);last=now;begin(
  if(ui.graph)chip?.start(frames.at);if(furnish&&tick%15===7)timed('things on the street',()=>furnish(me));if(plant&&tick%15===11)timed('hedges, trees and parked cars',()=>plant(me));if(pointed)timed('the home under the mouse',()=>pointed.frame());timed('drawing',()=>R.render(scene,cam));chip?.stop();end(from);requestAnimationFrame(frame)}
 // For measuring: ride.stats()
 try{sessionStorage.removeItem('city-ride-retry')}catch{}
-window.ride={homes:homes3d,pointed:()=>pointed?.on()?.id||null,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
+window.ride={get planted(){return!!plant},homes:homes3d,pointed:()=>pointed?.on()?.id||null,sight,me,keys,tiles,jump,stats,health,frames,cars:cars.sim};
 requestAnimationFrame(frame);
 loadLayers().then(()=>onConfig(layerSwitches($('layers'))));
 loadPrices().then(()=>minimap($('map'),saleMarkers())).then(f=>drawMap=f); // after the first frame, so it never delays the start
