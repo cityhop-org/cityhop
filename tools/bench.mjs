@@ -72,12 +72,16 @@ const say = t => { console.log(t); if (process.env.GITHUB_STEP_SUMMARY) appendFi
 const show = v => v == null ? '–' : v < 20 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US');
 for (const [name, place] of Object.entries(PLACES).filter(([n]) => !arg('only') || n.includes(arg('only')))) {
   const got = Object.fromEntries(Object.keys(sites).map(s => [s, []]));
-  for (let n = 0; n < runs; n++) for (const s of n % 2 ? Object.keys(sites).reverse() : Object.keys(sites)) got[s].push(await measure(sites[s], place));     // taking turns, so a busy moment hits both
+  const more = async () => { for (let n = 0; n < runs; n++) for (const s of n % 2 ? Object.keys(sites).reverse() : Object.keys(sites)) got[s].push(await measure(sites[s], place)); };     // taking turns, so a busy moment hits both
+  await more();
   const middle = (s, k) => { const v = got[s].map(r => r[k]).filter(x => x != null).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; }, names = Object.keys(sites);
-  say(`\n${name}, middle of ${runs} runs\n\n| | ${names.join(' | ')} |\n|---|${names.map(() => '---:|').join('')}`);
-  const now = middle(names[0], 'first picture, ms'), was = sites.before && middle('before', 'first picture, ms');
+  let now = middle(names[0], 'first picture, ms'), was = sites.before && middle('before', 'first picture, ms');
+  const worse = () => was && now > was * 1.3 && now > was + 250;
+  // A shared machine has slow moments. Measure again before blaming the code, and judge all runs together.
+  if (worse()) { console.log(`${name} looks slower, measuring again`); await more(); now = middle(names[0], 'first picture, ms'); was = middle('before', 'first picture, ms'); }
   if (GOAL && now > GOAL) slow.push(`${name} is over the goal of ${GOAL} ms`);
-  if (was && now > was * 1.3 && now > was + 250) slow.push(`${name} went from ${Math.round(was)} to ${Math.round(now)} ms`);
+  if (worse()) slow.push(`${name} went from ${Math.round(was)} to ${Math.round(now)} ms`);
+  say(`\n${name}, middle of ${got[names[0]].length} runs\n\n| | ${names.join(' | ')} |\n|---|${names.map(() => '---:|').join('')}`);
   for (const k of Object.keys(got[names[0]][0])) say(`| ${k} | ${names.map(s => show(middle(s, k))).join(' | ')} |`);
 }
 servers.forEach(s => s.close());
