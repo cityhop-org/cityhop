@@ -148,6 +148,11 @@ function byMonth([, , { month: a }]: Dot, [, , { month: b }]: Dot) {
   return a < b ? -1 : 1;
 }
 const overlap = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+// Homes someone saved: where they are, in metres, and how each is drawn. saved-home.ts fills this in once there are any.
+export const onMap = {
+  homes: (): Point[] => [],
+  draw: (_g: CanvasRenderingContext2D, _at: Point[], _ink: (name: string) => string) => {},
+};
 // borders: draws them over the streets, once they are here. See border-map.ts.
 export async function minimap(
   root: HTMLElement,
@@ -624,7 +629,9 @@ export async function minimap(
     borders()?.draw(g, { w, h, r, v });
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);
+    const homesAt = onMap.homes().map((q) => px(...q));
     words.draw(g, {
+      busy: homesAt.map(([x, y]): Box => [x - 7, y - 8, x + 7, y + 8]),
       view,
       w,
       h,
@@ -634,6 +641,7 @@ export async function minimap(
       colour: tone,
       ink: (n: string) => css.getPropertyValue(n).trim(),
     });
+    onMap.draw(g, homesAt, ink);
     drawRider(X, Y);
     caption();
   };

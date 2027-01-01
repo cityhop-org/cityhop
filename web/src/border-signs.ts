@@ -12,7 +12,7 @@ const NEAR = 170, // metres, on the ground
   BESIDE = 36, // metres from the line to where the names are looked up
   STAY = 1.5, // a sign moves only for a place that is this much better
   APART = 130; // pixels
-const PANELS = ['hud', 'map', 'home', 'layered', 'filter', 'fly', 'go'];
+const PANELS = ['hud', 'map', 'home', 'layered', 'filter', 'fly', 'go', 'saved'];
 const STYLE = `.end{position:absolute;left:0;top:0;width:max-content;max-width:240px;padding:5px 9px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--panel);font:600 12px/1.35 var(--ui);color:var(--text);text-align:center}
 .end small{display:block;font:inherit;font-weight:400;color:var(--muted)}.end svg{display:block;width:0;min-width:100%;height:4px;margin:4px 0 3px;overflow:visible;stroke:var(--c);stroke-width:2.5}[data-theme=simple] .end svg{stroke:#0f8a63}`;
 export interface Met {
