@@ -29,7 +29,7 @@ BUSY = {429, 503}       # "too many requests" and "try again later"
 
 def download(url, data=None, timeout=60, tries=4):
     """The file at url. When the server says it is busy, waits as long as it asks for, up to two minutes, and tries again."""
-    request = urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
+    request = url if isinstance(url, urllib.request.Request) else urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
     for attempt in range(1, tries + 1):
         try:
             return urllib.request.urlopen(request, timeout=timeout, context=CERTIFICATES).read()

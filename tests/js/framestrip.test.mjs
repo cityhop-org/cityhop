@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {begin,end,timed,frames} from '../../web/src/frames.js';
 import {chipClock,frameStrip,summary,words} from '../../web/src/framestrip.js';
+// A clock of its own, so a busy computer cannot change what these tests see.
+let clock=5000;performance.now=()=>clock;
 let now=1000;const run=(n,gap,files)=>{for(let i=0;i<n;i++){begin(now+=gap,files);end(performance.now()-2)}};
-const work=(what,ms)=>timed(what,()=>{const t=performance.now();while(performance.now()-t<ms);});
+const work=(what,ms)=>timed(what,()=>{clock+=ms});
 test('a frame that misses its turn is late, and the longest job gets the blame',()=>{
  run(60,16.7,0);assert.equal(frames.missed,0);
  work('drawing',2);work('building a new square',14);run(1,33.4,3);

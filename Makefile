@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: brand sold water addresses photos upload around sync sources dates us look perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: coverage brand sold water addresses photos upload around sync sources dates us look perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -30,6 +30,9 @@ layers:         ## pack layers/<town>/*.json for the viewer
 
 us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes hours; safe to stop and start again
 	uv run python -m pipeline.cut && uv run python -m pipeline.us
+
+coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files
+	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD))
 
 dates:          ## how old each kind of data is, asked from the sources
 	uv run python -m pipeline.dates

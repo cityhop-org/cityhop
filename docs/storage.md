@@ -10,6 +10,7 @@ around/06073/77d0....around.json.gz  zip borders, typical prices, the small map
 photo/06073/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
 water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
 addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
+objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
@@ -22,5 +23,16 @@ history/06/2027-01-06T0900.json      what versions/06.json said before an update
 `make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
 
 It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. Use a key that can read and write objects in this one bucket and nothing else. Keep it in a password manager that passes it to the command, not in a file. We use 1Password: `envrc.example` shows the one local setting, and `make upload` does the rest.
+
+## What covers what
+
+The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
+
+- **Whether** a county has a source comes from the live lists above. The game also looks at the live list of the county you are in, so a part that was uploaded since shows at once, as "not counted yet".
+- **How much** is counted in our own files, and only in those with the same fingerprint as the live ones. Otherwise it says so and gives no number.
+- **Data from** is the date of the facts, as the source gives it: the moment the OpenStreetMap file was true, the newest sale, the month of the prices, the year of the Census files. Hills and aerial photos come from surveys and flights of many years and name none, so theirs is "not known".
+- **Last updated** is the day we made the file. For a county that is the file's modification time on the computer that builds the map: the build writes each file in place and nothing copies them. For New York it is `built` in `dates.json.gz`, because git does not keep modification times.
+
+A new source is one entry in `SOURCES` in `pipeline/coverage.py`: its name, its part in the live list, how to count it and where its date is. Until a place has it, it shows as planned. The layers of a town show by themselves.
 
 Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md).

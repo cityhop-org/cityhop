@@ -13,9 +13,9 @@ import time
 
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
-SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz", "water.json.gz")
+SHARED = ("index.json.gz", "minimap.json.gz", "prices.json.gz", "destinations.json.gz", "layers.json.gz", "dates.json.gz", "water.json.gz", "objects.json.gz")
 PRIVATE_KEYS = ("v", "vp", "w")     # full home records, their public copy, wall types
-CODE = ("index.html", "style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "robots.txt", "src", "vendor")
+CODE = ("index.html", "style.css", "ui.json", "logo.svg", "icon.png", "preview.jpg", "us-places.json.gz", "coverage.json.gz", "robots.txt", "src", "vendor")
 HEADERS = """/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

@@ -29,7 +29,7 @@ export function pins(root,cam,open){const v=new T.Vector3(),live=new Map(),ruler
  const screen=o=>{v.set(o.d.x,o.z??o.ground+ROOF,-o.d.y).project(cam);return v.z<1?[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]:null};
  const wide=s=>{ruler.font='700 14px ui-monospace,Menlo,monospace';return ruler.measureText(s).width};
  const make=o=>{const{d}=o,e=document.createElement(d.address?'a':'div'),stem=document.createElement('i'),tag=document.createElement('b'),more=document.createElement('small');
-  e.className='pin '+(WORD[d.kind]?d.kind:'rent');tag.append(o.price,more);more.textContent=o.more;e.append(stem,tag);
+  e.className='pin '+(WORD[d.kind]?d.kind:'rent');tag.append(o.price,more);more.textContent=o.more;if(o.colour){e.style.setProperty('--p',o.colour);e.style.setProperty('--on-ink',o.ink)}e.append(stem,tag);
   e.title=[WORD[d.kind],d.text,d.address].filter(Boolean).join(' · ');
   if(d.address)Object.assign(e,{href:lookUp(d.address,zipAt(d.x,d.y)),target:'_blank',rel:'noopener noreferrer'});if(o.outline||d.kind==='here')e.onclick=()=>open?.(o.outline,[d.x,d.y]);root.append(e);return e};
  return{

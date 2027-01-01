@@ -24,12 +24,14 @@ test('the ride begins with the squares close by, in New York and in four other p
   const corners = {'south west': by(([x, y]) => x + y), 'north east': by(([x, y]) => -x - y), 'north west': by(([x, y]) => x - y), 'south east': by(([x, y]) => y - x)};
   const starts = Object.entries(corners).map(([name, [x, y, a]]) => [name, `?at=${x},${y},${a}`, [x, y]]);
   for (const [name, [code, lat, lon]] of Object.entries(JSON.parse(readFileSync(join(ROOT, 'tools/places.json'))))) starts.push([name, `?town=${code}&near=${lat},${lon}`, JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/counties/${code}.json.gz`)))).start]);
+  // Once without looking: on a fresh machine the first page also pays for Chrome getting ready.
+  const first = await browser.newPage(); await first.goto(`http://127.0.0.1:${server.address().port}/`); await first.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, {timeout: 60000}); await first.close();
   for (const [name, query, [x, y]] of starts) {
     const page = await browser.newPage({viewport: {width: 1000, height: 640}}), errors = []; page.on('pageerror', e => errors.push(e.message));
     // Noted in the page at the moment the ride begins, before more squares come in.
     await page.addInitScript(() => { const look = () => { const r = window.ride; if (!r?.stats?.().firstMs) return setTimeout(look, 0); window.began = {ms: r.stats().firstMs, near: [...r.tiles.values()].filter(q => q.near).length}; }; look(); });
     await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
-    await page.waitForFunction(() => window.began, null, {timeout: 8000}).catch(async () => assert.fail(`${name}: never began: ${errors.join("; ")} ${JSON.stringify(await page.evaluate(() => [ride.me.x, ride.me.y, [...ride.tiles].map(([k, t]) => [k, t.near, !!t.g])]))}`));
+    await page.waitForFunction(() => window.began, null, {timeout: 25000}).catch(async () => assert.fail(`${name}: never began: ${errors.join("; ")} ${JSON.stringify(await page.evaluate(() => window.ride?.me ? [ride.me.x, ride.me.y, [...ride.tiles].map(([k, t]) => [k, t.near, !!t.g])] : 'the code had not run yet'))}`));
     const began = await page.evaluate(() => window.began), here = await page.evaluate(() => [ride.me.x, ride.me.y]);
     assert.ok(Math.hypot(here[0] - x, here[1] - y) < 150, `${name}: started somewhere else`);
     assert.ok(began.near >= 1 && began.near <= 4, `${name}: waited for ${began.near} squares`);

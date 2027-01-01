@@ -5,7 +5,7 @@ import {finding} from './howaddress.js';
 import {buildStreet} from './stack.js';
 import {goal} from './goal.js';
 // The "How it works" window: a street that builds itself from its sources, how the parts connect, and what is real and what is guessed.
-const facts=[['Real',['Streets and building outlines (OpenStreetMap)','Building heights, where the map or a county has them','Past sales in Manhattan (NYC Open Data)','Typical values and rents by zip code (Zillow Research, US Census)','Sea, lakes and rivers (US Census), beaches (OpenStreetMap)','Hills (AWS terrain tiles)','Roof and ground colours (USGS aerials)','Shop names (OpenStreetMap)']],
+const facts=[['Real',['Streets and building outlines (OpenStreetMap)','Building heights, where the map or a county has them','Past sales in Manhattan (NYC Open Data)','Typical values and rents by zip code (Zillow Research, US Census)','Sea, lakes and rivers (US Census), beaches (OpenStreetMap)','Hills (AWS terrain tiles)','Roof and ground colours (USGS aerials)','Shop names (OpenStreetMap)','Street lights, signals and bins around Madison Square in New York (Mapillary)']],
  ['Estimated',['Windows, doors and walls. They follow what is usual in each part of the country','Building types, from shape and roof','Tree positions, from green spots in the aerials','Pedestrians on mapped paths. Simulated counts with busy hours based on the 2017 National Household Travel Survey for walking and cycling.']],
  ['Not real yet',['Homes for rent and sale: none are loaded. Click a home tag to search for its listing','Fronts of homes: these need street photos']]];
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};

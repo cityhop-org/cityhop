@@ -45,6 +45,17 @@ Clicking a building opens a card with its sale (`web/src/homes.js`). A sale that
 
 It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
 
+## Filters and colours
+
+The button beside the search box opens one panel that decides which homes show, in the 3D view, on the price pins and on the small map. It offers only filters that this place has data for: New York's sales do not say what kind of home it is, so that filter is missing there.
+
+- **A filter is one line** in `FILTERS` in `web/src/filter.js`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records. A record that does not say, `null`, is hidden by a filter on that field.
+- **Everything asks two functions:** `passes(record)` and `colourOf(month)`. A new source makes records like `{of: 'sold', price, month, home}` and draws what passes.
+- **Colour is how long ago it sold**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for colour-blind people, and keeps clear of the yellow of a chosen home.
+- **Choosing recolours, it never rebuilds.** Squares get new colours a few at a time, 2 ms a frame.
+
+Homes for sale and for rent are not in yet, and the panel says so.
+
 ## Uploading by itself
 
 `.github/workflows/ingest.yml` is for every kind of data that goes to storage; homes sold are the first. It runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
