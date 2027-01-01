@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -39,6 +39,9 @@ dates:          ## how old each kind of data is, asked from the sources
 
 around:         ## zip borders, typical prices and the small map for every US county, from raw/us/census/
 	uv run python -m pipeline.around
+
+nearby:         ## everyday places for "What's nearby", for New York and every county, from raw/bulk/osm/us.osm.pbf
+	uv run python -m pipeline.nearby
 
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
@@ -90,7 +93,7 @@ bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
 
-hooks:          ## check every commit for keys and passwords before it is made; needs gitleaks
+hooks:          ## check every commit and every push for keys and passwords; needs gitleaks
 	git config core.hooksPath .githooks
 
 test:           ## fast: no network, no browser
