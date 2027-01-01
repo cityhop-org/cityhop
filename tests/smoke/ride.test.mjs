@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { read } from '../../tools/ts.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'),
   WEB = join(ROOT, 'web');
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.ts': 'text/javascript',
   '.json': 'application/json',
   '.css': 'text/css',
   '.webp': 'image/webp',
@@ -44,7 +46,7 @@ async function serve(data) {
     if (path.endsWith('/spawn.json') || !existsSync(file)) return res.writeHead(404).end();
     const type = TYPES[extname(file)] ?? 'application/octet-stream',
       text = /html|javascript|css/.test(type);
-    const body = text ? gzipSync(readFileSync(file)) : readFileSync(file);
+    const body = text ? gzipSync(read(file)) : readFileSync(file);
     sent.bytes += body.length;
     res.writeHead(200, { 'content-type': type, ...(text && { 'content-encoding': 'gzip' }) }).end(body);
   });

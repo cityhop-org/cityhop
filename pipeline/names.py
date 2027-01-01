@@ -26,7 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from . import tiles
 from .geo import TILE, Projection
-from .streets import start
+from .streets import RUN_TS, start
 
 US, OUT, PLACES = "us", "us/names", "web/us-places.json.gz"
 MAP, FOUND, RAW = "raw/bulk/osm/us.osm.pbf", "raw/search/named.osm.pbf", "raw/search/found.json.gz"
@@ -358,7 +358,7 @@ def spelled(names):
         "process.stdout.write(JSON.stringify(JSON.parse(s).map(nameKey)))"
     )
     done = subprocess.run(
-        ["node", "--input-type=module", "-e", script],
+        ["node", "--import", RUN_TS, "--input-type=module", "-e", script],
         input=json.dumps(names),
         capture_output=True,
         text=True,

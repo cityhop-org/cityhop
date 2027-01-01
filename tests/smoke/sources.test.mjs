@@ -3,14 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { SOURCES, sourceOf } from '../../web/src/sources.ts';
+import '../../tools/run-ts.mjs';
+import { read } from '../../tools/ts.mjs';
+const { SOURCES, sourceOf } = await import('../../web/src/sources.ts'); // not at the top: run-ts.mjs has to come first
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
+    '.ts': 'text/javascript',
     '.json': 'application/json',
     '.svg': 'image/svg+xml',
     '.css': 'text/css',
@@ -31,7 +34,7 @@ test('a source that is off is never asked for', async (t) => {
               ? join(ROOT, 'public-data', path.slice(6))
               : join(ROOT, 'web', path);
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
-    const all = readFileSync(file),
+    const all = read(file),
       part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
     res
       .writeHead(part ? 206 : 200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })

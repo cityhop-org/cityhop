@@ -24,6 +24,7 @@ import {
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
   GOLDEN = join(ROOT, 'tests/golden'),
@@ -79,6 +80,7 @@ if (process.argv.includes('--accept')) {
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.ts': 'text/javascript',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.css': 'text/css',
@@ -96,6 +98,7 @@ const server = createServer((req, res) => {
             ? join(ROOT, 'public-data', path.slice(6))
             : join(ROOT, 'web', path);
   if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+  if (extname(file) === '.ts') return res.writeHead(200, { 'content-type': TYPES['.ts'] }).end(read(file));
   const size = statSync(file).size,
     part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || ''),
     from = part ? +part[1] : 0,

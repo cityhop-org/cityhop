@@ -7,10 +7,12 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { gunzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
+    '.ts': 'text/javascript',
     '.json': 'application/json',
     '.svg': 'image/svg+xml',
     '.css': 'text/css',
@@ -28,6 +30,7 @@ test('the ride begins with the squares close by, in New York and in four other p
               ? join(ROOT, 'public-data', path.slice(6))
               : join(ROOT, 'web', path);
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+    if (extname(file) === '.ts') return res.writeHead(200, { 'content-type': TYPES['.ts'] }).end(read(file));
     // Counties are asked for in pieces, as from Cloudflare.
     const part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || ''),
       from = part ? +part[1] : 0,

@@ -115,15 +115,15 @@ def pack(out):
 
 
 def preload(out, names):
-    """Name those files in the page, so that they are asked for together with main.js and not after it."""
-    main = '<script type="module" src="src/main.js">'
+    """Name the packed code in the page, so that all of it is asked for together and not one after the other."""
+    main = '<script type="module" src="src/main.ts">'
     with open(f"{out}/index.html") as f:
         text = f.read()
     if text.count("</head>") != 1 or text.count(main) != 1:
         raise RuntimeError("index.html has another shape now: update pipeline/site.py")
     links = "".join(f'<link rel="modulepreload" href="src/{n}">' for n in ["main.js", *names])
     with open(f"{out}/index.html", "w") as f:
-        f.write(text.replace("</head>", links + "</head>"))
+        f.write(text.replace("</head>", links + "</head>").replace(main, main.replace(".ts", ".js")))
 
 
 def assemble(web, data, out, packed=True):
@@ -134,7 +134,7 @@ def assemble(web, data, out, packed=True):
     for name in CODE:
         (shutil.copytree if os.path.isdir(f"{web}/{name}") else shutil.copyfile)(f"{web}/{name}", f"{out}/{name}")
     day, commit = version()
-    stamp = {"src/project.js": [("{ day: '', commit: '' }", f"{{ day: '{day}', commit: '{commit}' }}")]}
+    stamp = {"src/project.ts": [("{ day: '', commit: '' }", f"{{ day: '{day}', commit: '{commit}' }}")]}
     for name, changes in stamp.items():
         with open(f"{out}/{name}") as f:
             text = f.read()

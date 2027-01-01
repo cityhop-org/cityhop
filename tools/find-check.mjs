@@ -1,6 +1,7 @@
 // Does the search box find what people look for? Runs its own code on the finished lists, without a browser: node tools/find-check.mjs
 // [--misses]. Needs us/ with the lists of pipeline/names.py and pipeline/streets.py. Asked from New York and from Kansas. A find is the
 // right thing among the first three rows; "first" is the very first. "before" is the search box without the lists of the whole US.
+import './run-ts.mjs';
 import '../tests/js/fake-canvas.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -9,7 +10,7 @@ const ROOT = join(import.meta.dirname, '..'),
   read = (p) => JSON.parse(gunzipSync(readFileSync(join(ROOT, p))));
 const { searchIndex } = await import('../web/src/search.ts'),
   { nationwide } = await import('../web/src/cities.ts'),
-  { everywhere, blend, nameKey } = await import('../web/src/names.ts');
+  { everywhere, blend } = await import('../web/src/names.ts');
 const us = read('web/us-places.json.gz');
 // What is typed, what the row must say, and the county or state it must be in.
 const ASK = [
@@ -124,7 +125,7 @@ const FROM = {
 let sent = 0,
   asked = 0;
 const sizes = [];
-const book = (folder, mark) => async (s) => {
+const pieces = (folder) => (mark) => async (s) => {
   const p = join(ROOT, 'us', folder, mark, s + '.json.gz');
   asked++;
   if (!existsSync(p)) return {};
@@ -132,6 +133,7 @@ const book = (folder, mark) => async (s) => {
   sent += b.length;
   return JSON.parse(gunzipSync(b));
 };
+const book = { names: pieces('names'), streets: pieces('streets') };
 const out = [];
 for (const [from, [here, load]] of Object.entries(FROM)) {
   // Outside New York the box already looked through New York's places too.
