@@ -96,7 +96,9 @@ export async function switches(open: () => boolean, name = 'src-') {
 }
 // The panel beside the search box: the same switches, with the city in view.
 export async function layerPanel(button: HTMLElement) {
-  const shown = await switches(() => !box.hidden, 'lay-'),
+  // switches() asks this at once, before there is a box.
+  let visible = false;
+  const shown = await switches(() => visible, 'lay-'),
     title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 });
   shown.root.querySelector('h3')?.replaceWith(title);
   const box = el(
@@ -124,7 +126,8 @@ export async function layerPanel(button: HTMLElement) {
     }
     e.stopPropagation();
   };
-  function toggle(open = box.hidden) {
+  function toggle(open = !visible) {
+    visible = open;
     box.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     if (open) {

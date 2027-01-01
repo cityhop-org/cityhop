@@ -404,9 +404,6 @@
     }
   },
   "web/src/sourcepanel.ts": {
-    "@typescript-eslint/no-use-before-define": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
