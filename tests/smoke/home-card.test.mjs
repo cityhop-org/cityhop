@@ -194,8 +194,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(l.bottom < l.tip[1], 'above the roof');
     assert.ok(l.left >= 0 && l.top >= 0 && l.right <= l.width, 'inside the window');
     assert.equal(await page.textContent('#homet'), '12 Maple St');
-    assert.match(await page.textContent('#home .cost'), /\$412Ksold Sep 2025Typical home in this zip: \$416K/);
-    assert.match(await page.textContent('#home .quick'), /Groceriesabout \d+ min (walk|drive)/);
+    assert.match(await page.textContent('#home .cost'), /\$412K sold Sep 2025/);
+    assert.match(await page.textContent('#home .facts'), /^Zip typical \$416K/);
+    assert.match(await page.textContent('#home .quick'), /Groceries\d+ min/);
+    assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^\d+ minute (walk|drive)$/);
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
@@ -205,21 +207,50 @@ test('a click on a house shows a label over it and a card', async (t) => {
   await t.test('School opens the closest ones, with the year and who decides', async () => {
     const line = page.locator('#home .quick button[aria-expanded]'),
       part = page.locator('#home .schools');
-    assert.match(await line.textContent(), /^Schoolabout \d+ min walk$/);
+    assert.match(await line.textContent(), /^Schools\d+ min$/);
     assert.ok(!(await part.isVisible()));
     await line.click();
-    assert.deepEqual(await part.locator('li b').allTextContents(), ['Elm Elementary', 'Creek Middle', 'Maple Academy']);
-    const text = await part.textContent();
+    assert.deepEqual(await part.locator('li .name').allTextContents(), [
+      'Elm Elementary',
+      'Creek Middle',
+      'Maple Academy',
+    ]);
+    const first = part.locator('li').first(),
+      last = part.locator('li').last();
     assert.match(
-      text,
-      /Elementary, K\u20135about 8 min walkElm Elementary423 pupils, 15 per teacherRun by Oak Valley Unified/,
+      await first.locator('button').first().textContent(),
+      /^Elementary K\u20135Elm Elementary8 min423 students \u00b7 15 per teacher$/,
     );
-    assert.match(text, /Maple Academy80 pupils, 15 per teacherPrivate/);
-    assert.match(text, /Which school serves this home is decided by the district\. Ask them\./);
-    assert.match(text, /School year 2025-26, the private one 2023-24/);
-    assert.doesNotMatch(await page.textContent('#home'), /assigned|score|rating|Screen School/i);
+    assert.match(await last.textContent(), /Private \u00b7 80 students/);
+    assert.ok(await part.getByText('Ask the district which one is yours.').isVisible());
+    // The rest of a school comes with a click on it, and one at a time.
+    const more = first.locator('.more-of');
+    assert.ok(!(await more.isVisible()));
+    await first.locator('button').first().click();
+    assert.match(
+      await more.innerText(),
+      /Run by Oak Valley Unified\s+School year 2025-26\s+Source: Made-up Center\s+Go there/,
+    );
+    await last.locator('button').first().click();
+    assert.ok(!(await more.isVisible()));
+    assert.match(await last.locator('.more-of').innerText(), /Private school\s+School year 2023-24/);
+    assert.doesNotMatch(await page.textContent('#home'), /assigned|score|rating|pupil|Screen School/i);
     await line.press('Enter');
     assert.ok(!(await part.isVisible()));
+  });
+  await t.test('with Schools closed the whole card fits, and every mark can be hit with a thumb', async () => {
+    const [inside, all] = await page.evaluate(() => {
+      const b = document.getElementById('home');
+      return [b.clientHeight, b.scrollHeight];
+    });
+    assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('#home .est')].flatMap((e) => {
+        const { width, height } = getComputedStyle(e, '::after');
+        return parseFloat(width) >= 44 && parseFloat(height) >= 44 ? [] : [`${width} ${height}`];
+      }),
+    );
+    assert.deepEqual(small, []);
   });
   await t.test('the small map shows the same schools, and not those of OpenStreetMap too', async () => {
     await page.click('#mapx'); // the large one has the switches
@@ -244,7 +275,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
   });
   await t.test('a mark says why, by mouse and by keyboard, and sources open', async () => {
     const mark = page.locator('#home .near .est');
-    assert.match(await mark.getAttribute('aria-label'), /estimate/);
+    assert.equal(await mark.textContent(), 'times are estimates');
     await mark.click();
     assert.match(await page.textContent('#home .near .why'), /Not a route.*OpenStreetMap/);
     assert.ok(await page.isVisible('#home .near .why'));

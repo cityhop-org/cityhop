@@ -46,14 +46,17 @@ interface Ray {
   way: Vec3;
 }
 // Something said, with a mark behind it when it is an estimate. The reason goes further down, where there is room for it.
-function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' | 'b' = 'span', id = '') {
+function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' = 'span', id = '') {
   const [mark, note] = estimate(text, why),
     e = el(name, { textContent: text, ...(id && { id, tabIndex: -1 }) });
   if (note) notes.push(note);
   return mark ? [e, '\u00a0', mark] : [e];
 }
 const OSM = 'OpenStreetMap',
-  site = ([text, href]: [string, string]) => away(text, href, { title: 'Opens a new tab' });
+  site = ([text, href]: [string, string]) => away(text, href, { title: 'Opens a new tab' }),
+  // "Search nearby address" says it all to a screen reader and in the tooltip. In the row of links one word has to do.
+  search = ([text, href]: [string, string]) =>
+    away('Search', href, { title: `${text}. Opens a new tab`, ariaLabel: text });
 function sourceList(all: Source[]) {
   const from = ({ from, url }: Source) => {
     if (from === OSM) return away('\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright');
@@ -146,6 +149,7 @@ export function homeCard(
   };
   function show(q: Home, f: ReturnType<typeof facts>) {
     const w = words(f),
+      told = [...(w.also ? [{ text: w.also }] : []), ...w.facts],
       why: Node[] = [],
       cost: Node[] = [],
       sources = sourceList(w.sources),
@@ -158,13 +162,18 @@ export function homeCard(
       heading(w.title),
       el(
         'div',
-        { className: 'cost', hidden: !w.price && !w.also },
-        w.price && el('p', {}, ...said({ text: w.price.big, why: w.price.why }, cost, 'b')),
-        w.price && el('p', { textContent: w.price.what }),
-        w.also && el('p', { className: 'also', textContent: w.also }),
+        { className: 'cost', hidden: !w.price },
+        w.price &&
+          el(
+            'p',
+            {},
+            el('b', { textContent: w.price.big }),
+            ' ',
+            ...said({ text: w.price.what, why: w.price.why }, cost),
+          ),
         ...cost,
       ),
-      el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
+      el('ul', { className: 'facts', hidden: !told.length }, ...told.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
       ...(around ? [around] : []),
       el(
@@ -172,7 +181,7 @@ export function homeCard(
         { ariaLabel: 'Listing sites and sources' },
         ...f.links.slice(0, 2).map(site),
         more,
-        ...f.links.slice(2).map(site),
+        ...f.links.slice(2).map(search),
       ),
       sources,
     );

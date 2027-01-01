@@ -1,6 +1,6 @@
 // "What's nearby": the closest grocery store, school, park and so on from a home or from where you stand. The lists come from
 // pipeline/nearby.py, one file per county, and are fetched when the first card opens, never before. Loaded with the home card.
-import type { NearFile, NearPlace } from './formats.ts';
+import type { NearFile, NearPlace, SchoolsFile } from './formats.ts';
 import type { Point, Rider, Spot } from './types.ts';
 import { nearby as fetchPlaces, schools as fetchSchools } from './files.ts';
 import { index, tiles } from './world.ts';
@@ -10,13 +10,14 @@ import { toLatLon } from './geo.ts';
 import { away as distance } from './searchbox.ts';
 import { ui } from './config.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
-import { ASK, closestSchools, yearOf } from './schools.ts';
+import type { Child } from './home-parts.ts';
+import { icon } from './home-icons.ts';
+import { ASK, ASK_ANY, closestSchools } from './schools.ts';
 import type { Close } from './schools.ts';
 // Streets do not go in a straight line: on average the way is about this much longer. And a person walks some 80 metres a minute.
 export const LONGER = 1.3,
   PACE = 80,
-  WALK = 60, // WALK: minutes beyond which nobody thinks of walking
-  STROLL = 20; // and beyond which most people take the car
+  STROLL = 20; // STROLL: minutes beyond which most people take the car
 // Metres a car gets on in a minute: about 20 mph in town with its lights, and 50 mph on the part of the way beyond that.
 const TOWN = 550,
   TOWN_WAY = 5000,
@@ -106,20 +107,18 @@ export function closestOf(data: Pick<NearFile, 'kinds'>, x: number, y: number): 
   });
 }
 const rounded = (min: number) => (min < 10 ? Math.max(1, Math.round(min)) : Math.round(min / 5) * 5);
-// "about 0.5 mi, 8 min on foot". Never more exact than it is.
-export function wayTo(far: number, miles = true) {
-  if (far < 25) return 'right here';
-  const way = far * LONGER,
-    min = Math.max(1, Math.round(way / PACE));
-  return `about ${distance(way, miles)}${min <= WALK ? `, ${rounded(min)} min on foot` : ''}`;
-}
-// The same for someone in a hurry: "4 min drive". On foot when that is a short walk.
-export function timeTo(far: number) {
-  if (far < 25) return 'right here';
+// How long it takes, never more exact than it is. On foot when that is a short walk. null: right here.
+export function timeOf(far: number): { min: number; by: 'walk' | 'drive' } | null {
+  if (far < 25) return null;
   const way = far * LONGER,
     walk = rounded(way / PACE);
-  if (walk <= STROLL) return `${walk} min walk`;
-  return `${rounded(Math.min(way, TOWN_WAY) / TOWN + Math.max(0, way - TOWN_WAY) / ROAD)} min drive`;
+  if (walk <= STROLL) return { min: walk, by: 'walk' };
+  return { min: rounded(Math.min(way, TOWN_WAY) / TOWN + Math.max(0, way - TOWN_WAY) / ROAD), by: 'drive' };
+}
+// The same in words: "4 min drive".
+export function timeTo(far: number) {
+  const t = timeOf(far);
+  return t ? `${t.min} min ${t.by}` : 'right here';
 }
 // The closest spot on a street, looking at the place: nobody wants to land inside a store. Only squares that are loaded are known.
 export function onStreet(x: number, y: number, far = 250) {
@@ -158,7 +157,7 @@ interface Trip {
   whole?: boolean;
 }
 const HOW =
-  'Not a route. The times come from the straight distance plus 30%, because streets bend, at 3 mph on foot, and by car at 20 mph in town and 50 mph beyond. ' +
+  'Not a route, so about right. The times come from the straight distance plus 30%, because streets bend, at 3 mph on foot, and by car at 20 mph in town and 50 mph beyond. ' +
   'What is missing here is not on the map, which does not mean there is none. The closest school may not be the one for this address.';
 export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
   const quick = el('ul', { className: 'quick' }),
@@ -168,18 +167,15 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     back = el('button', { type: 'button', className: 'back', hidden: true, textContent: 'Back to where you were' }),
     more = el('button', { type: 'button', className: 'more', hidden: true }),
     how = el('span'),
-    [mark, note] = estimate('Every time here', HOW),
+    [mark, note] = estimate('Every time here', HOW, 'times are estimates'),
     root = el(
       'section',
       { className: 'near' },
       el('div', { className: 'top' }, el('h3', { textContent: 'Nearby' }), mark),
       note,
       say,
-      !whole && quick,
-      !whole && school,
-      !whole && more,
+      ...(whole ? [list, quick, school] : [quick, school, more, list]),
       back,
-      list,
     );
   let from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
   note?.append(how);
@@ -210,7 +206,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
   // In a county whose map is not here. One next door mostly is, see lines.ts.
   const elsewhere = (p: Spotted) => p.county && !counties().includes(p.county);
   // A row is a button when one can go there, a link when that is another map, and plain text when it is on none.
-  const row = (p: Spotted, ...parts: (Node | string)[]) => {
+  const row = (p: Spotted, ...parts: Child[]) => {
     const name = p.name || 'no name on the map';
     const off = elsewhere(p);
     if (!off && there(p.x, p.y))
@@ -226,44 +222,74 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
       title = `${name}, in the next county. Opens a new tab`;
     return el('li', {}, el('a', { href, title, target: '_blank', rel: 'noopener' }, ...parts));
   };
-  const label = (textContent: string) => el('span', { textContent }),
-    about = (far: number) => {
-      const time = timeTo(far);
-      return el('b', {}, time !== 'right here' && el('small', { textContent: 'about ' }), time);
-    },
-    short = (p: Near, word: string) => row(p, label(word), about(p.far)),
+  const line = (className: string, ...parts: Child[]) => el('span', { className }, ...parts);
+  // A small picture of a walk or a car and the minutes, which line up below each other. Aloud it is "6 minute walk".
+  const time = (far: number) => {
+    const t = timeOf(far);
+    if (!t) return line('time', line('min', 'here'));
+    const words = `${t.min} minute ${t.by}`,
+      e = line('time', icon(t.by), line('min', `${t.min} min`));
+    e.setAttribute('role', 'img');
+    e.setAttribute('aria-label', words);
+    return e;
+  };
+  // Another map opens in a tab of its own, and then the row says so.
+  const tab = (p: Spotted) => elsewhere(p) && line('sub', 'In the next county, opens a new tab'),
+    short = (p: Near, word: string) => row(p, icon(p.kind), line('name', word, tab(p)), time(p.far)),
     long = (p: Near) =>
       row(
         p,
-        label(p.label),
-        el('b', { textContent: p.name || 'No name on the map' }),
-        el('small', {
-          textContent: wayTo(p.far, ui.units === 'mph') + (elsewhere(p) ? ', in the next county (new tab)' : ''),
-        }),
+        icon(p.kind),
+        line(
+          'name',
+          p.name || 'No name on the map',
+          line('sub', `${p.label}, ${distance(p.far * LONGER, ui.units === 'mph')}`),
+          tab(p),
+        ),
+        time(p.far),
       );
-  const schoolRow = (s: Close) => {
-    const time = timeTo(s.far),
-      li = row(
-        s,
-        label(s.level),
-        el('small', {
-          textContent: (time === 'right here' ? '' : 'about ') + time + (elsewhere(s) ? ', new tab' : ''),
-        }),
-        el('b', { textContent: s.name }),
-        s.facts && label(s.facts),
-        s.run && el('small', { textContent: s.run }),
+  // A school is two lines. A click shows the rest of it, and closes the one that was open.
+  let shut: ((open: boolean) => void) | null = null;
+  const schoolRow = (s: Close, from: SchoolsFile, n: number) => {
+    const button = el(
+        'button',
+        { type: 'button' },
+        line('grades', line('sr', `${s.level} `), s.grades || s.level),
+        line('name', s.name),
+        time(s.far),
+        s.facts && line('sub', s.facts),
+      ),
+      go_ = row(s, elsewhere(s) ? 'Open its map in a new tab' : 'Go there'),
+      more = el(
+        'div',
+        { className: 'more-of', id: `${school.id}_${n}`, hidden: true },
+        ...s.more.map((textContent) => el('p', { textContent })),
+        el('p', {}, 'Source: ', away(from.source, from.url)),
+        ...(there(s.x, s.y) || elsewhere(s) ? go_.children : []),
       );
-    li.className = 'one';
-    return li;
+    const set = opener(button, more, (open) => {
+      if (!open) return;
+      if (shut !== set) shut?.(false);
+      shut = set;
+      more.scrollIntoView({ block: 'nearest' });
+    });
+    set(false);
+    return el('li', {}, button, more);
   };
-  // The line School of the card: a click shows the closest ones below it.
+  // The line Schools opens the closest ones below it.
   const schoolLine = (found: Close[]) => {
-    const line = el('button', { type: 'button' }, label('School'), about(Math.min(...found.map((s) => s.far))));
-    opener(line, school, (open) => {
-      taught = open;
+    const button = el(
+      'button',
+      { type: 'button', className: 'fold' },
+      icon('school'),
+      line('name', 'Schools', line('turn')),
+      time(Math.min(...found.map((s) => s.far))),
+    );
+    opener(button, school, (open) => {
+      if (!whole) taught = open;
       if (open) school.scrollIntoView({ block: 'nearest' });
-    })(taught);
-    return el('li', {}, line);
+    })(whole || taught);
+    return el('li', {}, button);
   };
   const load = async () => {
     say.textContent = 'Looking\u2026';
@@ -281,26 +307,18 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
       return;
     }
     say.hidden = true;
-    for (const [kind, word] of QUICK) {
+    for (const [kind, word] of whole ? [] : QUICK) {
       const p = found.find((p) => p.kind === kind);
       if (p) quick.append(short(p, word));
     }
-    const rows = found.map(long);
     if (all && schools.length) {
-      const taughtHere = schools.map(schoolRow),
-        ask = el('p', { textContent: ASK(whole ? 'an address' : 'this home') }),
-        from = el('p', {}, el('small', {}, `${yearOf(all, schools)} `, away(all.source, all.url)));
-      if (whole) {
-        const before = KINDS.findIndex(([kind]) => kind === 'school'),
-          at = found.findIndex((p) => KINDS.findIndex(([kind]) => kind === p.kind) > before);
-        rows.splice(at < 0 ? rows.length : at, 0, ...taughtHere);
-        list.after(el('div', { className: 'schools' }, ask, from));
-      } else {
-        quick.append(schoolLine(schools));
-        school.append(el('ul', { className: 'all' }, ...taughtHere), ask, from);
-      }
+      quick.append(schoolLine(schools));
+      school.append(
+        el('ul', {}, ...schools.map((s, n) => schoolRow(s, all, n))),
+        el('p', { className: 'ask', textContent: whole ? ASK_ANY : ASK }),
+      );
     }
-    list.replaceChildren(...rows);
+    list.replaceChildren(...found.map(long));
     more.hidden = whole || !found.length;
     how.textContent = d ? ` Source: OpenStreetMap, ${d.updated}.` : '';
   };

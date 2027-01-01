@@ -23,36 +23,39 @@ function teaches(d: SchoolsFile, s: School, [name, low, high]: (typeof LEVELS)[n
 }
 export interface Close {
   level: string;
+  grades: string; // 'K-5'
   name: string;
   x: number;
   y: number;
   far: number; // metres as the crow flies
   county: string;
   facts: string;
-  run: string;
-  isPrivate: boolean;
+  more: string[]; // who runs it, and of which school year all this is
 }
 const count = (n: number, one: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : one + 's'}`;
-const factsOf = ([, , , , , pupils, ratio]: School) =>
-  [pupils !== null && count(pupils, 'pupil'), ratio !== null && `${Math.round(ratio)} per teacher`]
+const factsOf = (s: School) => {
+  const [, , , , , pupils, ratio] = s;
+  return [
+    has(s, PRIVATE) && 'Private',
+    pupils !== null && count(pupils, 'student'),
+    ratio !== null && `${Math.round(ratio)} per teacher`,
+  ]
     .filter((t) => t)
-    .join(', ');
+    .join(' \u00b7 ');
+};
 // The source puts an article at the end: "Oak School (the)".
 const named = (name: string) => name.replace(/^(.+) \(the\)$/i, 'The $1');
 // Who runs it. That is not the district a home beside it is in, and the words should not sound like it.
 function runBy(d: SchoolsFile, s: School) {
   const by = s[8] === null ? '' : d.districts[s[8]][1].replace(/# (?=\d)/, '#');
-  if (has(s, PRIVATE)) return 'Private';
+  if (has(s, PRIVATE)) return 'Private school';
   const alone = by === s[2];
   if (has(s, CHARTER)) return by && !alone ? `Charter school, run by ${by}` : 'Charter school';
   return by && !alone ? `Run by ${by}` : '';
 }
-// "Elementary and middle, K-8". Beside the words for all three the grades are enough.
-function levelOf([, , , , grades]: School, levels: string[]) {
-  const words =
-    levels.length === LEVELS.length ? 'All grades' : levels.join(' and ').replace(/ and ./g, (w) => w.toLowerCase());
-  return [words, grades.replace('-', '\u2013')].filter((t) => t).join(', ');
-}
+// "Elementary and middle"
+const levelOf = (levels: string[]) =>
+  levels.length === LEVELS.length ? 'All grades' : levels.join(' and ').replace(/ and ./g, (w) => w.toLowerCase());
 // The closest of each level. A private one only where no public one is known. One school that is the closest for two levels is there once.
 export function closestSchools(d: SchoolsFile, x: number, y: number): Close[] {
   const usual = d.schools.filter((s) => !has(s, ONLINE) && !OTHER.some((m) => has(s, m))),
@@ -65,22 +68,17 @@ export function closestSchools(d: SchoolsFile, x: number, y: number): Close[] {
     if (s) found.set(s, [...(found.get(s) ?? []), level[0]]);
   }
   return [...found].map(([s, levels]) => ({
-    level: levelOf(s, levels),
+    level: levelOf(levels),
+    grades: s[4].replace('-', '\u2013'),
     name: named(s[2]),
     x: s[0],
     y: s[1],
     far: far(s),
     county: s[10] ?? '',
     facts: factsOf(s),
-    run: runBy(d, s),
-    isPrivate: has(s, PRIVATE),
+    more: [runBy(d, s), `School year ${has(s, PRIVATE) ? d.years.private : d.years.public}`].filter((t) => t),
   }));
 }
-// What is said below them. what: the home or the spot.
-export const ASK = (what: string) => `Which school serves ${what} is decided by the district. Ask them.`;
-export function yearOf({ years }: SchoolsFile, found: Close[]) {
-  const some = found.some((s) => s.isPrivate),
-    all = some && found.every((s) => s.isPrivate);
-  if (all) return `School year ${years.private}.`;
-  return `School year ${years.public}${some ? `, the private one ${years.private}` : ''}.`;
-}
+// What is said below them.
+export const ASK = 'Ask the district which one is yours.',
+  ASK_ANY = 'Ask the district which one serves an address.';

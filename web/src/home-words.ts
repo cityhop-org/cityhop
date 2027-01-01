@@ -20,7 +20,7 @@ export interface Source {
 export interface Words {
   title: Said;
   price: Price | null;
-  also: string; // one more price, small
+  also: string; // one more price, the first of the facts
   facts: Said[];
   sources: Source[];
   label: [title: string, line: string];
@@ -34,7 +34,7 @@ const MARK = ' ~',
       .join(' ');
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // "Unit 15A" goes in the middle of a sentence too.
-const inside = (unit: string) => unit.replace(/^Unit /, 'unit ');
+const inside = (unit: string) => unit.replace(/^Unit /, 'unit\u00a0');
 function ownPrice({ price, month, unit, doubt }: Deal, source: string): Price {
   const note = doubt ? why(doubt, `Source: ${source}`) : undefined;
   if (!price) return { big: 'Sold', what: `${month}, price not clear`, why: note };
@@ -50,9 +50,9 @@ function ownLine({ price, month, unit, count, doubt }: Deal) {
 function typicalPrice(f: Facts): { price: Price | null; rent: string; home: string } {
   const { value = '', rent = '' } = f.typical ?? {};
   return {
-    price: value ? { big: value, what: 'typical home in this zip' } : null,
-    home: value && `Typical home in this zip: ${value}`,
-    rent: rent && `Typical rent in this zip: ${rent}`,
+    price: value ? { big: value, what: 'typical in this zip' } : null,
+    home: value && `Zip typical ${value}`,
+    rent: rent && `Zip rent ${rent}`,
   };
 }
 // The rows other than the sale that is shown large: bedrooms, year, tax value, a sale next door.

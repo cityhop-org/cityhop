@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { isSchools } from '../../web/src/formats.ts';
-import { ASK, closestSchools, yearOf } from '../../web/src/schools.ts';
+import { ASK, ASK_ANY, closestSchools } from '../../web/src/schools.ts';
 import { askSchools, inList, mapSchools, shownOf } from '../../web/src/map-schools.ts';
 import { putSchools } from '../../web/src/shift.ts';
 import { schools } from '../../web/src/files.ts';
@@ -53,23 +53,39 @@ test('the closest elementary, middle and high school, in the words of the card',
     0,
   );
   assert.deepEqual(
-    found.map((s) => [s.level, s.name, s.far, s.facts, s.run]),
+    found.map((s) => [s.level, s.grades, s.name, s.far, s.facts, ...s.more]),
     [
-      ['Elementary, K\u20135', 'Elm Elementary', 300, '1 pupil, 15 per teacher', 'Run by Oak Valley Unified'],
-      ['Middle, 6\u20138', 'Creek Middle', 500, '400 pupils', 'Run by Oak Valley Unified'],
-      ['High, 9\u201312', 'Hill High', 700, '1,723 pupils, 24 per teacher', 'Run by Oak Valley Unified'],
+      [
+        'Elementary',
+        'K\u20135',
+        'Elm Elementary',
+        300,
+        '1 student \u00b7 15 per teacher',
+        'Run by Oak Valley Unified',
+        'School year 2025-26',
+      ],
+      ['Middle', '6\u20138', 'Creek Middle', 500, '400 students', 'Run by Oak Valley Unified', 'School year 2025-26'],
+      [
+        'High',
+        '9\u201312',
+        'Hill High',
+        700,
+        '1,723 students \u00b7 24 per teacher',
+        'Run by Oak Valley Unified',
+        'School year 2025-26',
+      ],
     ],
   );
 });
 test('a school for two or three levels is there once', () => {
   const d = file(at(100, 'K8', 'elementary', 'PK-8'), at(900, 'Hill High', 'secondary', '7-12'));
   assert.deepEqual(
-    closestSchools(d, 0, 0).map((s) => s.level),
-    ['Elementary and middle, PK\u20138', 'High, 7\u201312'],
+    closestSchools(d, 0, 0).map((s) => `${s.level} ${s.grades}`),
+    ['Elementary and middle PK\u20138', 'High 7\u201312'],
   );
   assert.deepEqual(
-    closestSchools(file(at(100, 'All', 'other', 'K-12')), 0, 0).map((s) => s.level),
-    ['All grades, K\u201312'],
+    closestSchools(file(at(100, 'All', 'other', 'K-12')), 0, 0).map((s) => `${s.level} ${s.grades}`),
+    ['All grades K\u201312'],
   );
 });
 test('a public school comes before a private one, which says what it is', () => {
@@ -77,15 +93,12 @@ test('a public school comes before a private one, which says what it is', () => 
     d = file(maple, at(4000, 'Elm Elementary', 'elementary', 'K-5')),
     found = closestSchools(d, 0, 0);
   assert.deepEqual(
-    found.map((s) => [s.name, s.run]),
+    found.map((s) => [s.name, s.facts, ...s.more]),
     [
-      ['Elm Elementary', 'Run by Oak Valley Unified'],
-      ['Maple Academy', 'Private'],
+      ['Elm Elementary', '400 students \u00b7 15 per teacher', 'Run by Oak Valley Unified', 'School year 2025-26'],
+      ['Maple Academy', 'Private \u00b7 400 students \u00b7 15 per teacher', 'Private school', 'School year 2023-24'],
     ],
   );
-  assert.equal(yearOf(d, found), 'School year 2025-26, the private one 2023-24.');
-  assert.equal(yearOf(d, found.slice(0, 1)), 'School year 2025-26.');
-  assert.equal(yearOf(d, found.slice(1)), 'School year 2023-24.');
 });
 test('online, special and alternative schools are not offered as the closest', () => {
   const odd = ['v', 'cv', 's', 'a', 't'].map((marks, n) => at(n + 1, marks, 'high', '9-12', { marks }));
@@ -93,18 +106,20 @@ test('online, special and alternative schools are not offered as the closest', (
   assert.deepEqual(names(file(...odd, at(9000, 'Hill High', 'high', '9-12'))), ['Hill High']);
 });
 test('a charter school says so, and a name is not said twice', () => {
-  const run = (school) => closestSchools(file(school), 0, 0)[0].run;
+  const run = (school) => closestSchools(file(school), 0, 0)[0].more[0];
   assert.equal(run(at(1, 'Creek Charter', 'high', '9-12', { marks: 'c', district: 1 })), 'Charter school');
   assert.equal(
     run(at(1, 'North Campus', 'high', '9-12', { marks: 'c', district: 1 })),
     'Charter school, run by Creek Charter',
   );
-  assert.equal(run(at(1, 'Creek Charter', 'high', '9-12', { district: 1 })), '');
+  assert.equal(run(at(1, 'Creek Charter', 'high', '9-12', { district: 1 })), 'School year 2025-26');
   assert.deepEqual(names(file(at(1, 'Oak School (the)', 'high', '9-12'))), ['The Oak School']);
 });
 test('nobody is told which school is theirs', () => {
-  assert.match(ASK('this home'), /decided by the district\. Ask them\.$/);
-  assert.doesNotMatch(ASK('this home'), /assigned/i);
+  for (const words of [ASK, ASK_ANY]) {
+    assert.match(words, /^Ask the district which one/);
+    assert.doesNotMatch(words, /assigned/i);
+  }
 });
 test('a broken file is mended or refused', () => {
   const good = at(1, 'Good', 'high', '9-12'),
@@ -131,7 +146,7 @@ test('a broken file is mended or refused', () => {
   const second = good.with(8, 1),
     lame = isSchools.mend({ ...file(second), districts: [7, ['0000002', 'Creek Charter']] });
   assert.ok(isSchools(lame));
-  assert.equal(closestSchools(lame, 0, 0)[0].run, 'Run by Creek Charter');
+  assert.equal(closestSchools(lame, 0, 0)[0].more[0], 'Run by Creek Charter');
   for (const without of ['source', 'years', 'levels', 'districts', 'schools', 'url']) {
     const { [without]: _, ...rest } = file(good);
     assert.ok(!isSchools(isSchools.mend(rest)), without);
