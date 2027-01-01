@@ -3,7 +3,7 @@
 // node tools/golden.mjs --accept   fetch the pictures GitHub made for this branch and make them the approved ones. Look at them first
 // node tools/golden.mjs --take=DIR only take them, to measure how much two runs differ; --only=street for one
 // Graphics chips and fonts differ between computers, so the approved pictures are always those of GitHub's Mac. Anywhere else the
-// comparison is looser and only tells you about large changes.
+// comparison is looser.
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -15,7 +15,7 @@ const ROOT = join(import.meta.dirname, '..'), GOLDEN = join(ROOT, 'tests/golden'
 const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1];
 // dots: pixels that are clearly another colour. patches: squares of 16 pixels whose average colour moved a little, such as a wall in
 // another shade. In percent of the picture. How they were chosen is in docs/golden.md.
-const LIMITS = HERE ? {dots: 12, patches: 20} : {dots: .05, patches: .1};
+const LIMITS = HERE ? {dots: .5, patches: 2} : {dots: .05, patches: .1};
 
 const wait = (page, ms) => page.waitForTimeout(ms);
 const PICTURES = {
@@ -50,7 +50,8 @@ async function take(name) {
   await page.route(u => u.hostname !== '127.0.0.1', r => r.abort());
   await page.addInitScript(() => {
     // The clock of the scene stands still: no swell on the water, no ears that move. Nothing is left to chance either.
-    const ask = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => ask(() => f(1000)); Math.random = () => .5;
+    // The time is far ahead of the real one, so the first frame takes the longest step there is, always the same.
+    const ask = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => ask(() => f(1e9)); Math.random = () => .5;
     localStorage.setItem('city-ride-ui', JSON.stringify({v: 3, theme: 'terminal', traffic: false, pedestrians: false, data: false, over: ['sold', 'food'], bigMap: true}));
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/${at}`);
@@ -96,7 +97,7 @@ if (!arg('take')) for (const n of names) {
 }
 await browser.close(); server.close();
 const text = [`| Picture | Clearly different dots, % (limit ${LIMITS.dots}) | Patches in another shade, % (limit ${LIMITS.patches}) | |`, '|---|---:|---:|---|', ...rows.map(r => `| ${r.join(' | ')} |`), ...(failed.length ? ['', ...failed.map(f => '- ' + f), '', 'Not meant to change? Then this pull request broke something. Meant to? Look at the pictures in the artifact "golden", then run `make golden-accept` and commit.'] : [])].join('\n');
-if (!arg('take')) { console.log(text); if (!HERE && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Golden pictures\n\n${text}\n`); if (HERE) console.log('\nThis is not GitHub\'s machine, so only large changes count here.'); }
+if (!arg('take')) { console.log(text); if (!HERE && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Golden pictures\n\n${text}\n`); if (HERE) console.log('\nThis is not GitHub\'s machine, so small changes do not count here.'); }
 if (failed.length) { if (arg('take')) console.log(failed.join('\n')); process.exitCode = 1; }
 
 // The pictures of the newest finished run of this branch, for the commit that is checked out.

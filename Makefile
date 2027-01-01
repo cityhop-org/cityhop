@@ -73,7 +73,7 @@ look: node_modules      ## screenshots of every screen at several sizes, and a l
 brand: node_modules     ## the share card, phone icon and profile picture, all drawn from web/logo.svg. Run after changing it
 	node tools/brand.mjs
 
-golden: node_modules    ## has the look changed? Compares eight pictures with the approved ones, loosely unless on GitHub
+golden: node_modules    ## has the look changed? Compares eight pictures with the approved ones, less strictly than GitHub does
 	node tools/golden.mjs
 golden-accept: node_modules ## take over the pictures GitHub made for this commit, after looking at them
 	node tools/golden.mjs --accept

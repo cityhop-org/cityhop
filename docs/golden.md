@@ -28,7 +28,7 @@ Tried on purpose: walls 5% darker changed 12.9% of the patches in `suburb`, red 
 
 ## Only GitHub's Mac counts
 
-Graphics chips and fonts differ, so the approved pictures always come from the job itself. On your own computer `make golden` allows much more and only finds large changes.
+Graphics chips and fonts differ, so the approved pictures always come from the job itself. On your own computer `make golden` allows more. An M5 Mac and GitHub's gave the same pictures to within 0.01%, but another chip may not.
 
 ## Accepting a change
 
