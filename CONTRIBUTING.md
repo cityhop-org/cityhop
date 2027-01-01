@@ -14,6 +14,7 @@ You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](ht
     make format   # lays out the code the same way everywhere; CI checks it
     make lint     # only the types and rules, about two seconds
     make test     # types, Python and TypeScript, a few seconds, no network
+    make browser  # once: a browser for the tests, so they leave your own Chrome alone
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
     make brand    # after changing web/logo.svg: redraws the share card and icons from it

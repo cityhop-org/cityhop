@@ -20,6 +20,7 @@
 ## Run them
 
     make test       # lint, Python and JavaScript
-    make smoke      # needs Google Chrome
+    make browser    # once: a browser of their own for the tests. With the installed Chrome, its icon opens no window while tests run
+    make smoke
     node --test tests/js/geo.test.mjs    # one file
     uv run pytest -q tests/python/test_geo.py
