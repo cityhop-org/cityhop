@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points node lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+.PHONY: facts points node lanes live format format-check nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -33,6 +33,9 @@ sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/rest
 
 sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
 	uv run python -m pipeline.sold $(ONLY)
+
+facts:          ## size, rooms and year built of homes from tax records, into facts/: make facts SOURCE=allegheny COUNTY=42003. See docs/home-facts.md
+	uv run python -m pipeline.facts $(SOURCE) $(COUNTY)
 
 layers:         ## pack layers/<town>/*.json for the viewer
 	uv run python -m pipeline.layers

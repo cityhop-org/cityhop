@@ -33,6 +33,8 @@ Homes for sale or rent right now are not public records. They belong to listing 
 
 Copy `sources/sold/ct.json`, fill it in and run `make sold ONLY=<name>`. Only Socrata tables with a map position in each row work so far, which covers many US states and cities. `counties` are Census codes, `months` counts back from the newest sale, and `types` turns the source's words into `house`, `condo` or `multi`. A type that is not listed is left out.
 
+Size, rooms and year built come from another kind of record, with an importer and a list of sources of its own: [home-facts.md](home-facts.md).
+
 ## Being a polite guest
 
 One request at a time, a second apart, up to 50,000 rows each: Connecticut takes three. When a server says it is busy, we wait as long as it asks. Runs are monthly.

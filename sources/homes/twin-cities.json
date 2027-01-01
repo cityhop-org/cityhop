@@ -1,0 +1,121 @@
+{
+ "name": "Metropolitan Council and the seven counties of the Twin Cities",
+ "url": "https://www.arcgis.com/home/item.html?id=136b28bd0d874076b702ca55b9aafffc",
+ "licence": "Public domain",
+ "licence_url": "https://www.arcgis.com/home/item.html?id=136b28bd0d874076b702ca55b9aafffc",
+ "says": "This dataset is public domain under the Minnesota Government Data Practices Act",
+ "kind": "arcgis",
+ "date": "2026",
+ "table": {
+  "item": "136b28bd0d874076b702ca55b9aafffc",
+  "where": "YEAR_BUILT > 1600"
+ },
+ "columns": {
+  "address": [
+   "ANUMBER",
+   "ST_PRE_DIR",
+   "ST_NAME",
+   "ST_POS_TYP",
+   "ST_POS_DIR"
+  ],
+  "type": "DWELL_TYPE",
+  "year": "YEAR_BUILT",
+  "area": "FIN_SQ_FT",
+  "units": "NUM_UNITS"
+ },
+ "counties": {
+  "27003": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/0",
+   "columns": {
+    "type": "USECLASS1"
+   },
+   "types": {
+    "1a RESIDENTIAL SINGLE UNIT": "house",
+    "1a RES/AG SINGLE UNIT": "house",
+    "2a AGRICULTURAL": "house",
+    "SEASONAL RESIDENTIAL RECREATION": "house",
+    "RESIDENTIAL DUPLEX/TRIPLEX": "house"
+   }
+  },
+  "27019": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/1",
+   "columns": {
+    "type": "USECLASS1"
+   },
+   "types": {
+    "1A/1B/4BB RESIDENTIAL SINGLE UNIT": "house",
+    "2A/1B/4BB AGRICULTURAL": "house",
+    "1A/1B/4BB RES/AG SINGLE UNIT": "house",
+    "1A/1B/4B1 RESIDENTIAL 1-3 UNITS": "house",
+    "4D2 HOMESTEAD COMMUNITY LAND TRUST": "house",
+    "4C12 SEASONAL RESIDENTIAL RECREATION": "house"
+   }
+  },
+  "27037": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/2",
+   "types": {
+    "S.fam.res": "house",
+    "Townhouse": "house",
+    "Twin Home": "house",
+    "Duplex": "2",
+    "Condominm": "flat"
+   }
+  },
+  "27053": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/3",
+   "columns": {
+    "type": "USECLASS1"
+   },
+   "types": {
+    "Residential": "house",
+    "Residential Lake Shore": "house",
+    "Townhouse": "house",
+    "Residential-Zero Lot Line-DB": "house",
+    "Seasonal Residential Rec.": "house",
+    "Disabled": "house",
+    "Double Bungalow": "2",
+    "Condominium (also Market Rate Cooperative)": "flat"
+   }
+  },
+  "27123": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/4",
+   "types": {
+    "SINGLE FAMILY DWELLING, PLATT": "house",
+    "RESIDENTIAL, SINGLE FAMILY": "house",
+    "TOWNHOME - OUTER UNIT": "house",
+    "TOWNHOME-INNER UNIT": "house",
+    "TOWNHOME - TICO": "house",
+    "TWIN HOME": "house",
+    "TOWNHOME - DETACHED UNIT": "house",
+    "TWO FAMILY DWELLING - UP/DWN": "2",
+    "TWO FAMILY DWELLING - SIDE/SI": "2",
+    "THREE FAMILY DWELLING, PLATTE": "3",
+    "CONDO": "flat"
+   }
+  },
+  "27139": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/5",
+   "columns": {
+    "type": "USECLASS1"
+   },
+   "types": {
+    "201 1A/4BB(1) RESIDENTIAL SINGLE UNIT": "house",
+    "101 2A AGRICULTURAL": "house",
+    "203 1A/4B(1) RESIDENTIAL 1-3 UNITS": "house",
+    "202 1A RES/AG SINGLE UNIT": "house",
+    "225 4D2 HOMESTEAD COMMUNITY LAND TRUST": "house"
+   }
+  },
+  "27163": {
+   "address": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/6",
+   "types": {
+    "Single-Family / Owner Occupied": "house",
+    "Single-Family / Rental Unit": "house",
+    "Townhouse": "house",
+    "Two-Family Duplex": "2",
+    "Condominium": "flat"
+   }
+  }
+ },
+ "added_by": "zackasaurus"
+}

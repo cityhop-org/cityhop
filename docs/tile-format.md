@@ -142,6 +142,38 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
 
+## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
+
+Not read by the page yet. Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py`. Load them when somebody opens a home, not before.
+
+`facts.json.gz` is the index:
+
+| Key | Value |
+|---|---|
+| `source` | `name`, `url`, `licence`, `licence_url`, `date` (when the publisher last changed the table, or the year of the tax roll) and `fetched`. Show the name and the date beside the facts |
+| `sure` | `recorded`, one of the five words in [world.md](world.md#3-buildings-first) |
+| `count`, `known` | buildings in the file, and how many of them have each value: `{"year": 900, "beds": 850}` |
+| `squares` | `{"i_j": [first byte, bytes, buildings]}` in the pack |
+
+A square in the pack is gzipped on its own. It is one object of lists that are equally long, one entry for each building:
+
+| Key | Value |
+|---|---|
+| `x`, `y` | a point inside the building, in dm from the corner of the square |
+| `year` | year built |
+| `area` | size in square feet, as the tax office counts it. Some count a finished cellar, some do not |
+| `beds`, `baths` | bedrooms and bathrooms. Half a bathroom counts 0.5 |
+| `storeys` | may be a half, such as 1.5 |
+| `wall` | outside wall, with the numbers of `w` in a square |
+| `homes` | homes in the building, when a square has any with more than one. Left out means 1 for all |
+| `address` | number and street, or `""` |
+
+- **0 means not known.** A list that would be all 0 is left out. Say nothing then. Never show 0 bedrooms.
+- **The point says which building it is.** It lies inside the outline the facts were matched to, so there is no fingerprint (`pipeline/match.py`). When the map is built again and the building is gone, the point is in no building and the facts are not shown. In a row of townhouses it lies in the right home.
+- **More than one home:** with an address, size and rooms are those of the whole building. Without one, the records are of single flats, and only what is the same for all of them is given.
+- A building that is not in the file had no record, or the match was not certain.
+- No names, owners or mailing addresses are in it, and none were asked for.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.

@@ -1,0 +1,107 @@
+# Facts about homes: size, rooms, year built, walls
+
+Part of [issue 16](https://github.com/cityhop-org/cityhop/issues/16). Tax offices write down how large each home is, how many bedrooms it has and when it was built. Some let anyone reuse that. This page says which, and how the facts get to the right building. The files are described in [tile-format.md](tile-format.md).
+
+Everything about sources was read on 1 January 2027, from the publishers' own pages and servers. It is our reading, not legal advice.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Settings file<br/>sources/homes/connecticut.json"] --> B["Ask for the licence<br/>stop if it changed"] --> C["Fetch<br/>only the named columns"] --> D["Match to a building<br/>or leave out"] --> E["facts/&lt;county&gt;.facts.pack<br/>one piece per 512 m square"]
+```
+
+    make facts SOURCE=connecticut COUNTY=09110     # one county
+    make facts SOURCE=connecticut                  # all of them
+
+Nothing is uploaded, and the page does not read the files yet.
+
+**No people.** The same tables hold owners and their mailing addresses. A settings file names every column it wants, and `pipeline/facts.py` refuses one that looks like a person. Where a source only offers whole files with names in them, we do not take it.
+
+**A match must be certain.** A wrong number of bedrooms is worse than none.
+
+| The source gives | A record belongs to a building when |
+|---|---|
+| The outline of the land | the building's middle and at least 80% of its corners are on that land, no other land lies on top, and no second building there is more than 60% as large |
+| Only a point | the point is inside the building. Beside it is not enough |
+
+In both cases the recorded size must fit the building: not more than all its floors and a cellar, not less than a quarter of its outline. A row of townhouses counts only when each of its homes has a record of its own. Flats in one building keep only what is the same for all of them, mostly the year.
+
+To test the rule for points, we took the middle of each piece of land in Salt Lake County as if it were all we had. @@TRUTH@@ Both rules use the same buildings from OpenStreetMap, so this does not show mistakes in that map. Nobody has compared the results with homes on the street.
+
+## What we have
+
+@@TABLE@@
+
+"Matched" is the share of homes in the records that ended up on a building. The rest have no building on OpenStreetMap, or the match was not certain.
+
+Good to know:
+
+- **Size is not counted the same everywhere.** Utah's has no note on what it includes. Show the source beside it.
+- **Walls** come from Maryland and Allegheny County only. Utah has a column with codes such as `So` and `Br`, but no key to them, so it is not used.
+- **Maryland and Allegheny give only points.** An outline of the land would raise the share a lot. Allegheny County publishes outlines, without a licence.
+
+## Clear licence, not read yet
+
+| Source | People | In the publisher's words | Facts | Why not yet |
+|---|---|---|---|---|
+| [Texas, TxGIO land parcels](https://geographic.texas.gov/stratmap/land-parcels.html) | 31.3 million | "Creative Commons Zero v1.0 Universal" in [its catalogue](https://api.tnris.org/api/v1/collections/?search=land%20parcels) | year, in the counties that send it | the map server does not answer questions, and the files for download hold owners' names. Ask for one without |
+| [Sonoma County, CA](https://creativecommons.org/licenses/by-sa/3.0/) | 0.5 million | CC BY-SA 3.0 according to OpenAddresses. Not seen on the county's own page | year, size, beds, baths, storeys, outline | check the licence. Share alike: a file of its own |
+| [Boston](https://data.boston.gov/dataset/property-assessment) | 0.7 million | "Open Data Commons Public Domain Dedication and License (PDDL)" | year, size, beds, baths, walls, outline | the site refuses programs, so the licence cannot be checked on each run |
+| [District of Columbia](https://opendata.dc.gov) | 0.7 million | "licensed under a Creative Commons Attribution 4.0 International License" | year, size, beds, baths, storeys, walls | the table of houses was empty that day. Needs a second table for the position |
+| [Cleveland, OH](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.4 million | "Open Data Commons Open Database License (ODbL)" | size, rooms, storeys, age, outline | called a public draft |
+| [Clermont County, OH](https://internal.opendata.clermontauditor.org/d/dh49-9zqk) | 0.2 million | "Public Domain" | year, size, beds, baths, storeys, walls, point | next |
+
+Clear licence, but nothing about homes in it: statewide parcels of Washington ("may be freely used, copied, modified, redistributed") and Virginia (CC0). East Baton Rouge, LA has building outlines in the public domain with height (182,198 of 197,273) and floors (162,087), but a year for only 1,714. That fits [#66](https://github.com/cityhop-org/cityhop/issues/66).
+
+## Ask first
+
+These publish what we want, but no licence that clearly lets others share it. Nothing was downloaded but the list of columns. Largest first:
+
+| Source | People | What it says | Facts |
+|---|---|---|---|
+| [Florida, statewide parcels](https://www.arcgis.com/home/item.html?id=efa909d6b1c841d298b0a649e7f71cf2) | 23.4 million | only that the state "does not guarantee the accuracy". The counties own the data | year, size, outline |
+| [New York State, public tax parcels](https://www.arcgis.com/home/item.html?id=8af5cef967f8474a9f262684b8908737) | up to 19.9 million, only counties that take part | "available to the public", as is | year, size, beds, baths, style, outline |
+| of that, [New York City, PLUTO](https://data.cityofnewyork.us/d/64uk-42ks) | 8.5 million | no licence on the table. We show other NYC Open Data already | year, size, floors, point |
+| [North Carolina, NC OneMap](https://www.nconemap.gov/pages/terms) | 11.0 million | "free to use by anyone without restriction" in [a state paper of 2022](https://it.nc.gov/documents/gicc/gicc-nconemap-disclaimer-20220511pdf/open). But state law lets counties forbid resale, and today's terms could not be read. Probably a yes | year, point, outline |
+| [New Jersey, MOD-IV](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.5 million | "Acknowledgement [...] is requested", and the state's conditions of use, which could not be read | year, a code for storeys and walls, outline |
+| [Massachusetts, MassGIS](https://www.arcgis.com/home/item.html?id=73d4c766167848b795f1048cad3919c7) | 7.1 million | only that it is not a legal survey. The state's page refuses programs | year, size, storeys, rooms, outline |
+| [Cook County, IL](https://datacatalog.cookcountyil.gov/d/x54s-btds) | 5.2 million | no licence | year, size, beds, baths, walls |
+| [King County, WA](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) | 2.3 million | "no one is permitted to sell this information". Seattle publishes a part of it as PDDL | year, size, beds, storeys |
+| [Philadelphia](https://opendataphilly.org) | 1.6 million | "reserves all rights", on its map data | not checked |
+| [Orange County, FL](https://ocgis4.ocfl.net/arcgis/rest/services/InfoMap_Public_Layers/MapServer/160) | 1.5 million | nothing. OpenAddresses says public domain, without a link | year, size, beds, baths, storeys, outline |
+| [Collin](https://data.texas.gov/d/nne4-8riu) and [Williamson](https://data.wcad.org/d/cvyp-ab5t) counties, TX | 2.0 million | no licence | year, size. Williamson also beds and baths |
+| [Fairfax County, VA](https://www.arcgis.com/home/item.html?id=da6bb6ab92d44a80ba1e77dd32a0f3cb) | 1.2 million | a disclaimer | year, size, beds, baths, walls |
+| [Pinellas County, FL](https://www.arcgis.com/home/item.html?id=2721a99902ad4677ad094c155332a878) | 1.0 million | "as is" | year, outline |
+| [Denver](https://www.arcgis.com/home/item.html?id=7c53bd0894134e80ae1e478c0789bf49) | 0.7 million | the city gives only a disclaimer. [The state's copy](https://data.colorado.gov/d/tsdg-z9uy) says "Public Domain" | year, size, outline |
+
+[Miami-Dade](https://www.arcgis.com/home/item.html?id=bf92e51f90a8426cae904ebc15018067) has year, size, beds and baths too, with a disclaimer only. It is counted under Florida.
+
+**Not possible:** Maricopa County, AZ (4.7 million). Copies of its table say "for non-commercial use only".
+
+**Not checked:** the site of Milwaukee, WI refuses programs, and Ramsey County, MN asks for a robot check. Ramsey is in the Twin Cities table anyway. San Diego points to an agreement we did not read. We did not get to Harris, Dallas, Tarrant and Bexar (TX), Orange and Riverside (CA), Clark (NV), Wayne (MI) and the other large counties, nor to the rest of the 50 states. They may have something.
+
+## The whole country
+
+No open dataset has the year or size of each home in the US.
+
+| Source | What is really in it |
+|---|---|
+| [National Structure Inventory](https://www.hec.usace.army.mil/confluence/nsi), US Army Corps | One point per building with size and storeys. The year is the middle one of its Census block: all 692 buildings we looked at in one part of Baltimore said 1953. It is a model for flood damage, not a record |
+| [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24), FEMA and Oak Ridge, CC BY 4.0 | Outlines with use, height where known, and the size of the outline, not of the home. No year, no rooms |
+| American Community Survey, US Census | Middle year and number of bedrooms by area, not by home. Fine for "most homes here are from the 1950s" |
+| [HISDAC-US](https://www.nature.com/articles/sdata2018175) | The first year something was built in each 250 m square, from Zillow's data. Licence not checked |
+
+## Adding a source
+
+Copy the file in `sources/homes/` that is most like it. `kind` is `socrata`, `arcgis` or `ckan`.
+
+| Setting | Meaning |
+|---|---|
+| `licence`, `licence_url` | CC0, PDDL, Public domain, CC BY or Own terms, and a link to it |
+| `says` | the publisher's own words. Each new download looks for them, and stops if they are gone. `terms_at` is the page to look at when it is not the table's own |
+| `table`, `counties` | where the table is, and for each Census county code what is different there: another address, or a `where` that picks the county |
+| `places` | a second table with the position of each parcel, joined by `key` |
+| `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point |
+| `types` | which words in `type` are a home: `house`, `flat`, or a number for a building with that many homes. Others are left out. `flats` is a pattern for sources with too many words to list |
+| `walls` | the source's words for walls, in ours. Only with a key from the source |
