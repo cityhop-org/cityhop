@@ -1,4 +1,5 @@
 """Downloads, each kept in the raw folder and fetched only once."""
+
 import io
 import json
 import math
@@ -16,20 +17,24 @@ from PIL import Image
 from .geo import TILE
 
 HERE = os.path.dirname(__file__)
-TERRAIN_ZOOM = 14       # about 8 m per pixel
-AERIAL_ZOOM = 16        # about 2 m per pixel
+TERRAIN_ZOOM = 14  # about 8 m per pixel
+AERIAL_ZOOM = 16  # about 2 m per pixel
 
 
-CERTIFICATES = ssl.create_default_context(cafile=certifi.where())      # macOS's own list is missing some current ones
+CERTIFICATES = ssl.create_default_context(cafile=certifi.where())  # macOS's own list is missing some current ones
 
 
-PAGE = 50000            # rows of New York open data in one request
-BUSY = {429, 503}       # "too many requests" and "try again later"
+PAGE = 50000  # rows of New York open data in one request
+BUSY = {429, 503}  # "too many requests" and "try again later"
 
 
 def download(url, data=None, timeout=60, tries=4):
     """The file at url. When the server says it is busy, waits as long as it asks for, up to two minutes, and tries again."""
-    request = url if isinstance(url, urllib.request.Request) else urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
+    request = (
+        url
+        if isinstance(url, urllib.request.Request)
+        else urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
+    )
     for attempt in range(1, tries + 1):
         try:
             return urllib.request.urlopen(request, timeout=timeout, context=CERTIFICATES).read()
@@ -45,7 +50,7 @@ def fetch_image(url, path):
         for attempt in range(4):
             try:
                 data = download(url)
-                Image.open(io.BytesIO(data)).load()     # refuse error pages and cut-off files
+                Image.open(io.BytesIO(data)).load()  # refuse error pages and cut-off files
                 with open(path, "wb") as f:
                     f.write(data)
                 break
@@ -95,29 +100,36 @@ def extent(elements, box=None):
 def zip_features(raw, elements, box=None):
     """Census zip areas (ZCTA) that touch the town."""
     south, west, north, east = extent(elements, box)
-    url = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query"
-           f"?where=1%3D1&geometry={west},{south},{east},{north}"
-           "&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=*&maxAllowableOffset=0.00005&f=json")
+    url = (
+        "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query"
+        f"?where=1%3D1&geometry={west},{south},{east},{north}"
+        "&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=*&maxAllowableOffset=0.00005&f=json"
+    )
     return fetch_json(f"{raw}/zips.json", "features", url)
 
 
 def census(raw, name, layer, geometry, kind, tolerance, fields="BASENAME"):
-    url = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/" + layer + "/query?where=1%3D1&geometry="
-           + ",".join(f"{v:.5f}" for v in geometry) + f"&geometryType={kind}&inSR=4326&outSR=4326&outFields={fields}"
-           f"&maxAllowableOffset={tolerance}&geometryPrecision=5&f=json")
+    url = (
+        "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/"
+        + layer
+        + "/query?where=1%3D1&geometry="
+        + ",".join(f"{v:.5f}" for v in geometry)
+        + f"&geometryType={kind}&inSR=4326&outSR=4326&outFields={fields}"
+        f"&maxAllowableOffset={tolerance}&geometryPrecision=5&f=json"
+    )
     return fetch_json(f"{raw}/{name}.json", "features", url)
 
 
 def county_and_cities(raw, lat, lon):
     """The county at a point first, then the counties around it, and the cities in and near it."""
     layer = "State_County/MapServer/1"
-    own = census(raw, "county_own", layer, (lon, lat), "esriGeometryPoint", .0006)
+    own = census(raw, "county_own", layer, (lon, lat), "esriGeometryPoint", 0.0006)
     points = [p for ring in own[0]["geometry"]["rings"] for p in ring]
     lons, lats = [p[0] for p in points], [p[1] for p in points]
     around = min(lons), min(lats), max(lons), max(lats)
     name = own[0]["attributes"]["BASENAME"]
-    others = census(raw, "county_near", layer, around, "esriGeometryEnvelope", .0015)
-    cities = census(raw, "cities", "Places_CouSub_ConCity_SubMCD/MapServer/4", around, "esriGeometryEnvelope", .0006)
+    others = census(raw, "county_near", layer, around, "esriGeometryEnvelope", 0.0015)
+    cities = census(raw, "cities", "Places_CouSub_ConCity_SubMCD/MapServer/4", around, "esriGeometryEnvelope", 0.0006)
     return own + [f for f in others if f["attributes"]["BASENAME"] != name], cities
 
 
@@ -136,12 +148,13 @@ class Terrain:
 
     def height(self, x, y):
         px, py = self.projection.to_pixel(x, y, TERRAIN_ZOOM)
-        px, py = px - .5, py - .5
+        px, py = px - 0.5, py - 0.5
         ix, iy = math.floor(px), math.floor(py)
         fx, fy = px - ix, py - iy
         at = lambda a, b: self.tile(a // 256, b // 256)[b % 256, a % 256]
-        return ((at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy)
-                + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy)
+        return (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (
+            at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx
+        ) * fy
 
 
 class Aerials:
@@ -151,8 +164,10 @@ class Aerials:
         self.raw, self.projection = raw, projection
 
     def map_tile(self, tx, ty):
-        url = ("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"
-               f"{AERIAL_ZOOM}/{ty}/{tx}")
+        url = (
+            "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"
+            f"{AERIAL_ZOOM}/{ty}/{tx}"
+        )
         return fetch_image(url, f"{self.raw}/u_{tx}_{ty}.jpg")
 
     def box(self, i, j):
@@ -162,8 +177,11 @@ class Aerials:
 
     def map_tiles_for(self, i, j):
         left, top, right, bottom = self.box(i, j)
-        return [(x, y) for x in range(int(left // 256), int(right // 256) + 1)
-                for y in range(int(top // 256), int(bottom // 256) + 1)]
+        return [
+            (x, y)
+            for x in range(int(left // 256), int(right // 256) + 1)
+            for y in range(int(top // 256), int(bottom // 256) + 1)
+        ]
 
     def photo(self, i, j):
         """One pixel per metre."""
@@ -181,11 +199,15 @@ class Aerials:
 
     def sharp_photo(self, i, j):
         """Two pixels per metre. Slow to download, see sharpen.py."""
-        corners = *self.projection.to_mercator(i * TILE, j * TILE), \
-            *self.projection.to_mercator((i + 1) * TILE, (j + 1) * TILE)
-        url = ("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox="
-               + ",".join(f"{v:.2f}" for v in corners)
-               + "&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&f=image")
+        corners = (
+            *self.projection.to_mercator(i * TILE, j * TILE),
+            *self.projection.to_mercator((i + 1) * TILE, (j + 1) * TILE),
+        )
+        url = (
+            "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox="
+            + ",".join(f"{v:.2f}" for v in corners)
+            + "&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&f=image"
+        )
         return fetch_image(url, f"{self.raw}/n_{i}_{j}.jpg")
 
 
@@ -197,11 +219,21 @@ def county_buildings(raw, elements, layer):
         lats, lons = [p["lat"] for p in points], [p["lon"] for p in points]
         found = []
         while True:
-            query = urllib.parse.urlencode({
-                "where": "1=1", "geometry": f"{min(lons)},{min(lats)},{max(lons)},{max(lats)}",
-                "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326, "geometryPrecision": 6,
-                "outFields": "OBJECTID,BLDGHEIGHT,EAVEHEIGHT,ROOFFORM,ROOFDIR", "orderByFields": "OBJECTID",
-                "resultOffset": len(found), "resultRecordCount": 2000, "f": "json"})
+            query = urllib.parse.urlencode(
+                {
+                    "where": "1=1",
+                    "geometry": f"{min(lons)},{min(lats)},{max(lons)},{max(lats)}",
+                    "geometryType": "esriGeometryEnvelope",
+                    "inSR": 4326,
+                    "outSR": 4326,
+                    "geometryPrecision": 6,
+                    "outFields": "OBJECTID,BLDGHEIGHT,EAVEHEIGHT,ROOFFORM,ROOFDIR",
+                    "orderByFields": "OBJECTID",
+                    "resultOffset": len(found),
+                    "resultRecordCount": 2000,
+                    "f": "json",
+                }
+            )
             page = json.loads(download(f"{layer}/query?{query}"))
             if "features" not in page:
                 raise RuntimeError(f"county buildings: {page}")
@@ -220,7 +252,9 @@ def new_york(raw, name, dataset, where, columns):
     if not os.path.exists(path):
         data, page = [], None
         while page is None or len(page) == PAGE:
-            query = urllib.parse.urlencode({"$select": columns, "$where": where, "$limit": PAGE, "$offset": len(data), "$order": ":id"})
+            query = urllib.parse.urlencode(
+                {"$select": columns, "$where": where, "$limit": PAGE, "$offset": len(data), "$order": ":id"}
+            )
             page = json.loads(download(f"https://data.cityofnewyork.us/resource/{dataset}.json?{query}", timeout=180))
             data += page
         with open(path, "w") as f:
@@ -232,7 +266,15 @@ def new_york(raw, name, dataset, where, columns):
 def city_trees(raw, box, projection):
     """Living street and park trees from the city's own list, as local (x, y)."""
     south, west, north, east = box
-    found = new_york(raw, "trees", "hn5i-inap", f"within_box(location,{north},{west},{south},{east})",
-                     "location,dbh,tpstructure,tpcondition,genusspecies")
-    return [projection.to_local(*reversed(t["location"]["coordinates"])) for t in found
-            if t.get("location") and t.get("tpstructure") == "Full" and t.get("tpcondition") != "Dead"]
+    found = new_york(
+        raw,
+        "trees",
+        "hn5i-inap",
+        f"within_box(location,{north},{west},{south},{east})",
+        "location,dbh,tpstructure,tpcondition,genusspecies",
+    )
+    return [
+        projection.to_local(*reversed(t["location"]["coordinates"]))
+        for t in found
+        if t.get("location") and t.get("tpstructure") == "Full" and t.get("tpcondition") != "Dead"
+    ]

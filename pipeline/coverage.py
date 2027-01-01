@@ -11,6 +11,7 @@ Writes web/coverage.json.gz for the "What covers this place" window. Nothing in 
  "shapes": {code: [[x, y, step, step, ...], ...]}, "size": [width, height]}
 
 A new source needs one entry in SOURCES, and a file per county or town."""
+
 import argparse
 import collections
 import datetime
@@ -28,7 +29,7 @@ from .sources import download
 US, SOLD, TOWN_DATA, OUT = "us", "sold", "public-data", "web/coverage.json.gz"
 SITE, MEMORY = "https://cityhop.cityhop.workers.dev/us", "raw/us/coverage.json"
 TOWNS = {"nyc": {"name": "New York (Manhattan, part)", "state": "NY", "county": "36061"}}
-WIDE = 1100         # units across the map of the US
+WIDE = 1100  # units across the map of the US
 
 
 def read(path):
@@ -40,6 +41,7 @@ def read(path):
 def osm_date():
     """The moment the US map file was true, from the file itself."""
     import osmium
+
     return osmium.io.Reader("raw/bulk/osm/us.osm.pbf").header().get("osmosis_replication_timestamp")[:10]
 
 
@@ -75,41 +77,149 @@ class Town:
 # part: what the live list calls it. file: the ending of our own file of it. count(content) gives how much, 0 meaning none, and
 # date(content) the date of the data. town(Town) gives both for a town, or "county": the same as the county around it.
 SOURCES = [
-    {"id": "map", "name": "Streets and buildings", "by": "OpenStreetMap", "url": "https://www.openstreetmap.org/copyright", "unit": "buildings",
-     "about": "Streets, outlines, shops and some heights, mapped by volunteers", "part": "map", "file": "json.gz",
-     "count": lambda d: d["buildings"], "date": lambda d: osm_date(),
-     "town": lambda t: (sum(len(s["b"]) for s in t.squares), t.dates.get("Streets, buildings, shops"))},
-    {"id": "hills", "name": "Hills", "by": "AWS Terrain Tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "unit": "squares",
-     "about": "Ground heights from several public surveys of different years", "part": "map", "file": "json.gz",
-     "count": lambda d: len(d["squares"]), "date": lambda d: None, "town": lambda t: (len(t.squares), None)},
-    {"id": "water", "name": "Water and beaches", "by": "US Census", "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
-     "unit": "squares with water", "about": "Sea, lakes and rivers. Beaches are from OpenStreetMap", "part": "water", "file": "water.json.gz",
-     "count": lambda d: len(d["squares"]), "date": lambda d: str(water.YEAR), "town": lambda t: (len(t.file("water").get("squares", {})), str(water.YEAR))},
-    {"id": "addr", "name": "House numbers", "by": "US Census", "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
-     "unit": "streets", "about": "First and last number of each block", "part": "addr", "file": "addr.json.gz",
-     "count": len, "date": lambda d: str(water.YEAR), "town": "county"},
-    {"id": "prices", "name": "Typical home prices", "by": "Zillow Research", "url": "https://www.zillow.com/research/data/", "unit": "zip codes",
-     "about": "Typical for a zip code, not the price of a home", "part": "around", "file": "around.json.gz",
-     "count": with_price, "date": lambda d: d["prices"]["month"], "town": lambda t: (with_price({"prices": t.file("prices")}), t.dates.get("Typical prices"))},
-    {"id": "values", "name": "Home values by neighbourhood", "by": "US Census", "url": "https://www.census.gov/programs-surveys/acs", "unit": "areas",
-     "about": "Five-year averages from a survey", "part": "around", "file": "around.json.gz",
-     "count": with_value, "date": lambda d: d["prices"]["years"], "town": lambda t: (with_value({"prices": t.file("prices")}), t.file("prices").get("years"))},
-    {"id": "sold", "name": "Homes sold", "by": "Public sale records", "url": "https://github.com/cityhop-org/cityhop/blob/main/docs/housing.md", "unit": "sales",
-     "about": "Only where a government lets anyone reuse its records", "part": "sold", "file": "sold.json.gz",
-     "count": lambda d: d["count"], "date": lambda d: d["newest"],
-     "town": lambda t: (sum(len(sales) for s in t.squares for *_, sales in s.get("s", [])), t.dates.get("Condo and co-op sales"))},
-    {"id": "photo", "name": "Aerial photos", "by": "USGS", "url": "https://www.usgs.gov/programs/national-geospatial-program/national-map", "unit": "squares",
-     "about": "Ground and roof colours, from flights of different years. Elsewhere they are painted from the map", "part": "photo", "file": "photo.json.gz",
-     "count": lambda d: len(d["squares"]), "date": lambda d: None, "town": lambda t: (len(glob.glob(f"{t.folder}/*[0-9].webp")), None)},
-    {"id": "towers", "name": "Measured heights and building years", "by": "NYC Open Data", "url": "https://opendata.cityofnewyork.us", "unit": "buildings",
-     "about": "Elsewhere a height is from the map or estimated", "part": None,
-     "town": lambda t: (sum(1 for s in t.squares for y in s.get("y", []) if y), t.dates.get("Building heights and years"))},
-    {"id": "trees", "name": "Trees counted one by one", "by": "NYC Open Data", "url": "https://opendata.cityofnewyork.us", "unit": "trees",
-     "about": "Elsewhere trees are from the map, or estimated", "part": None,
-     "town": lambda t: (sum(len(s.get("t", [])) // 2 for s in t.squares), t.dates.get("Trees"))},
-    {"id": "objects", "name": "Street lights, signs and bins", "by": "Mapillary", "url": "https://www.mapillary.com", "unit": "objects",
-     "about": "Found in street photos that people upload", "part": "objects", "file": "objects.json.gz",
-     "count": objects, "date": lambda d: d["updated"], "town": lambda t: (objects(t.file("objects") or {"squares": {}}), t.file("objects").get("updated"))},
+    {
+        "id": "map",
+        "name": "Streets and buildings",
+        "by": "OpenStreetMap",
+        "url": "https://www.openstreetmap.org/copyright",
+        "unit": "buildings",
+        "about": "Streets, outlines, shops and some heights, mapped by volunteers",
+        "part": "map",
+        "file": "json.gz",
+        "count": lambda d: d["buildings"],
+        "date": lambda d: osm_date(),
+        "town": lambda t: (sum(len(s["b"]) for s in t.squares), t.dates.get("Streets, buildings, shops")),
+    },
+    {
+        "id": "hills",
+        "name": "Hills",
+        "by": "AWS Terrain Tiles",
+        "url": "https://registry.opendata.aws/terrain-tiles/",
+        "unit": "squares",
+        "about": "Ground heights from several public surveys of different years",
+        "part": "map",
+        "file": "json.gz",
+        "count": lambda d: len(d["squares"]),
+        "date": lambda d: None,
+        "town": lambda t: (len(t.squares), None),
+    },
+    {
+        "id": "water",
+        "name": "Water and beaches",
+        "by": "US Census",
+        "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+        "unit": "squares with water",
+        "about": "Sea, lakes and rivers. Beaches are from OpenStreetMap",
+        "part": "water",
+        "file": "water.json.gz",
+        "count": lambda d: len(d["squares"]),
+        "date": lambda d: str(water.YEAR),
+        "town": lambda t: (len(t.file("water").get("squares", {})), str(water.YEAR)),
+    },
+    {
+        "id": "addr",
+        "name": "House numbers",
+        "by": "US Census",
+        "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+        "unit": "streets",
+        "about": "First and last number of each block",
+        "part": "addr",
+        "file": "addr.json.gz",
+        "count": len,
+        "date": lambda d: str(water.YEAR),
+        "town": "county",
+    },
+    {
+        "id": "prices",
+        "name": "Typical home prices",
+        "by": "Zillow Research",
+        "url": "https://www.zillow.com/research/data/",
+        "unit": "zip codes",
+        "about": "Typical for a zip code, not the price of a home",
+        "part": "around",
+        "file": "around.json.gz",
+        "count": with_price,
+        "date": lambda d: d["prices"]["month"],
+        "town": lambda t: (with_price({"prices": t.file("prices")}), t.dates.get("Typical prices")),
+    },
+    {
+        "id": "values",
+        "name": "Home values by neighbourhood",
+        "by": "US Census",
+        "url": "https://www.census.gov/programs-surveys/acs",
+        "unit": "areas",
+        "about": "Five-year averages from a survey",
+        "part": "around",
+        "file": "around.json.gz",
+        "count": with_value,
+        "date": lambda d: d["prices"]["years"],
+        "town": lambda t: (with_value({"prices": t.file("prices")}), t.file("prices").get("years")),
+    },
+    {
+        "id": "sold",
+        "name": "Homes sold",
+        "by": "Public sale records",
+        "url": "https://github.com/cityhop-org/cityhop/blob/main/docs/housing.md",
+        "unit": "sales",
+        "about": "Only where a government lets anyone reuse its records",
+        "part": "sold",
+        "file": "sold.json.gz",
+        "count": lambda d: d["count"],
+        "date": lambda d: d["newest"],
+        "town": lambda t: (
+            sum(len(sales) for s in t.squares for *_, sales in s.get("s", [])),
+            t.dates.get("Condo and co-op sales"),
+        ),
+    },
+    {
+        "id": "photo",
+        "name": "Aerial photos",
+        "by": "USGS",
+        "url": "https://www.usgs.gov/programs/national-geospatial-program/national-map",
+        "unit": "squares",
+        "about": "Ground and roof colours, from flights of different years. Elsewhere they are painted from the map",
+        "part": "photo",
+        "file": "photo.json.gz",
+        "count": lambda d: len(d["squares"]),
+        "date": lambda d: None,
+        "town": lambda t: (len(glob.glob(f"{t.folder}/*[0-9].webp")), None),
+    },
+    {
+        "id": "towers",
+        "name": "Measured heights and building years",
+        "by": "NYC Open Data",
+        "url": "https://opendata.cityofnewyork.us",
+        "unit": "buildings",
+        "about": "Elsewhere a height is from the map or estimated",
+        "part": None,
+        "town": lambda t: (
+            sum(1 for s in t.squares for y in s.get("y", []) if y),
+            t.dates.get("Building heights and years"),
+        ),
+    },
+    {
+        "id": "trees",
+        "name": "Trees counted one by one",
+        "by": "NYC Open Data",
+        "url": "https://opendata.cityofnewyork.us",
+        "unit": "trees",
+        "about": "Elsewhere trees are from the map, or estimated",
+        "part": None,
+        "town": lambda t: (sum(len(s.get("t", [])) // 2 for s in t.squares), t.dates.get("Trees")),
+    },
+    {
+        "id": "objects",
+        "name": "Street lights, signs and bins",
+        "by": "Mapillary",
+        "url": "https://www.mapillary.com",
+        "unit": "objects",
+        "about": "Found in street photos that people upload",
+        "part": "objects",
+        "file": "objects.json.gz",
+        "count": objects,
+        "date": lambda d: d["updated"],
+        "town": lambda t: (objects(t.file("objects") or {"squares": {}}), t.file("objects").get("updated")),
+    },
 ]
 
 
@@ -173,7 +283,7 @@ def counties(live, folders, known, memory):
             if n:
                 out[code][name] = [n, date, day(path)]
             else:
-                del out[code][name]       # the file is there and holds nothing of this
+                del out[code][name]  # the file is there and holds nothing of this
     return out
 
 
@@ -189,25 +299,37 @@ def town(key, around_it):
         if n:
             out[s["id"]] = [n, date, t.built if s["part"] != "objects" else None]
     for layer in t.file("layers"):
-        more.append({"id": "layer-" + layer["id"], "name": layer["name"], "by": layer["source"], "url": layer["url"], "unit": "places", "about": layer["about"], "part": None})
+        more.append(
+            {
+                "id": "layer-" + layer["id"],
+                "name": layer["name"],
+                "by": layer["source"],
+                "url": layer["url"],
+                "unit": "places",
+                "about": layer["about"],
+                "part": None,
+            }
+        )
         out[more[-1]["id"]] = [len(layer["records"]), layer["updated"], None]
     return out, more
 
 
 def project(lon, lat):
     """Albers, as most maps of the US use it, with Alaska and Hawaii moved below the south-west."""
+
     def albers(lon, lat, lon0, lat0, a, b):
         r = math.radians
         n = (math.sin(r(a)) + math.sin(r(b))) / 2
         c = math.cos(r(a)) ** 2 + 2 * n * math.sin(r(a))
         p, p0 = (math.sqrt(c - 2 * n * math.sin(r(v))) / n for v in (lat, lat0))
         return p * math.sin(n * r(lon - lon0)), p0 - p * math.cos(n * r(lon - lon0))
+
     if lat > 50:
         x, y = albers(lon - 360 if lon > 0 else lon, lat, -154, 50, 55, 65)
-        return x * .35 - .307, y * .35 - .264
+        return x * 0.35 - 0.307, y * 0.35 - 0.264
     if lon < -130:
         x, y = albers(lon, lat, -157, 13, 8, 18)
-        return x - .205, y - .3
+        return x - 0.205, y - 0.3
     return albers(lon, lat, -96, 37.5, 29.5, 45.5)
 
 
@@ -215,7 +337,10 @@ def shapes(found, wide=WIDE):
     """({county: rings of whole numbers, each point a step from the one before}, [width, height]). Neighbours round the same points the
     same way, so no gaps appear between them."""
     # The far end of the Aleutians would push everything else into a corner.
-    near = {c: [p[0] for p in v["polygons"] if all(-171 < lon < 0 for lon, _ in p[0])] or [v["polygons"][0][0]] for c, v in found.items()}
+    near = {
+        c: [p[0] for p in v["polygons"] if all(-171 < lon < 0 for lon, _ in p[0])] or [v["polygons"][0][0]]
+        for c, v in found.items()
+    }
     flat = {c: [[project(*p) for p in ring] for ring in rings] for c, rings in near.items()}
     xs, ys = zip(*(p for rings in flat.values() for ring in rings for p in ring))
     k, x0, y1, out = wide / (max(xs) - min(xs)), min(xs), max(ys), {}
@@ -229,11 +354,18 @@ def shapes(found, wide=WIDE):
                     points.append(q)
             if len(points) > 3:
                 kept.append(points)
-        if not kept:            # a city smaller than a dot still gets one
+        if not kept:  # a city smaller than a dot still gets one
             x, y = rings[0][0]
             x, y = round((x - x0) * k), round((y1 - y) * k)
             kept = [[(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1), (x, y)]]
-        out[code] = [[v for i, p in enumerate(ring[:-1]) for v in (p if not i else (p[0] - ring[i - 1][0], p[1] - ring[i - 1][1]))] for ring in kept]
+        out[code] = [
+            [
+                v
+                for i, p in enumerate(ring[:-1])
+                for v in (p if not i else (p[0] - ring[i - 1][0], p[1] - ring[i - 1][1]))
+            ]
+            for ring in kept
+        ]
     return out, [wide, round((y1 - min(ys)) * k)]
 
 
@@ -248,12 +380,22 @@ def pack(places, sources, made):
             at[date] = len(dates)
             dates.append(date)
         return at[date]
+
     order = {s["id"]: n for n, s in enumerate(sources)}
     there = {i for p in places.values() for i in p["has"]}
-    return {"made": made, "dates": dates,
-            "sources": [{k: s[k] for k in ("id", "name", "by", "url", "unit", "about", "part")} | {"planned": s["id"] not in there} for s in sources],
-            "places": {code: {k: p[k] for k in ("name", "state", "in") if k in p} | {"has": {order[i]: [n, place_of(d), place_of(b)] for i, (n, d, b) in p["has"].items()}}
-                       for code, p in places.items()}}
+    return {
+        "made": made,
+        "dates": dates,
+        "sources": [
+            {k: s[k] for k in ("id", "name", "by", "url", "unit", "about", "part")} | {"planned": s["id"] not in there}
+            for s in sources
+        ],
+        "places": {
+            code: {k: p[k] for k in ("name", "state", "in") if k in p}
+            | {"has": {order[i]: [n, place_of(d), place_of(b)] for i, (n, d, b) in p["has"].items()}}
+            for code, p in places.items()
+        },
+    }
 
 
 def remember(path):
@@ -281,7 +423,9 @@ def main(sold=SOLD):
     print(f"{OUT}: {len(places)} places, {size / 1000:.0f} KB")
     for s in sources:
         here = [p["has"][s["id"]] for p in places.values() if s["id"] in p["has"]]
-        print(f"  {s['name']}: {len(here)} places, {sum(h[0] or 0 for h in here):,} {s['unit']}, {sum(h[0] is None for h in here)} not counted")
+        print(
+            f"  {s['name']}: {len(here)} places, {sum(h[0] or 0 for h in here):,} {s['unit']}, {sum(h[0] is None for h in here)} not counted"
+        )
 
 
 if __name__ == "__main__":

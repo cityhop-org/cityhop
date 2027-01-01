@@ -2,6 +2,7 @@
 
 Reads "dates" in the town's config and writes dates.json.gz beside its map files. The date is that of the data itself, asked
 from the source where it can be, not the day we downloaded it."""
+
 import datetime
 import gzip
 import json

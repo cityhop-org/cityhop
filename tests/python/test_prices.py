@@ -7,5 +7,7 @@ def test_newest_month_per_zip():
 
 
 def test_census_skips_missing_and_other_places():
-    text = "GEO_ID|E|M\n1500000US130891|940000|1\n1500000US130892|-666666666|-2\n1500000US990891|5|1\n1400000US130891|7|1"
+    text = (
+        "GEO_ID|E|M\n1500000US130891|940000|1\n1500000US130892|-666666666|-2\n1500000US990891|5|1\n1400000US130891|7|1"
+    )
     assert prices.by_area(text, {"13"}) == {"130891": 940000}

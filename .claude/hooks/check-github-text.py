@@ -4,6 +4,7 @@ requests, comments, reviews and releases. A post with a key in it is stopped bef
 
 It reads the command and the text files it names. What it cannot read, it does not let through, and says what to do instead. A command that
 hides what it posts on purpose gets past it, so this is a safety net and not a wall. GitHub's own scanning comes after it."""
+
 import json
 import os
 import re
@@ -12,16 +13,26 @@ import subprocess
 import sys
 
 GH = r"\bgh\s+(?:-\S+\s+(?:\S+/\S+\s+)?)*"
-POSTS = re.compile(GH + r"(?:(?:issue|pr)\s+(?:create|new|comment|edit|review|close|reopen|merge)|release\s+(?:create|edit)|gist\s+(?:create|edit)|discussion\s+\w+)\b")
-API = re.compile(GH + r"api\b(?=.*(?:issues|pulls|comments|releases|discussions|graphql|gists))(?=.*(?:\s-[fFX]|--(?:raw-)?field|--input|--method))", re.S)
+POSTS = re.compile(
+    GH
+    + r"(?:(?:issue|pr)\s+(?:create|new|comment|edit|review|close|reopen|merge)|release\s+(?:create|edit)|gist\s+(?:create|edit)|discussion\s+\w+)\b"
+)
+API = re.compile(
+    GH
+    + r"api\b(?=.*(?:issues|pulls|comments|releases|discussions|graphql|gists))(?=.*(?:\s-[fFX]|--(?:raw-)?field|--input|--method))",
+    re.S,
+)
 BODY_FILE = re.compile(r"""(?:--body-file|--notes-file|--input|(?<=\s)-F)(?:\s+|=)("[^"]*"|'[^']*'|[^\s;|&)]+)""")
-SECRET_VALUE = re.compile(r"\$\{?\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|KEY_ID)\w*|\bop\s+(?:read|run)\b|(?:^|[;|&(]\s*)(?:env|printenv)\b", re.I | re.M)
+SECRET_VALUE = re.compile(
+    r"\$\{?\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|KEY_ID)\w*|\bop\s+(?:read|run)\b|(?:^|[;|&(]\s*)(?:env|printenv)\b",
+    re.I | re.M,
+)
 BIGGEST = 1_000_000
 
 
 def stop(why):
     print(why, file=sys.stderr)
-    sys.exit(2)         # 2 stops the command and shows the assistant why
+    sys.exit(2)  # 2 stops the command and shows the assistant why
 
 
 def texts(command, cwd):
@@ -34,19 +45,25 @@ def texts(command, cwd):
     written = {path(w) for w in re.findall(r"""(?:>>?|\btee(?:\s+-a)?)\s*("[^"]*"|'[^']*'|[^\s;|&)<]+)""", command)}
     for name in BODY_FILE.findall(command):
         if "=" in name and not os.path.exists(path(name)):
-            name = name.split("=", 1)[1]        # gh api -F field=value, or field=@file
+            name = name.split("=", 1)[1]  # gh api -F field=value, or field=@file
             if not name.startswith("@"):
                 continue
             name = name[1:]
         if name.strip("\"'") != "-" and not os.path.exists(path(name)) and path(name) not in written:
-            stop(f"The text in {name} could not be read, so nobody checked it for keys. Write the file first, and name it with its full path.")
+            stop(
+                f"The text in {name} could not be read, so nobody checked it for keys. Write the file first, and name it with its full path."
+            )
     yield command
     try:
         words = shlex.split(command, comments=False)
     except ValueError:
         words = command.split()
-    words += re.split(r"""[\s"'`$(){};|&<>=]+""", command)        # also inside "$(cat file)"
-    for word in {path(w.split("=@")[-1].lstrip("@").rstrip(");")) for w in words if len(w) < 1000 and "\n" not in w and "\0" not in w}:
+    words += re.split(r"""[\s"'`$(){};|&<>=]+""", command)  # also inside "$(cat file)"
+    for word in {
+        path(w.split("=@")[-1].lstrip("@").rstrip(");"))
+        for w in words
+        if len(w) < 1000 and "\n" not in w and "\0" not in w
+    }:
         if os.path.isfile(word):
             if os.path.getsize(word) > BIGGEST:
                 stop(f"{word} is too large to check for keys.")
@@ -60,16 +77,25 @@ def main():
     if not (POSTS.search(command) or API.search(command)):
         return
     if SECRET_VALUE.search(command):
-        stop("This command reads a key or the environment and posts to GitHub. Do these apart, and never post the value of a key.")
+        stop(
+            "This command reads a key or the environment and posts to GitHub. Do these apart, and never post the value of a key."
+        )
     try:
-        found = subprocess.run(["gitleaks", "stdin", "--redact", "--no-banner", "--log-level", "error", "--exit-code", "9"],
-                               input="\n\n".join(texts(command, call.get("cwd") or os.getcwd())), capture_output=True, text=True, timeout=20)
+        found = subprocess.run(
+            ["gitleaks", "stdin", "--redact", "--no-banner", "--log-level", "error", "--exit-code", "9"],
+            input="\n\n".join(texts(command, call.get("cwd") or os.getcwd())),
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
     except FileNotFoundError:
         stop("gitleaks is not installed, so this text cannot be checked for keys: https://github.com/gitleaks/gitleaks")
     except subprocess.TimeoutExpired:
         stop("Checking this text for keys took too long. Try a shorter text.")
     if found.returncode == 9:
-        stop("Not posted: there is something in this text that looks like a key or password. Take it out, and tell the owner. If it is real, it must be replaced.")
+        stop(
+            "Not posted: there is something in this text that looks like a key or password. Take it out, and tell the owner. If it is real, it must be replaced."
+        )
     if found.returncode:
         stop("gitleaks could not check this text: " + found.stderr[-300:])
 

@@ -1,7 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {merge,FALLBACK} from '../../web/src/config.js';
-import {layout,typeOf} from '../../web/src/markers.js';
-test('bad or old settings cannot break the page',()=>{const m=merge(FALLBACK,{markers:'sideways',distance:'far',scale:99,types:{food:false,made_up:true},extra:1});assert.equal(m.markers,'near');assert.equal(m.distance,250);assert.equal(m.scale,1.6);assert.equal(m.types.food,false);assert.equal(m.types.made_up,undefined);assert.equal(m.extra,undefined);assert.equal(FALLBACK.types.food,true);assert.deepEqual(merge(FALLBACK,null),FALLBACK)});
-test('nearer places win, crowded names fall back to icons',()=>{const a={x:100,y:100,w:80,d:20},b={x:105,y:102,w:80,d:30},c={x:170,y:100,w:80,d:40},far={x:400,y:100,w:80,d:200};const r=layout([a,b,c,far],'near');assert.deepEqual(r.map(o=>o.m),[a,far]);assert.equal(r[0].named,true);assert.equal(r[1].named,false);assert.equal(layout([a,c],'icons').length,2)});
-test('place types',()=>{assert.equal(typeOf('cafe'),'coffee');assert.equal(typeOf('courthouse'),'civic')});
+import { merge, FALLBACK } from '../../web/src/config.js';
+import { layout, typeOf } from '../../web/src/markers.js';
+test('bad or old settings cannot break the page', () => {
+  const m = merge(FALLBACK, {
+    markers: 'sideways',
+    distance: 'far',
+    scale: 99,
+    types: { food: false, made_up: true },
+    extra: 1,
+  });
+  assert.equal(m.markers, 'near');
+  assert.equal(m.distance, 250);
+  assert.equal(m.scale, 1.6);
+  assert.equal(m.types.food, false);
+  assert.equal(m.types.made_up, undefined);
+  assert.equal(m.extra, undefined);
+  assert.equal(FALLBACK.types.food, true);
+  assert.deepEqual(merge(FALLBACK, null), FALLBACK);
+});
+test('nearer places win, crowded names fall back to icons', () => {
+  const a = { x: 100, y: 100, w: 80, d: 20 },
+    b = { x: 105, y: 102, w: 80, d: 30 },
+    c = { x: 170, y: 100, w: 80, d: 40 },
+    far = { x: 400, y: 100, w: 80, d: 200 };
+  const r = layout([a, b, c, far], 'near');
+  assert.deepEqual(
+    r.map((o) => o.m),
+    [a, far],
+  );
+  assert.equal(r[0].named, true);
+  assert.equal(r[1].named, false);
+  assert.equal(layout([a, c], 'icons').length, 2);
+});
+test('place types', () => {
+  assert.equal(typeOf('cafe'), 'coffee');
+  assert.equal(typeOf('courthouse'), 'civic');
+});

@@ -2,6 +2,7 @@
 
 Writes web/us-places.json.gz from the Census files that around.py uses. {"towns": [[name, state, county, lat, lon], ...],
 "zips": {code: [county, lat, lon]}, "counties": {code: "Name, ST"}}. Loaded only when someone searches."""
+
 import gzip
 import json
 import os
@@ -21,6 +22,7 @@ def middle(rings):
 def county_of(counties, rings):
     """The county that holds most of a shape's edge and middle."""
     from .around import inside
+
     points = np.concatenate(rings)
     lat, lon = middle(rings)
     points = np.vstack([points[:: max(1, len(points) // 30)], [[lon, lat]] * 5])
@@ -43,13 +45,15 @@ def main():
         if code:
             lat, lon = middle(rings)
             zips[a["ZCTA5CE20"]] = [code, round(lat, 4), round(lon, 4)]
-    towns.sort(key=lambda t: -t[5])         # large towns first, so Denver, Colorado comes before Denver, Iowa
+    towns.sort(key=lambda t: -t[5])  # large towns first, so Denver, Colorado comes before Denver, Iowa
     names = {c: f"{v['name']}, {v['state']}" for c, v in found.items()}
     path, kept = "web/us-places.json.gz", {}
     if os.path.exists(path):
         with gzip.open(path) as f:
             old = json.load(f)
-        kept = {k: v for k, v in old.items() if k not in ("towns", "zips", "counties")}     # written by streets.py and names.py
+        kept = {
+            k: v for k, v in old.items() if k not in ("towns", "zips", "counties")
+        }  # written by streets.py and names.py
     size = tiles.write_json(path, {"towns": [t[:5] for t in towns], "zips": zips, "counties": names, **kept})
     print(f"{len(towns)} towns, {len(zips)} zips, {len(names)} counties, {size / 1e3:.0f} KB")
 

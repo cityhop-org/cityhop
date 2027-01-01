@@ -1,10 +1,11 @@
 """Coordinates and shapes. Pure functions, no files and no network.
 
 Local coordinates are metres from the town origin: x east, y north."""
+
 import math
 
-TILE = 512              # tile side in metres
-EARTH = 6378137         # web mercator radius
+TILE = 512  # tile side in metres
+EARTH = 6378137  # web mercator radius
 WORLD = 2 * math.pi * EARTH
 
 
@@ -17,7 +18,7 @@ class Projection:
 
     def __init__(self, lat, lon):
         self.origin = [lat, lon]
-        self.k = math.cos(math.radians(lat))    # mercator stretches distances by 1/k here
+        self.k = math.cos(math.radians(lat))  # mercator stretches distances by 1/k here
         self.x0, self.y0 = mercator(lat, lon)
 
     def to_local(self, lat, lon):
@@ -80,7 +81,7 @@ def smallest_rect(ring):
     directions = []
     for a, b in zip(ring, ring[1:] + ring[:1]):
         length = math.hypot(b[0] - a[0], b[1] - a[1])
-        if length >= .05:       # shorter edges, or repeated points, give no usable direction
+        if length >= 0.05:  # shorter edges, or repeated points, give no usable direction
             directions.append(((b[0] - a[0]) / length, (b[1] - a[1]) / length))
     best = None
     for u in directions or [(1.0, 0.0)]:

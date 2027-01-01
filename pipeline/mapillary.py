@@ -6,6 +6,7 @@ photos. Data: Mapillary, CC BY-SA 4.0, so it stays in a file of its own: <code>.
 types, x and y in tenths of a metre from the square's south-west corner, and heading in degrees: along the nearest street, with the street
 on the left, as for someone driving past on the right.
 Needs MAPILLARY_TOKEN, unless the answers are already in the raw folder. Keep it in a password manager that passes it to the command."""
+
 import argparse
 import collections
 import datetime
@@ -22,10 +23,12 @@ from .geo import TILE, Projection
 API = "https://graph.mapillary.com/map_features"
 CREDIT = {"source": "Mapillary", "url": "https://www.mapillary.com", "licence": "CC BY-SA 4.0"}
 # Where to look: [south, west, north, east], and the folder of the town. A county reads its squares from us/.
-AREAS = {"nyc": ([40.7379, -73.9950, 40.7469, -73.9828], "public-data/nyc"),
-         "06073": ([32.978, -117.277, 33.008, -117.238], None),
-         "13089": ([33.910, -84.365, 33.972, -84.270], None)}
-CELL, FULL = .005, 2000         # degrees asked for at once, and how many answers mean that there may be more
+AREAS = {
+    "nyc": ([40.7379, -73.9950, 40.7469, -73.9828], "public-data/nyc"),
+    "06073": ([32.978, -117.277, 33.008, -117.238], None),
+    "13089": ([33.910, -84.365, 33.972, -84.270], None),
+}
+CELL, FULL = 0.005, 2000  # degrees asked for at once, and how many answers mean that there may be more
 
 # name: (how Mapillary calls it, years it is trusted after it was last seen, metres within which two are the same one)
 KINDS = {
@@ -38,10 +41,10 @@ KINDS = {
     "yield": (("regulatory--yield--",), 8, 12),
     "no entry": (("regulatory--no-entry--",), 8, 12),
 }
-LIMITS = range(15, 70, 5)       # speed limits become "speed 25" and so on
-PAVEMENT = .9                   # metres from the kerb to where things stand
-NEAR, PATH = 16, 6              # how far from a street, or from a footpath in a park, a thing may be
-BY_PATH = ("light", "bin")      # what parks have too
+LIMITS = range(15, 70, 5)  # speed limits become "speed 25" and so on
+PAVEMENT = 0.9  # metres from the kerb to where things stand
+NEAR, PATH = 16, 6  # how far from a street, or from a footpath in a park, a thing may be
+BY_PATH = ("light", "bin")  # what parks have too
 
 
 def kind_of(value):
@@ -62,14 +65,25 @@ def rule(name):
 def ask(box, token, fetch=sources.download):
     """Everything in a box, cut in four where there is too much for one answer."""
     south, west, north, east = box
-    query = urllib.parse.urlencode({"bbox": f"{west:.6f},{south:.6f},{east:.6f},{north:.6f}", "limit": FULL,
-                                    "fields": "id,object_value,geometry,last_seen_at"})
+    query = urllib.parse.urlencode(
+        {
+            "bbox": f"{west:.6f},{south:.6f},{east:.6f},{north:.6f}",
+            "limit": FULL,
+            "fields": "id,object_value,geometry,last_seen_at",
+        }
+    )
     # The token goes in a header, so it is never part of an address that ends up in an error or a log.
-    found = json.loads(fetch(urllib.request.Request(f"{API}?{query}", headers={"Authorization": "OAuth " + token})))["data"]
+    found = json.loads(fetch(urllib.request.Request(f"{API}?{query}", headers={"Authorization": "OAuth " + token})))[
+        "data"
+    ]
     if len(found) < FULL or north - south < CELL / 30:
         return found
     y, x = (south + north) / 2, (west + east) / 2
-    return [f for b in ((south, west, y, x), (south, x, y, east), (y, west, north, x), (y, x, north, east)) for f in ask(b, token, fetch)]
+    return [
+        f
+        for b in ((south, west, y, x), (south, x, y, east), (y, west, north, x), (y, x, north, east))
+        for f in ask(b, token, fetch)
+    ]
 
 
 def features(name, box, raw):
@@ -118,8 +132,11 @@ class Ground:
     @staticmethod
     def cells(points, reach):
         xs, ys = zip(*points)
-        return [(a, b) for a in range(int((min(xs) - reach) // 32), int((max(xs) + reach) // 32) + 1)
-                for b in range(int((min(ys) - reach) // 32), int((max(ys) + reach) // 32) + 1)]
+        return [
+            (a, b)
+            for a in range(int((min(xs) - reach) // 32), int((max(xs) + reach) // 32) + 1)
+            for b in range(int((min(ys) - reach) // 32), int((max(ys) + reach) // 32) + 1)
+        ]
 
     def near(self, x, y, footpath=False):
         """[(metres to the edge, x and y on the middle line, direction, half the width)], nearest first."""
@@ -147,7 +164,7 @@ class Ground:
 def stand(name, x, y, ground):
     """(x, y, heading) where a thing stands, or why it cannot be placed. Cameras see it from the road, so the spot is often in the road."""
     streets = ground.near(x, y)
-    if name in ("stop", "yield"):       # at a corner it is the smaller street that has to wait
+    if name in ("stop", "yield"):  # at a corner it is the smaller street that has to wait
         streets.sort(key=lambda w: (w[0] > 6, w[4], w[0]))
     foot = False
     if not streets or streets[0][0] > NEAR:
@@ -156,22 +173,24 @@ def stand(name, x, y, ground):
     if not streets:
         return "no street near"
     _, px, py, (ux, uy), half = streets[0]
-    side = 1 if (x - px) * uy - (y - py) * ux >= 0 else -1      # 1 is right of the line as drawn
+    side = 1 if (x - px) * uy - (y - py) * ux >= 0 else -1  # 1 is right of the line as drawn
     away = math.hypot(x - px, y - py)
-    kerb = half + (.4 if foot else PAVEMENT)
+    kerb = half + (0.4 if foot else PAVEMENT)
     if away < kerb:
         x, y = px + uy * side * kerb, py - ux * side * kerb
-        if any(w[0] < .3 for w in ground.near(x, y)):           # it only moved into the next street of a crossing: try the corner
+        if any(
+            w[0] < 0.3 for w in ground.near(x, y)
+        ):  # it only moved into the next street of a crossing: try the corner
             for other in ground.near(x, y)[:3]:
-                if other[0] < .3:
+                if other[0] < 0.3:
                     vx, vy = other[3]
                     s = 1 if (x - other[1]) * vy - (y - other[2]) * vx >= 0 else -1
                     x, y = other[1] + vy * s * (other[4] + PAVEMENT), other[2] - vx * s * (other[4] + PAVEMENT)
-            if any(w[0] < .3 for w in ground.near(x, y)):
+            if any(w[0] < 0.3 for w in ground.near(x, y)):
                 return "in the roadway"
     if ground.built(x, y):
         x, y = px + uy * side * kerb, py - ux * side * kerb
-        if ground.built(x, y) or any(w[0] < .3 for w in ground.near(x, y)):
+        if ground.built(x, y) or any(w[0] < 0.3 for w in ground.near(x, y)):
             return "inside a building"
     return x, y, math.degrees(math.atan2(ux * side, uy * side)) % 360
 
@@ -198,7 +217,7 @@ def place(found, projection, ground, today=None):
     out = []
     for name, spots in groups.items():
         kept = []
-        for _, x, y in sorted(spots, reverse=True):             # the one seen last decides where it is
+        for _, x, y in sorted(spots, reverse=True):  # the one seen last decides where it is
             spot = stand(name, x, y, ground)
             if isinstance(spot, str):
                 lost[spot] += 1
@@ -216,7 +235,9 @@ def pack(things, updated, wanted):
     for name, x, y, heading in sorted(things):
         i, j = int(x // TILE), int(y // TILE)
         if (i, j) in wanted:
-            squares.setdefault(f"{i}_{j}", []).append([types.index(name), round((x - i * TILE) * 10), round((y - j * TILE) * 10), round(heading) % 360])
+            squares.setdefault(f"{i}_{j}", []).append(
+                [types.index(name), round((x - i * TILE) * 10), round((y - j * TILE) * 10), round(heading) % 360]
+            )
     return {**CREDIT, "updated": updated, "types": types, "squares": squares}
 
 
@@ -231,7 +252,14 @@ def build(name, raw="raw/mapillary", us="us", out=None, today=None):
     projection = Projection(*index["origin"])
     (x0, y0), (x1, y1) = projection.to_local(*box[:2]), projection.to_local(*box[2:])
     keys = {tuple(map(int, k.split("_"))) for k in (index["tiles"] if folder else index["squares"])}
-    near = [k for k in keys if x0 - TILE < (k[0] + 1) * TILE and k[0] * TILE < x1 + TILE and y0 - TILE < (k[1] + 1) * TILE and k[1] * TILE < y1 + TILE]
+    near = [
+        k
+        for k in keys
+        if x0 - TILE < (k[0] + 1) * TILE
+        and k[0] * TILE < x1 + TILE
+        and y0 - TILE < (k[1] + 1) * TILE
+        and k[1] * TILE < y1 + TILE
+    ]
     squares = {}
     if folder:
         squares = {k: read(f"{folder}/{k[0]}_{k[1]}.json.gz") for k in near}
@@ -242,7 +270,11 @@ def build(name, raw="raw/mapillary", us="us", out=None, today=None):
                 f.seek(at)
                 squares[k] = json.loads(gzip.decompress(f.read(size)))
     south, west, north, east = box
-    found = [f for f in features(name, box, raw) if west <= f["geometry"]["coordinates"][0] <= east and south <= f["geometry"]["coordinates"][1] <= north]
+    found = [
+        f
+        for f in features(name, box, raw)
+        if west <= f["geometry"]["coordinates"][0] <= east and south <= f["geometry"]["coordinates"][1] <= north
+    ]
     things, lost = place(found, projection, Ground(squares), today)
     updated = max(((f.get("last_seen_at") or "")[:10] for f in found), default="")
     path = out or (f"{folder}/objects.json.gz" if folder else f"{us}/{name}.objects.json.gz")

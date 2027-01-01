@@ -5,6 +5,7 @@ building. So each square in such a file carries the fingerprint of the buildings
 uploader (sync.py) leave out what does not fit. Files from before this have none, and only their number of buildings is compared.
 
 "stamp" adds fingerprints to older files that were made after the map beside them, which is the only time we can be sure."""
+
 import argparse
 import gzip
 import json
@@ -24,7 +25,7 @@ def print_of(buildings):
     for b in buildings:
         shape = b[3][:5] if b[1] == 2 else b[3]
         for v in (len(shape), *shape):
-            h = ((h ^ (math.floor(v * 1000 + .5) & 0xffffffff)) * 16777619) & 0xffffffff
+            h = ((h ^ (math.floor(v * 1000 + 0.5) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
     return h
 
 
@@ -59,7 +60,9 @@ def spot(b):
 def same(before, spots, near=3, row=10):
     """Is this the same list of buildings in the same order? Their types may have changed. A row of townhouses
     is kept by its middle, which lies further from the average of its corners."""
-    return len(before) == len(spots) and all(math.dist(spot(b), s) < (row if b[1] == 2 else near) for b, s in zip(before, spots))
+    return len(before) == len(spots) and all(
+        math.dist(spot(b), s) < (row if b[1] == 2 else near) for b, s in zip(before, spots)
+    )
 
 
 def refit(folder, code, keys):
@@ -68,7 +71,11 @@ def refit(folder, code, keys):
     if not os.path.exists(path):
         return 0
     data = read(path)
-    data["squares"] = {key: [*data["squares"][key][:3], print_of(here)] for key, here in buildings(folder, code, sorted(keys)) if here is not None}
+    data["squares"] = {
+        key: [*data["squares"][key][:3], print_of(here)]
+        for key, here in buildings(folder, code, sorted(keys))
+        if here is not None
+    }
     tiles.write_json(path, data)
     return len(data["squares"])
 
@@ -77,8 +84,14 @@ def unfit(folder, code, part):
     """Squares of this file that were made for another version of the map in the same folder."""
     at, count = KINDS[part]
     entries = read(f"{folder}/{code}.{part}.json.gz")["squares"]
-    return [key for key, here in buildings(folder, code, entries) if here is None or count(entries[key]) != len(here)
-            or len(entries[key]) > at and entries[key][at] != print_of(here)]
+    return [
+        key
+        for key, here in buildings(folder, code, entries)
+        if here is None
+        or count(entries[key]) != len(here)
+        or len(entries[key]) > at
+        and entries[key][at] != print_of(here)
+    ]
 
 
 def stamp(folder, code):

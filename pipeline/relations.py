@@ -4,6 +4,7 @@ OpenStreetMap stores these as relations: a list of lines that together make one 
 only, so these come from the original US file once, a few minutes, and are kept per county in raw/us/relations/<code>.jsonl in
 the form county.py reads. A tile's outline is one line, so a courtyard is reached by a cut from the outer wall: in along it, round
 the courtyard and back out the same way. The viewer draws no wall on the cut."""
+
 import collections
 import json
 import math
@@ -18,13 +19,13 @@ RAW, SOURCE = "raw/us", "raw/bulk/osm/us.osm.pbf"
 SOME, SHAPES, OUT = f"{RAW}/pbf/relations.osm.pbf", f"{RAW}/pbf/relations.jsonl", f"{RAW}/relations"
 
 
-LEAST = 60              # square metres: smaller holes are light shafts, which nobody would see
-MOST = 12               # holes in one building
+LEAST = 60  # square metres: smaller holes are light shafts, which nobody would see
+MOST = 12  # holes in one building
 
 
 def size(ring):
     """Square metres, near enough. ring is (lon, lat) and closed."""
-    k = 111320 ** 2 * math.cos(math.radians(ring[0][1]))
+    k = 111320**2 * math.cos(math.radians(ring[0][1]))
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2 * k
 
 
@@ -40,7 +41,7 @@ def with_holes(outer, holes):
         hole = turn([tuple(p) for p in hole], False)[:-1]
         a, b = np.array(line), np.array(hole)
         i, j = np.unravel_index(((a[:, None] - b[None]) ** 2).sum(2).argmin(), (len(a), len(b)))
-        line = line[:i + 1] + hole[j:] + hole[:j + 1] + line[i:]
+        line = line[: i + 1] + hole[j:] + hole[: j + 1] + line[i:]
     return [*line, line[0]]
 
 
@@ -50,11 +51,31 @@ def holds(ring, point):
 
 def prepare():
     if not os.path.exists(SOME):
-        subprocess.run(["osmium", "tags-filter", "--no-progress", "-O", "-o", SOME + ".part.osm.pbf", SOURCE, "r/building"], check=True)
+        subprocess.run(
+            ["osmium", "tags-filter", "--no-progress", "-O", "-o", SOME + ".part.osm.pbf", SOURCE, "r/building"],
+            check=True,
+        )
         os.replace(SOME + ".part.osm.pbf", SOME)
     if not os.path.exists(SHAPES):
-        subprocess.run(["osmium", "export", "--no-progress", "-O", "-f", "geojsonseq", "-x", "print_record_separator=false", "-u", "type_id",
-                        "--geometry-types=polygon", "-o", SHAPES + ".part", SOME], check=True)
+        subprocess.run(
+            [
+                "osmium",
+                "export",
+                "--no-progress",
+                "-O",
+                "-f",
+                "geojsonseq",
+                "-x",
+                "print_record_separator=false",
+                "-u",
+                "type_id",
+                "--geometry-types=polygon",
+                "-o",
+                SHAPES + ".part",
+                SOME,
+            ],
+            check=True,
+        )
         os.replace(SHAPES + ".part", SHAPES)
 
 
@@ -79,10 +100,25 @@ def flat(elements):
     out, extra = [e for e in elements if e["type"] != "relation"], []
     for e in elements:
         if e["type"] == "relation" and "building" in e.get("tags", {}):
-            rings, holes = (stitched([(p["lon"], p["lat"]) for p in m["geometry"]] for m in e.get("members", []) if (m.get("role") == "inner") == inner and m.get("geometry"))
-                            for inner in (False, True))
+            rings, holes = (
+                stitched(
+                    [(p["lon"], p["lat"]) for p in m["geometry"]]
+                    for m in e.get("members", [])
+                    if (m.get("role") == "inner") == inner and m.get("geometry")
+                )
+                for inner in (False, True)
+            )
             if rings:
-                extra += ways({"id": f"a{e['id'] * 2 + 1}", "properties": e["tags"], "geometry": {"type": "MultiPolygon", "coordinates": [[r, *(h for h in holes if holds(r, h[0]))] for r in rings]}})
+                extra += ways(
+                    {
+                        "id": f"a{e['id'] * 2 + 1}",
+                        "properties": e["tags"],
+                        "geometry": {
+                            "type": "MultiPolygon",
+                            "coordinates": [[r, *(h for h in holes if holds(r, h[0]))] for r in rings],
+                        },
+                    }
+                )
     return out + new(extra, out)
 
 
@@ -91,13 +127,22 @@ def ways(feature):
     part keeps the name and business, so that a hospital of five wings has one sign."""
     kind, number = feature["id"][0], int(feature["id"][1:])
     tags = feature["properties"]
-    if kind != "a" or number % 2 == 0 or tags.get("building", "no") == "no":    # even numbers are simple outlines
+    if kind != "a" or number % 2 == 0 or tags.get("building", "no") == "no":  # even numbers are simple outlines
         return []
     shape = feature["geometry"]
-    parts = sorted(shape["coordinates"] if shape["type"] == "MultiPolygon" else [shape["coordinates"]], key=lambda p: -size(p[0]))
+    parts = sorted(
+        shape["coordinates"] if shape["type"] == "MultiPolygon" else [shape["coordinates"]], key=lambda p: -size(p[0])
+    )
     rest = {k: v for k, v in tags.items() if k not in ("name", "shop", "amenity", "office")}
-    return [{"type": "way", "id": number // 2 + n, "tags": rest if n else tags, "geometry": [{"lat": y, "lon": x} for x, y in with_holes(p[0], p[1:])]}
-            for n, p in enumerate(parts)]
+    return [
+        {
+            "type": "way",
+            "id": number // 2 + n,
+            "tags": rest if n else tags,
+            "geometry": [{"lat": y, "lon": x} for x, y in with_holes(p[0], p[1:])],
+        }
+        for n, p in enumerate(parts)
+    ]
 
 
 def corners(way):
@@ -113,7 +158,9 @@ def new(found, elements):
         if e["type"] == "way" and "building" in e.get("tags", {}) and "geometry" in e:
             c = corners(e)
             have[min(c, key=lambda p: p[::-1])].append(c)
-    return [w for w in found if not any(h <= c for c in [corners(w)] for h in have.get(min(c, key=lambda p: p[::-1]), ()))]
+    return [
+        w for w in found if not any(h <= c for c in [corners(w)] for h in have.get(min(c, key=lambda p: p[::-1]), ()))
+    ]
 
 
 def of(code, elements):
@@ -133,7 +180,9 @@ def main():
         for line in f:
             for way in ways(json.loads(line)):
                 at = np.array([[p["lon"], p["lat"]] for p in way["geometry"]]).mean(0)[None]
-                code = next((c for c in counties.near((*at[0], *at[0])) if around.inside(at, counties.rings[c])[0]), None)
+                code = next(
+                    (c for c in counties.near((*at[0], *at[0])) if around.inside(at, counties.rings[c])[0]), None
+                )
                 if code:
                     sorted_[code].append(way)
                 else:

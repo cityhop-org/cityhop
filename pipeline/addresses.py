@@ -4,6 +4,7 @@ From the Census ADDRFEAT files, public domain: for each piece of street, the num
 found by going the same share of the way along the street, so it is usually right to within a few houses. No names or people are
 in this data. Writes us/<code>.addr.json.gz, loaded only when someone types a number: [[street, zip, [first, step to last, side,
 x0, y0, x1, y1, first, ...]], ...] with whole metres and side 0 left, 1 right."""
+
 import collections
 import gzip
 import io
@@ -26,7 +27,9 @@ def fetch(code):
     path = f"{RAW}/{code}.zip"
     if not os.path.exists(path):
         os.makedirs(RAW, exist_ok=True)
-        data = sources.download(f"https://www2.census.gov/geo/tiger/TIGER{YEAR}/ADDRFEAT/tl_{YEAR}_{code}_addrfeat.zip", timeout=180)
+        data = sources.download(
+            f"https://www2.census.gov/geo/tiger/TIGER{YEAR}/ADDRFEAT/tl_{YEAR}_{code}_addrfeat.zip", timeout=180
+        )
         zipfile.ZipFile(io.BytesIO(data)).testzip()
         with open(path, "wb") as f:
             f.write(data)
@@ -36,7 +39,9 @@ def fetch(code):
 def ranges(path, projection):
     streets = collections.defaultdict(list)
     with zipfile.ZipFile(path) as z:
-        parts = {n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))}
+        parts = {
+            n.rsplit(".", 1)[1]: io.BytesIO(z.read(n)) for n in z.namelist() if n.endswith((".shp", ".dbf", ".shx"))
+        }
     for item in shapefile.Reader(**parts).iterShapeRecords():
         r, points = item.record, item.shape.points
         if len(points) < 2 or not r["FULLNAME"]:
@@ -55,12 +60,14 @@ def county(code):
             projection = Projection(*json.load(f)["origin"])
         found = ranges(fetch(code), projection)
         return code, len(found), tiles.write_json(f"{OUT}/{code}.addr.json.gz", found)
-    except Exception as error:      # one county must not stop the rest
+    except Exception as error:  # one county must not stop the rest
         return code, -1, str(error)[:120]
 
 
 def main(codes):
-    codes = codes or sorted(n[:5] for n in os.listdir(OUT) if n == f"{n[:5]}.json.gz" and not os.path.exists(f"{OUT}/{n[:5]}.addr.json.gz"))
+    codes = codes or sorted(
+        n[:5] for n in os.listdir(OUT) if n == f"{n[:5]}.json.gz" and not os.path.exists(f"{OUT}/{n[:5]}.addr.json.gz")
+    )
     total = failed = 0
     with ProcessPoolExecutor(3) as pool:
         for n, (code, streets, size) in enumerate(pool.map(county, codes), 1):

@@ -3,6 +3,7 @@
 sources/<town>/<name>.json says where public data is, whether it may be shared and which columns to show. This reads it and
 writes layers/<town>/<name>.json. Three kinds of address are understood: a Socrata table (most US city data sites), an ArcGIS
 layer (most US counties) and a plain CSV file. See docs/adding-sources.md."""
+
 import csv
 import datetime
 import glob
@@ -16,7 +17,7 @@ import urllib.parse
 from . import layers
 from .sources import download
 
-MOST = 20000        # places in one layer
+MOST = 20000  # places in one layer
 PEOPLE = re.compile(r"own(er|ername)|taxpayer|resident(?!ial)|tenant|e-?mail|phone|birth|ssn|race|ethnic|religio", re.I)
 NEED = ("name", "about", "source", "url", "license", "share", "kind", "address", "columns", "added_by")
 
@@ -52,12 +53,32 @@ def rows(s, box):
     if s["kind"] == "arcgis":
         found = []
         while len(found) <= MOST:
-            page = json.loads(download(f"{s['address']}/query?" + urllib.parse.urlencode({
-                "where": s.get("where", "1=1"), "geometry": f"{west},{south},{east},{north}", "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-                "outSR": 4326, "outFields": ",".join(wanted), "returnGeometry": "true", "resultOffset": len(found), "f": "json"}), timeout=120))
+            page = json.loads(
+                download(
+                    f"{s['address']}/query?"
+                    + urllib.parse.urlencode(
+                        {
+                            "where": s.get("where", "1=1"),
+                            "geometry": f"{west},{south},{east},{north}",
+                            "geometryType": "esriGeometryEnvelope",
+                            "inSR": 4326,
+                            "outSR": 4326,
+                            "outFields": ",".join(wanted),
+                            "returnGeometry": "true",
+                            "resultOffset": len(found),
+                            "f": "json",
+                        }
+                    ),
+                    timeout=120,
+                )
+            )
             if "features" not in page:
                 raise RuntimeError(str(page)[:200])
-            found += [{**f["attributes"], "@x": f["geometry"].get("x"), "@y": f["geometry"].get("y")} for f in page["features"] if f.get("geometry")]
+            found += [
+                {**f["attributes"], "@x": f["geometry"].get("x"), "@y": f["geometry"].get("y")}
+                for f in page["features"]
+                if f.get("geometry")
+            ]
             if not page.get("exceededTransferLimit"):
                 break
         return found
@@ -96,7 +117,9 @@ def age(s):
         seconds = info.get("dataLastEditDate", info.get("lastEditDate", 0)) / 1000
     else:
         seconds = 0
-    return datetime.datetime.fromtimestamp(seconds or datetime.datetime.now().timestamp(), datetime.UTC).date().isoformat()
+    return (
+        datetime.datetime.fromtimestamp(seconds or datetime.datetime.now().timestamp(), datetime.UTC).date().isoformat()
+    )
 
 
 def make(path, town):
@@ -107,8 +130,13 @@ def make(path, town):
     found = records(s, rows(s, box), box)
     if not 0 < len(found) <= MOST:
         raise ValueError(f"{path}: {len(found)} places inside this city, expected 1 to {MOST}")
-    layer = {**{k: s[k] for k in ("name", "about", "source", "url", "license", "share")}, "updated": s.get("updated") or age(s),
-             "updated_by": s["added_by"], "on": s.get("on", False), "records": found}
+    layer = {
+        **{k: s[k] for k in ("name", "about", "source", "url", "license", "share")},
+        "updated": s.get("updated") or age(s),
+        "updated_by": s["added_by"],
+        "on": s.get("on", False),
+        "records": found,
+    }
     layers.check(layer, path)
     return layer
 
@@ -116,7 +144,7 @@ def make(path, town):
 def main(only):
     for path in sorted(glob.glob("sources/*/*.json")):
         town, name = path[:-5].split("/")[1:]
-        if town == "sold":      # homes sold have their own rules, see sold.py
+        if town == "sold":  # homes sold have their own rules, see sold.py
             continue
         if only and f"{town}/{name}" not in only:
             continue
@@ -126,7 +154,9 @@ def main(only):
         with open(f"layers/{town}/{name}.json", "w") as f:
             json.dump(layer, f, indent=1, ensure_ascii=False)
             f.write("\n")
-        print(f"{town}/{name}: {len(layer['records'])} places, such as {layer['records'][0]['name']} ({layer['records'][0]['value']})")
+        print(
+            f"{town}/{name}: {len(layer['records'])} places, such as {layer['records'][0]['name']} ({layer['records'][0]['value']})"
+        )
 
 
 if __name__ == "__main__":
