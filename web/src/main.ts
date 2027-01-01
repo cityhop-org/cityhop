@@ -16,7 +16,7 @@ import * as T from '../vendor/three.module.min.js';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
-import { open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
@@ -242,6 +242,7 @@ const stats = () => ({
   pictures: R.info.memory.textures,
   dist: me.dist,
   loaded: tiles.size,
+  missing: missing(),
 });
 let fps = 0;
 let explain: Promise<ReturnType<typeof about>> | undefined;

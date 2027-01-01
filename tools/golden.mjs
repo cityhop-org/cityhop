@@ -141,6 +141,11 @@ async function take(name) {
     page = await context.newPage(),
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // A square that did not come explains a picture that differs.
+  page.on(
+    'console',
+    (m) => /^Square .* did not come/.test(m.text()) && console.log(`${name}: ${m.text().slice(0, 200)}`),
+  );
   await page.route(
     (u) => u.hostname !== '127.0.0.1',
     (r) => r.abort(),
@@ -202,6 +207,7 @@ const settle = (page, lights) =>
         if (
           w.key !== key ||
           !all.every((t) => t.g) ||
+          s.missing ||
           !ride.planted ||
           (lights && !document.getElementById('credit').textContent.includes('Street lights'))
         )
