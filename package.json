@@ -4,12 +4,13 @@
   "description": "Test tools and the website build. What reaches the browser needs no packages.",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "test": "node tools/need-node.mjs && node --test tests/js/*.test.mjs",
-    "build": "npm test && python3 -m pipeline.site"
+    "build": "pnpm test && python3 -m pipeline.site"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -19,7 +20,7 @@
     "eslint-plugin-import-x": "4.20.5",
     "eslint-plugin-unicorn": "64.0.0",
     "globals": "17.11.0",
-    "playwright-core": "^1.66.1",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.79.0"

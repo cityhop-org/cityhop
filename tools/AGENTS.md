@@ -4,7 +4,7 @@ Nothing here reaches the browser. What each file does is in [docs/code-map.md](.
 
 ## May depend on
 
-The packages in `package.json`, all pinned. It may read everything, and writes only to folders git ignores, except `make brand`, `make golden-accept` and `make perf-limits`, which change files on purpose.
+The packages in `package.json`, all pinned. Add one with `pnpm add -D <name>`: it takes no version younger than a day, and `pnpm-workspace.yaml` says why. It may read everything, and writes only to folders git ignores, except `make brand`, `make golden-accept` and `make perf-limits`, which change files on purpose.
 
 ## Easy to break
 
@@ -18,4 +18,4 @@ The packages in `package.json`, all pinned. It may read everything, and writes o
 
     make lint
     make golden && make perf
-    npm run build && node tools/share.mjs local/share
+    pnpm run build && node tools/share.mjs local/share

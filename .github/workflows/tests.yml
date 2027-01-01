@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: {node-version-file: .nvmrc}
-      - run: npm ci --no-audit --no-fund
+      # pnpm as package.json names it, Node from .nvmrc, and then the packages of pnpm-lock.yaml.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {cache: true, require-lockfile: true}
       - run: pip install uv && make format-check
       - run: make lint
-      - run: npm run build
+      - run: pnpm run build
       # Coverage may not fall below these. Raise them when it grows.
       - run: node --test --experimental-test-coverage --test-coverage-include='web/src/**' --test-coverage-lines=76 --test-coverage-branches=88 tests/js/*.test.mjs
       - run: sudo apt-get install -y -q osmium-tool
@@ -41,9 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: {node-version-file: .nvmrc}
-      - run: npm ci --no-audit --no-fund && brew install -q uv
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {cache: true, require-lockfile: true}
+      - run: brew install -q uv
       - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
       - run: node tools/look.mjs --mock
       - run: node tools/perf.mjs      # downloads, triangles and draw calls, against tools/perf-limits.json
@@ -58,9 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: {node-version-file: .nvmrc}
-      - run: npm ci --no-audit --no-fund
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {cache: true, require-lockfile: true}
       - run: node tools/golden.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -76,9 +75,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false, ref: "${{ github.event.pull_request.base.sha }}", path: before}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: {node-version-file: .nvmrc}
-      - run: npm ci --no-audit --no-fund
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {cache: true, require-lockfile: true}
       - run: node tools/bench.mjs --open --goal=0 --runs=3 --against=before
   publish:
     # Only after every test, only from main, and only when the key is there (forks never get it).
@@ -97,12 +95,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
       - if: env.CLOUDFLARE_API_TOKEN != ''
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: {node-version-file: .nvmrc}
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {require-lockfile: true} # no cache: what goes online is fetched fresh
       - if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npm ci --no-audit --no-fund && npm run build
+        run: pnpm run build
       - if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npx --yes wrangler@4.177.0 deploy
+        run: pnpm dlx wrangler@4.177.0 deploy
   live:
     # Asks the live site for real public addresses, so a file that is missing on Cloudflare is noticed. After publishing, so it cannot
     # hold anything up: it only turns red.

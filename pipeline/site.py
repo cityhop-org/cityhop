@@ -1,7 +1,7 @@
 """Assemble the public website: python3 -m pipeline.site [--out dist]
 
 Copies the viewer and the committed map files in public-data/. GitHub runs this on every push, so it needs only
-Python itself, and Node with the packages of `npm ci` to pack the code. `make public-data` is the step before it, run by hand on the machine that has the full data."""
+Python itself, and Node with the packages of `pnpm install` to pack the code. `make public-data` is the step before it, run by hand on the machine that has the full data."""
 
 import argparse
 import gzip
@@ -110,7 +110,7 @@ def pack(out):
     """One file of code in place of some sixty, see tools/bundle.mjs. Returns the files main.js needs at once."""
     done = subprocess.run(["node", "tools/bundle.mjs", out], stdout=subprocess.PIPE, text=True)
     if done.returncode:
-        raise RuntimeError("Could not pack the code. Run: npm ci")
+        raise RuntimeError("Could not pack the code. Run: pnpm install")
     return done.stdout.split()
 
 
