@@ -26,6 +26,8 @@ const LATER = [
     'homes.ts',
     'nearby.ts',
     'hover.ts',
+    'flat-mesh.ts',
+    'lit-flats.ts',
     'saved-home.ts',
     'saved-panel.ts',
     'garden.ts',

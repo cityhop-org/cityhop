@@ -73,6 +73,7 @@ const isHome = mending(
   fields({
     id: isId,
     at: tuple(isLat, isLon),
+    flat: isText, // which one of its building, '' for the building itself. See Piece in lit-flats.ts
     stand: orNull(tuple(isLat, isLon, between(-360, 360))), // on the street in front of it, and the way to look in degrees
     town: isTown,
     county: isText,
@@ -82,6 +83,7 @@ const isHome = mending(
     facts: isSavedFacts,
   }),
   mendFields({
+    flat: (x) => (isText(x) ? x : ''), // not there in lists from before
     stand: () => null,
     county: (x) => (isText(x) ? x : ''),
     saved: (x) => (isTime(x) ? x : 0),

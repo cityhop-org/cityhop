@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -22,7 +23,77 @@ const WINDOWS = {
   filt: '#filter:not([hidden])',
   saves: '#saved:not([hidden]) .empty',
   cover: '#covers .sources input',
+  live: '#numbers[data-ready] .cover',
 };
+// Live numbers reads files that only the real site has. One that is missing or broken must not take the other parts away.
+const RUN = {
+    start: '2027-01-08T08:41:00Z',
+    seconds: 95,
+    ok: true,
+    reason: null,
+    counties: 9,
+    files: 9,
+    bytes: 4200000,
+    newest: null,
+    next: null,
+  },
+  JOB = { id: 'sold', name: 'Homes sold', where: 'On GitHub', old_after: null, runs: [RUN] },
+  FILES = {
+    good: [
+      {
+        made: RUN.start,
+        jobs: [JOB, { ...JOB, name: 'Schools', runs: [{ ...RUN, ok: false, reason: 'a source did not answer' }] }],
+      },
+      { made: RUN.start, kinds: [{ name: 'Aerial photos', files: 32, bytes: 5e8 }] },
+    ],
+    'a broken record': [{ made: RUN.start, jobs: [{ ...JOB, runs: [{ start: 5 }, RUN] }, 7] }, '<html>'],
+    missing: [null, null],
+  },
+  SAYS = {
+    good: ['1 needs a look', 'A source did not answer', '32 files, 500 MB', 'Streets and buildings', 'Version'],
+    'a broken record': [
+      'Homes sold',
+      'None needs a look',
+      'what is stored did not load',
+      'Streets and buildings',
+      'Version',
+    ],
+    missing: ['No job has written down', 'Nobody has counted it yet', 'Streets and buildings', 'Version'],
+  };
+async function numbersWindow(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }),
+    errors = [];
+  let files;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/us/status/*.json', (r) => {
+    const body = files[r.request().url().endsWith('jobs.json') ? 0 : 1];
+    return body === null
+      ? r.fulfill({ status: 404 })
+      : r.fulfill({ body: typeof body === 'string' ? body : JSON.stringify(body) });
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+  for (const [kind, words] of Object.entries(SAYS)) {
+    files = FILES[kind];
+    // The way through "What covers this place" once, and the menu for the others.
+    if (kind === 'good') {
+      await page.evaluate(() => document.getElementById('cover').click());
+      await page.click('#covers button.live');
+    } else await page.evaluate(() => document.getElementById('live').click());
+    await page.waitForSelector('#numbers[data-ready]', { timeout: 8000 });
+    const text = await page.innerText('#numbers');
+    for (const w of words) assert.ok(text.includes(w), `${kind}: it does not say "${w}"`);
+    const wide = await page.evaluate(() => {
+      const d = document.getElementById('numbers');
+      return d.scrollWidth - d.clientWidth;
+    });
+    assert.ok(wide <= 0, `${kind}: wider than a phone by ${wide} px`);
+    await page.click('#numbers header button');
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'back to the ride, with no window left behind it');
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+}
 test('every window opens on the first click', async (t) => {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
@@ -43,7 +114,7 @@ test('every window opens on the first click', async (t) => {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -54,6 +125,7 @@ test('every window opens on the first click', async (t) => {
     await browser.close();
     server.close();
   });
+  await numbersWindow(browser, `http://127.0.0.1:${server.address().port}/`);
   for (const [name, query] of Object.entries(PLACES))
     for (const [button, inside] of Object.entries(WINDOWS)) {
       const page = await browser.newPage({ viewport: { width: 1100, height: 800 } }),
@@ -71,7 +143,7 @@ test('every window opens on the first click', async (t) => {
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
-      if (button !== 'cover') {
+      if (!['cover', 'live'].includes(button)) {
         const panel = { lay: '#layered', filt: '#filter', saves: '#saved' }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();

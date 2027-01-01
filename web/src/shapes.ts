@@ -1,7 +1,7 @@
 // Hands squares to the worker and back. Without a worker, or while it is still starting, the answer is null and the game does the work
 // itself when it builds the square.
 import { paved } from './materials.ts';
-import type { Square } from './formats.ts';
+import type { FlatSales, Square } from './formats.ts';
 import type { Shape } from './tile-shape.ts';
 
 interface Job {
@@ -11,7 +11,7 @@ interface Job {
   done: (d: Shape | null) => void;
   slow?: ReturnType<typeof setTimeout>;
 }
-// What the worker needs of a square. Sales, records and places stay here.
+// What the worker needs of a square. Sales, records and places stay here, and of the sales only how many floors the building has.
 const part = (o: Square) => ({
   base: o.base,
   h: o.h,
@@ -23,6 +23,8 @@ const part = (o: Square) => ({
   t: o.t,
   photo: o.photo,
   water: o.water,
+  s: o.s?.map(([n, floors]): FlatSales => [n, floors, []]),
+  beside: o.beside,
   county: o.county,
 });
 // What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.

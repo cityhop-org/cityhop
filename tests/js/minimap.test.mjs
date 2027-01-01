@@ -1,13 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-const { fit, toMetres } = await import('../../web/src/minimap.ts'),
+const { fit, holding, squaresOf, toMetres, townView } = await import('../../web/src/minimap.ts'),
   { unpack } = await import('../../web/src/county.ts');
 test('fit centres the box and keeps it inside', () => {
   const v = fit([0, 0, 1000, 500], 300, 200, 10);
   assert.equal(v.x, 500);
   assert.ok(1000 * v.k <= 280.001 && 500 * v.k <= 180.001);
 });
+test('whoever rides off the map stays on it', () => {
+  const b = [0, 0, 1000, 500];
+  assert.equal(holding(b, 400, 500), b, 'nothing moves while they are on it');
+  assert.deepEqual(holding(b, 400, 900), [0, 0, 1000, 940]);
+  assert.deepEqual(holding(b, -200, -10), [-240, -50, 1000, 500]);
+});
+test('the City view of a county shows the town, or the streets around you where there is no town or a very large one', () => {
+  const small = [-2000, -2000, 2000, 2000],
+    large = [-20000, -20000, 20000, 20000];
+  assert.deepEqual(townView(small, 500, 0, 440, 200), fit(small, 440, 200, 10));
+  for (const home of [undefined, large]) {
+    const v = townView(home, 500, 900, 440, 200);
+    assert.deepEqual([v.x, v.y], [500, 900]);
+    assert.ok(200 / v.k < 4000, 'as high as the squares around the rider');
+  }
+});
+test('which squares have their streets in the file', () =>
+  assert.deepEqual(
+    [
+      ...squaresOf([
+        [
+          [10, 10],
+          [1100, 10],
+        ],
+        [
+          [-5, 600],
+          [-5, 610],
+        ],
+      ]),
+    ],
+    ['0_0', '1_0', '2_0', '-1_1'],
+  ));
 test('a click in the middle is the middle, and up is north', () => {
   const v = { k: 0.5, x: 10, y: 20 };
   assert.deepEqual(toMetres(v, 150, 100, 300, 200), [10, 20]);

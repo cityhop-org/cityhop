@@ -24,6 +24,7 @@ import {
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
@@ -113,7 +114,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const launch = async (tries = 3) => {
   try {
     return await chromium.launch({
-      channel: 'chrome',
+      channel: CHANNEL,
       headless: true,
       timeout: 45000,
       args:

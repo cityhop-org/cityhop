@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -68,7 +69,7 @@ test('a page that is open while new versions go online can still open every wind
 
   live = first.out;
   browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
