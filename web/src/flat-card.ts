@@ -2,7 +2,7 @@
 import type { Piece } from './lit-flats.ts';
 import type { Path } from './flat-walls.ts';
 
-const CLOSE = 0.6; // metres from a piece that still count as a click on it
+const CLOSE = 0.9; // metres from a piece that still count as a click on it: its wall may stand 40 cm behind the outline
 // How far (x, y) is from a path.
 function awayFrom({ points, closed }: Path, x: number, y: number) {
   let best = Infinity;

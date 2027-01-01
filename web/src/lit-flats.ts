@@ -49,14 +49,15 @@ function rank({ top, storeys, lines }: Named) {
 export interface House {
   q: Hull;
   entry: Building;
+  drawn: Point[]; // its walls
   floors: number;
   around: (Hull | null)[];
   street: (from: Point) => Point | undefined; // the way to the street
 }
-export function piecesOf({ q, entry, floors, around: near, street }: House, flats: FlatRecord[]): Piece[] {
+export function piecesOf({ q, entry, drawn, floors, around: near, street }: House, flats: FlatRecord[]): Piece[] {
   const groups = grouped(flats, floors);
   if (!groups.length) return [];
-  const plan = planOf(q, entry, near, street([(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2])),
+  const plan = planOf(q, entry, drawn, near, street([(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2])),
     lines = linesOf(
       plan,
       groups.flatMap((g) => g.at.lines),

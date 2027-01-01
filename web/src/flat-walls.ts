@@ -171,9 +171,10 @@ function towards(p: Plan, side: Side) {
     });
   return far.indexOf(Math.max(...far));
 }
-// own: the building, near: every building around it.
-export function planOf(own: Hull, entry: Building, around: (Hull | null)[], street?: Point): Plan {
-  const P = counterclockwise(own.P),
+// own: the building. drawn: where its walls are, which may be a little behind its outline, see buildings/overlap.ts. around: every building
+// of the square.
+export function planOf(own: Hull, entry: Building, drawn: Point[], around: (Hull | null)[], street?: Point): Plan {
+  const P = counterclockwise(drawn),
     near = around.filter(
       (q): q is Hull =>
         !!q &&
@@ -301,6 +302,7 @@ function shorter(points: Point[]): Point[] {
     n = points.length;
   return [cut(points[0], points[1]), ...points.slice(1, -1), cut(points[n - 1], points[n - 2])];
 }
+const pathAlong = (points: Point[], closed: boolean): Path => ({ points, closed, out: before(points, closed) });
 // The walls of a span, or null when a neighbour stands in front of most of it at this height.
 export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number): Path | null {
   const { bays, at } = runs[run],
@@ -319,7 +321,6 @@ export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number):
     false,
   );
 }
-const pathAlong = (points: Point[], closed: boolean): Path => ({ points, closed, out: before(points, closed) });
 export const around = (plan: Plan) => plan.ring.map((points) => pathAlong(points, true));
 // The same line OUT in front of the wall. Corners are mitred, so the piece bends with the wall, and its ends stay where they are.
 function before(points: Point[], closed: boolean): Point[] {

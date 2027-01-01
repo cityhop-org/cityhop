@@ -6,6 +6,7 @@ import { tiles } from '../../web/src/world.ts';
 import { named, sideOf } from '../../web/src/flat-rules.ts';
 import { baysOf, loops } from '../../web/src/flat-walls.ts';
 import { plan } from '../../web/src/buildings/block.ts';
+import { plans } from '../../web/src/tile-shape.ts';
 import { inside } from '../../web/src/buildings/footprint.ts';
 import { whereabouts } from '../../web/src/flat-card.ts';
 import { fetchLamps, soldFloors, soldNear } from '../../web/src/sold.ts';
@@ -378,5 +379,31 @@ test('on walls that are drawn without windows a flat is a line around its floor'
       type,
     );
     assert.match(whereabouts(pieces[0]).why, /not clear which part/);
+  }
+});
+test('a flat lies on the wall that is drawn, also where that stands behind the outline', () => {
+  // A tower on a base, both with their front at y = 100. The tower is drawn 40 cm further back, see buildings/overlap.ts.
+  const H = new Float32Array(1089).fill(5),
+    line = (P) => P.flatMap(([x, y], i) => (i ? [x - P[i - 1][0], y - P[i - 1][1]] : [x, y]).map((v) => v * 10)),
+    shapes = [block(110, 100, 20), block(100, 100, 40)],
+    b = [
+      [600, 0, 0, line(shapes[0])],
+      [90, 0, 0, line(shapes[1])],
+    ],
+    made = plans({ H }, { b, r: [], names: [] }),
+    sales = Array.from('ABCDE').map((l) => [`12${l}`, 12, 900, '2026-05']),
+    t = { i: 0, j: 0, H, entries: b, moved: made.moved };
+  soldFloors(t, { b, s: [[0, 20, sales]] }, made.outlines, () => 5);
+  lightFlats(t);
+  const wall = made.plan(0).spec.P;
+  assert.ok(Math.min(...wall.map(([, y]) => y)) > 100.3, 'the tower stands back');
+  for (const [x, y] of t.sold[0].pieces.flatMap(spots)) {
+    const off = Math.min(
+      ...wall.map(([a, c], i) => {
+        const [u, v] = wall[(i + 1) % wall.length];
+        return Math.abs((x - a) * (v - c) - (y - c) * (u - a)) / Math.hypot(u - a, v - c);
+      }),
+    );
+    assert.ok(off < 0.01, `${off} m from the wall`);
   }
 });

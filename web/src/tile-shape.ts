@@ -18,7 +18,9 @@ import { grow } from './buildings/trees.ts';
 import { shapeIn } from './buildings/region.ts';
 import { farShape } from './buildings/detail.ts';
 import { inside } from './buildings/footprint.ts';
-import { hasSea, seaLevel } from './water.ts';
+import { overlap, withSigns } from './buildings/overlap.ts';
+import { hasSea } from './water.ts';
+import { level } from './level.ts';
 import { planted } from './planting.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
 export type Sent = Omit<Square, 'p'>;
@@ -49,6 +51,7 @@ export interface Packed {
   ball: [x: number, y: number, z: number, radius: number] | null;
 }
 export interface Shape {
+  moved: Map<number, Point[]>; // the walls of buildings that stand a little behind their outline
   H: Float32Array;
   sea: boolean;
   ground: Packed | null;
@@ -226,11 +229,14 @@ export function plans(t: Heights, o: Sent) {
       return false;
     },
   };
+  const { buried, outline, signs } = overlap(o.b, outlines, ctx.ground);
   // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
   const plan = (n: number): Built | null => {
     shapeIn(o.county);
-    const b = o.b[n],
-      P = outlines[n];
+    if (buried.has(n)) return null;
+    const other = signs.get(n),
+      b = other ? withSigns(o.b[n], other) : o.b[n],
+      P = outline.get(n) ?? outlines[n];
     if (!P) return built(townhouse.plan(b, n, ctx), townhouse.draw);
     if (b[1] === place.PLACE) {
       const q = built(place.plan(P, b, n, ctx), place.draw);
@@ -242,7 +248,7 @@ export function plans(t: Heights, o: Sent) {
     } else return built(block.plan(P, b, n, ctx), block.draw);
     return built(block.plan(P, [b[0], b[1], b[2], b[3]], n, ctx), block.draw); // plain, and without its signs
   };
-  return { ctx, plan, parked, drives, lawns, outlines };
+  return { ctx, plan, parked, drives, lawns, outlines, moved: outline };
 }
 export const heights = (o: Pick<Square, 'base' | 'h'>) => {
   const H = new Float32Array(1089);
@@ -357,8 +363,8 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
   const H = heights(o),
     t = { H },
     sea = hasSea(o.water);
-  if (sea) seaLevel(H);
-  const { ctx, plan, parked, drives, lawns } = plans(t, o),
+  if (o.water ?? o.beside) level(H, o.water ?? [], o.beside);
+  const { ctx, plan, parked, drives, lawns, moved } = plans(t, o),
     doors: Point[] = [],
     list: (Built & { n: number })[] = [];
   o.b.forEach((b, n) => {
@@ -392,6 +398,7 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     );
   for (const [P, w] of drives) for (let i = 0; i + 1 < P.length; i++) keepClear(P[i], P[i + 1], w, busy);
   return {
+    moved,
     H,
     sea,
     ground: pack(land(H)),

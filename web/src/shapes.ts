@@ -24,6 +24,7 @@ const part = (o: Square) => ({
   photo: o.photo,
   water: o.water,
   s: o.s?.map(([n, floors]): FlatSales => [n, floors, []]),
+  beside: o.beside,
   county: o.county,
 });
 // What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.

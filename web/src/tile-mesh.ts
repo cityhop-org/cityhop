@@ -131,6 +131,7 @@ export function build(
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
+  t.moved = d.moved;
   t.entries = o.b;
   if (o.s) soldFloors(t, o, outlines, height);
   t.doors = d.doors;

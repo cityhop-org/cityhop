@@ -36,13 +36,16 @@ function streetsOf({ roads = [] }: Tile) {
 // Finds the pieces of every building with sales in a square. Returns the mesh of them, or nothing.
 export function lightFlats(t: Tile) {
   const street = streetsOf(t),
+    drawn = t.items && new Set(t.items.map((i) => i.n)),
+    around = (t.hulls ?? []).filter((_, n) => !drawn || drawn.has(n)),
     p: number[] = [],
     parts: { records: FlatRecord['record'][]; from: number; count: number }[] = [];
   for (const b of t.sold ?? []) {
     const entry = t.entries?.[b.n];
-    if (!entry) continue;
+    if (!entry || (drawn && !drawn.has(b.n))) continue; // inside another building
+    const walls = t.moved?.get(b.n) ?? b.q.P;
     b.pieces = piecesOf(
-      { q: b.q, entry, floors: b.levels, around: t.hulls ?? [], street },
+      { q: b.q, entry, drawn: walls, floors: b.levels, around, street },
       [...b.floors.values()].flat(),
     );
     b.seen = undefined; // what was worked out without them

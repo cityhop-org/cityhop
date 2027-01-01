@@ -90,6 +90,7 @@ export interface SquareFile {
 export interface Square extends SquareFile {
   photo?: boolean;
   water?: Water[];
+  beside?: Water[]; // the sea in the squares around it, in metres of this one. Not in the file: see besides() in level.ts
   roofs?: unknown[];
   homes?: { sales: Sale[]; newest: string };
   used?: string; // which sources are in it, see square.ts

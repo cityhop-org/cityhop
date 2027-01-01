@@ -151,6 +151,7 @@ interface Picked<Square> extends Rect {
   lo: number;
   top: number;
   at: Point;
+  seen: boolean; // false for one that stands inside another
   tax?: TaxRecord;
   sales?: Sale[];
   flats?: FlatRecord[];
@@ -194,6 +195,7 @@ export interface Tile {
   close?: number;
   design?: (n: number) => Built | null;
   outlines?: (Point[] | null)[];
+  moved?: Map<number, Point[]>; // the walls of those that are not drawn on their outline
   entries?: Building[];
   doors?: Point[];
   taxed?: TaxRecord[];
