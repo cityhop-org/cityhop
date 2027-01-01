@@ -32,6 +32,7 @@ PARTS = {
     "photo": ("photo.pack", "photo.json.gz"),
     "water": ("water.json.gz",),
     "addr": ("addr.json.gz",),
+    "points": ("points.pack", "points.json.gz"),
     "objects": ("objects.json.gz",),
     "roofs": ("roofs.json.gz",),
     "near": ("near.json.gz",),

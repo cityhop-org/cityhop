@@ -50,6 +50,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
     web/src/addresses.ts   finds a house number
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
+    pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
     web/src/names.ts       finds places, streets and states anywhere in the US, pipeline/names.py makes its list
     tools/find-check.mjs   checks that about 70 known places are found
