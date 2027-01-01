@@ -224,8 +224,8 @@ export function plans(t: Heights, o: Sent) {
   // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
   const plan = (n: number): Built | null => {
     if (buried.has(n)) return null;
-    const more = signs.get(n),
-      b = more ? withSigns(o.b[n], more) : o.b[n],
+    const other = signs.get(n),
+      b = other ? withSigns(o.b[n], other) : o.b[n],
       P = outline.get(n) ?? outlines[n];
     if (!P) return built(townhouse.plan(b, n, ctx), townhouse.draw);
     if (b[1] === place.PLACE) {

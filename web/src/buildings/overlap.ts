@@ -1,7 +1,8 @@
 // Buildings that stand in one another. The map has many: a tower on a wider base, a part and the whole. That is right as long as each can
 // be seen, but two walls in one place flicker. So before anything is drawn:
-//   buried   a building inside another that is at least as tall cannot be seen. It is not drawn, and its signs go to the one around it
+//   buried   a building inside another that is at least as tall cannot be seen. It is not drawn
 //   set back where two walls lie in one plane the lower one stays, and the taller building stands a little behind it, as a tower does
+// Signs hang where they can be seen: on the building around, or the one in front.
 // Everybody keeps their place in the list: sales, records and roofs go by it. No drawing here.
 import type { Building, Sign } from '../formats.ts';
 import type { Ground, Point, Rect } from '../types.ts';
@@ -24,21 +25,19 @@ interface Block extends Rect {
   full: boolean; // hides what is inside it
   walled: boolean; // has walls on its outline
   back: number[]; // for each side, how far it stands behind its outline
+  front: (Block | undefined)[]; // for each side, the building in front of it
 }
 export interface Overlap {
   buried: Set<number>;
   // New outlines for those that are set back, counterclockwise.
   outline: Map<number, Point[]>;
-  // Signs of buried buildings, by the building around them.
+  // The signs of those that get some or give some away.
   signs: Map<number, Sign[]>;
 }
 const signsOf = (b: Building): Sign[] => (b[1] === PLACE ? b[6] : b[4]) ?? [];
-// The same building with more signs. One of them that is there already is not hung twice.
-export function withSigns(b: Building, more: Sign[]): Building {
-  const own = signsOf(b),
-    all = [...own, ...more.filter((s) => !own.some((o) => o[2] === s[2]))];
-  return b[1] === PLACE ? [b[0], b[1], b[2], b[3], b[4], b[5], all, b[7]] : [b[0], b[1], b[2], b[3], all];
-}
+// The same building with other signs.
+export const withSigns = (b: Building, signs: Sign[]): Building =>
+  b[1] === PLACE ? [b[0], b[1], b[2], b[3], b[4], b[5], signs, b[7]] : [b[0], b[1], b[2], b[3], signs];
 function blockOf(b: Building, P: Point[], n: number, ground: Ground): Block {
   const Q = counterclockwise(P),
     { lo, hi } = footing(Q, ground),
@@ -49,6 +48,7 @@ function blockOf(b: Building, P: Point[], n: number, ground: Ground): Block {
       full: full(b),
       walled: walled(b),
       back: [],
+      front: [],
       x0: 1e9,
       x1: -1e9,
       y0: 1e9,
@@ -156,9 +156,47 @@ function stepBack(high: Block, low: Block) {
     const q = high.P[(i + 1) % high.P.length];
     low.P.forEach((r, k) => {
       const d = behind(p, q, r, low.P[(k + 1) % low.P.length], high.back[i] ?? 0, low.back[k] ?? 0);
-      if (d > (high.back[i] ?? 0)) high.back[i] = d;
+      if (d <= (high.back[i] ?? 0)) return;
+      high.back[i] = d;
+      high.front[i] = low;
     });
   });
+}
+// The building in front of the side a sign is closest to, all the way to the one that stands in front of everybody.
+function inFront(q: Block, [x, y]: Sign): Block | null {
+  let at = 0,
+    least = Infinity;
+  q.P.forEach((a, i) => {
+    const d = beside(a, q.P[(i + 1) % q.P.length], x, y);
+    if (d < least) [least, at] = [d, i];
+  });
+  const front = q.front[at];
+  return front?.full ? (inFront(front, [x, y, '', '']) ?? front) : null;
+}
+// The signs of each building that gets some or gives some away. by: the building around each buried one.
+function hang(b: Building[], by: Map<number, number>, blocks: Block[]) {
+  const signs = new Map<number, Sign[]>();
+  const give = (to: number, list: Sign[]) => {
+    const own = signs.get(to) ?? signsOf(b[to]),
+      more = list.filter((s) => !own.some((o) => o[2] === s[2])); // not twice
+    if (more.length) signs.set(to, [...own, ...more]);
+  };
+  for (const [n, first] of by) {
+    let to = first;
+    for (let up = by.get(to); up !== undefined; up = by.get(to)) to = up;
+    give(to, signsOf(b[n]));
+  }
+  for (const q of blocks) {
+    const own = signs.get(q.n) ?? signsOf(b[q.n]);
+    if (by.has(q.n) || !q.back.length || !own.length) continue;
+    const stay = own.filter((s) => {
+      const front = inFront(q, s);
+      if (front) give(front.n, [s]);
+      return !front;
+    });
+    if (stay.length < own.length) signs.set(q.n, stay);
+  }
+  return signs;
 }
 export function overlap(b: Building[], outlines: (Point[] | null)[], ground: Ground): Overlap {
   const blocks = outlines.flatMap((P, n) => (P && P.length > 2 ? [blockOf(b[n], P, n, ground)] : [])),
@@ -175,8 +213,7 @@ export function overlap(b: Building[], outlines: (Point[] | null)[], ground: Gro
       else lower.set(high, [low]);
     }
   });
-  const outline = new Map<number, Point[]>(),
-    signs = new Map<number, Sign[]>();
+  const outline = new Map<number, Point[]>();
   // From low to high, so that each stands behind where the lower ones have come to stand.
   for (const high of [...lower.keys()].sort(order)) {
     if (by.has(high.n)) continue;
@@ -184,11 +221,5 @@ export function overlap(b: Building[], outlines: (Point[] | null)[], ground: Gro
     for (let n = 0; n < 2; n++) for (const low of lower.get(high) ?? []) if (!by.has(low.n)) stepBack(high, low);
     if (high.back.length) outline.set(high.n, setBack(high.P, high.back));
   }
-  for (const [n, first] of by) {
-    let to = first;
-    for (let up = by.get(to); up !== undefined; up = by.get(to)) to = up;
-    const more = signsOf(b[n]);
-    if (more.length) signs.set(to, [...(signs.get(to) ?? []), ...more]);
-  }
-  return { buried: new Set(by.keys()), outline, signs };
+  return { buried: new Set(by.keys()), outline, signs: hang(b, by, [...lower.keys()]) };
 }

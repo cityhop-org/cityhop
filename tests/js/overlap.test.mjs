@@ -122,9 +122,15 @@ test('the signs of a shop that is not drawn go to the building around it', () =>
   const sign = [30, 12, 'Corner Shop', 'shop'],
     { signs } = of([BASE, [5, box(20, 10, 20, 20), 3, [sign]], [15, TOWER[1]]]);
   assert.deepEqual([...signs], [[0, [sign]]]);
-  const [b] = made([BASE]);
-  assert.deepEqual(withSigns(b, [sign, sign.with(0, 31)])[4].length, 2);
-  assert.deepEqual(withSigns(withSigns(b, [sign]), [sign])[4], [sign], 'not twice');
+  assert.equal(
+    of([
+      [...BASE, 3, [sign]],
+      [5, box(20, 10, 20, 20), 3, [sign]],
+    ]).signs.size,
+    0,
+    'not twice',
+  );
+  assert.deepEqual(withSigns(made([BASE])[0], [sign])[4], [sign]);
   const o = square([BASE, [5, box(20, 10, 20, 20), 3, [sign]]], {
     r: [[100, 0, 0, [0, 0, 5000, 0]]],
     names: ['Main Street'],
@@ -133,6 +139,13 @@ test('the signs of a shop that is not drawn go to the building around it', () =>
     shape(o).signs.map((s) => s.name),
     ['Corner Shop'],
   );
+});
+test('the signs of a tower that stands back hang on the building in front', () => {
+  const street = [30, 11, 'Bank', 'bank'],
+    back = [30, 29, 'Club', 'bar'],
+    { signs } = of([BASE, [60, box(20, 10, 20, 20), 0, [street, back]]]);
+  assert.deepEqual(signs.get(0), [street]);
+  assert.deepEqual(signs.get(1), [back], 'the one on a side that stays is kept');
 });
 test('everybody keeps their place in the list, and a click finds what can be seen', () => {
   const o = square([[15, box(20, 10, 20, 20)], BASE, TOWER]),
