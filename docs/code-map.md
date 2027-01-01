@@ -89,6 +89,8 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
     worker/index.js        answers for county files, from R2
+    pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
+    web/src/nearby.js      the closest of each, in the home card or for the spot you are at (B)
     tools/serve.mjs        the site as it runs online, on your computer
 
 ## Where new things go in a square
