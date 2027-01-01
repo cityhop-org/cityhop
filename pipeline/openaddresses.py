@@ -187,49 +187,41 @@ def fetch(layer, folder, box=None):
             "edited": (found.get("editingInfo") or {}).get("dataLastEditDate")
             or (found.get("editingInfo") or {}).get("lastEditDate"),
             "terms": terms(found),
-            "count": ask(f"{layer['data']}/query", where="1=1", returnCountOnly="true", **(box or {}))["count"],
+            # All the row numbers first: asking for rows by number is fast, also in a part of a large layer.
+            "ids": sorted(ask(f"{layer['data']}/query", where="1=1", returnIdsOnly="true", **(box or {}))["objectIds"]),
         }
         with open(kept, "w") as f:
             json.dump(about, f)
     if REFUSED.search(about["terms"]):
         raise ValueError(f"the publisher's own page does not allow sharing: {about['terms'][:200]}")
-    rows, last, n = [], -1, 0
-    while True:
+    rows, ids, conform = [], about["ids"], layer["conform"]
+    for n, at in enumerate(range(0, len(ids), about["page"])):
         path = f"{folder}/{n:05}.json.gz"
         if os.path.exists(path):
-            with gzip.open(path) as f:
-                page = json.load(f)
+            page = load(path)
         else:
             time.sleep(PAUSE)
+            answer = ask(
+                f"{layer['data']}/query",
+                objectIds=",".join(map(str, ids[at : at + about["page"]])),
+                outFields=",".join([about["id"], *about["columns"]]),
+                outSR=4326,
+                geometryPrecision=6,
+            )
+            if answer.get("exceededTransferLimit"):
+                raise RuntimeError(f"{layer['data']} gives fewer rows at once than it says")
             page = [
-                [f["attributes"], f["geometry"]["x"], f["geometry"]["y"]]
-                if usable(f)
-                else [f["attributes"], None, None]
-                for f in ask(
-                    f"{layer['data']}/query",
-                    where=f"{about['id']}>{last}",
-                    outFields=",".join([about["id"], *about["columns"]]),
-                    orderByFields=about["id"],
-                    resultRecordCount=about["page"],
-                    outSR=4326,
-                    geometryPrecision=6,
-                    **(box or {}),
-                )["features"]
+                [f["attributes"], *([f["geometry"]["x"], f["geometry"]["y"]] if usable(f) else [None, None])]
+                for f in answer["features"]
             ]
             tiles.write_json(f"{path}.part", page)
             os.replace(f"{path}.part", path)
-        if not page:
-            break
         for facts, lon, lat in page:
-            row = {k.lower(): v for k, v in facts.items()}
-            last = max(last, row[about["id"].lower()])
             if lon is not None:
-                rows.append(
-                    (*(column(row, layer["conform"].get(k)) for k in ("number", "street", "postcode")), lon, lat)
-                )
-        n += 1
-        if n % 50 == 0:
-            print(f"{len(rows)} of {about['count']}", file=sys.stderr, flush=True)
+                row = {k.lower(): v for k, v in facts.items()}
+                rows.append((*(column(row, conform.get(k)) for k in ("number", "street", "postcode")), lon, lat))
+        if n % 50 == 49:
+            print(f"{len(rows)} of {len(ids)}", file=sys.stderr, flush=True)
     return about, rows
 
 

@@ -144,10 +144,11 @@ def server(monkeypatch):
                 "fields": fields,
                 "editingInfo": {"lastEditDate": 1748864166809},
             }
-        if "returnCountOnly" in query:
-            return {"count": len(features)}
-        last = int(query["where"].split(">")[1])
-        return {"features": [f for f in features if f["attributes"]["FID"] > last][: query["resultRecordCount"]]}
+        if "returnIdsOnly" in query:
+            return {"objectIds": [f["attributes"]["FID"] for f in features][::-1]}
+        ids = query["objectIds"].split(",")
+        assert len(ids) <= 2
+        return {"features": [f for f in features if str(f["attributes"]["FID"]) in ids]}
 
     ask.terms = "<a href='https://creativecommons.org/licenses/by/4.0/'>CC BY</a>"
     ask.asked = asked
@@ -158,7 +159,7 @@ def server(monkeypatch):
 
 def test_a_layer_comes_in_pages_that_are_kept(server, tmp_path):
     about, rows = oa.fetch(LAYER, str(tmp_path / "a"))
-    assert [r[0] for r in rows] == ["11", "12", "13", "14"] and about["count"] == 5, "one has no place"
+    assert [r[0] for r in rows] == ["11", "12", "13", "14"] and about["ids"] == [1, 2, 3, 4, 5], "one has no place"
     assert {q["outFields"] for q in server.asked if "outFields" in q} == {"FID,PRE,NUM,FULLNAME,ZIP"}
     assert about["terms"].startswith("https://creativecommons.org")
     before = len(server.asked)
