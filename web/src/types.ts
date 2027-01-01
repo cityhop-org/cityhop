@@ -109,11 +109,13 @@ export interface Label {
 }
 // A building in New York with flats sold, from sold.ts.
 export interface SoldBuilding {
+  n: number; // its place in the list of its square
+  levels: number; // how many floors it has
   q: Hull;
   records: SaleRecord[];
   worth: (s: FlatRecord) => string;
   floors: Map<number, FlatRecord[]>;
-  pieces: Piece[]; // what lights up
+  pieces: Piece[]; // what lights up, once flat-mesh.ts is there
   label?: Label | null;
   labelled?: number; // the version of the filters it was made for
   seen?: {
@@ -186,6 +188,7 @@ export interface Tile {
   g?: T.Group;
   H?: Float32Array;
   sea?: boolean;
+  wet?: Uint8Array; // where water is, 32 x 32 spots, see horizon.ts
   far?: T.Mesh | null;
   items?: Item[];
   close?: number;

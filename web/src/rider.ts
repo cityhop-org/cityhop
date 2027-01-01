@@ -3,6 +3,7 @@ import type { Rider, Spot, Vec3 } from './types.ts';
 import type { Kind } from './physics.ts';
 import * as T from '../vendor/three.module.min.js';
 import { tiles, at, index } from './world.ts';
+import { toCome } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { ui, onConfig } from './config.ts';
 import { fall, lift, onHill } from './physics.ts';
@@ -404,7 +405,7 @@ function advance(dt: number) {
     me.dist += Math.hypot(nx - me.x, ny - me.y);
     me.x = nx;
     me.y = ny;
-  } else if (!index().set.has(`${Math.floor(nx / S)}_${Math.floor(ny / S)}`)) me.v = 0;
+  } else if (!index().set.has(`${Math.floor(nx / S)}_${Math.floor(ny / S)}`) && !toCome(nx, ny)) me.v = 0;
   return list;
 }
 // Follows the ground, and then goes up or down. Returns the height of the ground.

@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { tiles } from '../../web/src/world.ts';
 import { named, sideOf } from '../../web/src/flat-rules.ts';
-import { before } from '../../web/src/flat-walls.ts';
-import { baysOf, loops } from '../../web/src/buildings/bays.ts';
+import { baysOf, loops } from '../../web/src/flat-walls.ts';
 import { plan } from '../../web/src/buildings/block.ts';
 import { inside } from '../../web/src/buildings/footprint.ts';
 import { whereabouts } from '../../web/src/flat-card.ts';
-import { soldFloors, soldNear, sheet } from '../../web/src/sold.ts';
+import { fetchLamps, soldFloors, soldNear } from '../../web/src/sold.ts';
+import { lightFlats, sheet } from '../../web/src/flat-mesh.ts';
 import { buildings, facts, hit } from '../../web/src/homes.ts';
 import { words } from '../../web/src/home-words.ts';
 
+await fetchLamps();
 const block = (x, y, w, d = w) => [
   [x, y],
   [x + w, y],
@@ -30,12 +31,13 @@ function town(sales, [own, ...others], { floors = 20, roads = [] } = {}) {
     b = all.map(([, h = 60, type]) => [h * 10, type ? 4 : 0, 0, [], type]),
     outlines = all.map(([P]) => P),
     t = { i: 0, j: 0, H: new Float32Array(1089).fill(5), entries: b, outlines, roads };
-  const mesh = soldFloors(
+  soldFloors(
     t,
     { b, s: [[0, floors, sales.map(([unit, floor, month = '2026-05'], i) => [unit, floor, 900 + i, month])]] },
     outlines,
     () => 5,
   );
+  const mesh = lightFlats(t);
   tiles.clear();
   tiles.set('0_0', t);
   return { t, mesh, pieces: t.sold[0].pieces };
@@ -193,7 +195,7 @@ test('a flat goes round a corner or a curve without leaving the wall', () => {
   assert.equal(pieces.filter((p) => p.kind === 'flat').length, 8);
   const bent = pieces.find((p) => walls(p)[0].length > 2);
   assert.ok(bent, 'one of them bends');
-  const out = before(bent.paths[0], 0.3);
+  const out = bent.paths[0].out;
   out.forEach(([x, y]) => {
     assert.ok(!inside(P, x, y));
     const d = Math.hypot(x - 200, y - 200);
@@ -274,7 +276,7 @@ test('without a letter a line, without a floor nothing', () => {
   assert.equal(pieces[0].kind, 'floor');
   assert.ok(pieces[0].high - pieces[0].low < 0.6, 'thin');
   assert.equal(mesh.geometry.attributes.position.count, 4 * 6);
-  assert.equal(town([['7', 0]], [[block(100, 100, 30)]]).mesh, undefined);
+  assert.equal(town([['7', 0]], [[block(100, 100, 30)]]).mesh, null);
 });
 test('in a small building F and R are front and rear, and W is west', () => {
   assert.equal(sideOf('F', 2), 'front');
@@ -360,4 +362,21 @@ test('a building with sales is drawn with the floors the city counts, others wit
     floors = (levels) => plan(block(100, 100, 30), [600, 0, 0, []], 0, { ...at, levels }).floors;
   assert.equal(floors(new Map([[0, 20]])), 20);
   assert.equal(floors(new Map([[7, 20]])), 16);
+});
+test('on walls that are drawn without windows a flat is a line around its floor', () => {
+  for (const type of ['market', 'church']) {
+    const { pieces } = town(
+      [
+        ['12A', 12],
+        ['12B', 12],
+      ],
+      [[block(100, 100, 30), 60, type]],
+    );
+    assert.deepEqual(
+      pieces.map((p) => [p.kind, p.flats.length]),
+      [['floor', 2]],
+      type,
+    );
+    assert.match(whereabouts(pieces[0]).why, /not clear which part/);
+  }
 });

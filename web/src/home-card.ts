@@ -4,8 +4,9 @@
 import type { Home, Point, Rider, Vec3 } from './types.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
-import { county, town } from './town.ts';
-import { at, tiles } from './world.ts';
+import { town } from './town.ts';
+import { at, onNews, tiles } from './world.ts';
+import { countyAt } from './county.ts';
 import { S } from './tile-mesh.ts';
 import { zipAt, toLatLon, toLocal } from './geo.ts';
 import { recheck } from './sold-homes.ts';
@@ -21,7 +22,7 @@ import { words } from './home-words.ts';
 import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
 import type { Go } from './nearby.ts';
-import { again, buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs, withFlat } from './homes.ts';
+import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, sameFlat, whatIs, withFlat } from './homes.ts';
 import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
@@ -29,10 +30,18 @@ const MANHATTAN = '36061';
 async function numberOf({ t, n, at: middle }: Home) {
   const door = t.doors?.[n],
     at: Point = door ? [t.i * S + door[0], t.j * S + door[1]] : middle;
-  if (county) return numberAt(await numbers(), ...at);
+  const code = countyAt(...at);
+  if (code) return numberAt(await numbers(code), ...at);
   if (town !== 'nyc') return '';
   const [list, origin] = await Promise.all([numbersOf(MANHATTAN), originOf(MANHATTAN)]);
   return origin ? numberAt(list, ...toLocal(...toLatLon(...at), origin)) : '';
+}
+// The same home as its square has it now. That may have been made again since, with more buildings in it.
+function standing(q: Home): Home {
+  const t = tiles.get(`${q.t.i}_${q.t.j}`),
+    close = (b: Home) => b.kind === q.kind && Math.hypot(b.at[0] - q.at[0], b.at[1] - q.at[1]) < 1;
+  const now = t && buildings(t).find(close);
+  return now ? sameFlat(now, q.flat) : q;
 }
 interface Ray {
   from: Vec3;
@@ -66,6 +75,7 @@ export function homeCard(
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
+    known: Parameters<typeof facts>[1] | null = null, // what the open card was made from, once all of it is here
     turn = 0;
   const body = el('div', { className: 'in' }),
     box = el(
@@ -178,6 +188,7 @@ export function homeCard(
     }
     const mine = ++turn;
     now = q;
+    known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
     lit = outline(q);
@@ -194,15 +205,24 @@ export function homeCard(
     show(q, facts(q, about));
     if (focus) document.getElementById('homet')?.focus();
     // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
-    const sold = await homesSold();
+    const sold = await homesSold(countyAt(...q.at));
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;
-    const same = again(q);
+    const same = standing(q);
     now = same;
-    show(same, facts(same, { ...about, sold, number }));
+    known = { ...about, sold, number };
+    show(same, facts(same, known));
     return true;
   }
+  // Its square learned something after that: a sale on this home goes on the open card too.
+  onNews((t) => {
+    if (!known || !now || !('t' in now) || now.t.i !== t.i || now.t.j !== t.j) return;
+    const same = standing(now),
+      more = (same.sales?.length ?? 0) !== (now.sales?.length ?? 0);
+    now = same;
+    if (more) show(same, facts(same, known));
+  });
   const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);
     return q && whatIs(q).home !== false ? q : null;

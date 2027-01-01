@@ -2,8 +2,8 @@
 // those of which only the floor is known. flat-rules.ts reads the names, flat-walls.ts knows the walls, sold.ts draws the pieces.
 import type { Building, FlatRecord } from './formats.ts';
 import type { Hull, Point } from './types.ts';
-import { named } from './flat-rules.ts';
-import type { Named } from './flat-rules.ts';
+import { named, sideOf } from './flat-rules.ts';
+import type { Named, Side } from './flat-rules.ts';
 import { around, linesOf, overlap, pathOf, planOf } from './flat-walls.ts';
 import type { Lines, Path, Span } from './flat-walls.ts';
 
@@ -17,6 +17,8 @@ export interface Piece {
   low: number; // metres above the sea
   high: number;
   paths: Path[];
+  skin: number[]; // the same as triangles, filled in by flat-mesh.ts
+  side?: Side; // of the building, when its name may say so
   flats: FlatRecord[]; // newest first
   lines: Lines;
 }
@@ -73,7 +75,8 @@ export function piecesOf({ q, entry, floors, around: near, street }: House, flat
     for (const f of storeys) taken.set(f, [...(taken.get(f) ?? []), ...spans]);
     const low = q.z + (at.floor - 1 + FOOT) * each,
       high = q.z + (at.floor + at.storeys - 2 + HEAD) * each;
-    pieces.push({ key, kind: 'flat', at, low, high, paths, flats: own, lines });
+    const side = at.lines.length === 1 ? sideOf(at.lines[0], plan.perFloor) : undefined;
+    pieces.push({ key, kind: 'flat', at, low, high, paths, skin: [], flats: own, lines, side });
     return true;
   };
   for (const g of groups.sort((a, b) => rank(a.at) - rank(b.at) || (a.key < b.key ? -1 : 1)))
@@ -88,6 +91,7 @@ export function piecesOf({ q, entry, floors, around: near, street }: House, flat
       low: foot - LINE * 0.5 * each,
       high: foot + LINE * each,
       paths: ring,
+      skin: [],
       flats: list.flatMap((g) => g.flats).sort((a, b) => b.month.localeCompare(a.month)),
       lines,
     });

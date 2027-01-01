@@ -1,7 +1,6 @@
 // The lit flat under a click, and what the card says about where it is. Apart from lit-flats.ts, because the first picture does without it.
 import type { Piece } from './lit-flats.ts';
 import type { Path } from './flat-walls.ts';
-import { sideOf } from './flat-rules.ts';
 
 const CLOSE = 0.6; // metres from a piece that still count as a click on it
 // How far (x, y) is from a path.
@@ -25,15 +24,14 @@ export function pieceAt(pieces: Piece[], x: number, y: number, z: number, ok: (p
   return at('flat') ?? at('floor') ?? null;
 }
 // Where the piece is, for the card, and why it is a guess. Short, so that the mark behind it stays on the same line.
-export function whereabouts({ kind, at, lines }: Piece): { text: string; why: string } {
+export function whereabouts({ kind, at, lines, side }: Piece): { text: string; why: string } {
   const one = at.storeys > 1 ? `Floors ${at.floor} and ${at.floor + at.storeys - 1}` : `Floor ${at.floor}`,
     floor = at.top ? 'Top floor' : one,
-    side = at.lines.length === 1 ? sideOf(at.lines[0], lines.plan.perFloor) : undefined,
     unknown = `${floor}, side not known`;
   if (kind === 'floor')
     return {
       text: unknown,
-      why: 'The sale does not say clearly which part of the floor it is, so a line marks the whole floor',
+      why: 'It is not clear which part of the floor it is, so a line marks the whole floor',
     };
   const many = lines.perFloor,
     wide =

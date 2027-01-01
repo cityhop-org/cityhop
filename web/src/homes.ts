@@ -214,23 +214,16 @@ export function hit(from: Vec3, way: Vec3, ground: (x: number, y: number) => num
     )
   );
 }
+const piecesIn = (q: Home) => q.t.sold?.find((s) => s.q.P === q.P)?.pieces ?? [];
 // The same building with the flat that is lit at this spot of its walls, if there is one.
 function lit(q: Home, [x, y, z]: number[]): Home {
   if (!q.flats) return q;
-  const pieces = q.t.sold?.find((s) => s.q.P === q.P)?.pieces ?? [],
-    piece = pieceAt(pieces, x - q.t.i * S, y - q.t.j * S, z, (p) => p.flats.some((f) => passes(f.record)));
+  const piece = pieceAt(piecesIn(q), x - q.t.i * S, y - q.t.j * S, z, (p) => p.flats.some((f) => passes(f.record)));
   return piece ? withFlat(q, piece) : q;
 }
-// The same home in its square as it is now: a square may have been built again since. A flat keeps its key.
-export function again(q: Home): Home {
-  const now = buildings(q.t).find((b) => b.n === q.n && b.home === q.home);
-  if (!now) return q;
-  const pieces = q.flat && q.t.sold?.find((s) => s.q.P === now.P)?.pieces;
-  return withFlat(
-    now,
-    pieces?.find((p) => p.key === q.flat?.key),
-  );
-}
+// A building with the flat of that name. Its square may have been built again since, and then its flats light up a little later.
+export const sameFlat = (q: Home, flat: Piece | undefined) =>
+  withFlat(q, flat && (piecesIn(q).find((p) => p.key === flat.key) ?? flat));
 const away = (q: Home, x: number, y: number) => {
   const X = x - q.t.i * S,
     Y = y - q.t.j * S;

@@ -4,8 +4,7 @@
 import type { Building } from './formats.ts';
 import type { Hull, Point } from './types.ts';
 import { area, counterclockwise, inside } from './buildings/footprint.ts';
-import { baysOf, loops } from './buildings/bays.ts';
-import type { Wall } from './buildings/bays.ts';
+import { HOTEL, flatRoom, officeBays, roomBays } from './buildings/bays.ts';
 import { indexOf, sideOf } from './flat-rules.ts';
 import type { Side } from './flat-rules.ts';
 
@@ -14,6 +13,48 @@ const FLAT = 90, // square metres of a floor for each flat, with its share of st
   LOW = 1 / 3, // a neighbour lower than this share of the building does not take the wall from it
   WIDEST = 5, // windows
   FEWEST = 2;
+// The windows along a wall l metres long of this building. None where its walls are drawn without, as those of a supermarket are.
+export function baysOf([ht, kind, , , type]: Building): (l: number) => number {
+  if (type === 'flats') return (l) => roomBays(l, flatRoom(ht / 10));
+  if (type === 'hotel') return (l) => roomBays(l, HOTEL);
+  return kind === 0 || type === 'tower' ? officeBays : () => 0;
+}
+// The walls of an outline as [from, to], one list for the outer wall and one for each courtyard, which the map joins to it by a cut that
+// is walked in and back out. There is no wall on a cut. P runs counterclockwise, so a courtyard runs the other way round.
+export type Wall = [from: Point, to: Point];
+export function loops(P: Point[]): { walls: Wall[]; yard: boolean }[] {
+  const spots = new Map<number, number>(), // each spot of the outline, and its number
+    ids = P.map(([x, y]) => {
+      const key = Math.round(x * 100) * 1e7 + Math.round(y * 100),
+        id = spots.get(key) ?? spots.size;
+      spots.set(key, id);
+      return id;
+    }),
+    n = P.length,
+    steps = P.map((q, i): Wall => [q, P[(i + 1) % n]]);
+  if (spots.size === n) return [{ walls: steps, yard: false }]; // nothing is passed twice, so there is no cut
+  const walked = new Set(ids.map((a, i) => a * n + ids[(i + 1) % n])),
+    open: { back: number; before: Wall[] }[] = [],
+    done: Wall[][] = [];
+  let now: Wall[] = [];
+  steps.forEach((wall, i) => {
+    const last = open.at(-1),
+      a = ids[i],
+      b = ids[(i + 1) % n];
+    if (last?.back === a * n + b) {
+      done.push(now);
+      now = last.before;
+      open.pop();
+    } else if (walked.has(b * n + a)) {
+      open.push({ back: b * n + a, before: now });
+      now = [];
+    } else now.push(wall);
+  });
+  done.push(now);
+  return done
+    .filter((walls) => walls.length)
+    .map((walls) => ({ walls, yard: walls.reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) < 0 }));
+}
 // A stretch of wall with one window, or none where the wall is too short for one. up: how high a neighbour covers it, in metres above the sea.
 interface Bay {
   a: Point;
@@ -244,10 +285,12 @@ export const overlap = (a: Span, b: Span) => a.run === b.run && a.from < b.to &&
 
 // A lit piece of wall: open from end to end, or closed around the floor.
 export interface Path {
+  out: Point[]; // a little in front of the wall, where it is drawn
   points: Point[];
   closed: boolean;
 }
-const GAP = 0.2; // metres
+const GAP = 0.2, // metres between two flats, which is cut from both
+  OUT = 0.3; // metres from the wall, in front of its ribs and bands
 // Both ends of a path a little shorter, so that two flats side by side are two pieces.
 function shorter(points: Point[]): Point[] {
   const cut = ([x, y]: Point, [u, v]: Point): Point => {
@@ -264,8 +307,8 @@ export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number):
     lit = at.slice(from, to),
     part = bays.slice(lit[0], lit[lit.length - 1] + 1);
   if (lit.filter((i) => bays[i].up > height).length * 2 > lit.length) return null;
-  return {
-    points: shorter([
+  return pathAlong(
+    shorter([
       part[0].a,
       ...part
         .slice(1)
@@ -273,12 +316,13 @@ export function pathOf({ runs }: Plan, { run, from, to }: Span, height: number):
         .map((b) => b.a),
       part[part.length - 1].b,
     ]),
-    closed: false,
-  };
+    false,
+  );
 }
-export const around = (plan: Plan): Path[] => plan.ring.map((points) => ({ points, closed: true }));
-// The same path `out` metres in front of the wall. Corners are mitred, so the piece bends with the wall, and its ends stay where they are.
-export function before({ points, closed }: Path, out: number): Point[] {
+const pathAlong = (points: Point[], closed: boolean): Path => ({ points, closed, out: before(points, closed) });
+export const around = (plan: Plan) => plan.ring.map((points) => pathAlong(points, true));
+// The same line OUT in front of the wall. Corners are mitred, so the piece bends with the wall, and its ends stay where they are.
+function before(points: Point[], closed: boolean): Point[] {
   const n = points.length,
     normal = (i: number): Point | null => {
       if (!closed && (i < 0 || i >= n - 1)) return null;
@@ -290,7 +334,7 @@ export function before({ points, closed }: Path, out: number): Point[] {
   return points.map(([x, y], i): Point => {
     const u = normal(i - 1) ?? normal(i) ?? [0, 0],
       v = normal(i) ?? u,
-      k = out / Math.max(0.35, 1 + u[0] * v[0] + u[1] * v[1]);
+      k = OUT / Math.max(0.35, 1 + u[0] * v[0] + u[1] * v[1]);
     return [x + (u[0] + v[0]) * k, y + (u[1] + v[1]) * k];
   });
 }

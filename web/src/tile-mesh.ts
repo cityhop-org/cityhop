@@ -8,7 +8,7 @@ import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
 import { soldHomes } from './sold-homes.ts';
-import { mask } from './water.ts';
+import { coarse, mask } from './water.ts';
 import { S, hgt, un, plans, shape, unpack } from './tile-shape.ts';
 export { S, hgt };
 export function label(n: string, color = '#b3235a') {
@@ -117,6 +117,7 @@ export function build(
     height = (x: number, y: number) => hgt({ H }, x, y);
   t.H = H;
   t.sea = d.sea;
+  t.wet = coarse(wet);
   add(d.ground, ground(tex, wet?.texture), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
   const items: Item[] = (t.items = []);
@@ -130,11 +131,8 @@ export function build(
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
-  if (o.s) {
-    const lit = soldFloors(t, o, outlines, height);
-    if (lit) g.add(lit);
-  }
   t.entries = o.b;
+  if (o.s) soldFloors(t, o, outlines, height);
   t.doors = d.doors;
   t.taxed = o.v || [];
   t.years = o.y;

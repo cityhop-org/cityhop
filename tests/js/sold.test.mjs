@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { tiles } from '../../web/src/world.ts';
-import { soldFloors, soldNear, money, middle, when, facing, hidden } from '../../web/src/sold.ts';
+import { fetchLamps, soldFloors, soldNear, money, middle, when, facing, hidden } from '../../web/src/sold.ts';
 
+const { lightFlats } = await fetchLamps();
 const square = (x, y, s) => [
   [x, y],
   [x + s, y],
@@ -11,9 +12,11 @@ const square = (x, y, s) => [
   [x, y + s],
 ];
 const town = () => {
-  const t = { i: 0, j: 0 },
-    entries = {
-      b: [[600], [900]],
+  const entries = {
+      b: [
+        [600, 0],
+        [900, 0],
+      ],
       s: [
         [
           0,
@@ -25,8 +28,10 @@ const town = () => {
           ],
         ],
       ],
-    };
-  const mesh = soldFloors(t, entries, [square(100, 100, 20), square(100, 60, 20)], () => 5);
+    },
+    t = { i: 0, j: 0, entries: entries.b };
+  soldFloors(t, entries, [square(100, 100, 20), square(100, 60, 20)], () => 5);
+  const mesh = lightFlats(t);
   tiles.clear();
   tiles.set('0_0', t);
   return { t, mesh };

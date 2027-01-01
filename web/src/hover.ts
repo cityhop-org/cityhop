@@ -3,8 +3,6 @@
 import type { Home, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { S, hgt } from './tile-mesh.ts';
-import { sheet } from './sold.ts';
-import { before } from './flat-walls.ts';
 import type { Piece } from './lit-flats.ts';
 export const REST = 1500,
   FADE = 500,
@@ -76,19 +74,16 @@ export function edges({ t, P, top }: { t: Tile; P: Point[]; top: number }) {
 // The edges of a lit flat: along its top and its foot, and up at both ends.
 export function flatEdges({ paths, low, high }: Piece) {
   const p: number[] = [];
-  for (const path of paths) {
-    const points = before(path, 0.35);
-    points.forEach(([x, y], i) => {
-      const end = i === points.length - 1;
-      if (!path.closed && (!i || end)) p.push(x, low, -y, x, high, -y);
-      if (end && !path.closed) return;
-      const [u, v] = points[(i + 1) % points.length];
+  for (const { closed, out } of paths)
+    out.forEach(([x, y], i) => {
+      const end = i === out.length - 1;
+      if (!closed && (!i || end)) p.push(x, low, -y, x, high, -y);
+      if (end && !closed) return;
+      const [u, v] = out[(i + 1) % out.length];
       for (const z of [low, high]) p.push(x, z, -y, u, z, -v);
     });
-  }
   return p;
 }
-const flatSkin = ({ paths, low, high }: Piece) => paths.flatMap((path) => sheet(path, low, high));
 // The walls of a building, from its edges: for each wall 12 numbers, and 6 more where a corner has a line.
 function wallSkin(q: Home, p: number[]) {
   const walls: number[] = [];
@@ -144,7 +139,7 @@ export function hover<Ray>({
     clear();
     on = q;
     const p = q.flat ? flatEdges(q.flat) : edges(q),
-      walls = q.flat ? flatSkin(q.flat) : wallSkin(q, p);
+      walls = q.flat ? [...q.flat.skin] : wallSkin(q, p);
     const geo = (v: number[]) => {
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
