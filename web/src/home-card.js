@@ -10,6 +10,7 @@ import {ui} from './config.js';
 import {prices} from './prices.js';
 import {lookedUp} from './target.js';
 import {numberAt} from './addresses.js';
+import {nearbyPart} from './nearby.js';
 import {buildings,facts,hit,homeAt,homeOf,nearest,ahead,whatIs} from './homes.js';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(Boolean));return e},LIT='#ffd166';
 // A see-through skin around the walls, and a rim along the roof and the ground that shows through what stands in front.
@@ -25,9 +26,9 @@ function glow({t,P,top}){const skin=[],rim=[],quad=(o,a,b,c,d)=>o.push(...a,...b
 const MANHATTAN='36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
 async function numberOf({t,n,at:middle}){const door=t.doors?.[n],at=door?[t.i*S+door[0],t.j*S+door[1]]:middle;if(county)return numberAt(await numbers(),...at);if(town!=='nyc')return'';const[list,origin]=await Promise.all([numbersOf(MANHATTAN),originOf(MANHATTAN)]);return origin?numberAt(list,...toLocal(...toLatLon(...at),origin)):''}
-export function homeCard(scene,me,before=()=>{}){let now=null,lit=null,seen=new Set(),turn=0;
+export function homeCard(scene,me,before=()=>{},go=()=>{}){let around=null,now=null,lit=null,seen=new Set(),turn=0;
  const title=el('h2',{id:'homet',tabIndex:-1}),body=el('div',{className:'in'}),box=el('aside',{id:'home',className:'p',hidden:true},el('button',{type:'button',className:'x',textContent:'\u00d7',title:'Close',ariaLabel:'Close this card',onclick:()=>close()}),title,body);
- box.setAttribute('aria-labelledby','homet');box.onkeydown=box.onkeyup=e=>{if((e.key===' '||e.key==='Enter')&&e.target.closest('button,a'))e.stopPropagation()};document.getElementById('set').before(box);   // Space on a button here must not fly the rocket
+ box.setAttribute('aria-labelledby','homet');box.onkeydown=box.onkeyup=e=>{if((e.key===' '||e.key==='Enter')&&e.target.closest('button,a,summary'))e.stopPropagation()};document.getElementById('set').before(box);   // Space on a button here must not fly the rocket
  addEventListener('keydown',e=>{if(e.key==='Escape'&&now&&!e.target.matches?.('input,select')&&!document.querySelector('dialog[open]'))close()});
  const dark=()=>{lit?.removeFromParent();lit?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});lit=null};
  function close(){turn++;now=null;dark();box.hidden=true;if(box.contains(document.activeElement))document.activeElement.blur()}
@@ -39,14 +40,17 @@ export function homeCard(scene,me,before=()=>{}){let now=null,lit=null,seen=new 
   f.missing&&el('p',{textContent:`Not known: ${f.missing}`}),
   f.typical&&el('div',{className:'fact typical'},el('span',{textContent:f.typical.title}),el('b',{textContent:[f.typical.value&&'Home '+f.typical.value,f.typical.rent&&'Rent '+f.typical.rent].filter(Boolean).join(' · ')}),el('small',{textContent:'For the whole zip code, not an estimate for this address'}),from(f.typical.source)),
   f.links.length&&el('nav',{ariaLabel:'Listing sites'},...f.links.map(([textContent,href])=>el('a',{textContent,href,target:'_blank',rel:'noopener noreferrer'}))),
+  around,
   el('p',{className:'src',textContent:'Map: \u00a9 OpenStreetMap contributors'})].filter(Boolean))}
  async function open(q,focus){if(!q||whatIs(q).home===false){close();return false}
-  const mine=++turn;now=q;dark();scene.add(lit=glow(q));before();const zip=zipAt(...q.at),found=lookedUp(),about={zip,prices:ui.prices?prices:null,asked:found?.t===q.t&&found.n===q.n?found.title:''};show(facts(q,about));box.hidden=false;box.scrollTop=0;if(focus)title.focus();
+  const mine=++turn;now=q;dark();around=nearbyPart(q.at,{me,go});scene.add(lit=glow(q));before();const zip=zipAt(...q.at),found=lookedUp(),about={zip,prices:ui.prices?prices:null,asked:found?.t===q.t&&found.n===q.n?found.title:''};show(facts(q,about));box.hidden=false;box.scrollTop=0;if(focus)title.focus();
   // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
   const sold=await homesSold();if(sold.source)await recheck(tiles,numbers);const number=await numberOf(q);if(mine!==turn)return true;
   now=buildings(q.t).find(b=>b.id===q.id)||q;show(facts(now,{...about,sold,number}));return true}
  const under=ray=>{const q=hit(ray.from,ray.way,at);return q&&whatIs(q).home!==false?q:null};
- return{open,close,shown:()=>now,under,tap:ray=>open(under(ray)),openOutline:P=>open(homeOf(P)),openAt:(x,y)=>open(homeAt(x,y)),
+ // Only what is nearby, from where the rider is.
+ const spot=()=>{turn++;dark();before();now={id:''};title.textContent='Around this spot';body.replaceChildren(nearbyPart([me.x,me.y],{me,go,open:true}));box.hidden=false;box.scrollTop=0;title.focus()};
+ return{open,spot,close,shown:()=>now,under,tap:ray=>open(under(ray)),openOutline:P=>open(homeOf(P)),openAt:(x,y)=>open(homeAt(x,y)),
   // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
   // who stands still turns to face it.
   nearest(){if(!now)seen=new Set();const l=now?null:lookedUp(),sought=l&&buildings(l.t).find(b=>b.n===l.n);let q=sought&&ahead(sought,me)&&Math.hypot(sought.at[0]-me.x,sought.at[1]-me.y)<90?sought:nearest(me,seen);if(!q&&seen.size){seen=new Set();q=nearest(me,seen)}if(q){seen.add(q.id);if(!ahead(q,me)&&Math.abs(me.v)<1)me.a=Math.atan2(q.at[0]-me.x,q.at[1]-me.y)}return open(q,true)}}}
