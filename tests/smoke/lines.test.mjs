@@ -139,7 +139,8 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await until(page, () => document.getElementById('ll').textContent.includes('zip'));
   await settled(page);
   // The line is Sheridan Boulevard.
-  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  const line = (await page.evaluate(() => ride.me.x)) - 275,
+    row = await page.evaluate(() => ride.me.y);
   await until(page, () =>
     [...ride.tiles.values()].some((t) => t.i * 512 + 512 < ride.me.x - 500 && t.outlines?.length),
   );
@@ -173,6 +174,9 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
     (await page.title()).includes('Jefferson'),
     `${await page.title()} ${await text(page, 'll')} ${await page.evaluate((l) => ride.me.x - l, line)}`,
   );
+  // Back from near the line. From the library it is so far that a slow machine, which rides less in each second, would not get there in time.
+  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y }), [line - 250, row]);
+  await settled(page);
   await turn(page, 90, 25);
   await titled(page, 'Denver');
   await turn(page, 90, 0);

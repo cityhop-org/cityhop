@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 import { onePlane } from '../one-plane.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
@@ -33,7 +34,7 @@ let browser;
 test.before(async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
