@@ -2,7 +2,7 @@
 import type { PlaceBuilding } from '../formats.ts';
 import type { Point } from '../types.ts';
 import type { Kit, Opening, Paint, Plane } from '../buildings/kit.ts';
-import type { Frame, PlaceSite, Shell } from './common.ts';
+import type { Frame, MainRect, PlaceSite, Shell } from './common.ts';
 import {
   K,
   WHITE,
@@ -40,6 +40,12 @@ export interface Church extends Omit<Shell, 'front'> {
   side: Opening[];
 }
 
+// How long, deep and high the hall is. A simple church is all hall; around the others stand lower wings.
+function hallOf({ L, D }: MainRect, simple: boolean, H: number) {
+  if (simple) return { L, D, wings: 0, hall: Math.min(H, 8) };
+  const wings = Math.min(H, 6);
+  return { L: Math.min(L, 44), D: Math.min(D, 19), wings, hall: Math.min(Math.max(H, wings + 2), 12) };
+}
 export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): Church | null {
   const base = shell(P, e, n, tile),
     R = mainRect(P);
@@ -47,13 +53,7 @@ export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): 
   const r = rng(base.seed),
     simple = R.fill > 0.82 && R.L * R.D < 1300;
   const skin: Paint = r() < 0.7 ? [BRICKS[(r() * 4) | 0], K.BRICK] : [PALE[(r() * 4) | 0], K.STUCCO];
-  let L = R.L,
-    D = R.D,
-    side = 1;
-  if (!simple) {
-    L = Math.min(L, 44);
-    D = Math.min(D, 19);
-  }
+  const { L, D, wings, hall } = hallOf(R, simple, base.H);
   // The end nearest a street is the front.
   const d = (s: number) => {
     const p = loc(R, (s * R.L) / 2, 0),
@@ -63,11 +63,9 @@ export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): 
       }, 1e9);
     return q;
   };
-  if (d(-1) < d(1)) side = -1;
-  const mid = loc(R, (side * (R.L - L)) / 2, 0); // hall sits at the front end; x now points out of the front door
+  const side = d(-1) < d(1) ? -1 : 1,
+    mid = loc(R, (side * (R.L - L)) / 2, 0); // hall sits at the front end; x now points out of the front door
   const N = { cx: mid[0], cy: mid[1], ux: R.ux * side, uy: R.uy * side, L, D },
-    wings = simple ? 0 : Math.min(base.H, 6),
-    hall = simple ? Math.min(base.H, 8) : Math.min(Math.max(base.H, wings + 2), 12),
     pitch = D > 14 ? 0.6 : 0.85,
     f = loc(N, L / 2, -D / 2),
     WW = plane(f[0], f[1], -N.uy, N.ux); // the front wall in tile metres, for its name
@@ -109,6 +107,30 @@ export function plan(P: Point[], e: PlaceBuilding, n: number, tile: PlaceSite): 
   return S;
 }
 
+// A long side of the hall: tall windows with a pointed top, and buttresses where no wing stands before it.
+function drawSide(k: Kit, S: Church, W: Plane, from: number, near: boolean) {
+  const { hall, wings } = S,
+    { L } = S.N,
+    [c, kind] = S.skin,
+    tall = wings
+      ? S.side
+          .map((o) => ({ ...o, h0: wings + 0.5, h1: Math.max(wings + 1.4, hall - 0.6) }))
+          .filter((o) => o.h1 < hall - 0.1)
+      : S.side;
+  wall(k, W, 0, L, from, hall, tall, (b) => b.ink(c, kind), true);
+  for (const o of tall) {
+    opening(k, W, o, near);
+    const m = (o.s0 + o.s1) / 2;
+    k.ink(rgb('#46525c'), K.GLOW, 30);
+    if (!wings) k.tri(at(W, o.s0, o.h1, 0.03), at(W, o.s1, o.h1, 0.03), at(W, m, o.h1 + 0.8, 0.03));
+  }
+  if (!near || wings) return;
+  k.ink(c, kind);
+  for (let i = 0; i <= S.side.length; i++) {
+    const s = Math.min(L - 0.3, Math.max(0.3, (i * L) / S.side.length));
+    board(k, W, s - 0.22, s + 0.22, S.low, hall - 0.9, 0.4);
+  }
+}
 export function draw(k: Kit, S: Church, near: boolean) {
   const { N, hall, D } = { N: S.N, hall: S.hall, D: S.N.D },
     L = N.L,
@@ -125,29 +147,9 @@ export function draw(k: Kit, S: Church, near: boolean) {
   k.frame(N.cx, N.cy, S.z, N.ux, N.uy);
   const from = S.wings ? S.wings - 0.4 : S.low,
     skin = (b: Kit) => b.ink(c, kind),
-    out = S.wings ? 0.2 : 0,
-    A = [plane(-L / 2, -D / 2 - out, 1, 0), plane(L / 2, D / 2 + out, -1, 0)];
-  const tall = S.wings
-    ? S.side
-        .map((o) => ({ ...o, h0: S.wings + 0.5, h1: Math.max(S.wings + 1.4, hall - 0.6) }))
-        .filter((o) => o.h1 < hall - 0.1)
-    : S.side;
-  for (const W of A) {
-    wall(k, W, 0, L, from, hall, tall, skin, true);
-    for (const o of tall) {
-      opening(k, W, o, near);
-      const m = (o.s0 + o.s1) / 2;
-      k.ink(rgb('#46525c'), K.GLOW, 30);
-      if (!S.wings) k.tri(at(W, o.s0, o.h1, 0.03), at(W, o.s1, o.h1, 0.03), at(W, m, o.h1 + 0.8, 0.03));
-    }
-    if (near && !S.wings) {
-      k.ink(c, kind);
-      for (let i = 0; i <= S.side.length; i++) {
-        const s = Math.min(L - 0.3, Math.max(0.3, (i * L) / S.side.length));
-        board(k, W, s - 0.22, s + 0.22, S.low, hall - 0.9, 0.4);
-      }
-    }
-  }
+    out = S.wings ? 0.2 : 0;
+  drawSide(k, S, plane(-L / 2, -D / 2 - out, 1, 0), from, near);
+  drawSide(k, S, plane(L / 2, D / 2 + out, -1, 0), from, near);
   const F = S.gable,
     m = D / 2,
     door: Opening[] = [
