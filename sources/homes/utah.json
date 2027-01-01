@@ -5,7 +5,6 @@
  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
  "says": "licensed under a https://creativecommons.org/licenses/by/4.0/",
  "kind": "arcgis",
- "date": "2026",
  "table": {
   "where": "BUILT_YR > 1600 AND PROP_CLASS LIKE 'Residential%'"
  },

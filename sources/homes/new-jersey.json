@@ -1,0 +1,86 @@
+{
+ "name": "NJ Office of Information Technology, Office of GIS (NJOGIS), and Division of Taxation",
+ "url": "https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c",
+ "licence": "Own terms",
+ "licence_url": "https://www.nj.gov/nj/legal.shtml",
+ "terms_at": "https://www.nj.gov/nj/legal.shtml",
+ "says": "anyone may view, copy or distribute State information found here without obligation to the State",
+ "kind": "arcgis",
+ "table": {
+  "address": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/FeatureServer/0",
+  "item": "533599bbfbaa4748bf39faf1375a8a9c"
+ },
+ "counties": {
+  "34001": {
+   "where": "COUNTY='ATLANTIC' AND PROP_CLASS='2'"
+  },
+  "34003": {
+   "where": "COUNTY='BERGEN' AND PROP_CLASS='2'"
+  },
+  "34005": {
+   "where": "COUNTY='BURLINGTON' AND PROP_CLASS='2'"
+  },
+  "34007": {
+   "where": "COUNTY='CAMDEN' AND PROP_CLASS='2'"
+  },
+  "34009": {
+   "where": "COUNTY='CAPE MAY' AND PROP_CLASS='2'"
+  },
+  "34011": {
+   "where": "COUNTY='CUMBERLAND' AND PROP_CLASS='2'"
+  },
+  "34013": {
+   "where": "COUNTY='ESSEX' AND PROP_CLASS='2'"
+  },
+  "34015": {
+   "where": "COUNTY='GLOUCESTER' AND PROP_CLASS='2'"
+  },
+  "34017": {
+   "where": "COUNTY='HUDSON' AND PROP_CLASS='2'"
+  },
+  "34019": {
+   "where": "COUNTY='HUNTERDON' AND PROP_CLASS='2'"
+  },
+  "34021": {
+   "where": "COUNTY='MERCER' AND PROP_CLASS='2'"
+  },
+  "34023": {
+   "where": "COUNTY='MIDDLESEX' AND PROP_CLASS='2'"
+  },
+  "34025": {
+   "where": "COUNTY='MONMOUTH' AND PROP_CLASS='2'"
+  },
+  "34027": {
+   "where": "COUNTY='MORRIS' AND PROP_CLASS='2'"
+  },
+  "34029": {
+   "where": "COUNTY='OCEAN' AND PROP_CLASS='2'"
+  },
+  "34031": {
+   "where": "COUNTY='PASSAIC' AND PROP_CLASS='2'"
+  },
+  "34033": {
+   "where": "COUNTY='SALEM' AND PROP_CLASS='2'"
+  },
+  "34035": {
+   "where": "COUNTY='SOMERSET' AND PROP_CLASS='2'"
+  },
+  "34037": {
+   "where": "COUNTY='SUSSEX' AND PROP_CLASS='2'"
+  },
+  "34039": {
+   "where": "COUNTY='UNION' AND PROP_CLASS='2'"
+  },
+  "34041": {
+   "where": "COUNTY='WARREN' AND PROP_CLASS='2'"
+  }
+ },
+ "columns": {
+  "address": "PROP_LOC",
+  "type": "PCLQCODE",
+  "year": "YR_CONSTR",
+  "units": "DWELL"
+ },
+ "flats": "^C",
+ "added_by": "zackasaurus"
+}

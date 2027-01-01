@@ -10,6 +10,7 @@ import argparse
 import collections
 import datetime
 import gzip
+import html
 import itertools
 import json
 import math
@@ -104,6 +105,11 @@ def day(seconds):
     return datetime.datetime.fromtimestamp(seconds, datetime.UTC).date().isoformat() if seconds else ""
 
 
+def words(page):
+    """The text of a web page, without its tags."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+
 # Three kinds of server. Each gives (what the publisher says about the licence, the day of the last change) and pages of rows {column: value, "rings": [[lon, lat], ...]}.
 def socrata_says(at):
     site, table = re.fullmatch(r"(https://[\w.-]+)/resource/(\w{4}-\w{4})\.json", at["address"]).groups()
@@ -150,28 +156,24 @@ def arcgis_says(at):
 
 
 def arcgis(at, columns):
-    layer, where = ask(at["address"]), at.get("where", "1=1")
-    size = min(layer.get("maxRecordCount") or 1000, 2000)
-    row = layer.get("objectIdField") or next(f["name"] for f in layer["fields"] if f["type"] == "esriFieldTypeOID")
-    many = ask(f"{at['address']}/query", where=where, returnCountOnly="true")["count"]
-    start = 0
-    while start < many:
+    """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows."""
+    size = min(ask(at["address"]).get("maxRecordCount") or 1000, 2000)
+    found = ask(f"{at['address']}/query", where=at.get("where", "1=1"), returnIdsOnly="true")
+    ids = sorted(found.get("objectIds") or [])
+    for start in range(0, len(ids), size):
         time.sleep(PAUSE)
-        found = ask(
+        some = ids[start : start + size]
+        rows = ask(
             f"{at['address']}/query",
-            where=where,
-            orderByFields=row,
-            resultOffset=start,
-            resultRecordCount=size,
+            objectIds=",".join(map(str, some)),
             outFields=",".join(columns),
             outSR=4326,
             geometryPrecision=6,
             maxAllowableOffset=0.000003,
         )["features"]
-        if not found:
-            raise RuntimeError(f"{at['address']} says it has {many} rows, but stops after {start}")
-        yield [{**f["attributes"], "rings": (f.get("geometry") or {}).get("rings")} for f in found]
-        start += len(found)
+        if len(rows) < 0.9 * len(some):  # a few may have been deleted since
+            raise RuntimeError(f"{at['address']} gives {len(rows)} rows when asked for {len(some)}")
+        yield [{**f["attributes"], "rings": (f.get("geometry") or {}).get("rings")} for f in rows]
 
 
 def ckan_says(at):
@@ -204,7 +206,7 @@ def table(s, at, columns, folder):
         os.makedirs(folder, exist_ok=True)
         said, changed = says(at)
         if "terms_at" in s:  # the page with the publisher's own terms, which the table only links to
-            said = json.dumps(get(s["terms_at"]), ensure_ascii=False)
+            said = words(download(urllib.request.Request(s["terms_at"], headers=AGENT), timeout=60).decode())
         if s["says"].lower() not in said.lower():
             raise RuntimeError(
                 f"{s['name']}: the source no longer says {s['says']!r} about its licence but {said[:300]!r}"

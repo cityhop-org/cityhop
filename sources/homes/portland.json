@@ -1,0 +1,38 @@
+{
+ "name": "Regional Land Information System data are a product of Metro and made publicly available according to the license agreement found in https://rlisdiscovery.oregonmetro.gov/pages/open-database-license",
+ "url": "https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c",
+ "licence": "Own terms",
+ "licence_url": "https://rlisdiscovery.oregonmetro.gov/pages/open-database-license",
+ "terms_at": "https://www.arcgis.com/sharing/rest/content/items/43a73dbe46e644a9a8204afc4cbeb525/data?f=json",
+ "says": "Copy, publish, distribute, and share the Data",
+ "kind": "arcgis",
+ "table": {
+  "address": "https://services2.arcgis.com/McQ0OlIABe29rJJy/arcgis/rest/services/Taxlots_(Public)/FeatureServer/3",
+  "item": "b3cabe5845ec47eab61c54e0c631313c"
+ },
+ "counties": {
+  "41005": {
+   "where": "COUNTY='C' AND YEARBUILT > 1600 AND PROP_CODE LIKE '1%'"
+  },
+  "41051": {
+   "where": "COUNTY='M' AND YEARBUILT > 1600 AND PROP_CODE LIKE '1%'"
+  },
+  "41067": {
+   "where": "COUNTY='W' AND YEARBUILT > 1600 AND PROP_CODE LIKE '1%'"
+  }
+ },
+ "columns": {
+  "address": "SITEADDR",
+  "type": "PROP_CODE",
+  "year": "YEARBUILT",
+  "area": "BLDGSQFT"
+ },
+ "types": {
+  "101": "house",
+  "121": "house",
+  "191": "house",
+  "102": "flat",
+  "122": "flat"
+ },
+ "added_by": "zackasaurus"
+}

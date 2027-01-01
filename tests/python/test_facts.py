@@ -227,31 +227,31 @@ def test_a_county_from_start_to_finish(tmp_path, monkeypatch, capsys):
     assert "50%" in capsys.readouterr().out
 
 
-def test_a_map_server_is_read_page_by_page(monkeypatch):
+def test_a_map_server_is_read_by_row_number(monkeypatch):
     def ask(url, **query):
         if not query:
-            return {"maxRecordCount": 2, "objectIdField": "ID"}
-        if "returnCountOnly" in query:
-            return {"count": 3}
-        at = query["resultOffset"]
-        assert query["outFields"] == "BUILT" and query["orderByFields"] == "ID"
-        return {"features": [{"attributes": {"BUILT": n}, "geometry": {"rings": []}} for n in range(3)][at : at + 2]}
+            return {"maxRecordCount": 2}
+        if "returnIdsOnly" in query:
+            return {"objectIds": [7, 5, 9]}
+        assert query["outFields"] == "BUILT"
+        ids = query["objectIds"].split(",")
+        return {"features": [{"attributes": {"BUILT": int(n)}, "geometry": {"rings": []}} for n in ids]}
 
     monkeypatch.setattr(facts, "ask", ask)
     monkeypatch.setattr(facts, "PAUSE", 0)
     at = {"address": "https://example.org/0"}
-    assert [[r["BUILT"] for r in page] for page in facts.arcgis(at, ["BUILT"])] == [[0, 1], [2]]
-    monkeypatch.setattr(facts, "ask", lambda url, **q: {"count": 3, "features": [], "objectIdField": "ID"})
-    with pytest.raises(RuntimeError, match="stops after 0"):
+    assert [[r["BUILT"] for r in page] for page in facts.arcgis(at, ["BUILT"])] == [[5, 7], [9]]
+    monkeypatch.setattr(facts, "ask", lambda url, **q: {"objectIds": [1, 2, 3], "features": []})
+    with pytest.raises(RuntimeError, match="0 rows when asked for 3"):
         list(facts.arcgis(at, ["BUILT"]))
 
 
 def test_terms_on_a_page_of_their_own_are_read_there(tmp_path, monkeypatch):
     s = {**SETTINGS, "licence": "Own terms", "terms_at": "https://example.org/terms", "says": "you may share"}
     monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("", ""), lambda at, columns: iter([[{"A": 1}]])))
-    monkeypatch.setattr(facts, "get", lambda url: {"text": "Here you may share it"})
+    monkeypatch.setattr(facts, "download", lambda *a, **k: b"<p>Here <b>you</b> may&nbsp;share it</p>")
     assert list(facts.table(s, {}, [], str(tmp_path / "a"))) == [{"A": 1}]
-    monkeypatch.setattr(facts, "get", lambda url: {"text": "Ask us first"})
+    monkeypatch.setattr(facts, "download", lambda *a, **k: b"Ask us first")
     with pytest.raises(RuntimeError, match="no longer says"):
         list(facts.table(s, {}, [], str(tmp_path / "b")))
 
