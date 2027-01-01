@@ -4,8 +4,9 @@
 //   --code <checkout>    the search code of another checkout, to compare before and after
 //   --record             also write tests/fixtures/addresses.json.gz, the small part of the files that tests/js/real-addresses.test.mjs needs
 //   --all                print every address, not only the misses
-// "right" is a house number placed within 150 m of the building, or the distance the list allows for a large one. Where the building
-// is comes from OpenStreetMap, the house numbers from the Census, so neither can hide a mistake in the other.
+//   --accept             write what each address gets now into the list. Look at the change before you commit it
+// "right" is a house number placed within 150 m of the building. Where the building is comes from OpenStreetMap, the house numbers from
+// the Census, so neither can hide a mistake in the other. A large building or a coarse range can be further off: the list says how far.
 import '../tests/js/fake-canvas.mjs';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {gunzipSync, gzipSync} from 'node:zlib';
@@ -28,7 +29,9 @@ export async function check(a, from, code) {
   if (!at) at = code.closest(await from.streets(county), local(q.get('near').split(',').map(Number), origin), () => true, q.get('on'));
   return {got: r.found ? 'house' : 'street', metres: Math.round(Math.hypot(at[0] - here[0], at[1] - here[1])), title: row.title, county};
 }
-export const right = (a, r) => r.got === 'house' && r.metres <= (a.within || 150);
+export const right = r => r.got === 'house' && r.metres <= 150;
+// Whether an address gets at least what the list says.
+export const asExpected = (a, r) => a.gets === 'house' ? r.got === 'house' && r.metres <= (a.within || 150) : a.gets === 'street' ? ['house', 'street'].includes(r.got) : r.got !== 'error';
 
 async function main(args) {
   const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : null, folders = option('--local')?.split(',').reverse();
@@ -41,7 +44,7 @@ async function main(args) {
   })(globalThis.fetch);
   if (!folders) globalThis.location = {hostname: new URL(SITE).hostname, search: ''};
   const code = async name => import(pathToFileURL(join(resolve(option('--code') || ROOT), 'web/src', name)));
-  const net = await code('net.js'), {lookFor} = await code('anywhere.js'), {closest} = await code('cities.js'), {streetKey} = await import('../web/src/addresses.js');
+  const net = await code('net.js'), {lookFor} = await code('anywhere.js'), {closest} = await code('cities.js'), {streetKey, fit} = await import('../web/src/addresses.js');
   const us = folders && !file('us-places.json.gz') ? JSON.parse(gunzipSync(readFileSync(join(ROOT, 'web/us-places.json.gz')))) : await net.gz('us-places.json.gz');
   const kept = {numbers: {}, pieces: {}, origin: {}, streets: {}}, keep = (kind, key, value) => (kept[kind][key] = value), missing = new Set();
   const from = {us,
@@ -51,7 +54,7 @@ async function main(args) {
     streets: async c => { if (!places.has(c)) places.set(c, net.placeOf(c).then(f => net.gz(f('find', 'find.json.gz')))); return keep('streets', c, (await places.get(c)).streets); }};
   const count = {}, results = [];
   for (const a of LIST) {
-    const r = await check(a, from, {lookFor, closest}).catch(e => ({got: 'error', title: e.message})), ok = right(a, r);
+    const r = await check(a, from, {lookFor, closest}).catch(e => ({got: 'error', title: e.message})), ok = right(r);
     results.push(r);
     const c = count[a.lane ? 'on service roads' : 'ordinary'] ??= {asked: 0, house: 0, right: 0, street: 0, nothing: 0};
     c.asked++; c.right += ok; if (r.got in c) c[r.got]++; else c.nothing++;
@@ -59,19 +62,26 @@ async function main(args) {
   }
   console.table(count);
   for (const m of missing) console.log('Missing:', m);
-  if (args.includes('--record')) record(kept, us, streetKey);
-  const wrong = LIST.filter((a, n) => a.gets === 'house' ? !right(a, results[n]) : a.gets === 'street' && !['house', 'street'].includes(results[n].got));
+  if (args.includes('--record')) record(kept, us, streetKey, fit);
+  if (args.includes('--accept')) accept(results);
+  const wrong = LIST.filter((a, n) => !asExpected(a, results[n]));
   if (wrong.length) { console.log(`${wrong.length} that should be found are not: ${wrong.map(a => a.name).join(', ')}`); process.exitCode = 1; }
 }
 
+function accept(results) {
+  const path = join(ROOT, 'tools/addresses.json'), {about} = JSON.parse(readFileSync(path, 'utf8'));
+  const list = LIST.map(({gets, within, ...a}, n) => ({...a, gets: results[n].got, ...(results[n].got === 'house' && results[n].metres > 150 ? {within: Math.ceil(results[n].metres / 50) * 50 + 50} : {})}));
+  writeFileSync(path, `{"about": ${JSON.stringify(about)},\n "addresses": [\n  ${list.map(a => JSON.stringify(a)).join(',\n  ')}\n]}\n`);
+}
+
 // Only streets that start with the same word as one in the list, so a wrong choice among similar names still shows.
-function record(kept, us, key) {
-  const words = new Set(LIST.flatMap(a => key(a.street).split(' ').filter(w => w.length > 2))), near = name => key(name).split(' ').some(w => words.has(w));
-  const few = o => Object.fromEntries(Object.entries(o).filter(([name]) => !name || near(name))), each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
-  const own = LIST.map(a => key(a.street)), same = list => list.filter(([name]) => own.some(k => k.startsWith(key(name)) || key(name).startsWith(k)));
+function record(kept, us, key, fit) {
+  const word = name => key(name).split(' ').find(w => w.length > 2 && !/^(north|south|east|west)/.test(w)), words = new Set(LIST.map(a => word(a.street)));
+  const few = o => Object.fromEntries(Object.entries(o).filter(([name]) => !name || words.has(word(name)))), each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+  const own = LIST.map(a => key(a.street)), zips = new Set(LIST.map(a => a.zip.slice(0, 3))), same = list => list.filter(([name, zip]) => zips.has(zip.slice(0, 3)) && own.some(k => fit(k, key(name)) || key(name).startsWith(k)));
   const counties = new Set([...Object.keys(kept.numbers), ...Object.keys(kept.origin)]);
   const small = {us: {zips: Object.fromEntries(Object.entries(us.zips).filter(([, z]) => counties.has(z[0]))), towns: [], counties: Object.fromEntries([...counties].map(c => [c, us.counties[c]]))},
-    numbers: each(kept.numbers, same), pieces: each(kept.pieces, few), origin: kept.origin, streets: each(kept.streets, few)};
+    numbers: each(kept.numbers, same), pieces: each(kept.pieces, p => each(few(p), rows => Array.isArray(rows) ? rows.filter(([c]) => counties.has(c)) : rows)), origin: kept.origin, streets: each(kept.streets, few)};
   writeFileSync(join(ROOT, 'tests/fixtures/addresses.json.gz'), gzipSync(JSON.stringify(small), {level: 9}));
 }
 

@@ -1,7 +1,7 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
+.PHONY: lanes live nearby names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js smoke
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -50,11 +50,17 @@ addresses:      ## house numbers for every finished county, from the Census
 	uv run python -m pipeline.addresses
 	uv run python -m pipeline.streets
 
+lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
+	uv run python -m pipeline.lanes
+
 names:          ## every place in the US for the search box, from raw/bulk/osm/us.osm.pbf and the finished counties. About ten minutes
 	uv run python -m pipeline.names
 
 find-check:     ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
 	node tools/find-check.mjs
+
+live:           ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
+	node tools/live-addresses.mjs $(ARGS)
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
 	caffeinate -i uv run python -m pipeline.photos top 50

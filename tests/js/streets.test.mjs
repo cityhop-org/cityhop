@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
-import {start,pieceFor,suggest} from '../../web/src/streets.js';
+import {start,pieceFor,suggest,streetOf} from '../../web/src/streets.js';
 import {streetKey,spellOut,addressIndex} from '../../web/src/addresses.js';
 import {blockOf} from '../../web/src/howaddress.js';
 const us={zips:{'00501':['01001',30,-90],'00502':['01001',30,-90],'00777':['02003',30.1,-90],'00888':['01005',30.2,-90]},towns:[['Smallville','GA','01001',30,-90],['Big City','AL','02003',30,-90]],counties:{'01001':'Main County, GA','01005':'Next County, GA','02003':'Far County, AL'}};
@@ -29,4 +29,10 @@ test('a town, county or state after the street narrows it, with or without a com
 test('the block that holds a number, and how far along',()=>{
  const list=[['Cmt Arenoso','00777',[3001,98,1,0,0,0,100,3000,98,0,0,0,0,100]]];assert.deepEqual(blockOf(list,3050,'Caminito Arenoso','00777'),{low:3000,high:3098,share:50/98,right:false});
  assert.equal(blockOf(list,3003,'Caminito Arenoso','00777').right,true);assert.equal(blockOf(list,9,'Caminito Arenoso','00777'),null);assert.equal(blockOf(list,3003,'Caminito Arenoso','00501'),null);
+});
+test('a street without that number is offered as the street, and one with a similar name is not',async()=>{
+ const list={'oak':{'Oak Trace':[['01001','00501',0,0]],'Oak Trail NE':[['01001','00502',1,99]],'Oak Trace Ct':[['01001','00502',1,99]]}},ask=q=>suggest(q,us,async s=>list[s]||{}).then(r=>r.rows);
+ const[street,longer,...none]=await ask('12 Oak Trace');assert.equal(street.title,'Oak Trace');assert.ok(street.without);assert.equal(street.href,'?town=01001&near=30,-90&on=Oak%20Trace');assert.equal(longer.title,'12 Oak Trace Ct');assert.deepEqual(none,[]);
+ assert.deepEqual((await ask('12 Oak Trail')).map(r=>r.title),['12 Oak Trail NE']);assert.deepEqual(await ask('12 Oak Trap'),[]);
+ const at=['01001',30,-90],find=(zip,street='oak trace')=>streetOf({street,zip,at},us,async s=>list[s]||{});assert.equal((await find('00501')).title,'Oak Trace');assert.ok(await find('00502'),'its zip was only read off the map');assert.equal(await find('00501','oak trail'),null,'the Census knows the zip');assert.equal(await find('99999'),null);
 });
