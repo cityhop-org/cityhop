@@ -142,6 +142,8 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
 
+The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -171,6 +173,9 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
+| exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |
+| | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
+| exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |

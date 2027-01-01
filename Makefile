@@ -71,7 +71,7 @@ names: node     ## every place in the US for the search box, from raw/bulk/osm/u
 find-check: node ## does the search box find about 70 known places, from New York and from Kansas? After: make addresses names
 	node tools/find-check.mjs
 
-live: node      ## does the live site find 59 real public addresses? After a release or an upload. ARGS="--local us" for the files here
+live: node      ## does the live site find 81 real public addresses? After a release or an upload. ARGS="--local us" for the files here
 	node tools/live-addresses.mjs $(ARGS)
 
 photos:         ## aerial photos for the 50 largest finished counties without any, slowly. Safe to stop and start
