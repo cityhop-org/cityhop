@@ -3,7 +3,8 @@
     python/       the builder, with a small made-up town (made_up_town.py)
     js/           the game's code without a browser, and the Worker
     smoke/        the game in Chrome: a ride, the start in five places, and a page opened while a new version goes online
-    fixtures/     pieces of four real counties, cut by tools/cut_places.py, and lint/, mistakes that make lint must notice
+    fixtures/     pieces of four real counties, cut by tools/cut_places.py, lint/, mistakes that make lint must notice, and
+                  ways/, the streets of two places across a county border with 60 trips (pipeline/ways.py --box)
     golden/       the approved pictures, see docs/golden.md
 
 ## Rules

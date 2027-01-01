@@ -10,13 +10,17 @@ const root = process.argv[2],
   src = join(root, 'src'),
   out = join(root, 'packed');
 const entries = ['main.ts', 'worker.ts'].map((n) => join(src, n)).filter(existsSync);
-// esbuild does not look inside the address of the worker. Packed, that file is called worker.js. Without this the game still runs, but does
-// all the work itself and stutters.
-const shapes = join(src, 'shapes.ts'),
-  code = readFileSync(shapes, 'utf8');
-if (code.split('./worker.ts').length !== 2)
-  throw Error('shapes.ts no longer names ./worker.ts once: update tools/bundle.mjs');
-writeFileSync(shapes, code.replace('./worker.ts', './worker.js'));
+// esbuild does not look inside the address of a worker. Packed, such a file ends in .js. Without this the game still runs, but does all the
+// work itself and stutters, and finds no way to anywhere.
+for (const [user, worker] of [
+  ['shapes.ts', './worker.ts'],
+  ['route.ts', './route-worker.ts'],
+]) {
+  const file = join(src, user),
+    code = readFileSync(file, 'utf8');
+  if (code.split(worker).length !== 2) throw Error(`${user} no longer names ${worker} once: update tools/bundle.mjs`);
+  writeFileSync(file, code.replace(worker, worker.replace('.ts', '.js')));
+}
 // The library stays a file of its own: it hardly ever changes, so people keep it from one version to the next.
 const library = {
   name: 'library',
@@ -24,23 +28,28 @@ const library = {
     b.onResolve({ filter: /\/vendor\// }, (a) => ({ path: '../vendor/' + basename(a.path), external: true }));
   },
 };
-const { metafile } = await build({
-  entryPoints: entries,
+const how = {
   outdir: out,
   bundle: true,
-  splitting: true,
   format: 'esm',
   target: 'es2022',
   tsconfigRaw: SETTINGS,
   minify: true,
   sourcemap: true,
+  logLevel: 'warning',
+  banner: { js: '// Readable code: https://github.com/cityhop-org/cityhop/tree/main/web/src' },
+};
+const { metafile } = await build({
+  ...how,
+  entryPoints: entries,
+  splitting: true,
   metafile: true,
   plugins: [library],
   entryNames: '[name]',
   chunkNames: '[name]-[hash]',
-  logLevel: 'warning',
-  banner: { js: '// Readable code: https://github.com/cityhop-org/cityhop/tree/main/web/src' },
 });
+// In one piece of its own. Shared with the game, its small parts would become files that everyone has to fetch at the start.
+await build({ ...how, entryPoints: [join(src, 'route-worker.ts')] });
 rmSync(src, { recursive: true });
 renameSync(out, src);
 // What main.js needs at once, one per line, for the page to ask for together with it.
