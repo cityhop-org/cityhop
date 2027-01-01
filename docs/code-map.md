@@ -88,6 +88,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/around.py     zip borders, prices and small maps for every county
     pipeline/gazetteer.py  every US town and zip code, for the search box
     pipeline/sync.py       uploads finished counties to R2
+    pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.js        answers for county files, from R2
     tools/serve.mjs        the site as it runs online, on your computer
 
