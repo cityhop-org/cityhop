@@ -1,7 +1,29 @@
 // The map files, as written down in docs/tile-format.md and docs/housing.md: what is in them, and a check that it really is. net.ts asks
-// these for every file it opens. A file that does not pass counts as one that could not be loaded. Change the pages, pipeline/ and this together.
-import { fields, isBoolean, isNumber, isNumbers, isString, list, maybe, orNull, table, tuple } from './read.ts';
-import type { Check } from './read.ts';
+// these for every file it opens. What does not pass is mended by leaving out the bad parts, and when that is not enough the file counts as one
+// that could not be loaded. Each rule is there because of code that reads the value: docs/tile-format.md names it. Change the pages,
+// pipeline/ and this together.
+import {
+  between,
+  fields,
+  isBoolean,
+  isCount,
+  isNumber,
+  isNumbers,
+  isObject,
+  isString,
+  list,
+  maybe,
+  mendFields,
+  mending,
+  oneOf,
+  orNull,
+  saved,
+  sift,
+  spare,
+  table,
+  tuple,
+} from './read.ts';
+import type { Check, Mend } from './read.ts';
 import type { Point, Spot } from './types.ts';
 
 // [x, y, dx, dy, dx, dy, ...] in tenths of a metre: the first point, then the step to each next one. `un` in tile-shape.ts unfolds it.
@@ -43,7 +65,7 @@ export type TaxRecord = [
 // 0 water, 1 sand, 2 sea, and its rings.
 export type Water = [kind: number, ...rings: number[][]];
 // Wall heights and roof shapes from laser scans, for one square. print: of the version of the square it was made for.
-export type Measured = [buildings: number, heights: number[], roofs: unknown[], print?: number];
+export type Measured = [buildings: number, heights: number[], roofs: number[], print?: number];
 // Where a square lies in a county's pack: first byte, bytes of shapes, bytes of its painted ground.
 export type Where = [at: number, shapes: number, painted: number];
 // Where its aerial photo lies: first byte, bytes of roof colours, bytes of picture.
@@ -86,31 +108,141 @@ export interface FlatRecord {
   record: SaleRecord;
 }
 
+// Limits. They are far outside anything real. What they keep out is a broken number that would hold up the page, since the work for a wall or
+// a road grows with its size.
+const POINTS = 33 * 33, // heights in a square
+  FAR = 2e5, // dm from the corner of a square: 20 km
+  TALL = 2e4, // dm: 2 km
+  WIDE = 1e3, // dm: 100 m, for a road
+  LEVEL = 1e7, // dm above or below the sea. This wide because the source has broken spots: one square in California is at -195253
+  HOMES = 1e3; // in one row
+const isHeight = between(0, TALL),
+  isColour = (x: unknown) => isCount(x) && x <= 0xffffff,
+  isMonth = (x: unknown): x is string => isString(x) && /^\d{4}-(0[1-9]|1[0-2])$/.test(x);
+// x, y, x, y, ...: every x has its y.
+const isPairs = (x: unknown): x is number[] => isNumbers(x) && x.length % 2 === 0;
+const isRings = list(isPairs);
+// A Line that stays near its square. Each step counts from the point before it, so one bad number moves all that follow.
+const isLine = (x: unknown): x is Line => {
+  if (!isPairs(x)) return false;
+  let a = 0,
+    b = 0;
+  for (let i = 0; i < x.length; i += 2) {
+    a += x[i];
+    b += x[i + 1];
+    if (Math.abs(a) > FAR || Math.abs(b) > FAR) return false;
+  }
+  return true;
+};
 const isSign: Check<Sign> = tuple(isNumber, isNumber, isString, isString);
 const isSigns = list(isSign);
-const isBuilding = (x: unknown): x is Building => {
-  if (!Array.isArray(x) || !isNumber(x[0]) || !isNumber(x[2]) || !isNumbers(x[3])) return false;
-  if (x[1] === 4) return isString(x[4]) && isString(x[5]) && isSigns(x[6]) && (x[7] === undefined || isNumber(x[7]));
-  return (x[1] === 0 || x[1] === 1 || x[1] === 2 || x[1] === 3) && (x[4] === undefined || isSigns(x[4]));
-};
-const isSale: Check<Sale> = tuple(isNumber, isNumber, isNumber, isString, isNumber, isString);
-export const isSquare: Check<SquareFile> = fields({
+const isAway = between(-FAR, FAR),
+  isSize = between(1, FAR),
+  isRow = tuple(isAway, isAway, isSize, isSize, isNumber, oneOf(1, -1), maybe(between(1, HOMES)));
+const noneOr = (is: (x: unknown) => boolean) => (x: unknown) => x === undefined || is(x);
+const areSigns = noneOr(isSigns),
+  isThrough = noneOr(isNumber);
+// What comes after the height, the kind and the colour. A place needs a point to measure from, the rest is not drawn without an outline.
+const isPlain = (x: unknown[]) => isLine(x[3]) && areSigns(x[4]),
+  isRowOf = (x: unknown[]) => isRow(x[3]) && areSigns(x[4]),
+  isPlace = (x: unknown[]) =>
+    isLine(x[3]) && x[3].length > 0 && isString(x[4]) && isString(x[5]) && isSigns(x[6]) && isThrough(x[7]),
+  KINDS = [isPlain, isPlain, isRowOf, isPlain, isPlace];
+const isBuilding = (x: unknown): x is Building =>
+  Array.isArray(x) && isHeight(x[0]) && isColour(x[2]) && isCount(x[1]) && x[1] < KINDS.length && KINDS[x[1]](x);
+const isRoad: Check<Road> = tuple(between(0, WIDE), isCount, isNumber, isLine);
+const isFlats: Check<FlatSales> = tuple(isCount, between(1, TALL), list(tuple(isString, isNumber, isNumber, isMonth)));
+const isTax: Check<TaxRecord> = tuple(isNumber, isNumber, isNumber, isNumber, isNumber, isNumber, isString);
+// Trees stand on a grid of 256 x 256 cells.
+const isTrees = (x: unknown): x is number[] => isPairs(x) && x.every((v) => v >= 0 && v < 256);
+const isProp: Check<[type: string, x: number, y: number, heading: number, width: number]> = tuple(
+  isString,
+  isNumber,
+  isNumber,
+  isNumber,
+  isNumber,
+);
+const isSquareParts: Check<SquareFile> = fields({
   base: isNumber,
   h: isNumbers,
   b: list(isBuilding),
-  r: list(tuple(isNumber, isNumber, isNumber, isNumbers)),
+  r: list(isRoad),
   names: list(isString),
   p: isSigns,
-  t: isNumbers,
+  t: isTrees,
   w: maybe(isString),
   y: maybe(isNumbers),
-  s: maybe(list(tuple(isNumber, isNumber, list(tuple(isString, isNumber, isNumber, isString))))),
-  v: maybe(list(tuple(isNumber, isNumber, isNumber, isNumber, isNumber, isNumber, isString))),
-  g: maybe(list(tuple(isString, isNumber, isNumber, isNumber, isNumber))),
+  s: maybe(list(isFlats)),
+  v: maybe(list(isTax)),
+  g: maybe(list(isProp)),
 });
+// The ground is there, all of it, at heights that can be drawn.
+function isGround({ base, h }: SquareFile) {
+  let level = base;
+  for (const step of h) {
+    level += step;
+    if (Math.abs(level) > LEVEL) return false;
+  }
+  return h.length === POINTS;
+}
+// Lists that go by a building's place have one thing for each, and what points at a building or a name finds it.
+const agrees = ({ b, r, names, w, y, s }: SquareFile) =>
+  (w === undefined || w.length === b.length) &&
+  (y === undefined || y.length === b.length) &&
+  (s === undefined || s.every(([n]) => n < b.length)) &&
+  r.every(([, name]) => name < names.length);
+// A building that cannot be used leaves an empty spot, because other lists and files go by a building's place. Nothing is drawn there.
+// A bad height, colour or sign is no reason for that. The real files have a house of 3,285 m and one of -3 m.
+const USUAL = 60, // dm: two floors
+  GREY = 0x808080;
+const nothing = (): PlainBuilding => [0, 0, 0, []];
+const mendBuilding: Mend = (x) => {
+  if (!Array.isArray(x)) return x;
+  const at = x[1] === 4 ? 6 : 4,
+    signs: unknown = sift(isSign)(x[at]),
+    copy: unknown[] = x.slice();
+  if (!isHeight(x[0])) copy[0] = USUAL;
+  if (!isColour(x[2])) copy[2] = GREY;
+  copy[at] = Array.isArray(signs) ? signs : [];
+  return copy;
+};
+const isMendable = mending(isBuilding, mendBuilding);
+// Without its ground, its buildings or its roads there is no square. All else can go.
+const mendSquare: Mend = (x) => {
+  if (!isObject(x) || !Array.isArray(x.b) || !list(isString)(x.names)) return x;
+  const { names } = x,
+    count = x.b.length,
+    fits = (v: unknown) => (isString(v) || isNumbers(v)) && v.length === count,
+    here = (v: unknown): v is FlatSales => isFlats(v) && v[0] < count,
+    some = (is: Check<unknown>, v: unknown) => (Array.isArray(v) ? sift(is)(v) : undefined);
+  // '' is the name of a road without one.
+  const nameless = names.includes('') ? names.indexOf('') : names.length,
+    roads = sift(isRoad)(x.r);
+  return {
+    ...x,
+    names: nameless < names.length ? names : [...names, ''],
+    b: x.b.map((b) => saved(isMendable, b) ?? nothing()),
+    r: list(isRoad)(roads) ? roads.map((r) => (r[1] < names.length ? r : [r[0], nameless, r[2], r[3]])) : roads,
+    p: some(isSign, x.p) ?? [],
+    t: isTrees(x.t) ? x.t : [],
+    w: fits(x.w) ? x.w : undefined,
+    y: fits(x.y) ? x.y : undefined,
+    s: some(here, x.s),
+    v: some(isTax, x.v),
+    g: some(isProp, x.g),
+  };
+};
+export const isSquare: Check<SquareFile> = mending(
+  (x): x is SquareFile => isSquareParts(x) && isGround(x) && agrees(x),
+  mendSquare,
+);
 
 const isSpot: Check<Spot> = tuple(isNumber, isNumber, maybe(isNumber));
-const isRings = list(isNumbers);
+const isSpots = table(isSpot);
+// [latitude, longitude]. At the poles the map has no end.
+const isOrigin: Check<Point> = tuple(between(-89, 89), between(-180, 180));
+// The name of a square is where it lies: "12_-3".
+const isKey = (x: unknown): x is string => isString(x) && /^-?\d+_-?\d+$/.test(x);
 // The list of a town's squares and streets.
 export interface IndexFile {
   tiles: string[];
@@ -122,16 +254,28 @@ export interface IndexFile {
   city?: boolean;
   start?: Spot;
 }
-export const isIndex: Check<IndexFile> = fields({
-  tiles: list(isString),
-  sharp: maybe(list(isString)),
-  streets: table(isSpot),
-  origin: tuple(isNumber, isNumber),
-  zips: table(isRings),
-  bytes: maybe(fields({ shapes: isNumber, photos: isNumber, sharp: isNumber })),
-  city: maybe(isBoolean),
-  start: maybe(isSpot),
-});
+const isBytes = fields({ shapes: isNumber, photos: isNumber, sharp: isNumber });
+export const isIndex: Check<IndexFile> = mending(
+  fields({
+    tiles: list(isKey),
+    sharp: maybe(list(isKey)),
+    streets: isSpots,
+    origin: isOrigin,
+    zips: table(isRings),
+    bytes: maybe(isBytes),
+    city: maybe(isBoolean),
+    start: maybe(isSpot),
+  }),
+  mendFields({
+    tiles: sift(isKey),
+    sharp: sift(isKey),
+    streets: sift(isSpot),
+    zips: sift(isRings),
+    bytes: spare(isBytes),
+    city: spare(isBoolean),
+    start: spare(isSpot),
+  }),
+);
 // The list of a county's squares.
 export interface CountyFile {
   name: string;
@@ -141,14 +285,23 @@ export interface CountyFile {
   bytes: number;
   squares: Record<string, Where>;
 }
-export const isCounty: Check<CountyFile> = fields({
-  name: isString,
-  state: isString,
-  origin: tuple(isNumber, isNumber),
-  start: maybe(isSpot),
-  bytes: isNumber,
-  squares: table(tuple(isNumber, isNumber, isNumber)),
-});
+const isWhere: Check<Where> = tuple(isCount, isCount, isCount),
+  isSquares = table(isWhere);
+export const isCounty: Check<CountyFile> = mending(
+  fields({
+    name: isString,
+    state: isString,
+    origin: isOrigin,
+    start: maybe(isSpot),
+    bytes: isNumber,
+    squares: (x): x is Record<string, Where> => isSquares(x) && Object.keys(x).every(isKey),
+  }),
+  mendFields({
+    start: spare(isSpot),
+    squares: (x) =>
+      isObject(x) ? Object.fromEntries(Object.entries(x).filter(([k, v]) => isKey(k) && isWhere(v))) : x,
+  }),
+);
 // When one source was made, for the page about sources.
 export interface DateRow {
   what: string;
@@ -167,27 +320,50 @@ export interface Index extends IndexFile {
 
 // Which files each county has, by kind, and the mark in their names.
 export const isVersions: Check<Record<string, Record<string, string>>> = table(table(isString));
-const isWater = (x: unknown): x is Water => Array.isArray(x) && isNumber(x[0]) && x.slice(1).every((r) => isNumbers(r));
-export const isWaterFile = fields({ squares: maybe(table(list(isWater))) });
+// A shape of a kind we don't know is left out. Drawing it as water could flood a street.
+const isWater = (x: unknown): x is Water =>
+  Array.isArray(x) && (x[0] === 0 || x[0] === 1 || x[0] === 2) && x.slice(1).every((r) => isPairs(r));
+const isWaters = list(isWater);
+export const isWaterFile = mending(
+  fields({ squares: maybe(table(isWaters)) }),
+  mendFields({ squares: sift(mending(isWaters, sift(isWater))) }),
+);
 export interface SoldFile {
   source?: string;
   url?: string;
   newest?: string;
   squares?: Record<string, Sale[]>;
 }
-export const isSoldFile: Check<SoldFile> = fields({
-  source: maybe(isString),
-  url: maybe(isString),
-  newest: maybe(isString),
-  squares: maybe(table(list(isSale))),
-});
-const isList = (x: unknown): x is unknown[] => Array.isArray(x);
-export const isRoofsFile: Check<{ squares?: Record<string, Measured> }> = fields({
-  squares: maybe(table(tuple(isNumber, isNumbers, isList, maybe(isNumber)))),
-});
-export const isPhotosFile: Check<{ squares?: Record<string, Shot> }> = fields({
-  squares: maybe(table(tuple(isNumber, isNumber, isNumber, maybe(isNumber)))),
-});
+const isSale: Check<Sale> = tuple(isNumber, isNumber, isNumber, isMonth, isNumber, isString),
+  isSales = list(isSale);
+export const isSoldFile: Check<SoldFile> = mending(
+  fields({
+    source: maybe(isString),
+    url: maybe(isString),
+    newest: maybe(isString),
+    squares: maybe(table(isSales)),
+  }),
+  mendFields({
+    source: spare(isString),
+    url: spare(isString),
+    newest: spare(isString),
+    squares: sift(mending(isSales, sift(isSale))),
+  }),
+);
+// One height and one roof for each building it says there are. square.ts compares that number, and the print, with the square itself.
+const isMeasuredParts: Check<Measured> = tuple(isCount, list(isHeight), list(isCount), maybe(isNumber));
+const isMeasured = (x: unknown): x is Measured => isMeasuredParts(x) && x[1].length === x[0] && x[2].length === x[0];
+export const isRoofsFile: Check<{ squares?: Record<string, Measured> }> = mending(
+  fields({ squares: maybe(table(isMeasured)) }),
+  mendFields({ squares: sift(isMeasured) }),
+);
+// Three bytes of colour for each building.
+const isColours = (x: unknown): x is number => isCount(x) && x % 3 === 0;
+const isShot: Check<Shot> = tuple(isCount, isColours, isCount, maybe(isNumber));
+export const isPhotosFile: Check<{ squares?: Record<string, Shot> }> = mending(
+  fields({ squares: maybe(table(isShot)) }),
+  mendFields({ squares: sift(isShot) }),
+);
 
 // Typical home values and rents. An area is [value, rent, rings]; null where nobody knows.
 export interface ZipPrice {
@@ -200,14 +376,14 @@ export interface PricesFile {
   years: string;
   areas: [value: number | null, rent: number | null, rings: number[][]][];
 }
-export const isPrices: Check<PricesFile> = fields({
-  zips: table(fields({ value: maybe(orNull(isNumber)), rent: maybe(orNull(isNumber)) })),
-  month: isString,
-  years: isString,
-  areas: list(tuple(orNull(isNumber), orNull(isNumber), isRings)),
-});
+const isZipPrice: Check<ZipPrice> = fields({ value: maybe(orNull(isNumber)), rent: maybe(orNull(isNumber)) }),
+  isArea: Check<PricesFile['areas'][number]> = tuple(orNull(isNumber), orNull(isNumber), isRings);
+export const isPrices: Check<PricesFile> = mending(
+  fields({ zips: table(isZipPrice), month: isString, years: isString, areas: list(isArea) }),
+  mendFields({ zips: sift(isZipPrice), areas: sift(isArea) }),
+);
 // The small map: lines of roads, and the borders of counties and cities as [name, middle, rings]. whole: all of a county is built.
-export type Border = [name: string, middle: number[], rings: number[][]];
+export type Border = [name: string, middle: Point, rings: number[][]];
 export interface MapFile {
   town: string;
   main: number[][];
@@ -216,35 +392,51 @@ export interface MapFile {
   cities: Border[];
   whole?: boolean;
 }
-const isBorders: Check<Border[]> = list(tuple(isString, isNumbers, isRings));
-export const isMap: Check<MapFile> = fields({
-  town: isString,
-  main: isRings,
-  side: isRings,
-  counties: isBorders,
-  cities: isBorders,
-  whole: maybe(isBoolean),
-});
+const isBorder: Check<Border> = tuple(isString, tuple(isNumber, isNumber), isRings),
+  isBorders = list(isBorder);
+// The first county is the one we are in, so none of them is left out: the next one would take its place.
+export const isMap: Check<MapFile> = mending(
+  fields({
+    town: isString,
+    main: isRings,
+    side: isRings,
+    counties: (x): x is Border[] => isBorders(x) && x.length > 0,
+    cities: isBorders,
+    whole: maybe(isBoolean),
+  }),
+  mendFields({ main: sift(isPairs), side: sift(isPairs), cities: sift(isBorder), whole: spare(isBoolean) }),
+);
 export interface AroundFile {
   zips?: Record<string, number[][]>;
   prices?: PricesFile;
   map?: MapFile;
 }
-export const isAround: Check<AroundFile> = fields({
-  zips: maybe(table(isRings)),
-  prices: maybe(isPrices),
-  map: maybe(isMap),
-});
+export const isAround: Check<AroundFile> = mending(
+  fields({ zips: maybe(table(isRings)), prices: maybe(isPrices), map: maybe(isMap) }),
+  mendFields({ zips: sift(isRings), prices: spare(isPrices), map: spare(isMap) }),
+);
 
-export const isPlaces: Check<Record<string, Spot>> = table(isSpot);
+export const isPlaces: Check<Record<string, Spot>> = mending(isSpots, sift(isSpot));
 export interface FindFile {
   places: Record<string, Spot>;
   streets: Record<string, Spot>;
 }
-export const isFind: Check<FindFile> = fields({ places: isPlaces, streets: isPlaces });
-// House numbers: a street, its zip, and numbers with their places as addresses.ts unfolds them.
+export const isFind: Check<FindFile> = mending(
+  fields({ places: isSpots, streets: isSpots }),
+  mendFields({ places: sift(isSpot), streets: sift(isSpot) }),
+);
+// House numbers: a street, its zip, and its pieces, seven numbers each: [first number, step to the last one, side of the street, x, y, x, y].
+// Side is 0 for the left and 1 for the right. See addresses.ts.
 export type Houses = [street: string, zip: string, numbers: number[]];
-export const isHouses: Check<Houses[]> = list(tuple(isString, isString, isNumbers));
+const PIECE = 7,
+  SIDE = 2;
+const isPieces = (x: unknown): x is number[] => {
+  if (!isNumbers(x) || x.length % PIECE) return false;
+  for (let i = SIDE; i < x.length; i += PIECE) if (x[i] !== 0 && x[i] !== 1) return false;
+  return true;
+};
+const isStreetHouses: Check<Houses> = tuple(isString, isString, isPieces);
+export const isHouses: Check<Houses[]> = mending(list(isStreetHouses), sift(isStreetHouses));
 
 // Every US town, county and zip code. streets: the mark of the list of US streets.
 export type Town = [name: string, state: string, county: string, lat: number, lon: number];
@@ -260,15 +452,47 @@ export interface UsPlaces {
   states?: Record<string, State>;
   big?: string[]; // large cities, as "Austin, TX"
 }
-export const isUsPlaces: Check<UsPlaces> = fields({
-  towns: maybe(list(tuple(isString, isString, isString, isNumber, isNumber))),
-  zips: maybe(table(tuple(isString, isNumber, isNumber))),
+const isTown: Check<Town> = tuple(isString, isString, isString, isNumber, isNumber),
+  isZip: Check<Zip> = tuple(isString, isNumber, isNumber),
+  isState: Check<State> = tuple(isString, isString, isNumber, isNumber);
+const isUsParts: Check<UsPlaces> = fields({
+  towns: maybe(list(isTown)),
+  zips: maybe(table(isZip)),
   counties: maybe(table(isString)),
   streets: maybe(isString),
   names: maybe(isString),
-  states: maybe(table(tuple(isString, isString, isNumber, isNumber))),
+  states: maybe(table(isState)),
   big: maybe(list(isString)),
 });
+const mendUs = mendFields({
+  towns: sift(isTown),
+  zips: sift(isZip),
+  counties: sift(isString),
+  streets: spare(isString),
+  names: spare(isString),
+  states: sift(isState),
+  big: sift(isString),
+});
+// A town or a zip code in a county that is not on the list would stop the search box.
+export const isUsPlaces: Check<UsPlaces> = mending(
+  (x): x is UsPlaces => {
+    if (!isUsParts(x)) return false;
+    const { towns = [], zips = {}, counties = {} } = x,
+      known = (code: string) => Object.hasOwn(counties, code);
+    return towns.every((t) => known(t[2])) && Object.values(zips).every((z) => known(z[0]));
+  },
+  (x) => {
+    const y = mendUs(x);
+    if (!isUsParts(y)) return y;
+    const { towns = [], zips = {}, counties = {} } = y,
+      known = (code: string) => Object.hasOwn(counties, code);
+    return {
+      ...y,
+      towns: towns.filter((t) => known(t[2])),
+      zips: Object.fromEntries(Object.entries(zips).filter(([, z]) => known(z[0]))),
+    };
+  },
+);
 
 // A piece of the list of US streets: {name: [[county, zip, lowest number, highest], ...]}. Under '' is a number when more letters are needed,
 // see pipeline/streets.py.
@@ -279,11 +503,13 @@ export type StreetPiece = Record<string, number | StreetRow[]>;
 export type NameRow = [county: string, x: number, y: number, heading: number, kind?: number, fame?: number];
 export type NamePiece = Record<string, number | NameRow[]>;
 const isNames: Check<NameRow[]> = list(tuple(isString, isNumber, isNumber, isNumber, maybe(isNumber), maybe(isNumber)));
-export const isNamePiece: Check<NamePiece> = table((x): x is number | NameRow[] => isNumber(x) || isNames(x));
+const isNameEntry = (x: unknown): x is number | NameRow[] => isNumber(x) || isNames(x);
+export const isNamePiece: Check<NamePiece> = mending(table(isNameEntry), sift(isNameEntry));
 const isRows: Check<StreetRow[]> = list(tuple(isString, isString, isNumber, isNumber));
-export const isStreetPiece: Check<StreetPiece> = table((x): x is number | StreetRow[] => isNumber(x) || isRows(x));
+const isStreetEntry = (x: unknown): x is number | StreetRow[] => isNumber(x) || isRows(x);
+export const isStreetPiece: Check<StreetPiece> = mending(table(isStreetEntry), sift(isStreetEntry));
 
-// Street lights and the like, a list of numbers per object, see street-objects.ts.
+// Street lights and the like, a list of numbers per object: [type as a position in `types`, x, y, heading], see street-objects.ts.
 export interface ObjectsFile {
   source: string;
   url: string;
@@ -291,13 +517,25 @@ export interface ObjectsFile {
   types: string[];
   squares: Record<string, number[][]>;
 }
-export const isObjects: Check<ObjectsFile> = fields({
+const isObjectsParts: Check<ObjectsFile> = fields({
   source: isString,
   url: isString,
   licence: isString,
   types: list(isString),
-  squares: table(isRings),
+  squares: table(list(isNumbers)),
 });
+const isThing =
+  (types: number): Check<number[]> =>
+  (x): x is number[] =>
+    isNumbers(x) && x.length > 3 && isCount(x[0]) && x[0] < types;
+export const isObjects: Check<ObjectsFile> = mending(
+  (x): x is ObjectsFile => isObjectsParts(x) && table(list(isThing(x.types.length)))(x.squares),
+  (x) => {
+    if (!isObject(x) || !Array.isArray(x.types)) return x;
+    const is = isThing(x.types.length);
+    return { ...x, squares: sift(mending(list(is), sift(is)))(x.squares) };
+  },
+);
 
 export const isDates: Check<{ rows: DateRow[]; built?: string }> = fields({
   built: maybe(isString),
@@ -318,7 +556,8 @@ export interface LayerFile {
   on: boolean;
   records: LayerRecord[];
 }
-export const isLayers: Check<LayerFile[]> = list(
+const isRecord: Check<LayerRecord> = tuple(isNumber, isNumber, isString, isString);
+const isLayer: Check<LayerFile> = mending(
   fields({
     id: isString,
     name: isString,
@@ -329,9 +568,11 @@ export const isLayers: Check<LayerFile[]> = list(
     updated: isString,
     updated_by: isString,
     on: isBoolean,
-    records: list(tuple(isNumber, isNumber, isString, isString)),
+    records: list(isRecord),
   }),
+  mendFields({ records: sift(isRecord) }),
 );
+export const isLayers: Check<LayerFile[]> = mending(list(isLayer), sift(isLayer));
 
 // What each source knows about each place, see pipeline/coverage.py. The dates of a Covered are positions in `dates`. null: not known.
 export type Covered = [amount: number | null, from: number | null, built: number | null];
@@ -359,7 +600,7 @@ export interface CoverageFile {
   shapes: Record<string, number[][]>;
   size: [width: number, height: number];
 }
-export const isCoverage: Check<CoverageFile> = fields({
+const isCoverageParts: Check<CoverageFile> = fields({
   made: isString,
   dates: list(isString),
   sources: list(
@@ -379,12 +620,18 @@ export const isCoverage: Check<CoverageFile> = fields({
       name: isString,
       state: isString,
       in: maybe(isString),
-      has: table(tuple(orNull(isNumber), orNull(isNumber), orNull(isNumber))),
+      has: table(tuple(orNull(isNumber), orNull(isCount), orNull(isCount))),
     }),
   ),
   shapes: table(isRings),
-  size: tuple(isNumber, isNumber),
+  size: tuple(between(1, 1e5), between(1, 1e5)),
 });
+// Every date is on the list.
+export const isCoverage: Check<CoverageFile> = (x): x is CoverageFile => {
+  if (!isCoverageParts(x)) return false;
+  const dated = (at: number | null) => at === null || at < x.dates.length;
+  return Object.values(x.places).every((p) => Object.values(p.has).every((h) => dated(h[1]) && dated(h[2])));
+};
 
 // Everyday places for "What's nearby", by kind: [x, y, name, county when it is another one, else 0 or left out]. A park also has its edge: a
 // first point and then steps. See pipeline/nearby.py.
@@ -394,7 +641,11 @@ export interface NearFile {
   updated: string;
   kinds: Record<string, NearPlace[]>;
 }
-export const isNear: Check<NearFile> = fields({
-  updated: isString,
-  kinds: table(list(tuple(isNumber, isNumber, isString, maybe(isCode), maybe(isNumbers)))),
-});
+// The closest point of an edge needs at least one.
+const isEdge = (x: unknown): x is number[] => isPairs(x) && x.length > 0;
+const isNearPlace: Check<NearPlace> = tuple(isNumber, isNumber, isString, maybe(isCode), maybe(isEdge)),
+  isNearPlaces = list(isNearPlace);
+export const isNear: Check<NearFile> = mending(
+  fields({ updated: isString, kinds: table(isNearPlaces) }),
+  mendFields({ kinds: sift(mending(isNearPlaces, sift(isNearPlace))) }),
+);
