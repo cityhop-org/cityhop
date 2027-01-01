@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SOURCES, on, turn, bones, everything, quick, onSource, sourceOf, here } from '../../web/src/sources.ts';
+import {
+  SOURCES,
+  on,
+  turn,
+  bones,
+  everything,
+  quick,
+  onSource,
+  sourceOf,
+  here,
+  notHere,
+} from '../../web/src/sources.ts';
 import { setConfig, ui } from '../../web/src/config.ts';
 import { floor } from '../../web/src/square.ts';
 
@@ -73,4 +84,18 @@ test('without water the sea floor is level ground, and land keeps its height', (
     o.h.map((d) => (h += d)),
     [0, 0, 4, 2],
   );
+});
+test('what a place does not have is named, so each source is in one of the two lists', () => {
+  const only = (kinds) => (kind) => (kinds.includes(kind) ? 'x' : null),
+    ids = (l) => l.map((s) => s.id);
+  // A county with nothing but water, as most are.
+  const gone = ids(notHere(only(['water']), '02020', false));
+  for (const id of ['roofs', 'photo', 'sold', 'objects', 'wires']) assert.ok(gone.includes(id), id);
+  assert.ok(!gone.includes('water') && !gone.includes('osm'));
+  for (const a of [
+    [only(['water']), '02020', false],
+    [only(['water', 'objects', 'roofs']), '13089', false],
+    [null, null, false],
+  ])
+    assert.deepEqual(ids([...here(...a), ...notHere(...a)]).sort(), ids(SOURCES).sort());
 });
