@@ -4,21 +4,25 @@ import {build,hgt,S} from './tile-mesh.js';
 import {shared,paved} from './materials.js';
 import {timed} from './frames.js';
 export const VIEW=1150,tiles=new Map(),world={idx:null,firstMs:0,firstBytes:0,got:0,need:0};
-let scene,busy=0;const waiting=[];let building=false;
+// The ride begins once the squares this close to you are built, in metres. The rest arrive while you ride.
+export const START=200;
+let scene,rider=null,busy=0;const waiting=[];let building=false;
 // Building a square takes a while, so do one per frame once the ride has begun, nearest first. Before that, all at once.
-function buildSome(){building=false;const t0=performance.now();waiting.sort((a,b)=>a.d-b.d);do{const w=waiting.shift();if(!w)return;busy--;if(tiles.get(w.k)!==w.t)w.x.dispose();else try{timed('building a new square',()=>scene.add(build(w.t,w.o,w.x)))}catch(e){lost(w.k,e)}}while(waiting.length&&!world.firstMs&&performance.now()-t0<40);if(waiting.length){building=true;requestAnimationFrame(buildSome)}}
+function buildSome(){building=false;const t0=performance.now();waiting.sort((a,b)=>a.d-b.d);do{const w=waiting.shift();if(!w)return;busy--;if(tiles.get(w.k)!==w.t)w.x.dispose();else try{timed('building a new square',()=>scene.add(build(w.t,w.o,w.x)))}catch(e){lost(w.k,e)}}while(waiting.length&&!world.firstMs&&performance.now()-t0<40);if(!world.firstMs&&rider)stream(rider,false);if(waiting.length){building=true;requestAnimationFrame(buildSome)}}
 const lost=(k,e)=>{console.error(e);world.idx.set.delete(k);world.idx.at=null;tiles.delete(k)};
 export async function open(sc){scene=sc;world.idx=await openIndex();world.idx.set=new Set(world.idx.tiles);paved.value=world.idx.city?1:0;world.idx.sharpSet=new Set(world.idx.sharp||[])}
 export const at=(x,y)=>{const t=tiles.get(Math.floor(x/S)+'_'+Math.floor(y/S));return t?.H?hgt(t,((x%S)+S)%S,((y%S)+S)%S):null};
 function drop(k,t){tiles.delete(k);if(!t.g)return;t.g.removeFromParent();t.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.isSprite&&!shared.has(o.geometry))o.geometry.dispose();if(o.material&&!shared.has(o.material)){o.material.map?.dispose();o.material.dispose()}})}
 // From higher up you can see farther, so load farther.
 export const reach=z=>Math.min(800,Math.max(0,z)*6);
-export function stream(me){const far=reach(me.z),ahead=Math.max(-300,Math.min(650,me.v*4)),lx=me.x+Math.sin(me.a)*ahead,ly=me.y+Math.cos(me.a)*ahead,want=[];
+// begin is false when a finished square only makes room for the next: the ride starts from the frame loop, which then also names the street.
+export function stream(me,begin=true){rider=me;const far=reach(me.z),ahead=Math.max(-300,Math.min(650,me.v*4)),lx=me.x+Math.sin(me.a)*ahead,ly=me.y+Math.cos(me.a)*ahead,want=[];
  world.idx.at??=[...world.idx.set].map(k=>[k,...k.split('_').map(Number)]);for(const[k,i,j]of world.idx.at){const d=Math.hypot(Math.max(i*S-lx,0,lx-i*S-S),Math.max(j*S-ly,0,ly-j*S-S));if(d<VIEW-350+far&&!tiles.has(k))want.push([d,k,i,j])}
- want.sort((a,b)=>a[0]-b[0]);for(const[d,k,i,j]of want){if(busy>=(world.idx.squares?32:me.z>8?8:4))break;busy++;const t={i,j};tiles.set(k,t);square(k,world.idx.squares?.[k]).then(([o,x])=>{waiting.push({t,k,d,o,x});if(!building){building=true;world.firstMs?requestAnimationFrame(buildSome):buildSome()}},e=>{busy--;lost(k,e)})}
- if(!world.firstMs){world.got=[...tiles.values()].filter(t=>t.g).length;world.need=tiles.size+want.filter(([,k])=>!tiles.has(k)).length}
+ // At the start the close ones are asked for alone, or a county would send them in one long answer with the far ones. Those follow a frame later.
+ want.sort((a,b)=>a[0]-b[0]);const alone=!world.firstMs&&want[0]?.[0]<START;for(const[d,k,i,j]of want){if(alone&&d>=START)break;if(busy>=(world.idx.squares?32:me.z>8||!world.firstMs?8:4))break;busy++;const t={i,j,near:d<START};tiles.set(k,t);square(k,world.idx.squares?.[k]).then(([o,x])=>{waiting.push({t,k,d,o,x});if(!building){building=true;world.firstMs?requestAnimationFrame(buildSome):buildSome()}},e=>{busy--;lost(k,e)})}
+ const close=[...tiles.values()].filter(t=>t.near),later=want.filter(([d,k])=>d<START&&!tiles.has(k)).length;if(!world.firstMs){world.got=close.filter(t=>t.g).length;world.need=close.length+later}
  sharpen(me);
- if(!world.firstMs&&!want.length&&!busy){world.firstMs=Math.round(performance.now());world.firstBytes=net.bytes}
+ if(begin&&!world.firstMs&&!later&&close.every(t=>t.g)&&(close.length||!want.length&&!busy)){world.firstMs=Math.round(performance.now());world.firstBytes=net.bytes}
  for(const[k,t]of tiles)if(t.g&&Math.hypot(t.i*S+256-me.x,t.j*S+256-me.y)>VIEW+800+far)drop(k,t)}
 // Swap in the sharp aerial for tiles near the rider. Far ones keep the small photo, which looks the same from there.
 export const groundOf=t=>t.g?.children.find(o=>o.isMesh&&o.material.userData.trust);

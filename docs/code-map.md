@@ -30,6 +30,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/goal.js        "What's next": a building that gets closer to the real one (docs/detail.md)
     web/src/frames.js      frame times, pauses and what caused them
     web/src/framestrip.js  the same as a rolling graph on screen, G shows it
+    web/src/testride.js    ?test in the address: flies by itself and counts late frames
     web/src/compass.js     the direction strip under the search box
     web/src/water.js       sea, lakes, rivers and beaches on the ground
     web/src/addresses.js   finds a house number
