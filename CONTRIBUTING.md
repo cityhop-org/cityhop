@@ -37,7 +37,7 @@ Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-
 
 **Golden pictures.** GitHub compares eight pictures with the approved ones in `tests/golden/`. If the job `golden` fails, open the pictures in its artifact. Not what you meant? Fix it. Meant to change? Push your commit, wait for the job, run `make golden-accept`, and commit the new pictures. The pull request then shows before and after. More in [golden pictures](docs/golden.md).
 
-Once merged to `main`, it goes live by itself after the tests pass.
+Once merged to `main`, it goes live by itself after the tests pass. The code of earlier versions stays online for a day (at most 50 of them), so that people who are playing can go on.
 
 ## Add a city
 
