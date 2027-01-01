@@ -1,7 +1,0 @@
-{
-  "web/src/formats.ts": {
-    "@typescript-eslint/no-use-before-define": {
-      "count": 1
-    }
-  }
-}

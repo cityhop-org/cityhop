@@ -115,7 +115,7 @@ hooks:          ## check every commit and every push for keys and passwords; nee
 test:           ## fast: no network, no browser
 	@$(MAKE) --no-print-directory -j3 lint test-py test-js
 
-lint: node_modules      ## types and rules: tsc, then ESLint. What old code may still do is in eslint-suppressions.json
+lint: node_modules      ## types and rules: tsc, then ESLint. No exceptions, and no list of old ones
 	pnpm exec tsc
 	pnpm exec eslint . --max-warnings 0
 
