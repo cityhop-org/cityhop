@@ -1,3 +1,4 @@
+import datetime
 import json
 
 import pytest
@@ -18,6 +19,9 @@ class Fake(dict):
 
     def size(self):
         return sum(map(len, self.values()))
+
+    def listed(self):
+        return [(k, len(v)) for k, v in self.items()]
 
     def names(self, prefix):
         return sorted(k for k in self if k.startswith(prefix))
@@ -81,3 +85,17 @@ def test_the_bucket_cannot_grow_past_the_limit(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="over the limit"):
         sync.sync(store, str(tmp_path), {}, "t1")
     assert not store
+
+
+def test_every_kind_is_counted_and_an_unknown_one_keeps_its_name_to_itself():
+    store = Fake({"map/13089/a.pack": "1234", "map/13089/b.pack": "12", "private-notes/x": "1"})
+    sync.count(store, datetime.datetime(2027, 1, 8, tzinfo=datetime.UTC))
+    found = json.loads(store["status/storage.json"])
+    assert found == {
+        "made": "2027-01-08T00:00:00Z",
+        "kinds": [
+            {"name": "Other", "files": 1, "bytes": 1},
+            {"name": "Streets and buildings", "files": 2, "bytes": 6},
+        ],
+    }
+    assert set(sync.PARTS) <= set(sync.KINDS)

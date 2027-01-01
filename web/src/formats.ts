@@ -90,6 +90,7 @@ export interface SquareFile {
 export interface Square extends SquareFile {
   photo?: boolean;
   water?: Water[];
+  beside?: Water[]; // the sea in the squares around it, in metres of this one. Not in the file: see besides() in level.ts
   roofs?: unknown[];
   homes?: { sales: Sale[]; newest: string };
   used?: string; // which sources are in it, see square.ts
@@ -104,6 +105,7 @@ export interface SaleRecord {
 }
 export interface FlatRecord {
   unit: string;
+  floor: number; // 0 when it is not known
   price: number;
   month: string;
   record: SaleRecord;
@@ -706,4 +708,64 @@ const isNearPlace: Check<NearPlace> = tuple(isNumber, isNumber, isString, maybe(
 export const isNear: Check<NearFile> = mending(
   fields({ updated: isString, kinds: table(isNearPlaces) }),
   mendFields({ kinds: sift(mending(isNearPlaces, sift(isNearPlace))) }),
+);
+
+// Public and private schools. level and district are positions in `levels` and `districts`, and a private school has no district. null: not
+// known. marks are letters, such as p for private. A county at the end is another one than the file is of. See pipeline/us_schools.py.
+export type School = [
+  x: number,
+  y: number,
+  name: string,
+  level: number,
+  grades: string,
+  pupils: number | null,
+  ratio: number | null,
+  marks: string,
+  district: number | null,
+  id: string,
+  county?: string,
+];
+export interface SchoolsFile {
+  source: string;
+  url: string;
+  years: { public: string; private: string };
+  levels: string[];
+  districts: [code: string, name: string][];
+  schools: School[];
+}
+const isSchoolRow: Check<School> = tuple(
+  isNumber,
+  isNumber,
+  isString,
+  isCount,
+  isString,
+  orNull(isCount),
+  orNull(isNumber),
+  isString,
+  orNull(isCount),
+  isString,
+  maybe(isString),
+);
+const isDistrict: Check<[code: string, name: string]> = tuple(isString, isString);
+const isSchoolsParts: Check<SchoolsFile> = fields({
+  source: isName,
+  url: isLink,
+  years: fields({ public: isName, private: isName }),
+  levels: list(isString),
+  districts: list(isDistrict),
+  schools: list(isSchoolRow),
+});
+const isSchoolIn =
+  (levels: number, districts: number) =>
+  (x: unknown): x is School =>
+    isSchoolRow(x) && x[3] < levels && (x[8] === null || x[8] < districts);
+// The years and the source have to be shown beside the numbers, so without them the file is refused.
+export const isSchools: Check<SchoolsFile> = mending(
+  (x): x is SchoolsFile => isSchoolsParts(x) && x.schools.every(isSchoolIn(x.levels.length, x.districts.length)),
+  (x) => {
+    if (!isObject(x) || !Array.isArray(x.levels) || !Array.isArray(x.districts)) return x;
+    // A district keeps its place in the list, because schools go by it.
+    const districts = x.districts.map((d: unknown) => (isDistrict(d) ? d : ['', '']));
+    return { ...x, districts, schools: sift(isSchoolIn(x.levels.length, districts.length))(x.schools) };
+  },
 );

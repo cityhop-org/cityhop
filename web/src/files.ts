@@ -19,6 +19,7 @@ import {
   isPlaces,
   isPointsFile,
   isRoofsFile,
+  isSchools,
   isSoldFile,
   isStreetPiece,
   isVersions,
@@ -38,6 +39,7 @@ import type {
   PointsFile,
   PointsSource,
   Sale,
+  SchoolsFile,
   Shot,
   SoldFile,
   StreetPiece,
@@ -164,10 +166,12 @@ export const photos = (code = county ?? ''): Promise<Record<string, Shot | undef
   on('photo') ? shot(code) : Promise.resolve({});
 // A county's own list of squares, in its own metres.
 export const listOf = each((code) => fileOf('map', 'json.gz', code).then((u) => gz(u, isCounty)));
+let size = 0; // squares of a town of its own
 export async function openIndex(): Promise<Index> {
   const sets = (tiles: string[], sharp: string[] = []) => ({ set: new Set(tiles), sharpSet: new Set(sharp) });
   if (!county) {
     const i = await gz(DATA + 'index.json.gz', isIndex);
+    size = i.tiles.length;
     return { ...i, ...sets(i.tiles, i.sharp) };
   }
   const [i, shots] = await Promise.all([listOf(county), photos()]);
@@ -303,6 +307,13 @@ const everyday = each((code) =>
     .then((d) => d && ours(code, d, (m) => m.near)),
 );
 export const nearby = (code = now.county ?? ''): Promise<NearFile | null> => everyday(code).catch(() => null);
+// Public and private schools, see schools.ts. Asked for when a card opens or the small map shows schools. null where there is no such file.
+const taught = each((code) =>
+  find(code, 'schools', 'schools.json.gz', town === 'local' ? null : DATA + 'schools.json.gz')
+    .then((u) => (u ? gz(u, isSchools) : null))
+    .then((d) => d && ours(code, d, (m) => m.schools)),
+);
+export const schools = (code = now.county ?? ''): Promise<SchoolsFile | null> => taught(code).catch(() => null);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 export const around = each((code) =>
   find(code, 'around', 'around.json.gz')
@@ -310,9 +321,10 @@ export const around = each((code) =>
     .then((d) => ours(code, d, (m) => m.around))
     .catch((): AroundFile => ({})),
 );
-// The small map of a county or of a town of its own. null when there is none.
+// The small map of a county or of a town of its own. null when there is none. Browsers keep files for a day. With the number of squares in its
+// address, a town that grew never comes with the small map from before.
 export const smallMap = each(async (code): Promise<MapFile | null> =>
-  code ? ((await around(code)).map ?? null) : gz(DATA + 'minimap.json.gz', isMap).catch(() => null),
+  code ? ((await around(code)).map ?? null) : gz(`${DATA}minimap.json.gz?${size}`, isMap).catch(() => null),
 );
 // Several counties' things on the street as one list. Each file has its own list of types.
 export function joinedObjects(all: ObjectsFile[]): ObjectsFile {
