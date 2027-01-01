@@ -19,7 +19,7 @@ You need Node 20 or newer, [uv](https://docs.astral.sh/uv/), Google Chrome for t
 ## Build the maps
 
     make build    # a town of your own, see below
-    make nyc      # part of Manhattan
+    make nyc      # Manhattan
     make serve    # http://127.0.0.1:8932, New York first; add ?town=local for your own
 
 The first build downloads the original data into `raw/`. Later ones reuse it.

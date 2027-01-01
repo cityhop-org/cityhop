@@ -20,3 +20,14 @@ def test_make_sorts_roads_and_stores_whole_metres():
     assert out["town"] == "Here" and out["main"] == [[0, 0, 100, 0]] and out["side"] == [[0, 0, 0, 40]]
     assert out["counties"][0][0] == "Big" and out["counties"][0][1] == [0, 0]
     assert len(out["cities"][0][2]) == 1 and out["cities"][1][2] == []
+
+
+def test_pieces_of_a_street_become_one_line():
+    from pipeline.minimap import joined
+    street = [[(0, 0), (100, 0)], [(200, 5), (300, 0)], [(100, 0), (200, 5)]]
+    corner = [(100, 0), (100, 90)]
+    found = joined([*street, corner])
+    assert sorted(map(len, found)) == [2, 4]
+    assert [(0, 0), (100, 0), (200, 5), (300, 0)] in found
+    loop = [[(0, 0), (50, 20)], [(50, 20), (60, 70)], [(60, 70), (0, 0)]]
+    assert sum(len(p) - 1 for p in joined(loop)) == 3       # a ring has no beginning, and nothing may be lost

@@ -309,3 +309,26 @@ def test_only_counties_that_lack_buildings_are_built_again(tmp_path, monkeypatch
     monkeypatch.setattr(us, "main", lambda workers, codes: asked.extend(codes))
     us.again(10)
     assert asked == ["01001"]
+
+
+def test_a_tidal_river_can_be_drawn_as_sea(tmp_path, monkeypatch):
+    import io
+    import zipfile
+
+    import shapefile
+    from pipeline import water
+    parts = {k: io.BytesIO() for k in ("shp", "shx", "dbf")}
+    w = shapefile.Writer(**parts)
+    for name in ("MTFCC", "FULLNAME"):
+        w.field(name, "C", 40)
+    for name in ("East Riv", "The Pond"):
+        w.poly([[(0, 0), (0, 1), (1, 1), (0, 0)]])
+        w.record("H3010", name)
+    w.close()
+    (tmp_path / "water").mkdir()
+    with zipfile.ZipFile(tmp_path / "water/00001.zip", "w") as z:
+        for k, f in parts.items():
+            z.writestr(f"a.{k}", f.getvalue())
+    monkeypatch.setattr(water, "RAW", str(tmp_path))
+    assert [sea for sea, _ in water.areas("00001", {"East Riv"})] == [True, False]
+    assert [sea for sea, _ in water.areas("00001")] == [False, False]

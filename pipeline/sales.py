@@ -113,7 +113,6 @@ def load(raw, town, elements, buildings, projection):
     south, west, north, east = town["box"]
     lots = rows(raw, "lots", "64uk-42ks", f"latitude between {south} and {north} and longitude between {west} and {east}",
                 "bbl,address,latitude,longitude,numfloors")
-    zips = ",".join(f"'{z}'" for z in town["sales"]["zips"])
-    sales = rows(raw, "sales", "usep-8jbt", f"zip_code in({zips})",
+    sales = rows(raw, "sales", "usep-8jbt", f"borough='{town['sales']['borough']}'",
                  "borough,block,lot,address,apartment_number,building_class_category,sale_price,sale_date")
     return match(buildings, elements, lots, sales, projection)

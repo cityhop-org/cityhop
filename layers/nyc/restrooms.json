@@ -10,10 +10,70 @@
  "on": false,
  "records": [
   {
+   "lat": 40.80055,
+   "lon": -73.9733,
+   "name": "101st St. Soccer Field",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.751936,
    "lon": -73.978306,
    "name": "120 Park Avenue POPS",
    "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.803026,
+   "lon": -73.934849,
+   "name": "125th Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.758406,
+   "lon": -73.970038,
+   "name": "153 East 53rd Street POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.705277,
+   "lon": -74.005516,
+   "name": "180 Maiden Lane POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.773165,
+   "lon": -73.981429,
+   "name": "2 Lincoln Square POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.7119,
+   "lon": -74.01074,
+   "name": "2 WTC - North Concourse, Balcony Level",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.71215,
+   "lon": -74.01076,
+   "name": "2 WTC - North Concourse, Main Level",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.71079,
+   "lon": -74.01141,
+   "name": "3 WTC - South Concourse, Balcony Level",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.71092,
+   "lon": -74.01143,
+   "name": "3 WTC - South Concourse, Main Level",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.71019,
+   "lon": -74.01186,
+   "name": "4 WTC - Level 2",
+   "value": "Restroom, Transit"
   },
   {
    "lat": 40.760815,
@@ -40,15 +100,39 @@
    "value": "Restroom, Privately Owned Public Space"
   },
   {
+   "lat": 40.762194,
+   "lon": -73.969383,
+   "name": "58th Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.771123,
+   "lon": -73.982838,
+   "name": "61 West 62nd Street POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
    "lat": 40.759207,
    "lon": -73.976087,
    "name": "645 Fifth Avenue POPS",
    "value": "Restroom, Privately Owned Public Space"
   },
   {
+   "lat": 40.764923,
+   "lon": -73.959551,
+   "name": "67th Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
    "lat": 40.762319,
    "lon": -73.973895,
    "name": "725 Fifth Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.755396,
+   "lon": -73.970541,
+   "name": "805 Third Avenue POPS",
    "value": "Restroom, Privately Owned Public Space"
   },
   {
@@ -58,15 +142,171 @@
    "value": "Restroom, Privately Owned Public Space"
   },
   {
+   "lat": 40.757226,
+   "lon": -73.969197,
+   "name": "875 Third Avenue POPS",
+   "value": "Restroom, Privately Owned Public Space"
+  },
+  {
+   "lat": 40.785968,
+   "lon": -73.951807,
+   "name": "96th Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.81228,
+   "lon": -73.9371,
+   "name": "Abraham Lincoln Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.704143,
+   "lon": -73.987999,
+   "name": "Adams Street Library, BPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.8368,
+   "lon": -73.9366,
+   "name": "Adventure Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82296,
+   "lon": -73.9511,
+   "name": "Alexander Hamilton Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71104,
+   "lon": -73.9974,
+   "name": "Alfred E. Smith Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80655,
+   "lon": -73.9356,
+   "name": "Alice Kornegay Triangle",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72874,
+   "lon": -73.9576,
+   "name": "American Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.781,
+   "lon": -73.9616,
+   "name": "Ancient Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.781,
+   "lon": -73.9616,
+   "name": "Ancient Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.740474,
    "lon": -73.993358,
    "name": "Andrew Heiskell Braille and Talking Book Library, NYPL",
    "value": "Restroom, Library"
   },
   {
+   "lat": 40.80119,
+   "lon": -73.9628,
+   "name": "Anibal Aviles Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.86512,
+   "lon": -73.9295,
+   "name": "Anne Loftus Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82717,
+   "lon": -73.9146,
+   "name": "Arcilla Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82086,
+   "lon": -73.9467,
+   "name": "Arlington Edinboro Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77011,
+   "lon": -73.917746,
+   "name": "Astoria Boulevard and 31st Street Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.76102,
+   "lon": -73.9113,
+   "name": "Astoria Heights Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77593,
+   "lon": -73.9252,
+   "name": "Astoria Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.76801,
+   "lon": -73.9219,
+   "name": "Athens Square",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.84167,
+   "lon": -73.9379,
+   "name": "Audubon Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.73564,
    "lon": -73.9821,
    "name": "Augustus St. Gaudens Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70071,
+   "lon": -73.946,
+   "name": "Bartlett Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71722,
+   "lon": -73.9769,
+   "name": "Baruch Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.715699,
+   "lon": -74.01575,
+   "name": "Battery Park City Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.70523,
+   "lon": -74.0184,
+   "name": "Battery Park City Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70441,
+   "lon": -74.0159,
+   "name": "Battery Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7081,
+   "lon": -73.9641,
+   "name": "Bedford Playground",
    "value": "Restroom, Park"
   },
   {
@@ -76,9 +316,75 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.780427,
+   "lon": -73.969136,
+   "name": "Belvedere Castle",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7904,
+   "lon": -73.9546,
+   "name": "Bendheim Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.85322,
+   "lon": -73.9379,
+   "name": "Bennett Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77352,
+   "lon": -73.9711,
+   "name": "Bethesda Terrace",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.73636,
    "lon": -74.0056,
    "name": "Bleecker Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.795882,
+   "lon": -73.967608,
+   "name": "Bloomingdale Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.79937,
+   "lon": -73.9662,
+   "name": "Bloomingdale Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81961,
+   "lon": -73.9362,
+   "name": "Brigadier General Charles Young Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.758538,
+   "lon": -73.918625,
+   "name": "Broadway Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.80055,
+   "lon": -73.9239,
+   "name": "Bronx Shore",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70267,
+   "lon": -73.99522,
+   "name": "Brooklyn Bridge Park Pier 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.700859,
+   "lon": -73.996308,
+   "name": "Brooklyn Bridge Park Pier 2 - Uplands",
    "value": "Restroom, Park"
   },
   {
@@ -94,9 +400,99 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.721922,
+   "lon": -73.960598,
+   "name": "Bushwick Inlet Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70171,
+   "lon": -73.9395,
+   "name": "Bushwick Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.69845,
+   "lon": -73.9906,
+   "name": "Cadman Plaza Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81795,
+   "lon": -73.9068,
+   "name": "Captain Rivera Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77358,
+   "lon": -73.945,
+   "name": "Carl Schurz Main Lawn",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77571,
+   "lon": -73.9439,
+   "name": "Carl Schurz Promenade",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82916,
+   "lon": -73.9443,
+   "name": "Carmansville Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71599,
+   "lon": -73.9373,
+   "name": "Carnegie Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.703407,
+   "lon": -74.016429,
+   "name": "Castle Clinton National Monument",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77358,
+   "lon": -73.945,
+   "name": "Catbird Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.85528,
+   "lon": -73.9175,
+   "name": "Cedar Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.767815,
+   "lon": -73.97449,
+   "name": "Central Park Ice Rinks",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.76919,
+   "lon": -73.9808,
+   "name": "Central Park West",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.713341,
+   "lon": -73.996491,
+   "name": "Chatham Square Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
    "lat": 40.74986,
    "lon": -74.0008,
    "name": "Chelsea Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.748592,
+   "lon": -74.008764,
+   "name": "Chelsea Piers at Pier 61",
    "value": "Restroom, Park"
   },
   {
@@ -106,9 +502,171 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.78717,
+   "lon": -73.9472,
+   "name": "Cherry Tree Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81489,
+   "lon": -73.9622,
+   "name": "Claremont",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.84151,
+   "lon": -73.9068,
+   "name": "Claremont Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.83767,
+   "lon": -73.908,
+   "name": "Claremont Zone 3",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81397,
+   "lon": -73.9212,
+   "name": "Clark Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78373,
+   "lon": -73.9864,
+   "name": "Classic Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.764943,
+   "lon": -73.991222,
+   "name": "Columbus Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.71486,
+   "lon": -74.0001,
+   "name": "Columbus Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71591,
+   "lon": -73.9998,
+   "name": "Columbus Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79419,
+   "lon": -73.9527,
+   "name": "Conservatory Garden",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.727796,
+   "lon": -73.991362,
+   "name": "Cooper Square Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.71175,
+   "lon": -73.9798,
+   "name": "Corlears Hook Park",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.73894,
    "lon": -74.0047,
    "name": "Corporal John A. Seravalli Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.814844,
+   "lon": -73.941162,
+   "name": "Countee Cullen Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.752076,
+   "lon": -73.968158,
+   "name": "Dag Hammarskjold Food Kiosk",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.769105,
+   "lon": -73.974625,
+   "name": "Dairy, Chess & Checkers House, Carousel",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77252,
+   "lon": -73.9857,
+   "name": "Damrosch Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.76821,
+   "lon": -73.9946,
+   "name": "De Witt Clinton Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.717894,
+   "lon": -73.986902,
+   "name": "Delancey Street and Suffolk Street Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.79667,
+   "lon": -73.9752,
+   "name": "Dinosaur Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77156,
+   "lon": -73.9073,
+   "name": "Ditmars Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.714424,
+   "lon": -73.967306,
+   "name": "Domino Park Refinery Building",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75774,
+   "lon": -73.9335,
+   "name": "Dutch Kills Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.860769,
+   "lon": -73.93276,
+   "name": "Dyckman Marina Restaurant",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.868615,
+   "lon": -73.932281,
+   "name": "Dyckman Street Marina",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7218,
+   "lon": -73.974,
+   "name": "East River Park Zone 5",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78919,
+   "lon": -73.9379,
+   "name": "East River Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70474,
+   "lon": -74.0034,
+   "name": "East River Waterfront Esplanade Zone 1",
    "value": "Restroom, Park"
   },
   {
@@ -118,9 +676,129 @@
    "value": "Restroom, Library"
   },
   {
+   "lat": 40.81728,
+   "lon": -73.9284,
+   "name": "Evelina Antonetty Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.73631,
    "lon": -73.9896,
    "name": "Evelyn's Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70031,
+   "lon": -73.9285,
+   "name": "Fermi Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71498,
+   "lon": -74.01753,
+   "name": "Ferry Terminal",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82093,
+   "lon": -73.9119,
+   "name": "Flynn Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.86077,
+   "lon": -73.9328,
+   "name": "Fort Tryon Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.847878,
+   "lon": -73.933867,
+   "name": "Fort Washington Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.84721,
+   "lon": -73.9462,
+   "name": "Fort Washington Park Zone 2A",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.86846,
+   "lon": -73.9313,
+   "name": "Fort Washington Park Zone 4",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.83119,
+   "lon": -73.9247,
+   "name": "Foster Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.85743,
+   "lon": -73.909318,
+   "name": "Francis Martin Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.82137,
+   "lon": -73.926,
+   "name": "Franz Sigel Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79707,
+   "lon": -73.9515,
+   "name": "Frawleys' Run",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81735,
+   "lon": -73.939,
+   "name": "Fred Samuel Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79701,
+   "lon": -73.9677,
+   "name": "Frederick Douglass Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82467,
+   "lon": -73.9348,
+   "name": "Frederick Johnson Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.710532,
+   "lon": -74.009096,
+   "name": "Fulton St (A-C) MTA Restroom",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.84894,
+   "lon": -73.93846,
+   "name": "GWB Bus Station - Bus Pavilion",
+   "value": "Restroom, Transit"
+  },
+  {
+   "lat": 40.740126,
+   "lon": -74.010126,
+   "name": "Gansevoort Peninsula",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.813777,
+   "lon": -73.957055,
+   "name": "George Bruce Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.77147,
+   "lon": -73.9887,
+   "name": "Gertrude Ederle Recreation Center",
    "value": "Restroom, Park"
   },
   {
@@ -130,9 +808,93 @@
    "value": "Restroom, Transit"
   },
   {
+   "lat": 40.84401,
+   "lon": -73.910089,
+   "name": "Grand Concourse Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
    "lat": 40.748533,
    "lon": -73.98846,
    "name": "Greeley Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70212,
+   "lon": -73.9335,
+   "name": "Green Central Knoll",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.726036,
+   "lon": -73.950696,
+   "name": "Greenpoint Library, BPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.73565,
+   "lon": -73.9593,
+   "name": "Greenpoint Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81994,
+   "lon": -73.9085,
+   "name": "Grove Hill Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7109,
+   "lon": -73.9109,
+   "name": "Grover Cleveland Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77163,
+   "lon": -73.9347,
+   "name": "Hallets Cove Playground (area A)",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.825681,
+   "lon": -73.948034,
+   "name": "Hamilton Grange Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.79575,
+   "lon": -73.9685,
+   "name": "Happy Warrior Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.806169,
+   "lon": -73.943317,
+   "name": "Harlem Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.802988,
+   "lon": -73.953532,
+   "name": "Harry Belafonte 115th Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.76837,
+   "lon": -73.9771,
+   "name": "Heckscher Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.76837,
+   "lon": -73.9771,
+   "name": "Heckscher Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.88106,
+   "lon": -73.9206,
+   "name": "Henry Hudson Park",
    "value": "Restroom, Park"
   },
   {
@@ -142,9 +904,189 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.71673,
+   "lon": -73.9941,
+   "name": "Hester St Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.837968,
+   "lon": -73.923552,
+   "name": "High Bridge Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.739569,
+   "lon": -74.008125,
+   "name": "High Line Food And Other Facilities",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82291,
+   "lon": -73.9075,
+   "name": "Hilton White Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79338,
+   "lon": -73.978,
+   "name": "Hippo Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82919,
+   "lon": -73.9362,
+   "name": "Holcombe Rucker Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72244,
+   "lon": -73.9912,
+   "name": "Houston St Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.8137,
+   "lon": -73.939,
+   "name": "Howard Bennett Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.772016,
+   "lon": -73.917342,
+   "name": "Hoyt Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80258,
+   "lon": -73.9719,
+   "name": "Hudson Beach Volleyball Courts & Café",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.729991,
+   "lon": -74.005332,
+   "name": "Hudson Park Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.719928,
+   "lon": -74.012697,
+   "name": "Hudson River Park Pier 25",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.728807,
+   "lon": -74.011616,
+   "name": "Hudson River Park Pier 40 - Courtyard Tunnel, Second Floor",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.732905,
+   "lon": -74.010783,
+   "name": "Hudson River Park Pier 45",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.737997,
+   "lon": -74.010384,
+   "name": "Hudson River Park Pier 51",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.762739,
+   "lon": -74.001471,
+   "name": "Hudson River Park Pier 83",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.763121,
+   "lon": -74.000654,
+   "name": "Hudson River Park Pier 84",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.771441,
+   "lon": -73.995107,
+   "name": "Hudson River Park Pier 97 - Portaloo",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74198,
+   "lon": -73.9608,
+   "name": "Hunter's Point South Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.745269,
+   "lon": -73.95796,
+   "name": "Hunters Point Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.738411,
+   "lon": -73.960924,
+   "name": "Hunters Point South",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70623,
+   "lon": -74.004,
+   "name": "Imagination Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.8703,
+   "lon": -73.9214,
+   "name": "Inwood Hill Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.866961,
+   "lon": -73.924338,
+   "name": "Inwood Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.84645,
+   "lon": -73.9408,
+   "name": "J. Hood Wright Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82037,
+   "lon": -73.9521,
+   "name": "Jacob H. Schiff Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.734643,
    "lon": -73.999171,
    "name": "Jefferson Market Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.7691,
+   "lon": -73.9491,
+   "name": "John Jay Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.829594,
+   "lon": -73.921635,
+   "name": "Joyce Kilmer Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.840542,
+   "lon": -73.917785,
+   "name": "Keltch Memorial Park Snack Bar",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.880708,
+   "lon": -73.907707,
+   "name": "Kingsbridge Library, NYPL",
    "value": "Restroom, Library"
   },
   {
@@ -154,10 +1096,142 @@
    "value": "Restroom, Library"
   },
   {
+   "lat": 40.74108,
+   "lon": -73.9224,
+   "name": "L/CPL Thomas P. Noonan Jr. Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71057,
+   "lon": -73.9598,
+   "name": "La Guardia Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81221,
+   "lon": -73.9464,
+   "name": "Langston Hughes Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74749,
+   "lon": -73.9106,
+   "name": "Lawrence Virgilio Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.713653,
+   "lon": -73.947937,
+   "name": "Leonard Library, BPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.773515,
+   "lon": -73.984548,
+   "name": "Library for the Performing Arts, Dorothy and Lewis B. Cullman Center Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.83891,
+   "lon": -73.946,
+   "name": "Lily Brown Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71258,
+   "lon": -73.9886,
+   "name": "Little Flower Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.741724,
+   "lon": -74.010743,
+   "name": "Little Island",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.757812,
+   "lon": -73.939311,
+   "name": "Long Island City Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.80783,
+   "lon": -73.9251,
+   "name": "Lozada Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.748619,
+   "lon": -73.913518,
+   "name": "Lt. Michael R. Davidson Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71594,
+   "lon": -73.9816,
+   "name": "Luther Gulick Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75241,
+   "lon": -73.965,
+   "name": "MacArthur Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.825536,
+   "lon": -73.935349,
+   "name": "Macomb's Bridge Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.82838,
+   "lon": -73.9298,
+   "name": "Macombs Dam Park Zone 1 Upper",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.8275,
+   "lon": -73.9284,
+   "name": "Macombs Dam Park Zone 2 Lower",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.741309,
    "lon": -73.987845,
    "name": "Madison Square Park APT",
    "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.798498,
+   "lon": -73.952518,
+   "name": "Malcolm X Plaza Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.87769,
+   "lon": -73.9079,
+   "name": "Marble Hill Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.703,
+   "lon": -73.924,
+   "name": "Maria Hernandez Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.800334,
+   "lon": -73.950318,
+   "name": "Martin Luther King, Jr. Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7309,
+   "lon": -73.9254,
+   "name": "Maspeth Park",
+   "value": "Restroom, Park"
   },
   {
    "lat": 40.76122,
@@ -166,9 +1240,117 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.7777,
+   "lon": -73.9841,
+   "name": "Matthew P. Sapolin Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.75916,
    "lon": -73.9914,
    "name": "McCaffrey Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72077,
+   "lon": -73.9501,
+   "name": "McCarren Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72203,
+   "lon": -73.9518,
+   "name": "McCarren Park Zone 3",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72427,
+   "lon": -73.9856,
+   "name": "McKinley Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.721812,
+   "lon": -73.954618,
+   "name": "Mccarren Park Indoor Tennis",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.826593,
+   "lon": -73.917585,
+   "name": "Melrose Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.824175,
+   "lon": -73.931564,
+   "name": "Mill Pond Indoor Tennis",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82445,
+   "lon": -73.9315,
+   "name": "Mill Pond Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82046,
+   "lon": -73.9317,
+   "name": "Mill Pond Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80434,
+   "lon": -73.917,
+   "name": "Millbrook Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.862642,
+   "lon": -73.920891,
+   "name": "Monsignor Kett Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72483,
+   "lon": -73.9435,
+   "name": "Monsignor Mcgolrick Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.8097,
+   "lon": -73.9392,
+   "name": "Moore Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.806139,
+   "lon": -73.964777,
+   "name": "Morningside Heights Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.80247,
+   "lon": -73.959,
+   "name": "Morningside Park Zone 1",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80679,
+   "lon": -73.9578,
+   "name": "Morningside Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.811598,
+   "lon": -73.924383,
+   "name": "Mott Haven Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.83127,
+   "lon": -73.9148,
+   "name": "Mott Playground",
    "value": "Restroom, Park"
   },
   {
@@ -184,16 +1366,142 @@
    "value": "Restroom, Library"
   },
   {
+   "lat": 40.724148,
+   "lon": -73.995686,
+   "name": "Mulberry Street Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.74726,
+   "lon": -73.9489,
+   "name": "Murray Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.83503,
+   "lon": -73.9266,
+   "name": "Nelson Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78344,
+   "lon": -73.9848,
+   "name": "Neufeld Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.713585,
+   "lon": -74.007871,
+   "name": "New Amsterdam Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.79115,
+   "lon": -73.9596,
+   "name": "North Meadow Recreation Center",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77972,
+   "lon": -73.9884,
+   "name": "North Riverside Blvd and Slopes",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.752222,
+   "lon": -73.933131,
+   "name": "Northern Boulevard and 31st Street Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.753022,
+   "lon": -73.907139,
+   "name": "Northern Boulevard and 54th Street Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.728915,
+   "lon": -73.987744,
+   "name": "Ottendorfer Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.79754,
+   "lon": -73.9353,
+   "name": "P.S. 155 Playground",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.750588,
    "lon": -73.993581,
    "name": "Penn Station LIRR Restroom",
    "value": "Restroom, Transit"
   },
   {
+   "lat": 40.80953,
+   "lon": -73.917,
+   "name": "People's Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71038,
+   "lon": -73.9834,
+   "name": "Pier 42",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74354,
+   "lon": -74.010294,
+   "name": "Pier 57 - Ground Floor, Rooftop",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.76017,
    "lon": -74.003494,
    "name": "Pier 79 Ferry Landing",
    "value": "Restroom, EDC"
+  },
+  {
+   "lat": 40.77398,
+   "lon": -73.9665,
+   "name": "Pilgrim Hill & Conservatory Water",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80998,
+   "lon": -73.9559,
+   "name": "Playground 123",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82795,
+   "lon": -73.94,
+   "name": "Playground One Fifty Two CLII",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82591,
+   "lon": -73.941282,
+   "name": "Playground One Forty Nine CIL",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.838911,
+   "lon": -73.939601,
+   "name": "Plaza Alianza Dominicana Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.84593,
+   "lon": -73.937997,
+   "name": "Plaza de Las Americas APT",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.79299,
+   "lon": -73.9431,
+   "name": "Poor Richard's Playground",
+   "value": "Restroom, Park"
   },
   {
    "lat": 40.7569,
@@ -208,9 +1516,255 @@
    "value": "Restroom, Transit"
   },
   {
+   "lat": 40.759246,
+   "lon": -73.960029,
+   "name": "Queensboro Oval Indoor Tennis",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.7551,
+   "lon": -73.9496,
+   "name": "Queensbridge Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.754953,
+   "lon": -73.944111,
+   "name": "Queensbridge Tech Lab Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.84723,
+   "lon": -73.9312,
+   "name": "Quisqueya Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.76535,
+   "lon": -73.941,
+   "name": "Rainey Park Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.760688,
+   "lon": -73.936405,
+   "name": "Ravenswood Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.82168,
+   "lon": -73.9417,
+   "name": "Renaissance Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78944,
+   "lon": -73.9619,
+   "name": "Reservoir (Northwest)",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78733,
+   "lon": -73.9821,
+   "name": "River Run Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82562,
+   "lon": -73.9539,
+   "name": "Riverbank Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.87191,
+   "lon": -73.906,
+   "name": "Riverbend Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77424,
+   "lon": -73.984514,
+   "name": "Riverside Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.74809,
+   "lon": -73.9687,
+   "name": "Robert Moses Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70611,
+   "lon": -73.9624,
+   "name": "Roebling Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.762333,
+   "lon": -73.949446,
+   "name": "Roosevelt Island Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.78546,
+   "lon": -73.951,
+   "name": "Samuel Seabury Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71881,
+   "lon": -73.993,
+   "name": "Sara D. Roosevelt Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80892,
+   "lon": -73.9193,
+   "name": "Saw Mill Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.814657,
+   "lon": -73.940945,
+   "name": "Schomburg Center for Research in Black Culture, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.78372,
+   "lon": -73.9262,
+   "name": "Scylla Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.849453,
+   "lon": -73.917496,
+   "name": "Sedgwick Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.71472,
+   "lon": -73.9891,
+   "name": "Seward Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.714418,
+   "lon": -73.988502,
+   "name": "Seward Park Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.72353,
+   "lon": -73.937,
+   "name": "Sgt. William Dougherty Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77305,
+   "lon": -73.9744,
+   "name": "Sheep Meadow",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81534,
+   "lon": -73.956,
+   "name": "Sheltering Arms Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.8578,
+   "lon": -73.922,
+   "name": "Sherman Creek",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78985,
+   "lon": -73.9687,
+   "name": "Sol Bloom Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71441,
+   "lon": -73.984,
+   "name": "Sol Lain Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.707167,
+   "lon": -74.003666,
+   "name": "South Street Seaport",
+   "value": "Restroom, EDC"
+  },
+  {
+   "lat": 40.76139,
+   "lon": -73.9413,
+   "name": "Spirit Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70106,
+   "lon": -73.9954,
+   "name": "Squibb Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.80991,
+   "lon": -73.9105,
+   "name": "St Mary's Playground East",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81286,
+   "lon": -73.9134,
+   "name": "St Mary's Playground West",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81371,
+   "lon": -73.9509,
+   "name": "St Nicholas",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.81564,
+   "lon": -73.949,
+   "name": "St Nicholas",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.784843,
+   "lon": -73.977454,
+   "name": "St. Agnes Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.76531,
+   "lon": -73.9586,
+   "name": "St. Catherine's Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.817741,
+   "lon": -73.96083,
+   "name": "St. Clair Place and West 125th Street APT",
+   "value": "Restroom, Public Plaza"
+  },
+  {
    "lat": 40.74496,
    "lon": -73.9733,
    "name": "St. Vartan Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79289,
+   "lon": -73.9247,
+   "name": "Stadium Area",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78293,
+   "lon": -73.9446,
+   "name": "Stanley Isaacs Playground",
    "value": "Restroom, Park"
   },
   {
@@ -220,10 +1774,88 @@
    "value": "Restroom, Library"
   },
   {
+   "lat": 40.776835,
+   "lon": -73.909458,
+   "name": "Steinway Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
    "lat": 40.753213,
    "lon": -73.982232,
    "name": "Stephen A. Schwarzman Building, NYPL",
    "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.70971,
+   "lon": -73.9559,
+   "name": "Strawberry Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79303,
+   "lon": -73.919,
+   "name": "Sunken Meadow",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79555,
+   "lon": -73.9189,
+   "name": "Sunken Meadow",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.740855,
+   "lon": -73.921669,
+   "name": "Sunnyside Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.70077,
+   "lon": -73.9855,
+   "name": "Susan Smith McKinney Steward Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.772206,
+   "lon": -73.977781,
+   "name": "Tavern On The Green",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.716911,
+   "lon": -74.016184,
+   "name": "Teardrop Park - Solaire Building",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78191,
+   "lon": -73.9787,
+   "name": "Tecumseh Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70903,
+   "lon": -73.9389,
+   "name": "Ten Eyck Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.82982,
+   "lon": -73.9527,
+   "name": "Ten Mile River Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.79733,
+   "lon": -73.9591,
+   "name": "The Great Hill",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.73949,
+   "lon": -74.0082,
+   "name": "The High Line Zone 1",
+   "value": "Restroom, Park"
   },
   {
    "lat": 40.74364,
@@ -238,9 +1870,99 @@
    "value": "Restroom, Park"
   },
   {
+   "lat": 40.77536,
+   "lon": -73.9688,
+   "name": "The Ramble",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77841,
+   "lon": -73.9677,
+   "name": "The Ramble",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.793795,
+   "lon": -73.934707,
+   "name": "Thomas Jefferson Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.727296,
+   "lon": -73.980422,
+   "name": "Tompkins Square Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.72683,
+   "lon": -73.9814,
+   "name": "Tompkins Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72683,
+   "lon": -73.9814,
+   "name": "Tompkins Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74727,
+   "lon": -73.922,
+   "name": "Torsney Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.77475,
+   "lon": -73.9235,
+   "name": "Triborough Bridge Playground B",
+   "value": "Restroom, Park"
+  },
+  {
    "lat": 40.73645,
    "lon": -73.9899,
    "name": "Union Square Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.75703,
+   "lon": -73.9474,
+   "name": "Vernon Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.72563,
+   "lon": -74.0025,
+   "name": "Vesuvio Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.703174,
+   "lon": -74.006189,
+   "name": "Wall St. Pier 11 Ferry Landing",
+   "value": "Restroom, EDC"
+  },
+  {
+   "lat": 40.85282,
+   "lon": -73.9272,
+   "name": "Wallenberg Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.78308,
+   "lon": -73.9308,
+   "name": "Wards Meadow",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.834557,
+   "lon": -73.939712,
+   "name": "Washington Heights Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.71749,
+   "lon": -74.0115,
+   "name": "Washington Market Park",
    "value": "Restroom, Park"
   },
   {
@@ -248,6 +1970,72 @@
    "lon": -73.9983,
    "name": "Washington Square Park Western Half",
    "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.770661,
+   "lon": -73.951343,
+   "name": "Webster Library, NYPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.81133,
+   "lon": -73.9657,
+   "name": "Wildlife Sanct. & 119 St Tennis Courts",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.71527,
+   "lon": -73.964,
+   "name": "William Sheridan Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.70918,
+   "lon": -73.959219,
+   "name": "Williamsburg Bridge Bus Depot APT",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.706939,
+   "lon": -73.957556,
+   "name": "Williamsburgh Library, BPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.81136,
+   "lon": -73.9227,
+   "name": "Willis Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.74535,
+   "lon": -73.909795,
+   "name": "Woodside Library, QPL",
+   "value": "Restroom, Library"
+  },
+  {
+   "lat": 40.83169,
+   "lon": -73.9416,
+   "name": "Wright Brothers Playground",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.828009,
+   "lon": -73.927348,
+   "name": "Yankee Stadium Modular",
+   "value": "Restroom, Public Plaza"
+  },
+  {
+   "lat": 40.82289,
+   "lon": -73.9139,
+   "name": "Yolanda García Park",
+   "value": "Restroom, Park"
+  },
+  {
+   "lat": 40.773664,
+   "lon": -73.956374,
+   "name": "Yorkville Library, NYPL",
+   "value": "Restroom, Library"
   }
  ]
 }

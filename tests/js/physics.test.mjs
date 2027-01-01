@@ -22,3 +22,7 @@ test('no part of a ride goes under the ground, whatever the hill',()=>{
  for(const slope of[-.6,-.2,0,.2,.6])for(const tilt of[-.35,0,.35])for(const sunk of[0,.5,9]){const ground=d=>100+slope*d+Math.abs(d)*.1,y=100-sunk,up=lift(y,tilt,ground);for(const d of[-1,0,1])assert.ok(y+up+Math.sin(tilt)*d>=ground(d),`slope ${slope}, tilt ${tilt}, sunk ${sunk}`)}
  assert.equal(lift(105,0,()=>100),0,'in the air nothing changes');assert.equal(lift(5,0,()=>null),0,'nor where the map is not loaded');
 });
+test('the falcon climbs, glides far, dives fast and lands on a roof',()=>{
+ const s={z:0,vz:0};run(s,5,{kind:'bird',up:true});assert.ok(s.z>50);const top=s.z;run(s,10,{kind:'bird'});assert.ok(top-s.z>8&&top-s.z<30,`${top-s.z}`);
+ const before=s.z;run(s,1,{kind:'bird',down:true});assert.ok(before-s.z>20);run(s,9,{kind:'bird',down:true,floor:12});assert.deepEqual(s,{z:12,vz:0});
+});

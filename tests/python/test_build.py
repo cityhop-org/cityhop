@@ -129,3 +129,18 @@ def test_empty_download_is_not_cached(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         sources.osm_elements(tmp_path, "")
     assert not list(tmp_path.iterdir())
+
+
+def test_a_town_can_end_at_its_border():
+    from pipeline.build import within
+    from pipeline.geo import TILE
+    square = [(10, 10), (2 * TILE - 10, 10), (2 * TILE - 10, TILE - 10), (10, TILE - 10)]
+    assert within([square]) == {(0, 0), (1, 0)}
+    hole = [(TILE, 0), (2 * TILE, 0), (2 * TILE, TILE), (TILE, TILE)]
+    assert within([square, hole]) == {(0, 0)}
+
+
+def test_park_trees_are_only_added_where_the_city_lists_none():
+    from pipeline.build import in_parks
+    park = [(0, 0), (300, 0), (300, 300), (0, 300)]
+    assert in_parks([10, 10, 100, 100, 200, 200], [12, 12], [park], 0, 0) == [100, 100]     # beside a listed one, alone, outside

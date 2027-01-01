@@ -24,10 +24,11 @@ YEAR = 2024
 BEACHES = f"{RAW}/water/beaches.jsonl"
 WATER, SAND, SEA = 0, 1, 2
 NOT_WATER = {"H2025", "H2081"}      # swamps and glaciers
-TOWNS = (("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "34017"]),)
+TOWNS = (("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "36005", "34017", "34003"]),)
+TIDAL = {"Hudson Riv", "East Riv", "Harlem Riv", "Upper New York Bay", "New York Bay"}      # around Manhattan, drawn as sea: it goes on past the last square
 
 
-def areas(code):
+def areas(code, tidal=()):
     """[(is sea, [ring of (lon, lat), ...])] of a county."""
     path = f"{RAW}/water/{code}.zip"
     if not os.path.exists(path):
@@ -43,7 +44,7 @@ def areas(code):
         kind = item.record["MTFCC"]
         if kind not in NOT_WATER:
             starts = [*item.shape.parts, len(item.shape.points)]
-            out.append((kind == "H2053", [item.shape.points[a:b] for a, b in zip(starts, starts[1:])]))
+            out.append((kind == "H2053" or bool(tidal) and item.record["FULLNAME"] in tidal, [item.shape.points[a:b] for a, b in zip(starts, starts[1:])]))
     return out
 
 
@@ -110,14 +111,14 @@ def by_square(rings, wanted):
     return out
 
 
-def build(keys, projection, codes):
+def build(keys, projection, codes, tidal=()):
     wanted, squares = {}, {}
     for i, j in keys:
         wanted.setdefault(i, set()).add(j)
     local = lambda ring: [projection.to_local(lat, lon) for lon, lat in ring]
     (south, west), (north, east) = (projection.to_latlon(*(f(k[a] for k in keys) * TILE + m for a in (0, 1))) for f, m in ((min, 0), (max, TILE)))
     shapes = [(SAND, rings) for b, rings in all_beaches() if b[0] <= east and b[2] >= west and b[1] <= north and b[3] >= south]
-    shapes += [(SEA if sea else WATER, rings) for code in codes for sea, rings in areas(code)]
+    shapes += [(SEA if sea else WATER, rings) for code in codes for sea, rings in areas(code, tidal)]
     for kind, rings in shapes:
         for (i, j), parts in by_square([local(r) for r in rings], wanted).items():
             squares.setdefault(f"{i}_{j}", []).append([kind, *parts])
@@ -143,7 +144,7 @@ def town(raw, out, codes):
     with gzip.open(f"{out}/index.json.gz") as f:
         index = json.load(f)
     keys = [tuple(map(int, k.split("_"))) for k in index["tiles"]]
-    return tiles.write_json(f"{out}/water.json.gz", build(keys, Projection(*index["origin"]), codes))
+    return tiles.write_json(f"{out}/water.json.gz", build(keys, Projection(*index["origin"]), codes, TIDAL))
 
 
 def main(codes):

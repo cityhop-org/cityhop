@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 // Which town: New York with no name, or one we do not know. "local" is a town you built yourself into web/data/, see CONTRIBUTING.md;
 // it is never published.
-export const TOWNS={nyc:{name:'New York (Manhattan, part)',data:'data/nyc/'},local:{name:'Your own town',data:'data/',local:true}};
+export const TOWNS={nyc:{name:'New York (Manhattan)',data:'data/nyc/'},local:{name:'Your own town',data:'data/',local:true}};
 export const FIRST='nyc';
 const asked=new URLSearchParams(globalThis.location?.search||'').get('town');
 // A five digit Census code opens that county, from one packed file with its index beside it. Online the files have a
@@ -53,5 +53,7 @@ export const originOf=code=>placeOf(code).then(f=>gz(f('map','json.gz'))).then(i
 // One piece of the list of US streets, {} when no street starts that way. Kept, so typing on asks for nothing twice.
 const pieces=new Map();export const streetPiece=(mark,start)=>{const k=`streets/${mark}/${start}.json.gz`;if(!pieces.has(k))pieces.set(k,gz('us/'+k).catch(()=>gz(COUNTIES+k)).catch(e=>{if(/ 404$/.test(e.message))return{};pieces.delete(k);throw e}));return pieces.get(k)};
 export const numbers=()=>county?numbersOf(county):Promise.resolve([]);
+// Things on the street, see street-objects.js: {types, squares, source, url, licence}. null where nobody made the file, which is nearly everywhere.
+export const objects=()=>(county?place().then(f=>f('objects','objects.json.gz')):Promise.resolve(town==='local'?null:DATA+'objects.json.gz')).then(u=>u?gz(u):null).catch(()=>null);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 let near=null;export const around=()=>near??=place().then(f=>f('around','around.json.gz')).then(u=>u?gz(u):{}).catch(()=>({}));
