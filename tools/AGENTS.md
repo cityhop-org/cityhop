@@ -1,0 +1,21 @@
+# tools/: for development only
+
+Nothing here reaches the browser. What each file does is in [docs/code-map.md](../docs/code-map.md).
+
+## May depend on
+
+The packages in `package.json`, all pinned. It may read everything, and writes only to folders git ignores, except `make brand`, `make golden-accept` and `make perf-limits`, which change files on purpose.
+
+## Easy to break
+
+- **Browsers cannot run TypeScript.** Every small web server in here and in `tests/smoke/` sends files through `read()` from `ts.mjs`. A new one has to as well.
+- **The address of the Web Worker.** esbuild does not see it, so `bundle.mjs` changes it by hand. Get that wrong and the game still runs, but stutters. `tests/smoke/release.test.mjs` counts the workers.
+- `bench.mjs` and `perf.mjs` measure the packed site. `golden.mjs` and `look.mjs` run the code as it is.
+- Times depend on the machine: compare runs made together, `make bench AGAINST=<another checkout>`.
+- `run-ts.mjs` is only for Node before 22.18, and can go when nobody uses one.
+
+## Check it
+
+    make lint
+    make golden && make perf
+    npm run build && node tools/share.mjs local/share

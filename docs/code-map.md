@@ -1,6 +1,6 @@
 # Code map
 
-The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, no build step) share only the tile file format, described in [tile-format.md](tile-format.md). Keep it that way.
+The map builder (`pipeline/`, Python) and the viewer (`web/`, TypeScript without a framework) share only the tile file format, described in [tile-format.md](tile-format.md). Keep it that way.
 
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
@@ -10,6 +10,10 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/town.ts        which town or county this is, and where its files are
+    web/src/formats.ts     what is in the map files: square, building, road, sale, and a check for each
+    web/src/read.ts        the small checks those are made of
+    web/src/types.ts       what every part shares, such as a loaded square. Nothing of it reaches the browser
+    web/src/*.d.ts         types of the library and of what browsers can do beyond the official list
     web/src/net.ts         fetching and the byte counter
     web/src/files.ts       where each kind of file lives, and the loaders for whole files
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
@@ -103,7 +107,20 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
-    tools/serve.mjs        the site as it runs online, on your computer
+    tools/serve.mjs        the game on your computer: make serve, or as it runs online
+    tools/ts.mjs           takes the types out of a file, for browsers and for Node before 22.18 (run-ts.mjs)
+    tools/share.mjs        the packed game in a folder, for make share
+
+## TypeScript
+
+Browsers cannot run TypeScript, so the types are taken out on the way: by `tools/serve.mjs` for each file it sends, by `tools/bundle.mjs` for the website. Taking out is all they do. Only `make lint` checks.
+
+- Import with the real name, `./net.ts`, and types with `import type`.
+- Nothing that becomes code: no `enum`, no `namespace`. `tsc` refuses them.
+- In a class write `declare n: number;`. Without `declare` the field is made again, empty, and the code behaves differently.
+- No casts: no `as` but `as const`, no `any`, no `!`. Give the thing its real type, or check it. `make lint` refuses them.
+- What comes from outside (map files, the address bar, saved settings) is `unknown` until a check in `web/src/formats.ts` has looked at it. `web/src/read.ts` has the small checks to build one from.
+- Old code may still break some rules about shape, such as how long a function is. `eslint-suppressions.json` counts where. When you fix one: `npx eslint . --prune-suppressions`.
 
 ## Where new things go in a square
 
