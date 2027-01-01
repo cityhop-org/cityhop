@@ -20,10 +20,13 @@ const ROOT = join(import.meta.dirname, '../..'),
 test('a click on a house shows a label over it and a card', async (t) => {
   const made = {},
     asked = [];
-  const server = createServer((req, res) => {
+  // What answers only once this is over: a slow network.
+  let hold = { path: '-', until: null };
+  const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       kind = /^\/data\/us\/06073\.(\w+)\.json\.gz$/.exec(path)?.[1];
     asked.push(path);
+    if (path.includes(hold.path)) await hold.until;
     if (kind && made[kind]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[kind])));
     const file =
       path === '/'
@@ -219,6 +222,23 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.equal(await page.evaluate(() => document.getElementById('hud').offsetHeight), before);
   });
   await page.close();
+  await t.test('a sale that comes after the card is opened still gets on it, and on the label', async () => {
+    let arrive;
+    hold = { path: '.sold.', until: new Promise((ok) => (arrive = ok)) };
+    const slow = await visit();
+    await slow.mouse.click(...(await stand(slow)));
+    await slow.waitForSelector('#home .quick li');
+    assert.ok(!/Sold/.test((await label(slow)).text.join()), 'it is not known yet');
+    arrive();
+    await slow.waitForFunction(
+      () =>
+        /Sold \$412K/.test(document.getElementById('homelabel').textContent) &&
+        /\$412K/.test(document.querySelector('#home .cost').textContent),
+      null,
+      { timeout: 20000 },
+    );
+    await slow.close();
+  });
   await t.test('on a phone the card covers at most half, with the label above it', async () => {
     const phone = await visit(true);
     await phone.touchscreen.tap(...(await stand(phone)));
