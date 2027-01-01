@@ -71,7 +71,20 @@ function inspect(phone) {
     dialog = document.querySelector('dialog[open]'),
     scope = dialog || document.body;
   if (!dialog) {
-    const panels = ['#hud', '#go', '#filter', '#set', '#map', '#by', '#corner', '#help', '#fly', '#home', '#said.on']
+    const panels = [
+      '#hud',
+      '#go',
+      '#filter',
+      '#saved',
+      '#set',
+      '#map',
+      '#by',
+      '#corner',
+      '#help',
+      '#fly',
+      '#home',
+      '#said.on',
+    ]
       .map((q) => document.querySelector(q))
       .filter((e) => e && seen(e));
     for (const [i, a] of panels.entries())
@@ -131,8 +144,20 @@ const SCREENS = {
     await p.keyboard.press('n');
     await p.waitForSelector('#home:not([hidden])', { timeout: 10000 });
   },
+  saved: async (p) => {
+    await p.click('#home .save:enabled');
+    await p.keyboard.press('n');
+    await p.click('#home .save:not(.on):enabled');
+    await p.click('#home .keep .list');
+    await p.waitForSelector('#saved li');
+  },
+  compare: async (p) => {
+    await p.click('#saved .main');
+    await p.waitForSelector('#saved table');
+  },
   // The clipboard says no, so the largest message shows. Nothing reaches the real clipboard or share menu.
   share: async (p) => {
+    await p.click('#saved .x');
     await p.evaluate(() => {
       for (const k of ['clipboard', 'share'])
         Object.defineProperty(navigator, k, { value: undefined, configurable: true });

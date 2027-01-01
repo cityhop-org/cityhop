@@ -251,6 +251,69 @@ test('the card of a home, its label and what is nearby are those of the county i
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('a home saved after riding over a line belongs to the county it stands in', async () => {
+  for (const code of ['08031', '08059']) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`))));
+    made[`/data/us/${code}.near.json.gz`] = {
+      updated: '2026-01-01',
+      kinds: { [code === '08059' ? 'park' : 'cafe']: [[start[0], start[1] + 100, `Place of ${code}`]] },
+    };
+  }
+  const page = await visit(DENVER);
+  await settled(page);
+  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  await both(page, line, 'seen from Denver');
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await settled(page);
+  const save = async (side) => {
+      await page.evaluate(
+        async ([line, side]) => {
+          const { buildings } = await import('/src/homes.ts'),
+            far = (q) => Math.hypot(q.at[0] - line - side * 60, q.at[1] - ride.me.y),
+            home = [...ride.tiles.values()]
+              .flatMap((t) => buildings(t))
+              .filter((q) => q.kind === 1 && side * (q.at[0] - line) > 30)
+              .sort((a, b) => far(a) - far(b))[0];
+          await (await ride.homes()).openAt(...home.at);
+        },
+        [line, side],
+      );
+      await page.click('#home .save:not(.on):enabled');
+      await page.waitForSelector('#home .save.on');
+      return page.evaluate(() => JSON.parse(localStorage.getItem('cityhop-homes')).homes[0]);
+    },
+    going = (id) => page.click(`#saved li[data-id="${id}"] a`);
+  const here = await save(-1),
+    behind = await save(1);
+  assert.deepEqual([here.town, here.county], ['08059', 'Jefferson County, CO']);
+  assert.deepEqual(Object.keys(here.facts.near), ['park'], 'what is nearby is from that county too');
+  assert.deepEqual([behind.town, behind.county], ['08031', 'Denver County, CO'], 'a home seen over the line');
+  assert.deepEqual(Object.keys(behind.facts.near), ['cafe']);
+  // Both are on this page, so going to either is a ride.
+  for (const [h, name] of [
+    [behind, 'Denver'],
+    [here, 'Jefferson County'],
+  ]) {
+    await page.click('#saves');
+    await going(h.id);
+    await page.waitForSelector('#home:not([hidden]) .save.on', { timeout: 30000 });
+    await titled(page, name);
+  }
+  assert.ok(await page.evaluate(() => !!window.log), 'the page was not loaded again');
+  // From a page where that county is not, its link opens the county it is in.
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await until(page, () => window.ride?.stats?.().firstMs > 0);
+  await page.click('#saves');
+  await going(here.id);
+  await page.waitForURL(/town=08059/);
+  await page.waitForSelector('#home:not([hidden]) .save.on', { timeout: 60000 });
+  await titled(page, 'Jefferson County');
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('at the sea the ride ends, the water does not, and the screen says so once', async () => {
   const page = await visit('?town=06073&spot=32.993500,-117.275000,270');
   await settled(page);

@@ -60,7 +60,7 @@ def read(path):
 
 def date_of(path):
     """Day the map was true. Only the original file says so, those cut from it per county do not."""
-    with osmium.io.Reader(path) as reader:
+    with osmium.io.Reader(path, osmium.osm.NOTHING) as reader:  # nothing but the first lines: the whole US is 12 GB
         return reader.header().get("osmosis_replication_timestamp")[:10]
 
 
