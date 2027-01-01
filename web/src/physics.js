@@ -3,6 +3,8 @@ export const G=9.8,CEILING=300,JUMP={feet:3.6,wheels:2.6,car:0};
 // pull multiplies gravity: 1 is real, but real falls feel slow on a screen, so the default setting is stronger.
 // s = {z, vz}: height above the ground, and true vertical speed. rise is how fast the ground under the rider is going up (m/s).
 export function fall(s,dt,{rise=0,up=false,down=false,kind='wheels',climb=25,hover=false,pull=1}){
+ // The bunny goes where it is told and stays there. Nothing pulls on it.
+ if(kind==='bunny'){s.vz+=((up?1:down?-1:0)*climb*3-s.vz)*Math.min(1,dt*6);s.z=Math.min(CEILING,Math.max(0,s.z+s.vz*dt));if(s.z===0||s.z===CEILING)s.vz=0;return s}
  const rocket=kind==='rocket',ease=Math.min(1,dt*3);
  if(rocket&&up)s.vz+=(climb-s.vz)*ease;                                   // thrust
  else if(rocket&&down&&s.z>0)s.vz+=(-climb*1.5-s.vz)*ease;                // powered dive
