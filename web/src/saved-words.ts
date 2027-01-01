@@ -1,0 +1,104 @@
+// Saved homes in words: the rows that compare them, and the whole list as plain text. Only words, so it can be tested without a browser.
+// No score and no winner. What is not known says so, because next to another home a gap matters.
+import type { SavedFacts, SavedHome } from './saved.ts';
+import { QUICK, timeTo } from './nearby.ts';
+export const UNKNOWN = 'Unknown';
+// best: the lowest price or the closest of its row. unsure: an estimate or a best match, see the card of that home.
+export interface Cell {
+  text: string; // '' when it is not known
+  more: string;
+  unsure: boolean;
+  best: boolean;
+}
+export interface Line {
+  label: string;
+  best: string; // what it means to be the best here
+  first: boolean; // of its group
+  cells: Cell[];
+}
+const cell = (text: string, more = '', unsure = false): Cell => ({ text, more, unsure, best: false });
+// "$1.5M" and "$2,100/mo" as numbers. null when it is no price.
+export function amount(text: string) {
+  const m = /^\$([\d,]*\.?\d+)([KM]?)/.exec(text),
+    times: Record<string, number | undefined> = { K: 1e3, M: 1e6 };
+  return m ? +m[1].replaceAll(',', '') * (times[m[2]] ?? 1) : null;
+}
+// Marks the lowest, and every cell that reads the same. Not when one of them is unsure, when only one is known, or when all are alike.
+function mark(cells: Cell[], values: (number | null)[]) {
+  const known = values.filter((v) => v !== null),
+    lowest = cells.at(values.indexOf(Math.min(...known)));
+  if (known.length < 2 || cells.some((c) => c.unsure) || !lowest) return cells;
+  const same = cells.filter((c) => c.text === lowest.text).length;
+  return same === known.length ? cells : cells.map((c) => ({ ...c, best: c.text === lowest.text }));
+}
+const sale = ({ sale: s }: SavedFacts) => {
+  if (!s) return cell('');
+  const when = [s.month, s.unit].filter(Boolean).join(', ');
+  return s.price ? cell(s.price, when, s.doubt) : cell('Not clear', `sold ${when}`, true);
+};
+const NEAR: [kind: string, label: string][] = [...QUICK, ['train', 'Train']];
+// The same rows in the same order for every home.
+export function compare(homes: readonly SavedHome[]): Line[] {
+  const row = (label: string, of: (f: SavedFacts) => Cell, first = false): Line => ({
+      label,
+      best: '',
+      first,
+      cells: homes.map((h) => of(h.facts)),
+    }),
+    price = (label: string, of: (f: SavedFacts) => Cell, first = false): Line => {
+      const r = row(label, of, first);
+      return {
+        ...r,
+        best: 'lowest',
+        cells: mark(
+          r.cells,
+          r.cells.map((c) => amount(c.text)),
+        ),
+      };
+    },
+    near = ([kind, label]: [string, string], i: number): Line => {
+      const far = homes.map(({ facts: { near: n } }) => (n && Object.hasOwn(n, kind) ? n[kind] : null));
+      const cells = far.map((m) => cell(m === null ? '' : timeTo(m)));
+      return { label, best: 'closest', first: !i, cells: mark(cells, far) };
+    };
+  return [
+    price('Last sale', sale, true),
+    price('Zip typical', (f) => cell(f.typical)),
+    price('Zip rent', (f) => cell(f.rent)),
+    row('Type', (f) => cell(f.kind, '', !!f.kind && f.guess), true),
+    row('Built', (f) => cell(f.built)),
+    row('Size', (f) => cell(f.size)),
+    row('Bedrooms', (f) => cell(f.beds)),
+    ...NEAR.map(near),
+    {
+      label: 'County',
+      best: '',
+      first: true,
+      cells: homes.map((h) => cell(h.county, h.facts.zip && `zip ${h.facts.zip}`)),
+    },
+  ];
+}
+// The one line under a home in the list.
+export function glance({ sale: s, typical }: SavedFacts) {
+  if (s?.price) return `${s.price}${s.doubt ? ' ~' : ''}, sold ${s.month}`;
+  if (typical) return `${typical} typical in this zip`;
+  return 'Price unknown';
+}
+export const day = (ms: number) =>
+  ms ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'an unknown day';
+export const nameOf = ({ facts: f }: SavedHome) => f.title || `${f.kind || 'Home'} without an address`;
+// For an email or a message. It has the same rows, and no link: that would hold the address.
+export function asText(homes: readonly SavedHome[]) {
+  const rows = compare(homes),
+    one = (h: SavedHome, i: number) =>
+      [
+        nameOf(h) + (h.facts.about ? ' (estimated address)' : ''),
+        ...rows.map(({ label, cells }) => {
+          const { text, more, unsure } = cells[i];
+          return `${label}: ${text || UNKNOWN}${more && ` (${more})`}${unsure ? ', not certain' : ''}`;
+        }),
+        ...(h.note ? [`Note: ${h.note}`] : []),
+        `Facts from ${day(h.seen)}`,
+      ].join('\n');
+  return `Saved homes, from Cityhop. Times are estimates.\n\n${homes.map(one).join('\n\n')}\n`;
+}

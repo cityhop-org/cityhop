@@ -8,6 +8,7 @@ import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { Found } from './search.ts';
 import type { garden } from './garden.ts';
+import type { savedPanel } from './saved-panel.ts';
 import type { layerPanel } from './sourcepanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
@@ -63,6 +64,12 @@ const must = <E extends Element>(e: Element | null, kind: new () => E, name: str
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
+// Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
+let saves: Promise<ReturnType<typeof savedPanel>> | null = null;
+const putAway = () =>
+  void saves?.then((s) => {
+    s.toggle(false);
+  });
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card: Promise<ReturnType<typeof homeCard>> | null = null,
   opened: ReturnType<typeof homeCard> | null = null;
@@ -76,6 +83,7 @@ const homes3d = () =>
           me,
           () => {
             menu(false);
+            putAway();
           },
           arrive,
         )),
@@ -329,6 +337,7 @@ $('filt').onclick = () => {
       void layered?.then((l) => {
         l.toggle(false);
       });
+      putAway();
       p.toggle();
     })
     .catch((e: unknown) => {
@@ -343,10 +352,26 @@ $('lay').onclick = () => {
       void filters?.then((f) => {
         f.toggle(false);
       });
+      putAway();
       p.toggle();
     })
     .catch((e: unknown) => {
       layered = null;
+      late(e);
+    });
+};
+$('saves').onclick = () => {
+  void (saves ??= import('./saved-panel.ts').then((m) => m.savedPanel($('saves'), { go: arrive, card: homes3d })))
+    .then((p) => {
+      for (const other of [layered, filters])
+        void other?.then((o) => {
+          o.toggle(false);
+        });
+      opened?.close();
+      p.toggle();
+    })
+    .catch((e: unknown) => {
+      saves = null;
       late(e);
     });
 };
@@ -553,7 +578,11 @@ searchBox(must($('go'), HTMLFormElement, 'go'), {
 const home = await spawn;
 const asked = new URLSearchParams(location.search).has('spot'),
   shared = sharedSpot(location.search);
+// A link to a saved home names its place in the list, see saved-home.ts.
+const saved = location.hash.startsWith('#saved=') ? await import('./saved-home.ts').catch(() => null) : null,
+  back = saved?.linked(location.hash);
 let spot: Spot | null = shared ? [...toLocal(shared.lat, shared.lon), shared.a] : landing(location.search);
+if (saved && back) spot = saved.standAt(back);
 const onStreet = wishedStreet(location.search),
   looked = !shared && new URLSearchParams(location.search).get('home');
 if (spot && looked) aim(looked, spot);
@@ -569,10 +598,12 @@ if (wish && wishing)
       ),
     )
     .catch(() => null);
-if (spot || asked) history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
+if (spot || asked || saved) history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
 const { start } = index();
 const landed = spot && !arrive(spot);
 if (asked && !(shared && landed)) say('That link does not lead to a spot on this map.');
+if (saved && landed && back) void homes3d().then((c) => saved.openSaved(back, arrive, c));
+else if (saved) say('That home is not in your list any more.');
 if (landed) {
   if (shared?.z) Object.assign(me, { z: shared.z, held: true });
 } else if (home) Object.assign(me, { x: home.x, y: home.y, a: home.a ?? 0 });
@@ -799,4 +830,12 @@ onSource('layers', (yes) => {
 });
 void loadPrices()
   .then(() => minimap($('map'), saleMarkers()))
-  .then((f) => (drawMap = f)); // after the first frame, so it never delays the start
+  .then((f) => (drawMap = f)) // after the first frame, so it never delays the start
+  .then(() => {
+    if (localStorage.getItem('cityhop-homes'))
+      return import('./saved-home.ts').then((m) => {
+        m.showSaved();
+      });
+    return undefined;
+  })
+  .catch(() => {}); // storage may be switched off

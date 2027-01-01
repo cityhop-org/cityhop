@@ -20,6 +20,7 @@ import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
 import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
+import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
 import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
@@ -62,6 +63,7 @@ export function homeCard(
   go: Go = () => undefined,
 ) {
   let around: Node | null = null,
+    keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
@@ -83,6 +85,7 @@ export function homeCard(
       body,
     );
   box.setAttribute('aria-labelledby', 'homet');
+  showSaved();
   rideOn(box);
   document.getElementById('set')?.before(box);
   const label = homeLabel(document.getElementById('marks') ?? document.body, cam, box);
@@ -157,6 +160,7 @@ export function homeCard(
       ),
       el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
+      ...(keep ? [keep.root] : []),
       ...(around ? [around] : []),
       el(
         'nav',
@@ -179,6 +183,7 @@ export function homeCard(
     now = q;
     dark();
     around = nearbyPart(q.at, { me, go });
+    keep = saveButton(q);
     lit = outline(q);
     scene.add(lit.all);
     before();
@@ -195,7 +200,9 @@ export function homeCard(
     if (mine !== turn) return true;
     const same = buildings(q.t).find((b) => b.id === q.id) || q;
     now = same;
-    show(same, facts(same, { ...about, sold, number }));
+    const all = facts(same, { ...about, sold, number });
+    show(same, all);
+    keep.know(all);
     return true;
   }
   const under = (ray: Ray) => {
