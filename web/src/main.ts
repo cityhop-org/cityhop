@@ -3,13 +3,13 @@ import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
 import type { filterPanel } from './filterpanel.ts';
-import type { PointsSource, ZipPrice } from './formats.ts';
+import type { PointsSource } from './formats.ts';
 import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
-import type { Found } from './search.ts';
 import type { garden } from './garden.ts';
 import type { savedPanel } from './saved-panel.ts';
 import type { horizon } from './horizon.ts';
+import type { second } from './second.ts';
 import type { layerPanel } from './sourcepanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
@@ -23,46 +23,28 @@ import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
 import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
-import { loadListings, showListings, saleMarkers, pins, isListed } from './listings.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
 import { S } from './tile-mesh.ts';
-import { loadLayers, layerSwitches } from './layers.ts';
-import { projectLinks, cornerLinks } from './project.ts';
-import { searchBox } from './searchbox.ts';
 import { landing, nearSpot, closest, wishedStreet } from './cities.ts';
 import { sharedSpot, spotLink, shareButton, say } from './share.ts';
 import { begin, end, timed, health, frames } from './frames.ts';
 import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
-import { levelAt, showQuality, LEVELS } from './quality.ts';
-import { showLinks } from './links.ts';
 import { on, onSource, quick } from './sources.ts';
-import { frameStrip, chipClock } from './framestrip.ts';
 import { rich } from './materials.ts';
 import { ui, setConfig, loadConfig, onConfig } from './config.ts';
-import { markers } from './markers.ts';
-import { settings } from './settings.ts';
 import { active } from './filter.ts';
-import { flight, BUNNY } from './flight.ts';
-import { minimap } from './minimap.ts';
-import { compass } from './compass.ts';
 import { sea } from './water.ts';
-import { prices, loadPrices, areaAt, dollars } from './prices.ts';
+import { loadPrices } from './prices.ts';
 import { sky } from './sky.ts';
 import { recheck, forget as forgetSides } from './sold-homes.ts';
 import { aim, settle, vouch } from './target.ts';
-import { pedestrians } from './pedestrians.ts';
-import { traffic, sedan, suv, PAINT } from './traffic.ts';
+import { sedan, suv, PAINT } from './cars.ts';
+import { $, must } from './page.ts';
 // Lights, poles and signs on the street, once they are there. See street-objects.ts.
 let furnish: ReturnType<typeof streetObjects> | null = null,
   told: { wordFor: typeof wordFor; photosAt: typeof photosAt } | null = null;
-// A part of the page, and what kind of element it has to be.
-const must = <E extends Element>(e: Element | null, kind: new () => E, name: string): E => {
-    if (e instanceof kind) return e;
-    throw Error(`The page has no ${name}`);
-  },
-  $ = (id: string) => must(document.getElementById(id), HTMLElement, id),
-  time = must($('time'), HTMLInputElement, 'time'),
+const time = must($('time'), HTMLInputElement, 'time'),
   credits = must($('by'), HTMLDetailsElement, 'by'),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
@@ -144,19 +126,13 @@ const size = () => {
 };
 addEventListener('resize', size);
 size();
+// What comes right after the first picture, see second.ts.
+let rest: ReturnType<typeof second> | null = null;
 const light = sky(scene),
-  before = scene.children.length,
-  cars = traffic(scene, tiles),
-  carParts = scene.children.slice(before),
-  walkers = pedestrians(scene, tiles),
-  places = markers($('marks'), tiles, cam),
-  prices3d = pins($('marks'), cam, (P, spot, flat) =>
-    homes3d().then((c) => (P ? c.openOutline(P, flat) : c.openAt(...spot))),
-  ),
   clock = () => {
     const h = +time.value;
     light.setTime(h);
-    $('tr').textContent = cars.setHour(h);
+    rest?.clock(h);
     $('tl').textContent =
       `${((Math.floor(h) + 11) % 12) + 1}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} ${h % 24 < 12 ? 'am' : 'pm'}`;
   };
@@ -217,44 +193,6 @@ function arrive([x, y, a = me.a]: Spot): string | undefined {
   Object.assign(me, { x, y, a, v: 0, z: 0, vz: 0, h: null });
   return undefined;
 }
-// A zip code or "lat, lon" typed into the search box becomes a row of its own.
-function special(q: string): Found[] {
-  const ll = /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/.exec(q);
-  if (ll && Math.abs(+ll[1]) <= 90 && Math.abs(+ll[2]) <= 180 && /[.,]/.test(q))
-    return [
-      {
-        name: q,
-        title: `${ll[1]}, ${ll[2]}`,
-        sub: 'Coordinates',
-        kind: 'place',
-        go: () => arrive(toLocal(+ll[1], +ll[2])),
-      },
-    ];
-  if (!/^\d{5}$/.test(q)) return [];
-  return [
-    {
-      name: q,
-      title: q,
-      sub: 'Zip code',
-      kind: 'area',
-      here: Object.hasOwn(index().zips, q) && Object.values(index().streets).some((p) => zipAt(p[0], p[1]) === q),
-      go() {
-        const p = Object.values(index().streets).filter((s) => zipAt(s[0], s[1]) === q);
-        if (!p.length) return 'That zip code is outside this town';
-        const m = [p.reduce((t, s) => t + s[0], 0) / p.length, p.reduce((t, s) => t + s[1], 0) / p.length];
-        return arrive(p.sort((a, b) => Math.hypot(a[0] - m[0], a[1] - m[1]) - Math.hypot(b[0] - m[0], b[1] - m[1]))[0]);
-      },
-    },
-  ];
-}
-
-LEVELS.forEach((l) => {
-  const d = document.createElement('div'),
-    i = document.createElement('i');
-  i.style.background = l.color;
-  d.append(i, l.name);
-  $('dk').append(d);
-});
 let fps = 0;
 const stats = () => ({
   ...net,
@@ -292,12 +230,10 @@ $('menu').onclick = () => {
   menu();
   $('menu').blur();
 };
-// A short hint and the full credits show at first, then get out of the way.
-// Opened, the credits are long: on a screen of usual height they would push the map over the readout. The name of OpenStreetMap always shows.
-if (innerHeight < 1050) credits.open = false;
+// A short hint shows at first, then gets out of the way. The credits are closed from the start: opened they are long, and closing them would
+// move the map. The name of OpenStreetMap always shows.
 setTimeout(() => {
   $('help').classList.add('gone');
-  credits.open = false;
 }, 9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const isSpawn = fields({ x: isNumber, y: isNumber, a: maybe(isNumber) });
@@ -306,7 +242,6 @@ const soon = <V>(p: Promise<V>) => {
     return p;
   },
   opening = soon(open(scene)),
-  listed = soon(loadListings(scene)),
   spawn = soon(
     ask(DATA + 'spawn.json')
       .then((r): unknown => (r.ok ? r.json() : null))
@@ -397,10 +332,7 @@ onConfig((u) => {
 });
 // The graph is part of the readout, so it cannot show while that is off.
 const readout = (): Partial<Config> => (ui.hud === 'off' ? { hud: 'compact' } : {});
-settings($('cust'));
 await loadConfig();
-flight($('flight'));
-flight($('float'), BUNNY);
 // What each letter does. The digits choose a ride.
 const closestHome = () => void homes3d().then((c) => c.nearest());
 const KEYS: Record<string, (e: KeyboardEvent) => void> = {
@@ -448,7 +380,6 @@ await opening.catch((e: unknown) => {
   notReady();
   throw e;
 });
-const homes = await listed;
 // The + and - in the corner of the readout and the map.
 const expand = (id: string, name: string, isOpen: (u: Config) => boolean, toggle: () => void) => {
   const b = $(id);
@@ -485,7 +416,6 @@ onConfig((u) => {
   document.documentElement.dataset.theme = u.theme;
   document.documentElement.dataset.hud = u.hud;
   $('photo').hidden = !u.photos;
-  $('homes').hidden = !u.links && (!homes || !u.listings);
   rides.forEach(({ m, r }) => {
     const mph = r.kind === 'bunny' ? Math.round(u.fast * 2.237) : r.mph;
     m.textContent =
@@ -498,14 +428,10 @@ onConfig((u) => {
   $('sp').hidden = !u.speed;
   $('data').hidden = !u.data;
   $('links').hidden = !u.links;
-  $('key').hidden = !homes || !u.listings;
   $('tr').hidden = !u.traffic;
   document.documentElement.style.setProperty('--k', String(u.scale));
-  carParts.forEach((o) => (o.visible = u.traffic));
-  if (u.traffic) clock();
 });
-const testing = new URLSearchParams(location.search).has('test'),
-  extra: Record<string, Spot> = {};
+const testing = new URLSearchParams(location.search).has('test');
 $('spot').onclick = () => {
   $('spot').blur();
   void homes3d().then((c) => {
@@ -543,8 +469,6 @@ arriveIn(() => {
   c.getContext('2d')?.drawImage(R.domElement, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.7);
 });
-projectLinks($('links2'));
-cornerLinks($('corner'));
 // A town of your own is only on this computer, so there is no link to it.
 if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
@@ -595,21 +519,6 @@ const thanked = new Set<string>(),
       '), rounded to whole metres.',
     );
   };
-searchBox(must($('go'), HTMLFormElement, 'go'), {
-  streets: index().streets,
-  extra,
-  me,
-  special,
-  go: (p, home, from) => {
-    const bad = arrive(p);
-    if (bad || !home) return bad;
-    aim(home, p, !!from);
-    if (from) exactFrom(from);
-    settle(me);
-    return undefined;
-  },
-  metric: () => ui.units !== 'mph',
-});
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
 const home = await spawn;
 const asked = new URLSearchParams(location.search).has('spot'),
@@ -683,23 +592,6 @@ function gauges() {
   set('dir', POINTS[Math.round(deg / 45) % 8], `${Math.round(deg) % 360}\u00b0`);
   bar.style.transform = `scaleX(${Math.min(1, Math.abs(me.v) / topSpeed())})`;
 }
-// Typical prices: the zip's from Zillow, the immediate area's from the Census.
-function cost(z: string) {
-  const show = prices && ui.prices && on('prices');
-  $('cost').hidden = !show;
-  if (!prices || !show) return;
-  const zips: Record<string, ZipPrice | undefined> = prices.zips,
-    q = zips[z] ?? {},
-    a = areaAt(me.x, me.y);
-  $('ph').textContent = dollars(q.value);
-  $('pr').textContent = q.rent ? dollars(q.rent) + '/mo' : '\u2013';
-  $('pa').textContent = dollars(a?.value);
-  $('ph').title = $('pr').title = `Typical for zip ${z}, Zillow Research, ${prices.month}`;
-  $('pa').title = `Typical home value in this neighbourhood, US Census, ${prices.years}`;
-}
-const chip = chipClock(R.getContext()),
-  drawPace = frameStrip($('pace'), !!chip);
-onConfig((u) => ($('pace').hidden = !u.graph));
 // Lights, poles and signs come well after the first picture: the squares around the rider need the connection more.
 const LATER = 3000;
 let thinging = false;
@@ -777,8 +669,30 @@ function lookFar() {
       setTimeout(() => (looking = false), 5000);
     });
 }
-let drawMap = () => {};
-const turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass'));
+// The search box and the Customize window can be used before they are here: then it is done once they are, see second.ts.
+$('go').onsubmit = (e) => {
+  e.preventDefault();
+  $('go').dataset.sent = 'yes';
+};
+$('cust').onclick = () => {
+  $('cust').dataset.sent = 'yes';
+};
+// Asked for when the first picture stands. Without it the ride still goes on, so it is tried a few times.
+const follow = (tries = 3): Promise<void> =>
+  import('./second.ts')
+    .then((m) => {
+      rest = m.second({ scene, cam, gl: R.getContext(), hour: () => +time.value, card: homes3d, arrive, exactFrom });
+    })
+    .catch(async (e: unknown) => {
+      if (tries < 2) {
+        late(e);
+        return;
+      }
+      console.warn('The rest of the page did not come, trying again', e);
+      await new Promise((ok) => setTimeout(ok, 2000));
+      await follow(tries - 1);
+    });
+void started.then(() => follow());
 // Frames a second, worked out once a second.
 function count(now: number) {
   fr++;
@@ -793,19 +707,10 @@ function lookAround() {
   border(me);
   lookFar();
   settle(me);
-  timed('traffic for new streets', () => {
-    cars.sync();
-  });
-  walkers.sync(me);
-  showListings(me, ui.listings);
-  places.pick(me, ui, prices3d.pick(me, ui), isListed);
-  showQuality(ui.photos);
-  $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
   $('st').textContent = where(me) || 'Unnamed road or path';
   const [la, lo] = toLatLon(me.x, me.y),
     z = zipAt(me.x, me.y);
-  showLinks($('links'), z);
-  cost(z);
+  rest?.look(z);
   $('ll').textContent = `${la.toFixed(5)}, ${lo.toFixed(5)}${z ? `  zip ${z}` : ''}`;
   gauges();
   $('net').textContent = `${(net.bytes / 1e6).toFixed(2)} MB  ${latency() ?? 0} ms  ${fps} fps`;
@@ -836,12 +741,10 @@ function frame(now: number) {
   const from = performance.now();
   test?.(dt, gap);
   step(dt, cam);
-  if (ui.traffic) cars.step(dt, me);
-  walkers.step(dt, me, +time.value, ui.pedestrians);
+  rest?.step(dt);
   sea(scene, tiles, me, now);
   beyond?.(me);
-  places.move();
-  prices3d.move();
+  rest?.over(tick);
   opened?.move();
   light.follow(me);
   openGates(me);
@@ -849,16 +752,13 @@ function frame(now: number) {
     refine(tiles, me);
   });
   count(now);
-  turnCompass(me.a);
-  if (tick % 8 === 0) drawMap();
-  if (ui.graph && tick % 6 === 3) drawPace();
   if (tick++ % 15 === 0 || !world.firstMs) lookAround();
-  if (ui.graph) chip?.start(frames.at);
+  if (ui.graph) rest?.chip?.start(frames.at);
   extras();
   timed('drawing', () => {
     R.render(scene, cam);
   });
-  chip?.stop();
+  rest?.chip?.stop();
   end(from);
   requestAnimationFrame(frame);
 }
@@ -882,7 +782,10 @@ window.ride = {
   stats,
   health,
   frames,
-  cars: cars.sim,
+  // The cars of traffic.ts, once they are there.
+  get cars() {
+    return rest?.cars;
+  },
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {
     if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';
@@ -890,29 +793,3 @@ window.ride = {
   },
 };
 requestAnimationFrame(frame);
-let listing = false;
-const moreLayers = () => {
-  void loadLayers().then((l) => {
-    if (l.length && !listing) {
-      listing = true;
-      onConfig(layerSwitches($('layers')));
-    }
-  });
-};
-if (on('layers')) moreLayers();
-else $('layers').hidden = true;
-onSource('layers', (yes) => {
-  if (yes) moreLayers();
-  else $('layers').hidden = true;
-});
-void loadPrices()
-  .then(() => minimap($('map'), saleMarkers()))
-  .then((f) => (drawMap = f)) // after the first frame, so it never delays the start
-  .then(() => {
-    if (localStorage.getItem('cityhop-homes'))
-      return import('./saved-home.ts').then((m) => {
-        m.showSaved();
-      });
-    return undefined;
-  })
-  .catch(() => {}); // storage may be switched off

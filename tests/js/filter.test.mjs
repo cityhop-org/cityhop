@@ -17,7 +17,8 @@ import {
 } from '../../web/src/filter.ts';
 import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.ts';
 import { legend, tally } from '../../web/src/filterpanel.ts';
-import { fetchLamps, soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
+import { lightWith, soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
+import { lamps, lightFlats } from '../../web/src/flat-mesh.ts';
 import { soldHomes } from '../../web/src/sold-homes.ts';
 import { tiles } from '../../web/src/world.ts';
 mock.method(performance, 'now', () => 0); // squares get their colours for at most 2 ms at a time, and a busy computer would stop too early
@@ -29,7 +30,7 @@ const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home
     [x + s, y + s],
     [x, y + s],
   ];
-const { lightFlats } = await fetchLamps();
+lightWith(lamps);
 test('age counts back from the newest record, and each age has its colour', () => {
   forgetNewest();
   learn('2025-06');

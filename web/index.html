@@ -4,18 +4,24 @@
 addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|export/i.test(e.message):t.tagName==='SCRIPT'||t.tagName==='LINK'&&t.rel==='stylesheet';if(!code||window.ride?.stats)return;
  let n=0;try{n=+sessionStorage.getItem('city-ride-retry')||0;if(n>2)return;sessionStorage.setItem('city-ride-retry',n+1)}catch{return}setTimeout(()=>location.reload(),1500*(n+1))},true)</script>
 <script>
+// How large the panels are going to be, from what this person chose and how large the window is, before anything is painted: so nothing jumps
+// when the code arrives. loadConfig() in config.ts goes by the same rules, and HTML has what ui.json says. See tests/smoke/still.test.mjs.
+{let u={};try{u=JSON.parse(localStorage.getItem('city-ride-ui'))||{}}catch{}const r=document.documentElement,is=(k,or)=>typeof u[k]===typeof or?u[k]:or;r.dataset.theme=is('theme','terminal');r.dataset.hud=u.v>=3?is('hud',innerWidth<=700?'compact':'full'):innerWidth<=700?'compact':'full';r.style.setProperty('--k',is('scale',1));
+ window.still=()=>{const $=i=>document.getElementById(i);$('map').classList.toggle('big',is('bigMap',innerWidth>=800&&innerHeight>=780));$('mapx').textContent=$('map').classList.contains('big')?'\u2013':'+';$('hudx').textContent=r.dataset.hud==='full'?'\u2013':'+';
+  for(const[i,k]of[['map','minimap'],['ll','position'],['sp','speed'],['data','data'],['cost','prices'],['compass','compass']])$(i).hidden=!is(k,true)}}</script>
+<script>
 // Asks for the files every start needs while the code is still on its way. net.ts and config.ts pick the answers up.
 {let off=[];try{off=[].concat(JSON.parse(localStorage.getItem('city-ride-ui')).off||[])}catch{}const early=window.early={},ask=u=>{const p=early[u]=fetch(u);p.catch(()=>{});return p},q=new URLSearchParams(location.search),c=q.get('town')||'nyc',us=/^\d{5}$/.test(c);ask('ui.json');
- if(us||c==='nyc')for(const f of['listings','spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
+ if(us||c==='nyc')for(const f of['spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
  if(c==='nyc')for(const f of['index','water'])if(!off.includes(f))ask(`data/nyc/${f}.json.gz`);
  if(us)window.earlyList=ask(`us/versions/${c.slice(0,2)}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['roofs','roofs.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(v[c]?.[k]&&!off.includes(k))ask(`us/${k}/${c}/${v[c][k]}.${end}`)}).catch(()=>{})}
 </script><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="stylesheet" href="style.css"></head><body>
 <div id="hop" class="soft" aria-hidden="true"></div><div id="load" role="status"><i></i><span></span></div><script>try{const v=sessionStorage.getItem('city-ride-view');sessionStorage.removeItem('city-ride-view');if(v&&v.startsWith('data:image/jpeg'))document.getElementById('hop').style.backgroundImage='url('+v+')'}catch{}</script>
 <div id="marks"></div>
-<div id="hud" class="p"><button id="hudx" class="x" type="button"></button><div id="where"><div id="st">Loading</div><div id="ll"></div></div>
-<div id="sp"><div id="fast"><small>Speed</small><b id="v">0</b><em id="vu"></em><span id="bar"><i></i></span></div><div><small>Altitude</small><b id="alt">0</b><em id="altu"></em></div><div><small>Trip</small><b id="trip">0</b><em id="tripu"></em></div><div><small>Heading</small><b id="dir">0</b><em id="diru"></em></div></div>
-<div id="cost"><div><small>Zip home</small><b id="ph"></b></div><div><small>Zip rent</small><b id="pr"></b></div><div><small>This area</small><b id="pa"></b></div></div>
-<button id="data" type="button" title="Network details"><span id="ql"></span><span id="net"></span></button><div id="pace" hidden></div></div>
+<div id="hud" class="p"><button id="hudx" class="x" type="button"></button><div id="where"><div id="st">Loading</div><div id="ll">&nbsp;</div></div>
+<div id="sp"><div id="fast"><small>Speed</small><b id="v">0</b><em id="vu">mph</em><span id="bar"><i></i></span></div><div><small>Altitude</small><b id="alt">0</b><em id="altu">ft</em></div><div><small>Trip</small><b id="trip">0.00</b><em id="tripu">mi</em></div><div><small>Heading</small><b id="dir">N</b><em id="diru">0°</em></div></div>
+<div id="cost"><div><small>Zip home</small><b id="ph">–</b></div><div><small>Zip rent</small><b id="pr">–</b></div><div><small>This area</small><b id="pa">–</b></div></div>
+<button id="data" type="button" title="Network details"><span id="ql">Loading</span><span id="net">0.00 MB  0 ms  0 fps</span></button><div id="pace" hidden></div></div>
 <form id="go" class="p"><input id="q" name="destination-search" type="search" placeholder="Where to? Address, place, ZIP" aria-label="Search for a destination" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"><button aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button id="lay" type="button" aria-expanded="false" title="Map layers (L)" aria-label="Map layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM4 12.500l8 4.500 8-4.500M4 17l8 4.500 8-4.500"/></svg><b hidden></b></button><button id="filt" type="button" aria-expanded="false" title="Filter homes" aria-label="Filter homes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg><b hidden></b></button><button id="saves" type="button" aria-expanded="false" title="Saved homes" aria-label="Saved homes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4.500L6 20z"/></svg><b hidden></b></button></form>
 <div id="compass"><canvas role="img" aria-label="Compass"></canvas></div>
 <div id="set" class="p"><button id="menu" type="button" aria-expanded="false">Menu</button>
@@ -33,8 +39,9 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
 <div id="said" class="p" role="status"></div>
 <div id="fly"><button id="up" type="button" aria-label="Fly up">Up</button><button id="down" type="button" aria-label="Fly down">Down</button></div>
 <div id="help" class="p"><kbd>W A S D</kbd> move <kbd>Space</kbd> up <kbd>C</kbd> down <kbd>M</kbd> menu. Click a home to see what we know</div>
-<div id="corner" class="p"><button id="share" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3.500-3.500a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.500 3.500a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg><span></span></button></div>
+<div id="corner" class="p" hidden><button id="share" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3.500-3.500a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.500 3.500a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg><span></span></button></div>
 <div id="foot"><div id="map" class="p"><button id="mapx" class="x" type="button"></button><div class="seg thin" role="group" aria-label="Map zoom"></div><div class="over" role="group" aria-label="Show on the map"></div><canvas role="img" aria-label="Small map of where you are"></canvas><span></span></div>
-<details id="by" open><summary>© OpenStreetMap contributors</summary><span id="credit">Aerials: USGS. Building heights: OpenStreetMap, NYC Open Data. Trees, building years, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.</span> <button id="cover2" type="button">What covers this place, and how old is it?</button></details>
+<details id="by"><summary>© OpenStreetMap contributors</summary><span id="credit">Aerials: USGS. Building heights: OpenStreetMap, NYC Open Data. Trees, building years, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.</span> <button id="cover2" type="button">What covers this place, and how old is it?</button></details>
 </div>
+<script>still()</script>
 <script type="module" src="src/main.ts"></script></body></html>

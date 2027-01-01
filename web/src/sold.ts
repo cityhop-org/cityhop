@@ -2,9 +2,9 @@
 // Tile field s: [[building number, floors, [[unit, floor or 0, price in $1000, "2026-07"], ...]], ...], newest sale first.
 import type { Building, FlatRecord, SaleRecord, Square } from './formats.ts';
 import type { Ground, Hull, Looker, Pin, Point, SoldBuilding, Tile, Vec3 } from './types.ts';
-import type * as FlatMesh from './flat-mesh.ts';
+import type { lamps as Lamps } from './flat-mesh.ts';
 import * as T from '../vendor/three.module.min.js';
-import { tiles, world } from './world.ts';
+import { tiles } from './world.ts';
 import { inside } from './buildings/footprint.ts';
 import { homesNear, homesReach } from './sold-homes.ts';
 import { money, passes, colourOf, learn, version, onFilter } from './filter.ts';
@@ -107,43 +107,36 @@ function newestFirst({ month: a }: SaleRecord, { month: b }: SaleRecord) {
   if (a == null || b == null || a === b) return 0;
   return a < b ? 1 : -1;
 }
-// The pieces of wall that light up, and their pins, are made in flat-mesh.ts. It is fetched after the first picture, when a square with such
-// sales stands, and then does a square or so a frame.
+// The pieces of wall that light up, and their pins, are made in flat-mesh.ts, which comes right after the first picture, see second.ts. Then
+// the squares with such sales are lit, as many a frame as there is time for.
 const dark: Tile[] = [];
-let lamps: Pick<typeof FlatMesh, 'lightFlats' | 'addPins'> | null = null,
+let lamps: typeof Lamps | null = null,
   awake = false,
   shown = true;
-export const fetchLamps = async () => (lamps ??= await import('./flat-mesh.ts'));
-function wake() {
-  if (awake || !('requestAnimationFrame' in globalThis)) return;
-  awake = true;
-  requestAnimationFrame(() => {
-    void light();
-  });
+export function lightWith(l: typeof Lamps) {
+  lamps = l;
+  wake();
 }
-async function light() {
+function wake() {
+  if (awake || !lamps || !dark.length || !('requestAnimationFrame' in globalThis)) return;
+  awake = true;
+  requestAnimationFrame(light);
+}
+function light() {
   awake = false;
-  try {
-    if (world.firstMs) await fetchLamps();
-  } catch (e) {
-    console.error(e); // the next square with sales asks again
-    return;
-  }
-  const t0 = performance.now(),
-    { lightFlats } = lamps ?? {};
-  if (lightFlats)
-    timed('lighting homes sold', () => {
-      while (performance.now() - t0 < BUDGET) {
-        const t = dark.shift();
-        if (!t) return;
-        if (!t.g || tiles.get(`${t.i}_${t.j}`) !== t) continue;
-        const m = lightFlats(t);
-        if (!m) continue;
-        m.visible = shown;
-        t.g.add(m);
-      }
-    });
-  if (dark.length) wake();
+  const t0 = performance.now();
+  timed('lighting homes sold', () => {
+    while (performance.now() - t0 < BUDGET) {
+      const t = dark.shift();
+      if (!t) return;
+      if (!t.g || tiles.get(`${t.i}_${t.j}`) !== t) continue;
+      const m = lamps?.lightFlats(t);
+      if (!m) continue;
+      m.visible = shown;
+      t.g.add(m);
+    }
+  });
+  wake();
 }
 // Called once per tile while it is built. Remembers who sold what. What lights up comes later.
 export function soldFloors(t: Tile, entries: Pick<Square, 'b' | 's'>, outlines: (Point[] | null)[], ground: Ground) {

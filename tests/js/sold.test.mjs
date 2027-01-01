@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { tiles } from '../../web/src/world.ts';
-import { fetchLamps, soldFloors, soldNear, money, middle, when, facing, hidden } from '../../web/src/sold.ts';
+import { lightWith, soldFloors, soldNear, money, middle, when, facing, hidden } from '../../web/src/sold.ts';
+import { lamps, lightFlats } from '../../web/src/flat-mesh.ts';
 
-const { lightFlats } = await fetchLamps();
+lightWith(lamps);
 const square = (x, y, s) => [
   [x, y],
   [x + s, y],

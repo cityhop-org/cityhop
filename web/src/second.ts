@@ -1,0 +1,238 @@
+// What nobody needs for the first picture, as one file that comes right after it: cars and people on the street, names and prices over
+// places, the flats that sold, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
+// tests/js/start.test.mjs fails when something of this gets back into the start.
+import type * as T from '../vendor/three.module.min.js';
+import type { homeCard } from './home-card.ts';
+import type { PointsSource, ZipPrice } from './formats.ts';
+import type { Found } from './search.ts';
+import type { Spot } from './types.ts';
+import { $, must } from './page.ts';
+import { ui, onConfig } from './config.ts';
+import { on, onSource } from './sources.ts';
+import { index, tiles } from './world.ts';
+import { me } from './rider.ts';
+import { timed } from './frames.ts';
+import { toLocal, zipAt } from './geo.ts';
+import { areaAt, dollars, loadPrices, prices } from './prices.ts';
+import { aim, settle } from './target.ts';
+import { compass } from './compass.ts';
+import { lamps } from './flat-mesh.ts';
+import { lightWith } from './sold.ts';
+import { flight, BUNNY } from './flight.ts';
+import { frameStrip, chipClock } from './framestrip.ts';
+import { layerSwitches, loadLayers } from './layers.ts';
+import { showLinks } from './links.ts';
+import { isListed, loadListings, pins, saleMarkers, showListings } from './listings.ts';
+import { markers } from './markers.ts';
+import { minimap } from './minimap.ts';
+import { pedestrians } from './pedestrians.ts';
+import { cornerLinks, projectLinks } from './project.ts';
+import { levelAt, showQuality, LEVELS } from './quality.ts';
+import { searchBox } from './searchbox.ts';
+import { settings } from './settings.ts';
+import { traffic } from './traffic.ts';
+// What main.ts hands over.
+export interface Hands {
+  scene: T.Scene;
+  cam: T.PerspectiveCamera;
+  gl: WebGLRenderingContext | WebGL2RenderingContext;
+  hour: () => number;
+  card: () => Promise<ReturnType<typeof homeCard>>;
+  arrive: (spot: Spot) => string | undefined; // what went wrong, if anything
+  exactFrom: (source: PointsSource) => void;
+}
+// A zip code or "lat, lon" typed into the search box becomes a row of its own.
+const special =
+  (arrive: Hands['arrive']) =>
+  (q: string): Found[] => {
+    const ll = /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/.exec(q);
+    if (ll && Math.abs(+ll[1]) <= 90 && Math.abs(+ll[2]) <= 180 && /[.,]/.test(q))
+      return [
+        {
+          name: q,
+          title: `${ll[1]}, ${ll[2]}`,
+          sub: 'Coordinates',
+          kind: 'place',
+          go: () => arrive(toLocal(+ll[1], +ll[2])),
+        },
+      ];
+    if (!/^\d{5}$/.test(q)) return [];
+    const inside = () => Object.values(index().streets).filter((s) => zipAt(s[0], s[1]) === q);
+    return [
+      {
+        name: q,
+        title: q,
+        sub: 'Zip code',
+        kind: 'area',
+        here: Object.hasOwn(index().zips, q) && inside().length > 0,
+        go() {
+          const p = inside();
+          if (!p.length) return 'That zip code is outside this town';
+          const m = [p.reduce((t, s) => t + s[0], 0) / p.length, p.reduce((t, s) => t + s[1], 0) / p.length],
+            far = (s: Spot) => Math.hypot(s[0] - m[0], s[1] - m[1]);
+          return arrive(p.sort((a, b) => far(a) - far(b))[0]);
+        },
+      },
+    ];
+  };
+// Typical prices: the zip's from Zillow, the immediate area's from the Census.
+// known: whether we have looked. Until then its row stays, so that nothing on the screen jumps.
+function cost(z: string, known: boolean) {
+  const wanted = ui.prices && on('prices'),
+    show = prices && wanted;
+  $('cost').hidden = !show && (known || !wanted);
+  if (!prices || !show) return;
+  const zips: Record<string, ZipPrice | undefined> = prices.zips,
+    q = zips[z] ?? {},
+    a = areaAt(me.x, me.y);
+  $('ph').textContent = dollars(q.value);
+  $('pr').textContent = q.rent ? dollars(q.rent) + '/mo' : '\u2013';
+  $('pa').textContent = dollars(a?.value);
+  $('ph').title = $('pr').title = `Typical for zip ${z}, Zillow Research, ${prices.month}`;
+  $('pa').title = `Typical home value in this neighbourhood, US Census, ${prices.years}`;
+}
+function layerList() {
+  let listing = false;
+  const more = () => {
+    void loadLayers().then((l) => {
+      if (l.length && !listing) {
+        listing = true;
+        onConfig(layerSwitches($('layers')));
+      }
+    });
+  };
+  if (on('layers')) more();
+  else $('layers').hidden = true;
+  onSource('layers', (yes) => {
+    if (yes) more();
+    else $('layers').hidden = true;
+  });
+}
+function legend() {
+  LEVELS.forEach((l) => {
+    const d = document.createElement('div'),
+      i = document.createElement('i');
+    i.style.background = l.color;
+    d.append(i, l.name);
+    $('dk').append(d);
+  });
+}
+// What someone did with it while it was still on its way is done now.
+function search({ arrive, exactFrom }: Hands) {
+  const form = must($('go'), HTMLFormElement, 'go'),
+    sent = form.dataset.sent;
+  searchBox(form, {
+    streets: index().streets,
+    extra: {},
+    me,
+    special: special(arrive),
+    go: (p, home, from) => {
+      const bad = arrive(p);
+      if (bad || !home) return bad;
+      aim(home, p, !!from);
+      if (from) exactFrom(from);
+      settle(me);
+      return undefined;
+    },
+    metric: () => ui.units !== 'mph',
+  });
+  const q = $('q');
+  if (document.activeElement === q) q.dispatchEvent(new Event('focus'));
+  if (sent) form.requestSubmit();
+}
+export function second(hands: Hands) {
+  const { scene, cam, gl, card, hour } = hands,
+    before = scene.children.length,
+    cars = traffic(scene, tiles),
+    parts = scene.children.slice(before),
+    walkers = pedestrians(scene, tiles),
+    places = markers($('marks'), tiles, cam),
+    prices3d = pins($('marks'), cam, (P, spot, flat) =>
+      card().then((c) => (P ? c.openOutline(P, flat) : c.openAt(...spot))),
+    ),
+    turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
+    chip = chipClock(gl),
+    drawPace = frameStrip($('pace'), !!chip),
+    clock = (h: number) => {
+      $('tr').textContent = cars.setHour(h);
+    };
+  let drawMap = () => {},
+    homes = 0,
+    priced = false;
+  const wanted = $('cust').dataset.sent;
+  settings($('cust'));
+  if (wanted) $('cust').click();
+  flight($('flight'));
+  flight($('float'), BUNNY);
+  legend();
+  projectLinks($('links2'));
+  cornerLinks($('corner'));
+  clock(hour());
+  lightWith(lamps);
+  const forSale = () => {
+    $('homes').hidden = !ui.links && (!homes || !ui.listings);
+    $('key').hidden = !homes || !ui.listings;
+  };
+  onConfig((u) => {
+    forSale();
+    $('pace').hidden = !u.graph;
+    parts.forEach((o) => (o.visible = u.traffic));
+    if (u.traffic) clock(hour());
+  });
+  search(hands);
+  layerList();
+  const listed = loadListings(scene).then(
+    (n) => {
+      homes = n;
+      forSale();
+    },
+    (e: unknown) => {
+      console.error(e);
+    },
+  );
+  void Promise.all([loadPrices(), listed])
+    .then(() => {
+      priced = true;
+      return minimap($('map'), saleMarkers());
+    })
+    .then((f) => (drawMap = f))
+    .then(() => {
+      if (localStorage.getItem('cityhop-homes'))
+        return import('./saved-home.ts').then((m) => {
+          m.showSaved();
+        });
+      return undefined;
+    })
+    .catch(() => {}); // storage may be switched off
+  return {
+    cars: cars.sim,
+    chip,
+    clock,
+    // Each frame, before the picture.
+    step(dt: number) {
+      if (ui.traffic) cars.step(dt, me);
+      walkers.step(dt, me, hour(), ui.pedestrians);
+    },
+    // And what lies over the picture. tick: which frame it is.
+    over(tick: number) {
+      places.move();
+      prices3d.move();
+      turnCompass(me.a);
+      if (tick % 8 === 0) drawMap();
+      if (ui.graph && tick % 6 === 3) drawPace();
+    },
+    // A few times a second. zip: of the rider.
+    look(zip: string) {
+      timed('traffic for new streets', () => {
+        cars.sync();
+      });
+      walkers.sync(me);
+      showListings(me, ui.listings);
+      places.pick(me, ui, prices3d.pick(me, ui), isListed);
+      showQuality(ui.photos);
+      $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
+      showLinks($('links'), zip);
+      cost(zip, priced);
+    },
+  };
+}

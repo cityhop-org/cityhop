@@ -1,5 +1,5 @@
 // Lights up the flats that sold: a piece of wall for each, or a line around the floor, and a pin on it. Which piece it is, lit-flats.ts
-// decides. Fetched after the first picture, see sold.ts.
+// decides. It comes right after the first picture, with second.ts.
 import type { FlatRecord } from './formats.ts';
 import type { Looker, Pin, Point, Segment, SoldBuilding, Tile } from './types.ts';
 import type { Piece } from './lit-flats.ts';
@@ -153,3 +153,5 @@ export function addPins(found: Shown[], t: Tile, b: SoldBuilding, me: Looker, ey
   if ((me.z || 0) < 12) addBuilding(add, b, now, side);
   else addPieces(add, b, now.pieces, here, eye);
 }
+// What sold.ts asks for.
+export const lamps = { lightFlats, addPins };

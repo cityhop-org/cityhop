@@ -9,12 +9,12 @@ import { plan } from '../../web/src/buildings/block.ts';
 import { plans } from '../../web/src/tile-shape.ts';
 import { inside } from '../../web/src/buildings/footprint.ts';
 import { whereabouts } from '../../web/src/flat-card.ts';
-import { fetchLamps, soldFloors, soldNear } from '../../web/src/sold.ts';
-import { lightFlats, sheet } from '../../web/src/flat-mesh.ts';
+import { lightWith, soldFloors, soldNear } from '../../web/src/sold.ts';
+import { lamps, lightFlats, sheet } from '../../web/src/flat-mesh.ts';
 import { buildings, facts, hit } from '../../web/src/homes.ts';
 import { words } from '../../web/src/home-words.ts';
 
-await fetchLamps();
+lightWith(lamps);
 const block = (x, y, w, d = w) => [
   [x, y],
   [x + w, y],

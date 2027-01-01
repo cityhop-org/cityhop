@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { tiles } from '../../web/src/world.ts';
 import { soldHomes, recheck, forget } from '../../web/src/sold-homes.ts';
-import { fetchLamps, soldFloors, soldNear } from '../../web/src/sold.ts';
+import { lightWith, soldFloors, soldNear } from '../../web/src/sold.ts';
+import { lamps } from '../../web/src/flat-mesh.ts';
 import { buildings, facts, hit, homeAt, homeOf, nearest, whatIs } from '../../web/src/homes.ts';
 import { numberAt, sides } from '../../web/src/addresses.ts';
 import { homeLinks } from '../../web/src/links.ts';
 
-await fetchLamps();
+lightWith(lamps);
 const square = (x, y, s = 10) => [
   [x, y],
   [x + s, y],
