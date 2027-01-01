@@ -29,7 +29,7 @@ const AIR = {
   },
   fog: {
     ...{ colour: '#c2c8cc', grey: 1, sun: 0.08, sky: 0.96, near: 0, far: 0.24, lit: 0.3 },
-    ...{ wet: 0.12, snow: 0, rain: 0, flakes: 0 },
+    ...{ wet: 0, snow: 0, rain: 0, flakes: 0 },
   },
 } satisfies Record<Weather, Record<string, number | string>>;
 const PARTS = ['grey', 'sun', 'sky', 'near', 'far', 'lit', 'wet', 'snow', 'rain', 'flakes'] as const;

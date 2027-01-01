@@ -148,7 +148,7 @@ function setWeather(u: Config) {
   clouding = true;
   void started
     .then(() => import('./weather.ts'))
-    .then((m) => (falls = m.weather(scene, light.air, bike)))
+    .then((m) => (falls = m.weather(scene, cam, R, light.air, bike)))
     .catch((e: unknown) => {
       clouding = false;
       console.warn('The weather did not come', e);
@@ -785,7 +785,7 @@ function frame(now: number) {
   rest?.over(tick);
   opened?.move();
   light.follow(me, dt);
-  falls?.(cam, dt);
+  falls?.(dt);
   openGates(me);
   timed('detail on nearby houses', () => {
     refine(tiles, me);
