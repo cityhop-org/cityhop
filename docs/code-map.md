@@ -51,7 +51,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/compass.ts     the direction strip under the search box
     web/src/street-objects.ts   street lights, poles, signals and signs near you, from pipeline/mapillary.py
     web/src/water.ts       sea, lakes, rivers and beaches on the ground
-    web/src/addresses.ts   finds a house number
+    web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
@@ -91,11 +91,15 @@ A plan for one description of the world behind those files, with the source of e
     web/src/main.ts        wires it together
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
-    web/src/target.ts      the glow and pin on the house someone looked up
+    web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year, on their floor
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
-    web/src/home-card.ts   the card about a home and the light around it; openAt(x, y) opens it from anywhere
+    web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-label.ts  the label over the roof of that home
+    web/src/home-outline.ts  the thin line around it
+    web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate
     pipeline/towers.py     New York's measured heights, building years and stepped towers
@@ -118,6 +122,7 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county
+    pipeline/us_schools.py public and private schools of every county, one file each. Not shown yet
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/serve.mjs        the game on your computer: make serve, or as it runs online

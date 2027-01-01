@@ -36,6 +36,7 @@ PARTS = {
     "objects": ("objects.json.gz",),
     "roofs": ("roofs.json.gz",),
     "near": ("near.json.gz",),
+    "schools": ("schools.json.gz",),
     "gates": ("gates.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
     "ways": ("ways.json.gz",),

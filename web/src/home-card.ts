@@ -1,11 +1,12 @@
-// The card about one home, and the light around it in the 3D view. Loaded with the first click. homes.ts decides what it says.
+// The card about one home. With it come a label over its roof (home-label.ts) and a line around it (home-outline.ts). Loaded with the first
+// move of the mouse or the first tap. homes.ts finds the facts, home-words.ts makes them short.
 // open(home) takes a building from homes.ts; openAt(x, y) finds the one at a spot, in metres, and says whether there was one.
 import type { Home, Point, Rider, Vec3 } from './types.ts';
-import * as T from '../vendor/three.module.min.js';
+import type * as T from '../vendor/three.module.min.js';
 import { homes as homesSold, numbers, numbersOf, originOf } from './files.ts';
 import { county, town } from './town.ts';
 import { at, tiles } from './world.ts';
-import { S, hgt } from './tile-mesh.ts';
+import { S } from './tile-mesh.ts';
 import { zipAt, toLatLon, toLocal } from './geo.ts';
 import { recheck } from './sold-homes.ts';
 import { ui } from './config.ts';
@@ -13,99 +14,14 @@ import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { nearbyPart } from './nearby.ts';
+import { away, el, estimate, opener } from './home-parts.ts';
+import { homeLabel } from './home-label.ts';
+import { outline } from './home-outline.ts';
+import { words } from './home-words.ts';
+import type { Said, Source } from './home-words.ts';
+import { rideOn } from './keys.ts';
 import type { Go } from './nearby.ts';
 import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
-// Children that are empty are left out.
-type Child = Node | string | false | null | undefined;
-const full = (k: Child[]) => k.flatMap((c) => (c ? [c] : []));
-const el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: Child[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
-    e.append(...full(k));
-    return e;
-  },
-  LIT = '#ffd166';
-// A see-through skin around the walls, and a rim along the roof and the ground that shows through what stands in front.
-function glow({ t, P, top }: Home) {
-  const land = { H: t.H ?? new Float32Array(1089) }, // a home is only known once its square has heights
-    skin: number[] = [],
-    rim: number[] = [],
-    quad = (o: number[], a: Vec3, b: Vec3, c: Vec3, d: Vec3) => {
-      o.push(...a, ...b, ...c, ...a, ...c, ...d);
-    };
-  const way = (a: Point, b: Point) => a.join() + ' ' + b.join(),
-    walked = new Set(P.map((a, i) => way(a, P[(i + 1) % P.length])));
-  let turn = 0;
-  P.forEach(([x, y], i) => {
-    const [u, v] = P[(i + 1) % P.length];
-    turn += x * v - u * y;
-  });
-  const s = turn > 0 ? 1 : -1;
-  P.forEach(([x, y], i) => {
-    const [u, v] = P[(i + 1) % P.length],
-      l = Math.hypot(u - x, v - y);
-    if (l < 0.05 || walked.has(way([u, v], [x, y]))) return; // the cut to a courtyard is no wall
-    const dx = (u - x) / l,
-      dy = (v - y) / l,
-      nx = dy * s,
-      ny = -dx * s,
-      g = hgt(land, x, y),
-      h = hgt(land, u, v),
-      p = (X: number, Y: number, H: number, o: number, e: number): Vec3 => [
-        X + nx * o + dx * e,
-        H,
-        -(Y + ny * o + dy * e),
-      ];
-    quad(
-      skin,
-      p(x, y, g - 0.3, 0.2, -0.2),
-      p(u, v, h - 0.3, 0.2, 0.2),
-      p(u, v, top, 0.2, 0.2),
-      p(x, y, top, 0.2, -0.2),
-    );
-    quad(
-      rim,
-      p(x, y, top - 0.2, 0.25, -0.25),
-      p(u, v, top - 0.2, 0.25, 0.25),
-      p(u, v, top + 0.25, 0.25, 0.25),
-      p(x, y, top + 0.25, 0.25, -0.25),
-    );
-    quad(
-      rim,
-      p(x, y, g + 0.35, 0.2, -0.2),
-      p(u, v, h + 0.35, 0.2, 0.2),
-      p(u, v, h + 0.35, 1, 1),
-      p(x, y, g + 0.35, 1, -1),
-    );
-  });
-  const G = new T.Group();
-  const layers: [number[], number, boolean][] = [
-    [skin, 0.3, true],
-    [rim, 0.85, false],
-  ];
-  layers.forEach(([p, opacity, depthTest], n) => {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-    const m = new T.Mesh(
-      g,
-      new T.MeshBasicMaterial({
-        color: LIT,
-        transparent: true,
-        opacity,
-        depthTest,
-        depthWrite: false,
-        side: T.DoubleSide,
-      }),
-    );
-    m.renderOrder = 3 + n;
-    G.add(m);
-  });
-  G.position.set(t.i * S, 0, -t.j * S);
-  return G;
-}
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
@@ -121,15 +37,36 @@ interface Ray {
   from: Vec3;
   way: Vec3;
 }
+// Something said, with a mark behind it when it is an estimate. The reason goes further down, where there is room for it.
+function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' | 'b' = 'span', id = '') {
+  const [mark, note] = estimate(text, why),
+    e = el(name, { textContent: text, ...(id && { id, tabIndex: -1 }) });
+  if (note) notes.push(note);
+  return mark ? [e, '\u00a0', mark] : [e];
+}
+const OSM = 'OpenStreetMap',
+  site = ([text, href]: [string, string]) => away(text, href, { title: 'Opens a new tab' });
+function sourceList(all: Source[]) {
+  const from = ({ from, url }: Source) => {
+    if (from === OSM) return away('\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright');
+    return url ? away(from, url) : from;
+  };
+  return el('ul', { id: 'homesrc', className: 'src' }, ...all.map((s) => el('li', {}, `${s.what}: `, from(s))));
+}
 // go moves the rider, and says what went wrong, if anything.
-export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = () => undefined) {
+export function homeCard(
+  scene: T.Scene,
+  cam: T.PerspectiveCamera,
+  me: Rider,
+  before = () => {},
+  go: Go = () => undefined,
+) {
   let around: Node | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
-    lit: T.Group | null = null,
+    lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
     turn = 0;
-  const title = el('h2', { id: 'homet', tabIndex: -1 }),
-    body = el('div', { className: 'in' }),
+  const body = el('div', { className: 'in' }),
     box = el(
       'aside',
       { id: 'home', className: 'p', hidden: true },
@@ -143,102 +80,95 @@ export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = 
           close();
         },
       }),
-      title,
       body,
     );
   box.setAttribute('aria-labelledby', 'homet');
-  box.onkeydown = box.onkeyup = (e) => {
-    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof Element && e.target.closest('button,a,summary'))
-      e.stopPropagation();
-  };
-  document.getElementById('set')?.before(box); // Space on a button here must not fly the rocket
+  rideOn(box);
+  document.getElementById('set')?.before(box);
+  const label = homeLabel(document.getElementById('marks') ?? document.body, cam, box);
   addEventListener('keydown', (e) => {
     const typing = e.target instanceof Element && e.target.matches('input,select');
     if (e.key === 'Escape' && now && !typing && !document.querySelector('dialog[open]')) close();
   });
   const dark = () => {
-    lit?.removeFromParent();
-    lit?.traverse((o) => {
-      if (!(o instanceof T.Mesh)) return;
-      const g: unknown = o.geometry,
-        m: unknown = o.material;
-      if (g instanceof T.BufferGeometry) g.dispose();
-      if (m instanceof T.Material) m.dispose();
-    });
+    lit?.clear();
     lit = null;
+    label.clear();
+  };
+  // On a phone the card covers the lower half, where the home is. So the whole picture moves up, by half of what is covered.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let covered = 0,
+    up = 0;
+  const cover = () => {
+    covered =
+      !box.hidden && box.offsetWidth > innerWidth * 0.7 ? Math.round(box.getBoundingClientRect().height / 2) : 0;
+  };
+  new ResizeObserver(cover).observe(box);
+  addEventListener('resize', () => {
+    cover();
+    up = NaN; // the window has another shape, so set it again
+  });
+  function move() {
+    if (up !== covered) {
+      const step = (covered - up) * 0.2;
+      up = calm.matches || !(Math.abs(step) > 0.2) ? covered : up + step;
+      if (up) cam.setViewOffset(innerWidth, innerHeight, 0, up, innerWidth, innerHeight);
+      else cam.clearViewOffset();
+    }
+    label.move();
+  }
+  // While a card is open the readout at the top shows less, see style.css.
+  const reveal = (open: boolean) => {
+    box.hidden = !open;
+    document.documentElement.toggleAttribute('data-card', open);
+    if (open) box.scrollTop = 0;
   };
   function close() {
     turn++;
     now = null;
     dark();
-    box.hidden = true;
     const on = document.activeElement;
     if (on instanceof HTMLElement && box.contains(on)) on.blur();
+    reveal(false);
   }
-  const from = (source: string, url?: string) =>
-      el(
-        'small',
-        { className: 'src' },
-        'Source: ',
-        url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: source }) : source,
-      ),
-    mark = (textContent = 'guess') => el('em', { textContent });
-  function show(f: ReturnType<typeof facts>) {
-    title.textContent = f.title;
+  const heading = (title: Said) => {
+    const notes: Node[] = [];
+    return el('header', {}, ...said(title, notes, 'h2', 'homet'), ...notes);
+  };
+  function show(q: Home, f: ReturnType<typeof facts>) {
+    const w = words(f),
+      why: Node[] = [],
+      cost: Node[] = [],
+      sources = sourceList(w.sources),
+      more = el('button', { type: 'button', textContent: 'Sources' });
+    opener(more, sources, (open) => {
+      if (open) sources.scrollIntoView({ block: 'nearest' });
+    })(false);
+    const on = document.activeElement?.id;
     body.replaceChildren(
-      ...full([
-        f.address &&
-          el(
-            'p',
-            { className: 'src' },
-            f.guess ? mark() : f.match && mark('best match'),
-            [f.note, `Source: ${f.source}`].filter(Boolean).join('. '),
-          ),
-        el(
-          'div',
-          { className: 'fact' },
-          el('span', { textContent: 'Kind' }),
-          el('b', {}, f.what.word, f.what.guess && mark()),
-          f.what.why
-            ? el('small', { textContent: `${f.what.source ?? ''}, ${f.what.why}` })
-            : from(f.what.source ?? ''),
-        ),
-        ...f.rows.map((r) =>
-          el(
-            'div',
-            { className: 'fact' },
-            el('span', { textContent: r.label }),
-            el('b', {}, r.value, r.guess && mark(r.guess)),
-            r.more && el('small', { textContent: r.more }),
-            from(r.source, r.url),
-          ),
-        ),
-        f.missing && el('p', { textContent: `Not known: ${f.missing}` }),
-        f.typical &&
-          el(
-            'div',
-            { className: 'fact typical' },
-            el('span', { textContent: f.typical.title }),
-            el('b', {
-              textContent: [f.typical.value && 'Home ' + f.typical.value, f.typical.rent && 'Rent ' + f.typical.rent]
-                .filter(Boolean)
-                .join(' · '),
-            }),
-            el('small', { textContent: 'For the whole zip code, not an estimate for this address' }),
-            from(f.typical.source),
-          ),
-        f.links.length > 0 &&
-          el(
-            'nav',
-            { ariaLabel: 'Listing sites' },
-            ...f.links.map(([textContent, href]) =>
-              el('a', { textContent, href, target: '_blank', rel: 'noopener noreferrer' }),
-            ),
-          ),
-        around,
-        el('p', { className: 'src', textContent: 'Map: \u00a9 OpenStreetMap contributors' }),
-      ]),
+      heading(w.title),
+      el(
+        'div',
+        { className: 'cost', hidden: !w.price && !w.also },
+        w.price && el('p', {}, ...said({ text: w.price.big, why: w.price.why }, cost, 'b')),
+        w.price && el('p', { textContent: w.price.what }),
+        w.also && el('p', { className: 'also', textContent: w.also }),
+        ...cost,
+      ),
+      el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
+      ...why,
+      ...(around ? [around] : []),
+      el(
+        'nav',
+        { ariaLabel: 'Listing sites and sources' },
+        ...f.links.slice(0, 2).map(site),
+        more,
+        ...f.links.slice(2).map(site),
+      ),
+      sources,
     );
+    if (on === 'homet') document.getElementById('homet')?.focus();
+    label.say(q, w.label);
   }
   async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
@@ -249,15 +179,19 @@ export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = 
     now = q;
     dark();
     around = nearbyPart(q.at, { me, go });
-    scene.add((lit = glow(q)));
+    lit = outline(q);
+    scene.add(lit.all);
     before();
     const zip = zipAt(...q.at),
       found = lookedUp(),
-      about = { zip, prices: ui.prices ? prices : null, asked: found?.t === q.t && found.n === q.n ? found.title : '' };
-    show(facts(q, about));
-    box.hidden = false;
-    box.scrollTop = 0;
-    if (focus) title.focus();
+      about = {
+        zip,
+        prices: ui.prices ? prices : null,
+        ...(found?.t === q.t && found.n === q.n && { asked: found.title, by: found.by }),
+      };
+    reveal(true);
+    show(q, facts(q, about));
+    if (focus) document.getElementById('homet')?.focus();
     // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
     const sold = await homesSold();
     if (sold.source) await recheck(tiles, numbers);
@@ -265,7 +199,7 @@ export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = 
     if (mine !== turn) return true;
     const same = buildings(q.t).find((b) => b.id === q.id) || q;
     now = same;
-    show(facts(same, { ...about, sold, number }));
+    show(same, facts(same, { ...about, sold, number }));
     return true;
   }
   const under = (ray: Ray) => {
@@ -278,16 +212,15 @@ export function homeCard(scene: T.Scene, me: Rider, before = () => {}, go: Go = 
     dark();
     before();
     now = { id: '' };
-    title.textContent = 'Around this spot';
-    body.replaceChildren(nearbyPart([me.x, me.y], { me, go, open: true }));
-    box.hidden = false;
-    box.scrollTop = 0;
-    title.focus();
+    body.replaceChildren(heading({ text: 'Around this spot' }), nearbyPart([me.x, me.y], { me, go, whole: true }));
+    reveal(true);
+    document.getElementById('homet')?.focus();
   };
   return {
     open,
     spot,
     close,
+    move, // once a frame
     shown: () => now,
     under,
     tap: (ray: Ray) => open(under(ray)),

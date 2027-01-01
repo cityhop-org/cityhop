@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './fake-canvas.mjs';
 import { fullAddress, candidates, lookFor } from '../../web/src/anywhere.ts';
+import { exactStreet } from '../../web/src/addresses.ts';
 const us = {
   zips: {
     '00501': ['01001', 30, -90],
@@ -84,4 +85,60 @@ test('a zip that is on no map must at least look alike before an address is chos
   assert.equal(missing[0].title, '51 Main St');
   const city = { ...us, towns: [['New York', 'NY', '36047', 40.6, -73.9]], zips: { 10001: ['36061', 40.7, -74] } };
   assert.equal(fullAddress('350 5th Ave, New York, NY', city).at[0], '36061');
+});
+// Exact numbers, as exactOf in files.ts gives them.
+const source = {
+    name: 'Main County',
+    url: 'https://x.test',
+    licence: 'CC BY',
+    licence_url: 'https://y.test',
+    edited: '',
+  },
+  points =
+    (...rows) =>
+    async (c) =>
+      c === '01001' ? { source, streets: rows.map(exactStreet) } : null;
+test('an exact number is the answer, and the long list of ranges is not even fetched', async () => {
+  asked.length = 0;
+  const exact = points(['Main St', '00501', [51], [30], [-40]]),
+    { found } = await lookFor('51 Main St, Smallville, GA 00501', us, numbers, undefined, exact);
+  assert.equal(found.href, '?town=01001&at=30%2C-40%2C0&home=51%20Main%20St&exact=1');
+  assert.deepEqual([found.how, found.from], ['exact', source]);
+  assert.deepEqual(asked, []);
+});
+test('without an exact number the range answers, and says so', async () => {
+  for (const exact of [
+    undefined,
+    async () => null,
+    async () => {
+      throw Error('no network');
+    },
+    points(['Main St', '00501', [53], [30], [-40]]),
+  ]) {
+    const { found } = await lookFor('51 Main St, Smallville, GA 00501', us, numbers, undefined, exact);
+    assert.equal(found.how, 'about here');
+    assert.ok(!found.href.includes('exact') && !found.from);
+  }
+});
+test('one address in two places is for a person to choose', async () => {
+  const exact = points(['Main St', '00501', [51, 0], [0, 10], [0, 900]]),
+    { found, missing } = await lookFor('51 Main St, Smallville, GA 00501', us, numbers, undefined, exact);
+  assert.equal(found, undefined);
+  assert.deepEqual(
+    missing.map((r) => [r.title, r.how, r.twin]),
+    [
+      ['51 Main St', 'exact, the southern one', true],
+      ['51 Main St', 'exact, the northern one', true],
+    ],
+  );
+  assert.equal(new Set(missing.map((r) => r.name)).size, 2);
+});
+test('without a zip code it is the street in the town that was named', async () => {
+  const two = { ...us, zips: { ...us.zips, '00502': ['01001', 30.3, -90] } },
+    exact = points(['Main St', '00502', [51], [1], [1]], ['Main St', '00501', [51], [9000], [1]]);
+  assert.match(
+    (await lookFor('51 Main St, Smallville, GA', two, numbers, undefined, exact)).found.sub,
+    /^00501/,
+    'though the other one is closer to the middle of the county',
+  );
 });

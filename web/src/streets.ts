@@ -2,16 +2,11 @@
 // The list of streets is cut up by how their names start (see pipeline/streets.py), so typing brings one small piece of it.
 import type { StreetPiece, StreetRow, UsPlaces, Zip } from './formats.ts';
 import type { Found } from './search.ts';
-import { parse, streetKey, spellOut, fit } from './addresses.ts';
+import { parse, start, streetKey, spellOut, fit } from './addresses.ts';
 import type { Asked } from './addresses.ts';
 import { normalize } from './search.ts';
 import type { Full } from './anywhere.ts';
 const FIRST = 3;
-export const start = (key: string, letters: number) =>
-  key
-    .slice(0, letters)
-    .padEnd(letters, '_')
-    .replace(/[^a-z0-9]/g, '_');
 // The piece for a street name: {names: {name: [[county, zip, low, high], ...]}, more}. more: a few more letters would find more.
 export type Get = (start: string) => Promise<StreetPiece>;
 export async function pieceFor(key: string, get: Get): Promise<{ names: StreetPiece; more: boolean }> {

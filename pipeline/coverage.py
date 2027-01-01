@@ -172,6 +172,19 @@ SOURCES = [
         ),
     },
     {
+        "id": "schools",
+        "name": "Schools",
+        "by": "National Center for Education Statistics",
+        "url": "https://nces.ed.gov/ccd/",
+        "unit": "schools",
+        "about": "Public schools, and the private ones that answered a survey two years older. No test results",
+        "part": "schools",
+        "file": "schools.json.gz",
+        "count": lambda d: sum(len(s) == 10 for s in d["schools"]),  # a longer one stands in another county
+        "date": lambda d: d["years"]["public"].replace("-", " to 20"),  # the page would read 2025-26 as a month
+        "town": "county",
+    },
+    {
         "id": "photo",
         "name": "Aerial photos",
         "by": "USGS",
