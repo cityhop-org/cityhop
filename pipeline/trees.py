@@ -19,7 +19,7 @@ import time
 
 import numpy as np
 
-from . import tiles
+from . import records, tiles
 from .geo import TILE, Projection
 from .laser import SCANS, Scan, Standing, grid, inside, outline, slopes, to_edge
 
@@ -201,4 +201,5 @@ if __name__ == "__main__":
     parser.add_argument("--us", default="us", help="folder with the county's pack")
     parser.add_argument("--out", help="folder to write to, if another")
     a = parser.parse_args()
-    main(a.code, set(a.squares), a.us, a.out)
+    with records.job("trees", real=a.us == "us" and not a.out):
+        main(a.code, set(a.squares), a.us, a.out)

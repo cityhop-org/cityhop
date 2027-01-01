@@ -20,6 +20,9 @@ jobs:
       - run: pip install uv && uv run --locked python -m pipeline.sold
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: sold, path: sold/, retention-days: 90, if-no-files-found: error}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: records, path: raw/records/, retention-days: 30, if-no-files-found: ignore}
   upload:
     needs: fetch
     if: github.ref == 'refs/heads/main' && vars.INGESTION == 'on'
@@ -43,3 +46,40 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
           R2_SECRET: ${{ secrets.R2_SECRET }}
+  # What happened, for the page with live numbers. Only where the storage key is, see docs/housing.md.
+  record:
+    needs: [fetch, upload]
+    if: always() && github.ref == 'refs/heads/main' && vars.INGESTION == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: map-storage
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true      # a job that broke early has left none
+        with: {name: records, path: raw/records/}
+      - run: pip install uv && uv run --locked python -m pipeline.records send sold=${{ needs.fetch.result }} sold-upload=${{ needs.upload.result }}
+        env:
+          R2_ACCOUNT: ${{ secrets.R2_ACCOUNT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET }}
+  # Opens an issue when this failed, or when any job is late or its data too old, and closes it when all is well. Needs no storage key.
+  tell:
+    needs: [fetch, upload]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: tell
+    permissions: {contents: read, issues: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with: {name: records, path: raw/records/}
+      - run: python3 -m pipeline.records tell sold=${{ needs.fetch.result }} sold-upload=${{ needs.upload.result }}
+        env:
+          GH_TOKEN: ${{ github.token }}

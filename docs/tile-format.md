@@ -103,6 +103,28 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 - About 1 in 30 has the middle of its crown over a roadway. Its trunk stands beside it.
 - The trees do not depend on the order of the buildings, so there is no fingerprint (`pipeline/match.py`).
 
+## `ways.json.gz`, streets as a network
+
+One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. Nothing on screen uses it yet. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | whom to credit, and the date of the OpenStreetMap file |
+| `origin` | `[lat, lon]`, the same as in the county's index |
+| `x`, `y` | crossings and bends in whole metres from the origin, each measured from the one before |
+| `from`, `to` | the two ends of each piece of street, as positions in `x` and `y`. `from` is measured from the piece before, `to` from `from` |
+| `more` | how many metres a piece is longer than the straight line between its ends |
+| `road`, `roads` | for each piece a position in `roads`: `[kind, limit]`, a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
+| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `use` | who may use a piece, added up: 1 cars from the first end to the second, 2 cars back, 4 and 8 the same for bicycles, 16 feet, 32 cars only to get there and not to drive through, 64 the same for feet and bicycles |
+| `edge` | `[position, lat, lon]` of places where the next county goes on, in degrees times ten million |
+
+- **Joining two counties.** A street that crosses the border is whole in both files. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
+- A piece ends at each crossing, and where a street bends more than 15 m off the straight line.
+- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries. Counties end at the shore, so a piece of a bridge that is a way of its own, all of it over water, would be missing too. We know of none: the Golden Gate and the Bay Bridge are whole.
+- A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
+- `limit` leaves out what cannot be. Somebody typed 302 mph.
+
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
@@ -120,6 +142,36 @@ One per county (`us/<code>.near.json.gz`) and one for New York, fetched when som
 | `kinds` | `{kind: [[x, y, name], ...]}`, whole metres from the origin. The kinds are `grocery`, `pharmacy`, `cafe`, `restaurant`, `gym`, `park`, `playground`, `school`, `daycare`, `doctor`, `hospital`, `train`, `bus` |
 
 A fourth value is the code of the county the place is in, when that is another one. A park has it always, 0 for this county, and then its outline: a first point and steps, at most 24 points. The squares still keep their own rough list `p`, which the labels and the small map use.
+
+## `schools.json.gz`, public and private schools
+
+One per county (`us/<code>.schools.json.gz`), made by `pipeline/us_schools.py`. Fetch it only when someone opens a card with schools or asks for them. Half of the counties are under 3 KB, Los Angeles is the largest with 80 KB. It is a file of its own, apart from `near.json.gz`, because it comes from another source, changes once a year, and would otherwise be sent to everyone who opens "What's nearby".
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `years` | `{"public": "2025-26", "private": "2023-24"}`, the school year of every number. Show it beside the numbers |
+| `levels` | the names that the fourth value of a school points to. The first is `""`, not known |
+| `districts` | `[[code, name], ...]`, seven-digit NCES codes |
+| `schools` | `[[x, y, name, level, grades, pupils, ratio, marks, district, id], ...]`, whole metres from the origin |
+
+| Value of a school | Meaning |
+|---|---|
+| `level` | position in `levels` |
+| `grades` | `"PK-5"`, `"9-12"`, one grade such as `"PK"`, or `""`. PK is before kindergarten, K is kindergarten |
+| `pupils` | `null` when not known. Also when the school reported none: shared career centres are open, but their pupils are counted at the school they come from |
+| `ratio` | pupils for each full-time teacher, `null` when not known. That is not the size of a class. Below 1 and above 60 it is left out, because then the teachers are counted elsewhere. New Mexico and Tennessee have none for 2025-26: the source withheld them |
+| `marks` | letters, often none: `p` private, `c` charter, `v` all or mostly online, `s` special education, `t` career and technical, `a` alternative |
+| `district` | position in `districts`, `null` for a private school. A charter school is often a district of its own |
+| `id` | the last five digits of the NCES number of a public school, after the code of its district. For a private school the whole number |
+
+An eleventh value is the code of the county the school is in, when that is another one. Of those only the nearest few elementary, middle, high and private schools to some spot in this county are there, so never count them as schools of this county.
+
+- **The nearest school is not the assigned one.** Nothing here says which school serves an address. `district` is the district that runs the school, not the one that a home next to it is in.
+- The position of an online school (`v`) is an office. Do not offer it as a school nearby.
+- Private schools are those that answered a survey, about three in four, so the list has gaps. Left out: schools in somebody's home, and day care that ends at kindergarten.
+- Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
+- **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
 
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
@@ -141,6 +193,20 @@ Each piece of the pack is a gzipped list of streets, `[name, zip, numbers, xs, y
 - No names, flats or remarks are in it.
 
 To find an address: take the piece of its street. The number is there: that is the place, and it is exact. It is not there, or the street is not: use the Census range and say that it is an estimate.
+
+The search box does this in `exactFirst` in `web/src/addresses.ts`. A county and the Census do not always agree on the zip code, so a range gives way to an exact number on the same street within 300 m too. The point mostly lies in the building: `settle` in `web/src/target.ts` puts the rider on the street in front.
+
+## `beside.json.gz`, which counties are next door
+
+One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, ...]}`, the counties whose box touches this one's. They are in the same order as in `map.counties` of `us/<code>.around.json.gz`, which has their names and borders and starts with the county itself. `nyc` is New York's own map, in the order of its `minimap.json.gz`. The viewer compares the name of a county with the one on the small map before it uses it.
+
+## status/jobs.json
+
+One for the whole site, in storage only, made by `pipeline/records.py`. Plain JSON, kept for a minute by browsers.
+
+`{"made": "2027-01-08T09:00:00Z", "jobs": [{"id", "name", "where", "old_after", "runs": [...]}, ...]}`. `where` is "On GitHub" or "By hand". `old_after` is how many days old its newest data may be, `null` when there is no limit. A job without a record yet has no `runs`.
+
+A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
 
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
@@ -203,9 +269,13 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
+| exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |
+| | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
+| exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | the search for a way, next in issue 21 | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |

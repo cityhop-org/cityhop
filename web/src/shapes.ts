@@ -23,6 +23,7 @@ const part = (o: Square) => ({
   t: o.t,
   photo: o.photo,
   water: o.water,
+  county: o.county,
 });
 // What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.
 export interface Question {

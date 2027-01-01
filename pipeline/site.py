@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import time
 
+from pipeline.keep import start_list
+
 TILE = re.compile(r"-?\d+_-?\d+\.json\.gz$")
 PHOTO = re.compile(r"-?\d+_-?\d+(_s)?\.webp$")
 SHARED = (
@@ -24,6 +26,7 @@ SHARED = (
     "water.json.gz",
     "objects.json.gz",
     "near.json.gz",
+    "schools.json.gz",
 )
 PRIVATE_KEYS = ("v", "vp", "w")  # full home records, their public copy, wall types
 CODE = (
@@ -34,6 +37,7 @@ CODE = (
     "icon.png",
     "preview.jpg",
     "us-places.json.gz",
+    "beside.json.gz",
     "coverage.json.gz",
     "robots.txt",
     "src",
@@ -147,6 +151,8 @@ def assemble(web, data, out, packed=True):
     if packed:
         preload(out, pack(out))
     version_folder(out, commit)
+    if commit:
+        start_list(out, commit[:10])
     with open(f"{out}/_headers", "w") as f:
         f.write(HEADERS)
     shutil.copytree(data, f"{out}/data")

@@ -12,14 +12,17 @@ water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
 addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
 points/13089/d5e6....points.pack      exact house numbers, for counties that publish them, and points.json.gz saying where each street is
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
+schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
 gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
+ways/36029/c9d0....ways.json.gz      streets and paths as a network, to work out how long a trip takes. Not used on screen yet
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
+status/jobs.json                     the last ten runs of each job, see below
 ```
 
 06073 is the Census code of San Diego County, California: 06 is the state, 073 the county. The long names come from the file's content, so a changed file has a new name and nothing is ever overwritten.
@@ -27,6 +30,8 @@ history/06/2027-01-06T0900.json      what versions/06.json said before an update
 ## Files that go by a building's place
 
 `roofs/` and `photo/` say something about each building of a square, in the order of the buildings. After a county is built again that order can be another, and heights would land on the wrong house. So each square in these files carries a fingerprint of the buildings it was made for (`pipeline/match.py`). The page leaves out a square that does not fit, and keeps the estimate. The uploader leaves out the whole file and says so: make it again with `pipeline.laser` or `pipeline.photos`.
+
+Most squares hold the same buildings in the same order after a county is built again. Their heights and colours are kept and get the new fingerprint. A square where a building came, went or moved loses them until laser heights go by the building's id ([world.md](world.md), step 4). For this both files must be in `us/`, beside the old map, **before** you build. Is one online and not in `us/`? Then the uploader does not send the new map of that county and says so.
 
 Files from before January 2027 have no fingerprint. There only the number of buildings is compared. `python -m pipeline.match stamp <county>` adds them to a file that is newer than the map beside it; upload it afterwards.
 
@@ -37,6 +42,21 @@ Everything in this storage is public. So before anything is sent, gitleaks looks
 `make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
 
 It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. Use a key that can read and write objects in this one bucket and nothing else. Keep it in a password manager that passes it to the command, not in a file. We use 1Password: `envrc.example` shows the one local setting, and `make upload` does the rest.
+
+## What each job did
+
+Every job that fetches or uploads data writes a small record when it ends, also when it fails: when it started, how long it took, whether it worked, how many counties, files and bytes it wrote, the newest date in the data, and when it runs next. `pipeline/records.py` does this, and its list `JOBS` names them all. A job that only changes files we already have, such as `make lanes`, writes none, and neither does a trial with `--out`. When some counties fail and the others go on, the record says how many did.
+
+**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once [uploading by itself](housing.md#uploading-by-itself) is on. When two uploads end in the same second, one record can get lost.
+
+**What is in them.** Only numbers, dates and sentences from a list in `pipeline/records.py`, such as "a source did not answer". Never the text of an error, because that can hold a folder, a name or an address with a key. What the error said is in the log.
+
+**When something is wrong.** After each scheduled run, `python -m pipeline.records tell` looks at all jobs. It opens one issue, "Data job needs a look: ...", when
+
+- a scheduled job failed, or is more than three days late
+- the newest data of any job is older than `old_after` days in `JOBS`. These limits are our own guess of what is normal for a source: 100 days for monthly prices, 200 for the map, two years for what comes out once a year
+
+It opens no second one while the first is open, and closes it when all is well. This works without the storage key. Without uploads it only knows about the run it belongs to. It looks twice a month, on the days of the two schedules, so if GitHub switches both off, nobody is told.
 
 ## What covers what
 

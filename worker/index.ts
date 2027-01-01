@@ -1,7 +1,7 @@
 // Serves the US counties from R2, on the same address as the game. Everything else is a plain file and never gets here.
 // Only these kinds of map file can be asked for: no listing, no history, nothing else that may be in the bucket.
 const KEY =
-  /^(versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|roofs\/\d{5}\/[0-9a-f]{10}\.roofs\.json\.gz|near\/\d{5}\/[0-9a-f]{10}\.near\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
+  /^(status\/jobs\.json|versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|points\/\d{5}\/[0-9a-f]{10}\.points\.(pack|json\.gz)|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|roofs\/\d{5}\/[0-9a-f]{10}\.roofs\.json\.gz|near\/\d{5}\/[0-9a-f]{10}\.near\.json\.gz|ways\/\d{5}\/[0-9a-f]{10}\.ways\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
 const BIGGEST = 4e6; // bytes in one answer from a pack; a square is a few KB
 
 // The little we need of a bucket. range: only these bytes.
@@ -29,7 +29,7 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
     if (!KEY.test(key)) return new Response('Not found', { status: 404 });
     const headers = {
-      'cache-control': key.startsWith('versions/') ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
+      'cache-control': /^(versions|status)\//.test(key) ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
       'content-type': key.endsWith('.json') ? 'application/json' : 'application/octet-stream',
       'x-content-type-options': 'nosniff',
       'accept-ranges': 'bytes',

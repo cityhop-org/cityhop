@@ -1,6 +1,7 @@
 // Draws the planting and small things close to the rider that planting.ts placed, and the soft shade where walls meet the ground.
 // Loaded after the first picture. The switches are in sources.ts: plants for what stands there, surfaces for the shade.
 import type { Line } from './formats.ts';
+import { onJoin } from './county.ts';
 import type { Plant } from './planting.ts';
 import type { Objects } from './street-objects.ts';
 import type { Ground, Point, Rider, Tile, Vec3 } from './types.ts';
@@ -295,6 +296,7 @@ export function garden(
   };
   ask();
   onSource('objects', ask);
+  onJoin(ask);
   onSource('plants', (yes) => {
     group.visible = yes;
     px = 1e9;

@@ -1,5 +1,6 @@
 // Words on the small map: what the homes nearest to you sold for and what places are called. Any other dot says so when the mouse is on it.
 import type { Sale, SaleRecord } from './formats.ts';
+import { onEnter } from './county.ts';
 import type { Label, Point, Rect, Rider, Tile } from './types.ts';
 import { homes } from './files.ts';
 import { onSource } from './sources.ts';
@@ -157,6 +158,7 @@ interface Paint {
   on: (layer: string) => boolean;
   colour: (layer: string) => string;
   ink: (name: string) => string;
+  busy?: Box[]; // in pixels, where no label may go
 }
 type Canvas = Pick<HTMLCanvasElement, 'getBoundingClientRect'> & Partial<Pick<HTMLCanvasElement, 'addEventListener'>>;
 export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
@@ -174,6 +176,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   };
   fill();
   onSource('sold', fill);
+  onEnter(fill);
   canvas.addEventListener?.('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     const b = canvas.getBoundingClientRect();
@@ -286,7 +289,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
       };
       const under = pointed(now),
         hot = under && { q: under, p: px(under), box: besideDot(px(under), Math.ceil(wide(under.full)) + 12, w, h) },
-        taken: Box[] = [[w / 2 - 9, h / 2 - 9, w / 2 + 9, h / 2 + 9]];
+        taken: Box[] = [[w / 2 - 9, h / 2 - 9, w / 2 + 9, h / 2 + 9], ...(now.busy ?? [])];
       if (hot) taken.push(hot.box);
       if (!view) {
         sort(now);

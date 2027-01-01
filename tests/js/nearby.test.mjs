@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { closestOf, edge, wayTo, onStreet, KINDS } from '../../web/src/nearby.ts';
+import { closestOf, edge, timeTo, wayTo, onStreet, KINDS } from '../../web/src/nearby.ts';
 import { tiles } from '../../web/src/world.ts';
 import worker from '../../worker/index.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url))));
@@ -39,6 +39,14 @@ test('distances are rounded, and no walk of hours is offered', () => {
   assert.equal(wayTo(1000), 'about 0.8 mi, 15 min on foot');
   assert.equal(wayTo(300, false), 'about 390 m, 5 min on foot');
   assert.equal(wayTo(20000), 'about 16.2 mi');
+});
+test('a short walk is given on foot, the rest by car', () => {
+  assert.equal(timeTo(10), 'right here');
+  assert.equal(timeTo(30), '1 min walk');
+  assert.equal(timeTo(550), '9 min walk');
+  assert.equal(timeTo(1230), '20 min walk');
+  assert.equal(timeTo(1700), '4 min drive');
+  assert.equal(timeTo(40000), '45 min drive', 'faster out of town');
 });
 test('you land on the street, looking at the place', () => {
   tiles.set('0_0', {

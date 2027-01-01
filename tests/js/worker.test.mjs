@@ -44,6 +44,34 @@ test('street objects are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('street networks are map files too, and nothing beside them', async () => {
+  const env = { MAPS: { get: async () => ({ body: 'x' }) } },
+    code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
+  assert.equal(await code('ways/36029/0123456789.ways.json.gz'), 200);
+  for (const p of ['ways/36029/0123456789.ways.json', 'ways/36029/', 'ways/3602/0123456789.ways.json.gz'])
+    assert.equal(await code(p), 404);
+});
+test('exact house numbers come in pieces, and nothing beside them is open', async () => {
+  const mark = 'points/13089/0123456789.',
+    env = { MAPS: { get: async (_, o) => ({ body: 'x'.repeat(o?.range.length ?? 1), size: 1000 }) } },
+    ask = (p, range) => worker.fetch(new Request('https://x.test/us/' + p, { headers: range ? { range } : {} }), env);
+  assert.equal((await ask(mark + 'points.json.gz')).status, 200);
+  const piece = await ask(mark + 'points.pack', 'bytes=10-29');
+  assert.equal(piece.status, 206);
+  assert.equal((await piece.text()).length, 20);
+  assert.match(piece.headers.get('cache-control'), /immutable/);
+  assert.equal((await ask(mark + 'points.pack')).status, 416, 'never the whole list');
+  for (const p of [
+    mark + 'pack',
+    mark + 'json.gz',
+    mark + 'points.json',
+    mark + 'points.csv',
+    'points/13089/points.pack',
+    'points/130/0123456789.points.pack',
+    'points/13089/../0123456789.points.pack',
+  ])
+    assert.equal((await ask(p, 'bytes=0-9')).status, 404, p);
+});
 test('ranges', () => {
   assert.deepEqual(wanted('bytes=0-9', Infinity), { offset: 0, length: 10 });
   assert.equal(wanted('items=0-9', 99), null);
@@ -65,4 +93,13 @@ test('pieces of the street list can be asked for, and nothing beside them', asyn
     'streets/0123456789/Cam!.json.gz',
   ])
     assert.equal(await code(p), 404);
+});
+test('what the jobs did can be read, for a minute at a time, and nothing beside it', async () => {
+  const env = { MAPS: { get: async () => ({ body: '{}' }) } },
+    ask = (p) => worker.fetch(new Request('https://x.test/us/' + p), env),
+    r = await ask('status/jobs.json');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'public, max-age=60');
+  for (const p of ['status/', 'status/keys.json', 'status/jobs.json.gz', 'status/../jobs.json'])
+    assert.equal((await ask(p)).status, 404, p);
 });

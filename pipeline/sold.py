@@ -15,7 +15,7 @@ import sys
 import time
 import urllib.parse
 
-from . import sync, tiles
+from . import records, sync, tiles
 from .fetch import PEOPLE
 from .geo import TILE, Projection, tile_of
 from .sources import download
@@ -71,7 +71,9 @@ def licence(s):
     """What the source itself says today. A licence that was changed or withdrawn stops the run."""
     said = (json.loads(download(s["address"].replace("/resource/", "/api/views/"))).get("license") or {}).get("name")
     if said != s["license"]:
-        raise RuntimeError(f"{s['name']}: the source now says its licence is {said!r}, not {s['license']!r}")
+        raise records.Trouble(
+            records.LICENCE, f"{s['name']}: the source now says its licence is {said!r}, not {s['license']!r}"
+        )
 
 
 def rows(s):
@@ -204,7 +206,9 @@ def main(only):
     for code, new in made.items():
         wrong += problems(code, before(code), new)
     if wrong:
-        sys.exit("This does not look right, so nothing was written:\n" + "\n".join(wrong))
+        raise records.Refused(
+            records.LOOKS_WRONG, "This does not look right, so nothing was written:\n" + "\n".join(wrong)
+        )
     os.makedirs(OUT, exist_ok=True)
     for code, new in made.items():
         size = tiles.write_json(f"{OUT}/{code}.sold.json.gz", new)
@@ -218,12 +222,17 @@ def ready(folder):
     return out
 
 
-def upload(store, folder=OUT):
-    return sync.sync(store, folder, parts={"sold": ("sold.json.gz",)}, ready=ready)
+def upload(store, folder=OUT, touched=None):
+    return sync.sync(store, folder, parts={"sold": ("sold.json.gz",)}, ready=ready, touched=touched)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["upload"]:
-        print("%d files, %d bytes sent" % upload(sync.R2()))
+        store = sync.R2()
+        with sync.recorded(store, "sold-upload") as done:
+            sent = upload(store, touched=(touched := set()))
+            done.changed(len(touched), *sent)
+            print("%d files, %d bytes sent" % sent)
     else:
-        main(sys.argv[1:])
+        with records.job("sold", newest=lambda files: records.inside(files, lambda d: d["newest"])):
+            main(sys.argv[1:])
