@@ -113,7 +113,7 @@ const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer
   note(`${county} whole pack`, b.byteLength, t0);
   return b.slice(at, at + n);
 };
-// Online it always does, so there nothing waits.
+// The first answer shows whether this server sends pieces, so the rest wait for it. Online it always does, so there nothing waits.
 let first: Promise<void> | null = null;
 const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
   if (u.startsWith('us/')) return fetchPiece(u, at, n);
@@ -125,7 +125,7 @@ const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => 
   } finally {
     done?.();
   }
-}; // the first answer shows whether this server sends pieces
+};
 export const part = (u: string, at: number, n: number) =>
   new Promise<ArrayBuffer>((ok, no) => {
     queue.push({ u, at, n, ok, no });

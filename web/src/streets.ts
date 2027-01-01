@@ -84,8 +84,7 @@ export async function streetOf(a: Full, us: UsPlaces, get: Get): Promise<Found |
   const best = out.sort((x, y) => y.good - x.good).at(0);
   return best ? toStreet(best.name, best.zip, best.county, us, zips[best.zip] ?? a.at) : null;
 }
-// {rows, more} for "3003 caminito" or "3003 caminito arenoso san diego". Whole names first, then this county, this state, and the
-// counties with the most zip codes. A street of that name without that number comes as a row with `without`. here: the county the rider is in.
+// A street that fits what was typed, in one county.
 interface Hit {
   whole: number;
   name: string;
@@ -156,6 +155,8 @@ const afterComma = (q: string) =>
       .join(' ')
       .replace(/\d{5}(-\d{4})?\s*$/, ''),
   );
+// {rows, more} for "3003 caminito" or "3003 caminito arenoso san diego". Whole names first, then this county, this state, and the
+// counties with the most zip codes. A street of that name without that number comes as a row with `without`. here: the county the rider is in.
 export async function suggest(
   q: string,
   us: UsPlaces,
