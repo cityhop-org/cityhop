@@ -87,7 +87,11 @@ A plan for one description of the world behind those files, with the source of e
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up
-    web/src/sold.ts        New York flats sold in the last year, on their floor
+    web/src/sold.ts        New York flats sold in the last year: lights them up, and their pins
+    web/src/flat-rules.ts  what the name of a flat says: 12C is line C on floor 12
+    web/src/flat-walls.ts  which windows of a building belong to a line
+    web/src/lit-flats.ts   the pieces of wall to light, one for each flat, or a line around the floor
+    web/src/buildings/bays.ts   how many windows a wall has, for the walls and for the flats
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere

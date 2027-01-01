@@ -3,6 +3,7 @@ import type * as T from '../vendor/three.module.min.js';
 import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
+import type { Piece } from './lit-flats.ts';
 import type { Building, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
@@ -35,6 +36,7 @@ export interface Site {
   entries: Building[];
   walls?: string;
   roofs?: unknown[];
+  levels?: Map<number, number>; // the floors of a building, where they are known
   outlines: (Point[] | null)[];
   streets: Segment[];
   lanes: Segment[];
@@ -85,6 +87,7 @@ export interface Pin {
   ink?: string;
   address?: string;
   outline?: Point[]; // of its building, for the card
+  flat?: Piece; // the one it points at
 }
 // Someone in the city, as far as pins and cards need to know. a: the way they look.
 export interface Looker {
@@ -107,19 +110,19 @@ export interface Label {
 // A building in New York with flats sold, from sold.ts.
 export interface SoldBuilding {
   q: Hull;
-  each: number;
   records: SaleRecord[];
   worth: (s: FlatRecord) => string;
   floors: Map<number, FlatRecord[]>;
+  pieces: Piece[]; // what lights up
   label?: Label | null;
   labelled?: number; // the version of the filters it was made for
   seen?: {
     version: number;
-    floors: Map<number, FlatRecord[]>;
+    pieces: { piece: Piece; flats: FlatRecord[] }[];
     count: number;
     middle: number;
     month: string;
-    pins: Map<string | number, Pin>;
+    pins: Map<string, Pin>;
   };
 }
 // A building elsewhere with homes sold, from sold-homes.ts.
@@ -149,6 +152,7 @@ interface Picked<Square> extends Rect {
   tax?: TaxRecord;
   sales?: Sale[];
   flats?: FlatRecord[];
+  flat?: Piece; // the one that was clicked
 }
 // Something with a name or a price on it, in metres from the town's origin.
 export interface Place {

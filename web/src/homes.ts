@@ -7,6 +7,9 @@ import { S, hgt } from './tile-mesh.ts';
 import { inside } from './buildings/footprint.ts';
 import { row } from './buildings/townhouse.ts';
 import { facing, money, when, alike, MANY } from './sold.ts';
+import { passes } from './filter.ts';
+import { pieceAt, whereabouts } from './lit-flats.ts';
+import type { Piece } from './lit-flats.ts';
 import { parse } from './addresses.ts';
 import { area, match } from './sold-homes.ts';
 import { dollars } from './prices.ts';
@@ -146,6 +149,9 @@ export function whatIs(q: Home): What {
       }
     : { home: false };
 }
+// A building with the one flat in it that was clicked.
+export const withFlat = (q: Home, flat: Piece | undefined): Home =>
+  flat ? { ...q, flat, id: `${q.t.i}_${q.t.j}:${q.n}:${q.home}:${flat.key}` } : q;
 // Where a line from the eye first meets a building, as a share of the way to `to`. Points are [x, y, height] in the square.
 export function meets(q: Home, a: Vec3, d: Vec3) {
   const top = q.top + (ROOF[q.kind] || 0),
@@ -200,7 +206,30 @@ export function hit(from: Vec3, way: Vec3, ground: (x: number, y: number) => num
     const h = ground(from[0] + way[0] * s, from[1] + way[1] * s);
     if (h !== null && h > from[2] + way[2] * s + 0.3) return null;
   }
-  return found;
+  return (
+    found &&
+    lit(
+      found,
+      [0, 1, 2].map((k) => from[k] + way[k] * far),
+    )
+  );
+}
+// The same building with the flat that is lit at this spot of its walls, if there is one.
+function lit(q: Home, [x, y, z]: number[]): Home {
+  if (!q.flats) return q;
+  const pieces = q.t.sold?.find((s) => s.q.P === q.P)?.pieces ?? [],
+    piece = pieceAt(pieces, x - q.t.i * S, y - q.t.j * S, z, (p) => p.flats.some((f) => passes(f.record)));
+  return piece ? withFlat(q, piece) : q;
+}
+// The same home in its square as it is now: a square may have been built again since. A flat keeps its key.
+export function again(q: Home): Home {
+  const now = buildings(q.t).find((b) => b.n === q.n && b.home === q.home);
+  if (!now) return q;
+  const pieces = q.flat && q.t.sold?.find((s) => s.q.P === now.P)?.pieces;
+  return withFlat(
+    now,
+    pieces?.find((p) => p.key === q.flat?.key),
+  );
 }
 const away = (q: Home, x: number, y: number) => {
   const X = x - q.t.i * S,
@@ -254,11 +283,15 @@ export interface Deal {
   count: number; // all sales on record here
   doubt: string; // why the price may not be right
 }
-// What to say about a price: `list` holds {price, month, unit}, newest first. The same price on many homes in one month may be one
+// What to say about the price of s, one of `list`, which holds {price, month, unit}, newest first. The same price on many homes in one month may be one
 // deal written down for each of them, so it is not given as the price of one.
-function sale(list: { price: number; month: string; unit?: string }[]) {
-  const [s] = list,
-    n = alike(list)(s),
+interface Sold {
+  price: number;
+  month: string;
+  unit?: string;
+}
+function sale(list: Sold[], s = list[0]) {
+  const n = alike(list)(s),
     rest = list.length > 1 ? `${list.length} sold here` : '';
   const month = when(s.month),
     count = list.length;
@@ -396,7 +429,10 @@ function ageRows(q: Home) {
   return rows;
 }
 function soldRow(q: Home, { sold, number }: Known, from: string, address: string, note: string): Row | null {
-  if (q.flats) return { label: 'Last sale', ...sale(q.flats), source: CITY };
+  if (q.flats) {
+    const one = q.flat?.flats.find((f) => passes(f.record)) ?? q.flat?.flats[0];
+    return { label: 'Last sale', ...sale(q.flats, one), source: CITY };
+  }
   const { s, other } = lastSale(q, number);
   return s ? { ...saleRow(q, s, q.sales ?? [], other, address, note), source: from, url: sold?.url } : null;
 }
@@ -420,6 +456,7 @@ export function facts(q: Home, known: Known = {}) {
     note,
     source,
     what: { ...what, source: what.source === 'sale' ? from : what.source },
+    place: q.flat ? whereabouts(q.flat) : null, // of the flat that was clicked
     rows: [last, tax, ...ageRows(q)].filter((r) => r !== null),
     typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),

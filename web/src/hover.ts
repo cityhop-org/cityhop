@@ -3,6 +3,9 @@
 import type { Home, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { S, hgt } from './tile-mesh.ts';
+import { sheet } from './sold.ts';
+import { before } from './flat-walls.ts';
+import type { Piece } from './lit-flats.ts';
 export const REST = 1500,
   FADE = 500,
   EVERY = 70,
@@ -70,6 +73,48 @@ export function edges({ t, P, top }: { t: Tile; P: Point[]; top: number }) {
   });
   return p;
 }
+// The edges of a lit flat: along its top and its foot, and up at both ends.
+export function flatEdges({ paths, low, high }: Piece) {
+  const p: number[] = [];
+  for (const path of paths) {
+    const points = before(path, 0.35);
+    points.forEach(([x, y], i) => {
+      const end = i === points.length - 1;
+      if (!path.closed && (!i || end)) p.push(x, low, -y, x, high, -y);
+      if (end && !path.closed) return;
+      const [u, v] = points[(i + 1) % points.length];
+      for (const z of [low, high]) p.push(x, z, -y, u, z, -v);
+    });
+  }
+  return p;
+}
+const flatSkin = ({ paths, low, high }: Piece) => paths.flatMap((path) => sheet(path, low, high));
+// The walls of a building, from its edges: for each wall 12 numbers, and 6 more where a corner has a line.
+function wallSkin(q: Home, p: number[]) {
+  const walls: number[] = [];
+  for (let i = 0, n = 0; n < q.P.length; n++) {
+    const a = p.slice(i, i + 12);
+    i += 12;
+    walls.push(
+      ...a.slice(0, 3),
+      ...a.slice(3, 6),
+      ...a.slice(9, 12),
+      ...a.slice(0, 3),
+      ...a.slice(9, 12),
+      ...a.slice(6, 9),
+    );
+    if (
+      p[i] === a[6] &&
+      p[i + 2] === a[8] &&
+      p[i + 3] === a[0] &&
+      p[i + 5] === a[2] &&
+      p[i + 1] === a[7] &&
+      p[i + 4] === a[1]
+    )
+      i += 6;
+  }
+  return walls;
+}
 // sight gives the line from the eye through a pixel, and card (home-card.ts) says which home it meets and which one is open.
 export function hover<Ray>({
   canvas,
@@ -98,29 +143,8 @@ export function hover<Ray>({
   const light = (q: Home) => {
     clear();
     on = q;
-    const p = edges(q),
-      walls: number[] = [];
-    for (let i = 0, n = 0; n < q.P.length; n++) {
-      const a = p.slice(i, i + 12);
-      i += 12;
-      walls.push(
-        ...a.slice(0, 3),
-        ...a.slice(3, 6),
-        ...a.slice(9, 12),
-        ...a.slice(0, 3),
-        ...a.slice(9, 12),
-        ...a.slice(6, 9),
-      );
-      if (
-        p[i] === a[6] &&
-        p[i + 2] === a[8] &&
-        p[i + 3] === a[0] &&
-        p[i + 5] === a[2] &&
-        p[i + 1] === a[7] &&
-        p[i + 4] === a[1]
-      )
-        i += 6;
-    }
+    const p = q.flat ? flatEdges(q.flat) : edges(q),
+      walls = q.flat ? flatSkin(q.flat) : wallSkin(q, p);
     const geo = (v: number[]) => {
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(v, 3));

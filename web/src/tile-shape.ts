@@ -204,6 +204,7 @@ export function plans(t: Heights, o: Sent) {
     entries: o.b,
     walls: o.w,
     roofs: o.roofs,
+    levels: new Map(o.s?.map(([n, floors]) => [n, floors])),
     outlines,
     streets,
     lanes,

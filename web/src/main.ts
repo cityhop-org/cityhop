@@ -139,7 +139,9 @@ const light = sky(scene),
   carParts = scene.children.slice(before),
   walkers = pedestrians(scene, tiles),
   places = markers($('marks'), tiles, cam),
-  prices3d = pins($('marks'), cam, (P, spot) => homes3d().then((c) => (P ? c.openOutline(P) : c.openAt(...spot)))),
+  prices3d = pins($('marks'), cam, (P, spot, flat) =>
+    homes3d().then((c) => (P ? c.openOutline(P, flat) : c.openAt(...spot))),
+  ),
   clock = () => {
     const h = +time.value;
     light.setTime(h);

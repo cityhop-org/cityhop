@@ -45,18 +45,24 @@ test('prices and months read naturally', () => {
   assert.equal(middle([900, 100, 500]), 500);
   assert.equal(middle([100, 200]), 150);
 });
-test('one band per floor with a sale, at the right height', () => {
+test('one piece of wall per flat, at the right height', () => {
   const { mesh } = town(),
     p = mesh.geometry.attributes.position,
     h = [...Array(p.count)].map((_, i) => p.getY(i));
-  assert.equal(p.count, 4 * 6);
+  assert.equal(p.count, 2 * 6);
   assert.ok(Math.min(...h) > 5 + 14 * 3 && Math.max(...h) < 5 + 15 * 3);
 });
-test('from the air each floor has a pin, from the street the building has one', () => {
+test('from the air each flat in view has a pin, from the street the building has one', () => {
   town();
-  const air = soldNear({ x: 110, y: 180, h: 5, z: 40 }, true);
-  assert.equal(air.length, 1);
-  assert.match(air[0].o.more, /^15A, Jul 2026 \+1$/);
+  const air = [20, 180].flatMap((y) => soldNear({ x: 110, y, h: 5, z: 140 }, true));
+  assert.deepEqual(air, [], 'too high above them');
+  const pins = [
+    [110, 180],
+    [110, 90],
+    [40, 110],
+    [180, 110],
+  ].flatMap(([x, y]) => soldNear({ x, y, h: 5, z: 94 }, true));
+  assert.deepEqual([...new Set(pins.map((p) => p.o.more))].sort(), ['15A, Jul 2026', '15B, Jan 2026']);
   const street = soldNear({ x: 110, y: 180, h: 5, z: 0 }, true);
   assert.equal(street.length, 1);
   assert.equal(street[0].o.more, '3 sold');

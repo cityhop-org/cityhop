@@ -21,7 +21,8 @@ import { words } from './home-words.ts';
 import type { Said, Source } from './home-words.ts';
 import { rideOn } from './keys.ts';
 import type { Go } from './nearby.ts';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
+import { again, buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs, withFlat } from './homes.ts';
+import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
@@ -193,7 +194,7 @@ export function homeCard(
     if (sold.source) await recheck(tiles, numbers);
     const number = await numberOf(q);
     if (mine !== turn) return true;
-    const same = buildings(q.t).find((b) => b.id === q.id) || q;
+    const same = again(q);
     now = same;
     show(same, facts(same, { ...about, sold, number }));
     return true;
@@ -220,7 +221,10 @@ export function homeCard(
     shown: () => now,
     under,
     tap: (ray: Ray) => open(under(ray)),
-    openOutline: (P: Point[]) => open(homeOf(P)),
+    openOutline: (P: Point[], flat?: Piece) => {
+      const q = homeOf(P);
+      return open(q && withFlat(q, flat));
+    },
     openAt: (x: number, y: number) => open(homeAt(x, y)),
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.

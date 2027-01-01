@@ -103,6 +103,7 @@ export interface SaleRecord {
 }
 export interface FlatRecord {
   unit: string;
+  floor: number; // 0 when it is not known
   price: number;
   month: string;
   record: SaleRecord;
