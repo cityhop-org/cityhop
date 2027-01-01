@@ -11,4 +11,5 @@ This repository is public, and so is its whole history.
 - Don't print the environment or a key to check it. Check that it is set.
 - No names of people, home addresses of contributors or private notes. Map data follows [DATA.md](DATA.md).
 - Run `make hooks` once. Then gitleaks checks each commit and each push. Never skip it with `--no-verify`.
+- Text posted on GitHub is public too: issues, comments, pull requests. In Claude Code a hook checks it first (`.claude/hooks/check-github-text.py`). With another assistant, run `gitleaks stdin < text.md` before you post.
 - Found a key that got in? Stop, tell the owner, and have the key replaced first. Taking it out of the code is not enough.
