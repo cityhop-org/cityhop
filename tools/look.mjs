@@ -32,7 +32,7 @@ function inspect(phone) {
   const label = e => (e.id ? '#' + e.id : e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : e.tagName.toLowerCase()) + (e.textContent.trim() ? ` "${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)}"` : '');
   const out = [], dialog = document.querySelector('dialog[open]'), scope = dialog || document.body;
   if (!dialog) {
-    const panels = ['#hud', '#go', '#set', '#map', '#by', '#corner', '#help', '#fly', '#home', '#said.on'].map(q => document.querySelector(q)).filter(e => e && seen(e));
+    const panels = ['#hud', '#go', '#filter', '#set', '#map', '#by', '#corner', '#help', '#fly', '#home', '#said.on'].map(q => document.querySelector(q)).filter(e => e && seen(e));
     for (const [i, a] of panels.entries()) for (const b of panels.slice(i + 1)) {
       const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
       const menu = document.querySelector('#set.open'); if (w > 2 && h > 2 && a !== menu && b !== menu && !a.contains(b) && !b.contains(a)) out.push(`${a.id} covers ${b.id} by ${Math.round(w)} x ${Math.round(h)} px`);
@@ -52,6 +52,8 @@ const SCREENS = {
   start: async () => {},
   settled: async p => { await p.evaluate(() => { document.getElementById('help').classList.add('gone'); document.getElementById('by').open = false; }); },
   graph: async p => { await p.keyboard.press('g'); await p.waitForTimeout(700); },
+  filter: async p => { await p.click('#filt'); await p.waitForSelector('#filter:not([hidden])'); await p.waitForTimeout(500); const b = p.locator('#filter .chips button:has-text("6 months")'); if (await b.count()) await b.click(); },
+  filteroff: async p => { if (await p.isEnabled('#filter footer button')) await p.click('#filter footer button'); await p.click('#filter .x'); },
   home: async p => { await p.keyboard.press('g'); await p.keyboard.press('n'); await p.waitForSelector('#home:not([hidden])', {timeout: 10000}); },
   // The clipboard says no, so the largest message shows. Nothing reaches the real clipboard or share menu.
   share: async p => { await p.evaluate(() => { for (const k of ['clipboard', 'share']) Object.defineProperty(navigator, k, {value: undefined, configurable: true}); }); if (await p.isVisible('#share')) await p.click('#share'); },

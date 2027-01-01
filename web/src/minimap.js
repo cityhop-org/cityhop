@@ -8,7 +8,8 @@ import {isSchool} from './place-types.js';
 import {S} from './tile-mesh.js';
 import {me} from './rider.js';
 import {prices,dollars} from './prices.js';
-const VIEWS=['Near','City','County'],SOLD='#25e8ad',NAMES={prices:'Prices',sold:'Sold',food:'Food',coffee:'Coffee',shop:'Shops',civic:'Schools'},CLOSE=['food','coffee','shop','civic'];
+import {AGES,passes,colourOf,record,records,version} from './filter.js';
+const VIEWS=['Near','City','County'],SOLD=AGES[0][1],NAMES={prices:'Prices',sold:'Sold',food:'Food',coffee:'Coffee',shop:'Shops',civic:'Schools'},CLOSE=['food','coffee','shop','civic'];
 // Whether a point lies in a town's outline: inside an odd number of its rings, so holes work.
 export const within=(rings,x,y)=>rings.reduce((hit,P)=>{for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,d]=P[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit}return hit},false);
 // The smallest town around a point, since some lie inside others. Undefined out in the country.
@@ -52,10 +53,12 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
  const mapped=box([...data.main,...data.side].map(unpack)),part=home&&!data.whole&&area({b:mapped})<.4*area(home); // only a piece of this city is built: show that piece
  const big=cities.filter(q=>q!==home).sort((a,b)=>area(b)-area(a));
  // Homes sold, as dots. A county's are all known at once; in New York they come with the squares nearby.
- let dots=null;homes().then(d=>{if(!d.squares)return;dots=[];for(const[k,list]of Object.entries(d.squares)){const[i,j]=k.split('_').map(Number);for(const s of list)dots.push([i*S+s[0],j*S+s[1]])}sheet.key='';paint()});
- const soldNow=()=>dots||[...tiles.values()].flatMap(t=>(t.sold||[]).map(({q})=>[t.i*S+(q.x0+q.x1)/2,t.j*S+(q.y0+q.y1)/2]));
+ let dots=null;homes().then(d=>{if(!d.squares)return;dots=[];for(const[k,list]of Object.entries(d.squares)){records(list);const[i,j]=k.split('_').map(Number);for(const s of list)dots.push([i*S+s[0],j*S+s[1],record(s)])}sheet.key='';paint()});
+ // Oldest first, so the newest lie on top. What the filters leave of a county is kept until the next choice.
+ const byAge=l=>l.sort((a,b)=>a[2].month<b[2].month?-1:a[2].month>b[2].month?1:0);let left=null,at=-1;
+ const soldNow=()=>{if(!dots)return byAge([...tiles.values()].flatMap(t=>(t.sold||[]).flatMap(({q,records})=>{const r=records.find(r=>passes(r));return r?[[t.i*S+(q.x0+q.x1)/2,t.j*S+(q.y0+q.y1)/2,r]]:[]})));if(at!==version()||left?.from!==dots){left=byAge(dots.filter(d=>passes(d[2])));left.from=dots;at=version()}return left};
  // Thousands of dots do not move on the screen while the view stands still, so they are drawn once on a sheet of their own.
- const sheet={c:document.createElement('canvas'),key:''},dotted=(list,col,size)=>{const key=[view,w,h,v.x,v.y,v.k,list.length].join();if(key!==sheet.key){sheet.key=key;sheet.c.width=w*r;sheet.c.height=h*r;const s=sheet.c.getContext('2d');s.fillStyle=col;for(const[x,y]of list)s.fillRect(r*(w/2+(x-v.x)*v.k-size/2),r*(h/2-(y-v.y)*v.k-size/2),r*size,r*size)}g.drawImage(sheet.c,0,0,w,h)};
+ const sheet={c:document.createElement('canvas'),key:''},dotted=(list,size)=>{const key=[version(),view,w,h,v.x,v.y,v.k,list.length].join();if(key!==sheet.key){sheet.key=key;sheet.c.width=w*r;sheet.c.height=h*r;const s=sheet.c.getContext('2d');for(const[x,y,sale]of list){s.fillStyle=colourOf(sale.month);s.fillRect(r*(w/2+(x-v.x)*v.k-size/2),r*(h/2-(y-v.y)*v.k-size/2),r*size,r*size)}}g.drawImage(sheet.c,0,0,w,h)};
  const lines=t=>t.plan??=[true,false].map(wide=>path((t.lines||[]).filter(l=>l[1]===wide).map(([P])=>P.map(([x,y])=>[x+t.i*S,y+t.j*S]))));
  let last=null;const here=()=>{if(!m.whole)return;if(last&&Math.hypot(last[0]-me.x,last[1]-me.y)<40)return;last=[me.x,me.y];m.home=townAt(cities,me.x,me.y)||null};
  const view2=()=>view===0?{k:w/(w>300?2200:1500),x:me.x,y:me.y}:view===1&&m.home?fit(part?mapped:m.home.b,w,h,10):fit(counties[0].b,w,h);
@@ -75,7 +78,7 @@ export async function minimap(root,sales=[]){const c=root.querySelector('canvas'
   // A county's streets come with its squares, so the town shows those around you.
   if(m.whole&&view<2)for(const t of tiles.values())if(t.lines){const[wide,thin]=lines(t);g.globalAlpha=view?.4:.55;stroke(thin,colors.muted,view?.6:1.6);g.globalAlpha=view?.8:.95;stroke(wide,colors.text,view?1.3:3);g.globalAlpha=1}
   flat();const[X,Y]=px(me.x,me.y);
-  if(on('sold')){const all=soldNow();if(view===1&&m.whole&&m.home){g.globalAlpha=.25;dotted(all,SOLD,2.4);g.globalAlpha=1;g.save();world_();g.clip(m.home.p);flat();dotted(all,SOLD,2.4);g.restore()}else if(view)dotted(all,SOLD,view===1?2.4:1.4);else{g.fillStyle=SOLD;for(const[x,y]of all){const[a,b]=px(x,y);if(a>-3&&b>-3&&a<w+3&&b<h+3){g.beginPath();g.arc(a,b,3,0,7);g.fill()}}}}
+  if(on('sold')){const all=soldNow();if(view===1&&m.whole&&m.home){g.globalAlpha=.25;dotted(all,2.4);g.globalAlpha=1;g.save();world_();g.clip(m.home.p);flat();dotted(all,2.4);g.restore()}else if(view)dotted(all,view===1?2.4:1.4);else{for(const[x,y,sale]of all){const[a,b]=px(x,y);if(a>-3&&b>-3&&a<w+3&&b<h+3){g.fillStyle=colourOf(sale.month);g.beginPath();g.arc(a,b,3,0,7);g.fill()}}}}
   if(!view)for(const t of tiles.values())for(const p of t.places||[]){const k=p.cat&&typeOf(p.cat);if(!k||!CLOSE.includes(k)||!on(k)||k==='civic'&&!isSchool(p.cat))continue;const[a,b]=px(p.x,p.y);if(a<0||b<0||a>w||b>h)continue;g.beginPath();g.arc(a,b,3.6,0,7);g.fillStyle=TYPES[k][1];g.strokeStyle=colors.panel;g.lineWidth=1.5;g.stroke();g.fill()}
   if(ui.listings&&view<=1){
    const points=[];

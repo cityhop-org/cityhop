@@ -21,6 +21,7 @@ import {showLinks} from './links.js';
 import {ui,setConfig,loadConfig,onConfig} from './config.js';
 import {markers} from './markers.js';
 import {settings} from './settings.js';
+import {active} from './filter.js';
 import {flight,BUNNY} from './flight.js';
 import {minimap} from './minimap.js';
 import {compass} from './compass.js';
@@ -56,6 +57,9 @@ const stats=()=>({...net,firstMs:world.firstMs,firstBytes:world.firstBytes,fps,c
 setTimeout(()=>{$('help').classList.add('gone');$('by').open=false},9000);
 // Everything the start needs is asked for at once. Each of these used to wait for the one before it.
 const soon=p=>{p.catch(()=>{});return p},opening=soon(open(scene)),spawn=soon(fetch(DATA+'spawn.json').then(r=>r.ok?r.json():null).catch(()=>null)),wishing=county&&nearSpot(location.search)?soon(findable(county)):null;
+// The filter panel, see filter.js and filterpanel.js. Its button says how many filters are on.
+let filters;$('filt').onclick=()=>(filters??=import('./filterpanel.js').then(m=>m.filterPanel($('filt')))).then(p=>p.toggle()).catch(()=>{filters=null;say('A new version is out. Reload the page to go on.')});
+onConfig(u=>{const n=active(u.filter).length,b=$('filt').lastElementChild;b.hidden=!n;b.textContent=n;$('filt').setAttribute('aria-label',n?`Filter homes, ${n} on`:'Filter homes')});
 settings($('cust'));await loadConfig();
 flight($('flight'));flight($('float'),BUNNY);
 addEventListener('keydown',e=>{if(e.target.matches?.('input,select')||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(k==='m')menu();if(k==='/'){e.preventDefault();$('q').focus()}if(rides[k-1])ride(k-1);if(k==='i')details(0);if(k==='n'||k==='e')homes3d().then(c=>c.nearest());if(k==='g')setConfig({graph:!ui.graph,...(!ui.graph&&ui.hud==='off'&&{hud:'compact'})});if(k==='h')document.body.classList.toggle('bare');if(k==='f'&&!$('flight').hidden)setConfig({hover:!ui.hover});if(k==='f'&&!$('float').hidden){setConfig({float:!ui.float});say(ui.float?'Gravity off':'Gravity on')}});
