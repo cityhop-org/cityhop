@@ -55,7 +55,8 @@ test('an office in front blocks the home behind it, and is never called a home',
   assert.equal(hit(...look([105, 60, 7], [105, 135, 8])), office);
   const w = whatIs(office);
   assert.equal(w.home, null);
-  assert.match(w.word, /does not say/);
+  assert.match(w.why, /does not say/);
+  assert.equal(w.guess, true);
   assert.deepEqual(
     town([
       [3, square(0, 0)],
@@ -100,7 +101,6 @@ test('the card gives the last sale, its source, and says when the match is not c
     f.rows.map((r) => [r.label, r.value, r.source, r.guess]),
     [['Last sale', '$640K, Mar 2025', 'State records', 'best match']],
   );
-  assert.equal(f.missing, 'tax value');
   assert.deepEqual(f.typical, {
     title: 'Typical in zip 06830',
     value: '$699K',
@@ -146,12 +146,11 @@ test('New York flats: the newest sale and how many', () => {
   assert.match(f.rows[0].more, /Unit 15A. 2 sold here/);
   assert.match(f.rows[0].source, /NYC Open Data/);
 });
-test('with nothing known the card says so and makes nothing up', () => {
+test('with nothing known nothing is made up', () => {
   const f = facts(town([[1, square(100, 100)]])[0]);
   assert.equal(f.address, '');
-  assert.equal(f.title, 'Address not known');
+  assert.equal(f.title, '');
   assert.deepEqual(f.rows, []);
-  assert.equal(f.missing, 'address, last sale and tax value');
   assert.equal(f.typical, null);
   assert.deepEqual(f.links, []);
 });
@@ -162,7 +161,11 @@ test('an estimated address is marked and searched loosely', () => {
   assert.equal(f.guess, true);
   assert.match(f.note, /Estimated/);
   assert.equal(f.source, 'US Census');
-  assert.ok(!f.links[0][1].includes('%22'));
+  assert.deepEqual(
+    f.links.map((l) => l[0]),
+    ['Zillow', 'Redfin', 'Search nearby address'],
+  );
+  assert.ok(!f.links[2][1].includes('%22'));
 });
 test('the number is read from the right side of the street', () => {
   const s = [['Oak Ln', '06830', [101, 98, 0, 0, 0, 0, 200, 100, 98, 1, 0, 0, 0, 200]]];
@@ -190,7 +193,7 @@ test('the nearest home, ahead first, then the next one; a spot finds its home', 
 });
 test('links go to listing sites over https, by address when there is one', () => {
   const l = homeLinks('1 Main St #2', '06830');
-  assert.equal(l[1][1], 'https://www.zillow.com/homes/1-Main-St-2-06830_rb/');
+  assert.equal(l[0][1], 'https://www.zillow.com/homes/1-Main-St-2-06830_rb/');
   assert.ok(l.every(([, u]) => u.startsWith('https://')));
   assert.equal(homeLinks('', '06830').length, 2);
 });
@@ -256,7 +259,7 @@ test('a sale from across the street does not name this home', () => {
   assert.ok(f.links.every(([, u]) => !/51/.test(u)));
   assert.equal(f.rows[0].label, 'A sale close by');
   assert.match(f.rows[0].more, /51 Otis St.*next door or across the street/);
-  assert.match(f.missing, /last sale/);
+  assert.equal(f.rows[0].deal, undefined, 'so its price is not given as the price of this home');
 });
 test('one price on many flats is not the price of one', () => {
   const flats = (n, more = []) => {

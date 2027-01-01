@@ -1,5 +1,5 @@
 // "What's nearby": the closest grocery store, school, park and so on from a home or from where you stand. The lists come from
-// pipeline/nearby.py, one file per county, and are fetched when someone opens this for the first time. Loaded with the home card.
+// pipeline/nearby.py, one file per county, and are fetched when the first card opens, never before. Loaded with the home card.
 import type { NearFile, NearPlace } from './formats.ts';
 import type { Point, Rider, Spot } from './types.ts';
 import { nearby as fetchPlaces } from './files.ts';
@@ -8,10 +8,16 @@ import { S } from './tile-mesh.ts';
 import { toLatLon } from './geo.ts';
 import { away } from './searchbox.ts';
 import { ui } from './config.ts';
+import { el, estimate, opener } from './home-parts.ts';
 // Streets do not go in a straight line: on average the way is about this much longer. And a person walks some 80 metres a minute.
 export const LONGER = 1.3,
   PACE = 80,
-  WALK = 60; // WALK: minutes beyond which nobody thinks of walking
+  WALK = 60, // WALK: minutes beyond which nobody thinks of walking
+  STROLL = 20; // and beyond which most people take the car
+// Metres a car gets on in a minute: about 20 mph in town with its lights, and 50 mph on the part of the way beyond that.
+const TOWN = 550,
+  TOWN_WAY = 5000,
+  ROAD = 1300;
 export const KINDS: [kind: string, label: string][] = [
   ['grocery', 'Grocery store'],
   ['pharmacy', 'Pharmacy'],
@@ -26,6 +32,13 @@ export const KINDS: [kind: string, label: string][] = [
   ['hospital', 'Hospital'],
   ['train', 'Train or subway'],
   ['bus', 'Bus stop'],
+];
+// What the card shows at once, in everyday words.
+export const QUICK: [kind: string, label: string][] = [
+  ['grocery', 'Groceries'],
+  ['park', 'Park'],
+  ['school', 'School'],
+  ['cafe', 'Coffee'],
 ];
 // Moves the rider, and says what went wrong, if anything.
 export type Go = (spot: Spot) => string | undefined;
@@ -88,12 +101,21 @@ export function closestOf(data: Pick<NearFile, 'kinds'>, x: number, y: number): 
     return best ?? { kind, label };
   });
 }
+const rounded = (min: number) => (min < 10 ? Math.max(1, Math.round(min)) : Math.round(min / 5) * 5);
 // "about 0.5 mi, 8 min on foot". Never more exact than it is.
 export function wayTo(far: number, miles = true) {
   if (far < 25) return 'right here';
   const way = far * LONGER,
     min = Math.max(1, Math.round(way / PACE));
-  return `about ${away(way, miles)}${min <= WALK ? `, ${min < 10 ? min : Math.round(min / 5) * 5} min on foot` : ''}`;
+  return `about ${away(way, miles)}${min <= WALK ? `, ${rounded(min)} min on foot` : ''}`;
+}
+// The same for someone in a hurry: "4 min drive". On foot when that is a short walk.
+export function timeTo(far: number) {
+  if (far < 25) return 'right here';
+  const way = far * LONGER,
+    walk = rounded(way / PACE);
+  if (walk <= STROLL) return `${walk} min walk`;
+  return `${rounded(Math.min(way, TOWN_WAY) / TOWN + Math.max(0, way - TOWN_WAY) / ROAD)} min drive`;
 }
 // The closest spot on a street, looking at the place: nobody wants to land inside a store. Only squares that are loaded are known.
 export function onStreet(x: number, y: number, far = 250) {
@@ -120,45 +142,52 @@ export function onStreet(x: number, y: number, far = 250) {
   }
   return best;
 }
-const there = (x: number, y: number) => index().set.has(`${Math.floor(x / S)}_${Math.floor(y / S)}`),
-  el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
-    e.append(...k.filter(Boolean));
-    return e;
-  };
-let wide = false,
-  trip = 0; // whether it was open last time, so the next home shows it at once
-// The part of the card for a spot. go([x, y, heading]) moves the rider. open: show it at once.
+const there = (x: number, y: number) => index().set.has(`${Math.floor(x / S)}_${Math.floor(y / S)}`);
+let wide = false, // whether the long list was open last time, so the next home shows it at once
+  trip = 0,
+  lists = 0;
+// The part of the card for a spot: a few kinds at a glance, and a longer list with names. go([x, y, heading]) moves the rider. whole: only the long list.
 interface Trip {
   me: Rider;
   go: Go;
-  open?: boolean;
+  whole?: boolean;
 }
-export function nearbyPart([x, y]: Point, { me, go, open = wide }: Trip) {
-  const list = el('ul'),
-    say = el('p', { className: 'src' }),
+const HOW =
+  'Not a route. The times come from the straight distance plus 30%, because streets bend, at 3 mph on foot, and by car at 20 mph in town and 50 mph beyond. ' +
+  'What is missing here is not on the map, which does not mean there is none. The closest school may not be the one for this address.';
+export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
+  const quick = el('ul', { className: 'quick' }),
+    list = el('ul', { className: 'all', id: `near${++lists}` }),
+    say = el('p', { className: 'say' }),
     back = el('button', { type: 'button', className: 'back', hidden: true, textContent: 'Back to where you were' }),
+    more = el('button', { type: 'button', className: 'more', hidden: true }),
+    how = el('span'),
+    [mark, note] = estimate('Every time here', HOW),
     root = el(
-      'details',
-      { className: 'near', open },
-      el('summary', { textContent: 'What\u2019s nearby' }),
+      'section',
+      { className: 'near' },
+      el('div', { className: 'top' }, el('h3', { textContent: 'Nearby' }), mark),
+      note,
+      say,
+      !whole && quick,
+      !whole && more,
       back,
       list,
-      say,
     );
-  let asked = false,
-    from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
+  let from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
+  note?.append(how);
   say.setAttribute('role', 'status');
+  const set = opener(more, list, (open) => {
+    more.textContent = open ? 'Fewer' : 'More, with names';
+    if (!whole) wide = open;
+  });
+  set(whole || wide);
   back.onclick = () => {
     trip++;
     Object.assign(me, { v: 0, vz: 0, h: null }, from);
     from = null;
     back.hidden = true;
-    list.querySelector('button')?.focus();
+    root.querySelector<HTMLElement>('li button')?.focus();
   };
   const visit = async (p: Near) => {
     const mine = ++trip;
@@ -171,60 +200,53 @@ export function nearbyPart([x, y]: Point, { me, go, open = wide }: Trip) {
     const s = mine === trip && Math.hypot(me.x - p.x, me.y - p.y) < 5 && onStreet(p.x, p.y);
     if (s) go(s);
   };
-  const row = (p: Near | None) => {
-    if (p.far === undefined)
+  // A row is a button when one can go there, a link when that is another map, and plain text when it is on none.
+  const row = (p: Near, ...parts: (Node | string)[]) => {
+    const name = p.name || 'no name on the map';
+    if (!p.county && there(p.x, p.y))
       return el(
         'li',
         {},
-        el('div', {}, el('span', { textContent: p.label }), el('b', { textContent: 'None on the map' })),
+        el('button', { type: 'button', title: `Go there: ${name}`, onclick: () => void visit(p) }, ...parts),
       );
-    const name = p.name || 'No name on the map',
-      way = el('small', { textContent: wayTo(p.far, ui.units === 'mph') }),
-      parts = [el('span', { textContent: p.label }), el('b', { textContent: name }), way];
-    if (!p.county && there(p.x, p.y)) {
-      const b = el('button', { type: 'button', onclick: () => void visit(p) }, ...parts);
-      b.title = 'Go there';
-      return el('li', {}, b);
-    }
+    if (!p.county) return el('li', {}, el('div', { title: name }, ...parts));
     // Another county has a map of its own, so it opens beside this one and the way back is not lost.
-    if (p.county) {
-      const [lat, lon] = toLatLon(p.x, p.y),
-        a = el(
-          'a',
-          { href: `?town=${p.county}&near=${lat.toFixed(5)},${lon.toFixed(5)}`, target: '_blank', rel: 'noopener' },
-          ...parts,
-        );
-      way.append(', in the next county (new tab)');
-      return el('li', {}, a);
-    }
-    return el('li', {}, el('div', {}, ...parts));
+    const [lat, lon] = toLatLon(p.x, p.y),
+      href = `?town=${p.county}&near=${lat.toFixed(5)},${lon.toFixed(5)}`,
+      title = `${name}, in the next county. Opens a new tab`;
+    return el('li', {}, el('a', { href, title, target: '_blank', rel: 'noopener' }, ...parts));
   };
+  const label = (textContent: string) => el('span', { textContent }),
+    short = (p: Near, word: string) => {
+      const time = timeTo(p.far);
+      return row(p, label(word), el('b', {}, time !== 'right here' && el('small', { textContent: 'about ' }), time));
+    },
+    long = (p: Near) =>
+      row(
+        p,
+        label(p.label),
+        el('b', { textContent: p.name || 'No name on the map' }),
+        el('small', { textContent: wayTo(p.far, ui.units === 'mph') + (p.county && ', in the next county (new tab)') }),
+      );
   const load = async () => {
-    if (asked) return;
-    asked = true;
     say.textContent = 'Looking\u2026';
-    const d = await fetchPlaces();
-    if (!d) {
-      asked = false;
-      say.textContent = 'There is no list of places for this area yet.';
+    const d = await fetchPlaces(),
+      found = d ? closestOf(d, x, y).filter((p) => p.far !== undefined) : [];
+    if (!d || !found.length) {
+      // On a card about a home, what is not known is left out.
+      if (whole) say.textContent = 'There is no list of places for this area yet.';
+      else root.hidden = true;
       return;
     }
-    list.replaceChildren(...closestOf(d, x, y).map(row));
-    say.replaceChildren(
-      `Distances are a straight line plus 30%, because streets bend, at 3 mph. It is not a route. None on the map does not mean there is none. Closest school does not mean the school for this address. Places: `,
-      el('a', {
-        href: 'https://www.openstreetmap.org/copyright',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        textContent: 'OpenStreetMap',
-      }),
-      `, ${d.updated}.`,
-    );
+    say.hidden = true;
+    for (const [kind, word] of QUICK) {
+      const p = found.find((p) => p.kind === kind);
+      if (p) quick.append(short(p, word));
+    }
+    list.replaceChildren(...found.map(long));
+    more.hidden = false;
+    how.textContent = ` Source: OpenStreetMap, ${d.updated}.`;
   };
-  root.ontoggle = () => {
-    if (root.isConnected) wide = root.open;
-    if (root.open) void load();
-  };
-  if (open) void load();
+  void load();
   return root;
 }

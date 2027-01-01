@@ -16,22 +16,18 @@ export const lookUp = (address: string, zip?: string) =>
   encodeURIComponent(`"${address}" ${zip || ''} for sale or rent`.replace('  ', ' '));
 // The same for one home on the card. Without an address only its zip code can be looked up; an estimated one is searched loosely.
 export function homeLinks(address?: string | null, zip?: string, guess?: boolean): Link[] {
-  const [z, r] = linksFor(zip || ''),
-    all: Link[] = zip
-      ? [
-          ['Zillow: ' + zip, z[1]],
-          ['Redfin: ' + zip, r[1]],
-        ]
-      : [];
+  const all = linksFor(zip || '')
+    .slice(0, 2)
+    .map(([text, href]): Link => [text.split(':')[0], href]);
   if (!address) return all;
-  if (guess) return [['Search nearby address', lookUp(address, zip).replaceAll('%22', '')], ...all];
+  if (guess) return [...all, ['Search nearby address', lookUp(address, zip).replaceAll('%22', '')]];
   return [
-    ['Search this address', lookUp(address, zip)],
     [
       'Zillow',
       `https://www.zillow.com/homes/${encodeURIComponent(`${address} ${zip || ''}`.trim().replace(/[\s,/#]+/g, '-'))}_rb/`,
     ],
     ...all.slice(1),
+    ['Search this address', lookUp(address, zip)],
   ];
 }
 let shown: string | undefined;
