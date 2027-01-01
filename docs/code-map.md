@@ -105,6 +105,7 @@ A plan for one description of the world behind those files, with the source of e
     web/src/saved-words.ts the rows that compare them, and the list as plain text
     web/src/saved-home.ts  the button on the card, the count in the top bar, and going back to a saved home
     web/src/saved-panel.ts the panel: the list, and two to four side by side
+    web/src/saved-look.ts  its styles, which come with the first use
     web/src/home-parts.ts  small pieces of the card, such as the ~ that marks an estimate
     web/src/tap.ts         tells a tap from a drag
     web/src/project.ts     links to the code and to donate

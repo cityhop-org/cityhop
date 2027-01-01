@@ -16,6 +16,7 @@ import { S } from './tile-mesh.ts';
 import { loadPrices } from './prices.ts';
 import { onMap } from './minimap.ts';
 import { el } from './home-parts.ts';
+import { dress } from './saved-look.ts';
 import { words } from './home-words.ts';
 const DEG = 180 / Math.PI,
   SAME = 3, // metres the middle of a building may move when its map is built again
@@ -165,11 +166,29 @@ export async function openSaved(h: SavedHome, go: Go, card: { openAt: (x: number
   if (street) go(street);
   return card.openAt(x, y);
 }
+// On the small map: a small ribbon, like the button that saves a home. The prices there keep clear of it.
+function ribbons(g: CanvasRenderingContext2D, at: Point[], ink: (name: string) => string) {
+  g.fillStyle = ink('text');
+  g.strokeStyle = ink('panel');
+  g.lineWidth = 2.5;
+  for (const [x, y] of at) {
+    g.beginPath();
+    g.moveTo(x - 4, y - 6);
+    g.lineTo(x + 4, y - 6);
+    g.lineTo(x + 4, y + 6);
+    g.lineTo(x, y + 2.5);
+    g.lineTo(x - 4, y + 6);
+    g.closePath();
+    g.stroke();
+    g.fill();
+  }
+}
 // Keeps the count in the top bar and the marks on the small map right.
 let shown = false;
 export function showSaved() {
   if (shown) return;
   shown = true;
+  dress();
   const button = document.getElementById('saves'),
     count = button?.querySelector('b');
   const tell = () => {
@@ -179,6 +198,7 @@ export function showSaved() {
     count.textContent = String(n);
     button?.setAttribute('aria-label', n ? `Saved homes, ${n}` : 'Saved homes');
   };
+  onMap.draw = ribbons;
   onMap.homes = () => savedHomes().map((h): Point => toLocal(...h.at));
   onSaved(tell);
   addEventListener('storage', (e) => {

@@ -3,7 +3,7 @@ import type { SavedHome } from './saved.ts';
 import type { Cell, Line } from './saved-words.ts';
 import type { Go } from './nearby.ts';
 import { NOTE, onSaved, remove, removed, restore, savedHomes, stays, write } from './saved.ts';
-import { asText, compare, day, glance, nameOf, UNKNOWN } from './saved-words.ts';
+import { asText, compare, day, glance, nameOf, SALE, UNKNOWN } from './saved-words.ts';
 import { isHere, linkTo, openSaved, showSaved, standAt } from './saved-home.ts';
 import { el } from './home-parts.ts';
 import { hopTo } from './hop.ts';
@@ -206,7 +206,12 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
     return h;
   };
   const line = (l: Line) =>
-    el('tr', { className: l.first ? 'first' : '' }, head(l.label, 'row'), ...l.cells.map((c) => value(c, l.best)));
+    el(
+      'tr',
+      { className: [l.first && 'first', l.label === SALE && 'big'].filter(Boolean).join(' ') },
+      head(l.label, 'row'),
+      ...l.cells.map((c) => value(c, l.best)),
+    );
   function table(homes: SavedHome[]) {
     const tops = homes.map((h) => {
       const th = head('', 'col');

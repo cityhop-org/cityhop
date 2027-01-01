@@ -2,7 +2,8 @@
 // No score and no winner. What is not known says so, because next to another home a gap matters. What is known of none of them has no row.
 import type { SavedFacts, SavedHome } from './saved.ts';
 import { QUICK, timeTo } from './nearby.ts';
-export const UNKNOWN = 'Unknown';
+export const UNKNOWN = 'Unknown',
+  SALE = 'Last sale';
 // best: the lowest price or the closest of its row. unsure: an estimate or a best match, see the card of that home.
 export interface Cell {
   text: string; // '' when it is not known
@@ -62,7 +63,7 @@ export function compare(homes: readonly SavedHome[]): Line[] {
       return { label, best: 'closest', first: false, cells: mark(cells, far) };
     };
   const groups: Line[][] = [
-    [price('Last sale', sale), price('Zip typical', (f) => cell(f.typical)), price('Zip rent', (f) => cell(f.rent))],
+    [price(SALE, sale), price('Zip typical', (f) => cell(f.typical)), price('Zip rent', (f) => cell(f.rent))],
     [
       row('Type', (f) => cell(f.kind, '', !!f.kind && f.guess)),
       row('Built', (f) => cell(f.built)),

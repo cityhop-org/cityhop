@@ -147,8 +147,11 @@ function byMonth([, , { month: a }]: Dot, [, , { month: b }]: Dot) {
   return a < b ? -1 : 1;
 }
 const overlap = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-// Homes someone saved, in metres. saved-home.ts fills this in once there are any.
-export const onMap: { homes: () => Point[] } = { homes: () => [] };
+// Homes someone saved: where they are, in metres, and how each is drawn. saved-home.ts fills this in once there are any.
+export const onMap = {
+  homes: (): Point[] => [],
+  draw: (_g: CanvasRenderingContext2D, _at: Point[], _ink: (name: string) => string) => {},
+};
 export async function minimap(root: HTMLElement, sales: { x: number; y: number; text?: string }[] = []) {
   const c = root.querySelector('canvas'),
     seg = root.querySelector('.seg'),
@@ -503,28 +506,6 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     }
     saleLabels(g, points, w, h, X, Y);
   };
-  // A small ribbon, like the button that saves a home. The prices keep clear of it.
-  const ribbons = () =>
-    onMap
-      .homes()
-      .map((q) => px(...q))
-      .filter(([x, y]) => x > 0 && x < w && y > 0 && y < h);
-  const drawSaved = (at: Point[]) => {
-    g.fillStyle = ink('text');
-    g.strokeStyle = ink('panel');
-    g.lineWidth = 2.5;
-    for (const [x, y] of at) {
-      g.beginPath();
-      g.moveTo(x - 4, y - 6);
-      g.lineTo(x + 4, y - 6);
-      g.lineTo(x + 4, y + 6);
-      g.lineTo(x, y + 2.5);
-      g.lineTo(x - 4, y + 6);
-      g.closePath();
-      g.stroke();
-      g.fill();
-    }
-  };
   const drawNames = (X: number, Y: number) => {
     g.font = '600 11px ' + getComputedStyle(root).fontFamily;
     g.textAlign = 'center';
@@ -638,7 +619,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     flat();
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);
-    const homesAt = ribbons();
+    const homesAt = onMap.homes().map((q) => px(...q));
     words.draw(g, {
       busy: homesAt.map(([x, y]): Box => [x - 7, y - 8, x + 7, y + 8]),
       view,
@@ -650,7 +631,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       colour: tone,
       ink: (n: string) => css.getPropertyValue(n).trim(),
     });
-    drawSaved(homesAt);
+    onMap.draw(g, homesAt, ink);
     drawRider(X, Y);
     caption();
   };
