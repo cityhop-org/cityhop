@@ -41,6 +41,7 @@ The map builder (`pipeline/`, Python) and the viewer (`web/`, plain JavaScript, 
     web/src/streets.js     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     web/src/howaddress.js  explains both in How it works
     web/src/buildings/region.js   how homes usually look in each part of the US
+    pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows

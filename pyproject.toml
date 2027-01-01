@@ -17,6 +17,9 @@ dev = [
     "pytest",
     "pytest-cov>=7.1.0",
 ]
+scans = [
+    "laspy[lazrs]==2.6.1",
+]
 
 [tool.uv]
 package = false

@@ -26,6 +26,12 @@ Street objects run in two test areas: ten blocks around Madison Square in New Yo
 `pipeline/mapillary.py` makes them. It keeps lights, poles, signals, bins, hydrants and the signs we can draw, moves those that the camera saw over the roadway to the kerb,
 turns them along the nearest street and leaves out what was last seen too long ago. One-way signs are left out: the data does not say which street they mean.
 
+Heights and roofs from laser scans run in one test area, Solana Beach, where the file is not online yet. `pipeline/laser.py` makes them.
+It lays each outline on what the scan shows standing there, since outlines are often a metre or two off, then measures the walls and how the roof
+slopes. 2,759 of 2,961 buildings got a height, in 7 KB. Checked in four squares of New York, where heights are known: half are within 0.6 m, and 9 of 10
+within 1.7 m for buildings of 10 to 20 m. Towers over 50 m are worse, half within 3 m, because a tower with steps has more than one height.
+A building the scan does not show clearly, or that is newer than the scan, keeps its estimate. New York itself does not use this.
+
 ## Three kinds of building
 
 | | For | What is sent |

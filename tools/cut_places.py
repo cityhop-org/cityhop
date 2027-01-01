@@ -43,10 +43,11 @@ def cut(code, lat, lon):
     tiles.write_json(f"{OUT}/{code}.find.json.gz", {kind: {n: p for n, p in all_.items() if math.hypot(p[0] - x, p[1] - y) < REACH} for kind, all_ in found.items()})
     water = read(f"{US}/{code}.water.json.gz")
     tiles.write_json(f"{OUT}/{code}.water.json.gz", {**water, "squares": {k: v for k, v in water.get("squares", {}).items() if k in squares}})
-    for folder in (US, f"{ROOT}/us"):       # street objects exist for very few counties
-        if os.path.exists(f"{folder}/{code}.objects.json.gz"):
-            things = read(f"{folder}/{code}.objects.json.gz")
-            tiles.write_json(f"{OUT}/{code}.objects.json.gz", {**things, "squares": {k: v for k, v in things["squares"].items() if k in squares}})
+    for folder in (US, f"{ROOT}/us"):       # street objects and laser heights exist for very few counties
+        for part in ("objects", "roofs"):
+            if os.path.exists(f"{folder}/{code}.{part}.json.gz"):
+                things = read(f"{folder}/{code}.{part}.json.gz")
+                tiles.write_json(f"{OUT}/{code}.{part}.json.gz", {**things, "squares": {k: v for k, v in things["squares"].items() if k in squares}})
     return len(squares)
 
 
