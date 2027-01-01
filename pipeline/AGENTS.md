@@ -5,6 +5,7 @@ Python that downloads open data and turns it into the small files the game loads
 ## May depend on
 
 - The packages in `pyproject.toml`. `site.py` only on Python itself and Node, since GitHub runs it on every push.
+- `schemas/`, for the long record of a building (`world.py`).
 - `web/`: only `site.py` copies it, and `streets.py` and `names.py` ask its search box how a name is spelled, so that both agree.
 
 ## Easy to break

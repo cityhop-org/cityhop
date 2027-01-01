@@ -10,6 +10,10 @@ A plan for one description of the world behind those files, with the source of e
     pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
     pipeline/buildings.py  decides house, townhouse row or commercial
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
+    pipeline/world.py      the long record of a building, with the source of each value, and a check of it. Not used by the builder yet
+    schemas/world/         what such a record may hold, as JSON Schema, with TypeScript types and examples
+    tools/world.ts         reads and checks one in TypeScript, for tools and tests
+    tools/schema-types.mjs makes those types: make schema
     pipeline/tiles.py      sorts the map into tiles and writes them
     web/src/town.ts        which town or county this is, and where its files are
     web/src/formats.ts     what is in the map files: square, building, road, sale, a check for each, and what is left out when a part is bad
