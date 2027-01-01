@@ -47,6 +47,21 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}
+  golden:
+    # Takes eight pictures of the game and compares them with the approved ones in tests/golden/. See docs/golden.md.
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version: 22}
+      - run: npm ci --no-audit --no-fund
+      - run: node tools/golden.mjs
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: golden, path: golden-out/, retention-days: 30, if-no-files-found: ignore}
   speed:
     # Opens five places with the old code and the new, in turns on the same machine, so only a change in our code shows. Uses no
     # network: New York from public-data/, pieces of four counties from tests/fixtures/counties/.
