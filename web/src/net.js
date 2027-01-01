@@ -29,7 +29,7 @@ const whole=new Map();let queue=[];
 let first=null;const piece=async(u,at,n)=>{if(first)await first;let done;first??=new Promise(ok=>done=ok);try{return await fetchPiece(u,at,n)}finally{done?.()}}; // the first answer shows whether this server sends pieces
 const fetchPiece=async(u,at,n)=>{if(whole.has(u))return(await whole.get(u)).slice(at,at+n);const t0=performance.now(),r=await fetch(u,{headers:{Range:`bytes=${at}-${at+n-1}`}});if(!r.ok)throw Error(u+' '+r.status);seen(r);if(r.status===206){const b=await r.arrayBuffer();note(`${county} ${u.includes('photo')?'photos':'squares'}`,b.byteLength,t0);return b}whole.set(u,r.arrayBuffer());const b=await whole.get(u);note(`${county} whole pack`,b.byteLength,t0);return b.slice(at,at+n)};
 const part=(u,at,n)=>new Promise((ok,no)=>{queue.push({u,at,n,ok,no});if(queue.length===1)setTimeout(()=>{const q=queue;queue=[];for(const u of new Set(q.map(r=>r.u)))for(const g of joined(q.filter(r=>r.u===u)))piece(u,g.at,g.n).then(b=>g.parts.forEach(p=>p.ok(b.slice(p.at-g.at,p.at-g.at+p.n))),e=>g.parts.forEach(p=>p.no(e)))},8)});
-export async function square(k,where){const[[o,x],wet,sold]=await Promise.all([dry(k,where),water(),homes()]);if(wet[k])o.water=wet[k];if(sold.squares?.[k])o.homes={sales:sold.squares[k],newest:sold.newest};return[o,x]}
+export async function square(k,where){const[[o,x],wet,sold,tops]=await Promise.all([dry(k,where),water(),homes(),roofs()]);measured(o,tops[k]);if(wet[k])o.water=wet[k];if(sold.squares?.[k])o.homes={sales:sold.squares[k],newest:sold.newest};return[o,x]}
 // {square: shapes} of water and beaches. Loaded beside the first squares.
 let sea=null;export const water=()=>sea??=(county?place().then(f=>f('water','water.json.gz')):Promise.resolve(DATA+'water.json.gz')).then(u=>u?gz(u):{}).then(w=>w.squares||{}).catch(()=>({}));
 // Homes sold in this county, where public records allow it: {source, newest, squares}. {} when there are none.
@@ -39,6 +39,10 @@ async function dry(k,where){if(!where)return Promise.all([gz(`${DATA}${k}.json.g
  // With an aerial photo, the painted ground stays behind and the roofs get their real colours.
  if(ph)try{const[a,p]=await Promise.all([part(file('map','pack'),at,shapes),part(file('photo','photo.pack'),ph[0],ph[1]+ph[2])]),o=await unzip(a);recolour(o.b,new Uint8Array(p,0,ph[1]));o.photo=true;return[o,await webp(p.slice(ph[1]))]}catch(e){console.warn('No photo for',k,e.message)}
  const b=await part(file('map','pack'),at,shapes+painted);return Promise.all([unzip(b.slice(0,shapes)),webp(b.slice(shapes))])}
+// {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
+let tops=null;export const roofs=()=>tops??=(county?place().then(f=>f('roofs','roofs.json.gz')):Promise.resolve(null)).then(u=>u?gz(u):{}).then(r=>r.squares||{}).catch(()=>({}));
+// Put into the buildings before anything reads them, so walls, clicks, outlines and solid buildings all agree. 0 keeps the estimate.
+export function measured(o,list){if(list?.[0]!==o.b.length)return;list[1].forEach((h,n)=>{if(h)o.b[n][0]=h});o.roofs=list[2]}
 // Three bytes a building, in the square's own order. Another count means the map was rebuilt since: leave the colours alone.
 export function recolour(buildings,rgb){if(rgb.length===buildings.length*3)buildings.forEach((b,n)=>b[2]=rgb[n*3]<<16|rgb[n*3+1]<<8|rgb[n*3+2])}
 // {square: [where, colours, picture]} for the squares of this county that have an aerial photo.
