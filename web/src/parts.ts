@@ -19,9 +19,12 @@ import { hide } from './buildings/detail.ts';
 import { counterclockwise, footing } from './buildings/footprint.ts';
 import { finishOf } from './buildings/finish.ts';
 import type { Facts } from './buildings/finish.ts';
+import { bury, deckOf, decks, paintDeck } from './deck.ts';
 import { Kit, rgb } from './buildings/kit.ts';
+import { shapeIn } from './buildings/region.ts';
 import { drawPart, solidOf } from './buildings/part-shapes.ts';
 import type { Part } from './buildings/part-shapes.ts';
+import type { Deck } from './deck.ts';
 import { GLASS, GUESSED, isPartsFile } from './parts-file.ts';
 import { me } from './rider.ts';
 // A building of the file, on this page. to: from metres in its own square to metres in the square of this page with that corner.
@@ -30,6 +33,7 @@ interface Group {
   x: number; // its first corner, in metres of this page
   y: number;
   to: (x: number, y: number) => Point;
+  code: string; // its county, '' for a town of its own
 }
 const SAME = 0.35, // metres between a corner in this file and in the map, which another county rounds in its own way
   AROUND = 200, // metres a building can reach from its first corner
@@ -40,7 +44,7 @@ const SAME = 0.35, // metres between a corner in this file and in the map, which
   STONE = rgb('#d2ccc0'); // where the map has no colour
 const key = (i: number, j: number) => `${i}_${j}`;
 // The groups of a county by the square of this page they may be in.
-export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>()) {
+export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>(), code = '') {
   const add = (k: string, g: Group) => {
     const l = all.get(k);
     if (l) l.push(g);
@@ -52,7 +56,7 @@ export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>())
     for (const of of list) {
       const [x, y] = of[2] ? of : (of[4].at(0)?.[8] ?? [0, 0]),
         [X, Y] = to(x / 10, y / 10),
-        g = { of, x: X, y: Y, to };
+        g = { of, x: X, y: Y, to, code };
       if (isSame(m)) add(k, g);
       else {
         // In another county's squares it can be in any square close by, and only one of them has the building.
@@ -66,6 +70,21 @@ export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>())
   }
   return all;
 }
+// The decks of bridges in a county's file, in metres of this page.
+const decksOf = (d: PartsFile, m: Shift): Deck[] =>
+  Object.entries(d.squares).flatMap(([k, list]) => {
+    const [i, j] = k.split('_').map(Number);
+    return list
+      .filter(([, , corners, more]) => !corners && more.length)
+      .flatMap(([, , , , records]) =>
+        records.map((r) =>
+          deckOf(
+            r,
+            un(r[8]).map(([x, y]) => put(m, i * S + x, j * S + y)),
+          ),
+        ),
+      );
+  });
 // The place in a square's list of the building with this first corner, in metres of the square. -1 when it is not there, or is another by now.
 export function find(b: Building[], x: number, y: number, corners: number) {
   return b.findIndex(
@@ -79,11 +98,16 @@ type Whole = Omit<Facts, 'height'>;
 // What its parts have in common, so that they match: what the map says of the building, or else the colour most of its walls have.
 function wholeOf(t: Tile, n: number, records: PartRecord[]): Whole {
   const size = new Map<number, number>(),
-    [, colour = -1, glass = 0] = t.looks?.find(([b]) => b === n) ?? [];
+    [, colour = -1, glass = 0, hotel = 0] = t.looks?.find(([b]) => b === n) ?? [];
   for (const [low, high, , , , wall, , , line] of records)
     if (wall >= 0) size.set(wall, (size.get(wall) ?? 0) + (high - low) * around(un(line)));
   const [most] = [...size].sort((a, b) => b[1] - a[1]).at(0) ?? [];
-  return { seed: ((n + 1) * 0.618) % 1, colour: colour < 0 ? most : colour, glass: glass > 0 || undefined };
+  return {
+    seed: ((n + 1) * 0.618) % 1,
+    colour: colour < 0 ? most : colour,
+    glass: glass > 0 || undefined,
+    hotel: hotel > 0,
+  };
 }
 // What the map says of a part itself comes first. A low one of which it says nothing is no tower of glass.
 function partOf(r: PartRecord, P: Point[], foot: number, facts: Whole, over: T.Color): Part {
@@ -110,6 +134,49 @@ function partOf(r: PartRecord, P: Point[], foot: number, facts: Whole, over: T.C
     seed: Math.floor(facts.seed * 255),
   };
 }
+// What of a part stops a rider, in metres of this page and above the sea. z: where its building stands.
+function wallsOf(q: Part, t: Tile, z: number): Wall[] {
+  return solidOf(q).map((s) => {
+    const P = s.P.map(([x, y]): Point => [x + t.i * S, y + t.j * S]),
+      xs = P.map((p) => p[0]),
+      ys = P.map((p) => p[1]);
+    return {
+      P,
+      low: s.low && s.low + z,
+      top: s.top + z,
+      box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    };
+  });
+}
+// Draws a building, or what is none when n is -1. Returns its walls, and which corners of the mesh are a guess.
+function raise(k: Kit, t: Tile, g: Group, n: number, ground: Ground) {
+  const [, , , more, records] = g.of,
+    own = n < 0 ? null : t.entries?.[n],
+    lines = records.map((r) =>
+      un(r[8]).map(([x, y]): Point => {
+        const [u, v] = g.to(x, y);
+        return [u - t.i * S, v - t.j * S];
+      }),
+    ),
+    { lo, hi } = footing(own ? un(own[3]) : lines[0], ground),
+    // A bridge counts from the sea: below it the land goes up and down.
+    bridge = !own && more.length > 0,
+    z = bridge ? more[0][0] / 10 : (lo + hi) / 2,
+    over = own ? rgb(own[2]).lerp(TAR, 0.1) : null,
+    guess: Point[] = [];
+  shapeIn(g.code); // what is usual there, for finish.ts
+  const whole = wholeOf(t, n, records);
+  k.frame(0, 0, z, 1, 0);
+  const walls = records.flatMap((r, i) => {
+    const q = partOf(r, lines[i], lo - z - 0.5, whole, over ?? rgb(Math.max(0, r[5]))),
+      from = k.n;
+    drawPart(k, q);
+    if (bridge) paintDeck(k, deckOf(r, lines[i]), z);
+    if (r[7] & GUESSED) guess.push([from, k.n]);
+    return wallsOf(q, t, z);
+  });
+  return { walls, guess };
+}
 // Everything drawn for one square.
 export function design(t: Tile, groups: Group[], ground: Ground) {
   const k = new Kit(4096),
@@ -124,41 +191,13 @@ export function design(t: Tile, groups: Group[], ground: Ground) {
     const [, , corners, more, records] = g.of,
       n = corners ? find(b, g.x - X, g.y - Y, corners) : -1;
     if (corners ? n < 0 || of.has(n) : Math.floor(g.x / S) !== t.i || Math.floor(g.y / S) !== t.j) continue;
-    const lines = records.map((r) =>
-        un(r[8]).map(([x, y]): Point => {
-          const [u, v] = g.to(x, y);
-          return [u - X, v - Y];
-        }),
-      ),
-      own = corners ? un(b[n][3]) : lines[0],
-      { lo, hi } = footing(own, ground),
-      z = (lo + hi) / 2,
-      over = corners ? rgb(b[n][2]).lerp(TAR, 0.1) : null,
-      whole = wholeOf(t, n, records),
-      walls: Wall[] = [];
-    k.frame(0, 0, z, 1, 0);
-    records.forEach((r, i) => {
-      const q = partOf(r, lines[i], lo - z - 0.5, whole, over ?? rgb(Math.max(0, r[5]))),
-        from = k.n;
-      drawPart(k, q);
-      if (r[7] & GUESSED) guess.push([from, k.n]);
-      for (const s of solidOf(q)) {
-        const P = s.P.map(([x, y]): Point => [x + X, y + Y]),
-          xs = P.map((p) => p[0]),
-          ys = P.map((p) => p[1]);
-        walls.push({
-          P,
-          low: s.low && s.low + z,
-          top: s.top + z,
-          box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-        });
-      }
-    });
+    const made = raise(k, t, g, n, ground);
+    guess.push(...made.guess);
     if (!corners) {
-      alone.push(...walls);
+      alone.push(...made.walls);
       continue;
     }
-    of.set(n, { walls, count: records.length, guessed: records.some((r) => (r[7] & GUESSED) > 0) });
+    of.set(n, { walls: made.walls, count: records.length, guessed: made.guess.length > 0 });
     for (const [x, y, c] of more) {
       const [u, v] = g.to(x / 10, y / 10),
         m = find(b, u - X, v - Y, c);
@@ -199,6 +238,7 @@ export function buildingParts() {
   const asked = new Set<string>(),
     sinking: Sinking[] = [];
   let groups = new Map<string, Group[]>();
+  const bridges: Deck[] = [];
   const sink = (t: Tile, it: Item) => {
     const mesh = ghost(t, it);
     if (!mesh) return;
@@ -222,6 +262,7 @@ export function buildingParts() {
       }
   };
   const take = (t: Tile) => {
+    t.unbury?.();
     if (!t.parts) return;
     t.parts.mesh.removeFromParent();
     t.parts.mesh.geometry.dispose();
@@ -237,8 +278,12 @@ export function buildingParts() {
       here = index().origin,
       from = code === (county ?? '') ? here : await originOf(code);
     if (!from) return;
-    groups = sorted(d, shiftOf(from, here), groups);
+    const by = shiftOf(from, here);
+    groups = sorted(d, by, groups, code);
+    bridges.push(...decksOf(d, by));
+    if (on('parts')) decks.splice(0, decks.length, ...bridges);
     for (const t of tiles.values()) {
+      bury(t);
       // A square on the line can get more of them from the county next door.
       if (code !== (county ?? '')) take(t);
       put_(t, true);
@@ -253,14 +298,19 @@ export function buildingParts() {
       }
   };
   built.push((t) => {
-    if (on('parts')) put_(t, false);
+    if (!on('parts')) return;
+    put_(t, false);
+    bury(t);
   });
   onJoin(bring);
   onSource('parts', (yes) => {
     bring();
+    decks.splice(0, decks.length, ...(yes ? bridges : []));
     for (const t of tiles.values())
-      if (yes) put_(t, false);
-      else take(t);
+      if (yes) {
+        put_(t, false);
+        bury(t);
+      } else take(t);
   });
   bring();
   return {

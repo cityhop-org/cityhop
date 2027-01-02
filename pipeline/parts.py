@@ -21,8 +21,9 @@ import subprocess
 import numpy as np
 import osmium
 
-from . import around, borders, tiles
+from . import around, borders, decks, sources, tiles
 from .buildings import FIXED, HOUSE, OFFICE, PLACE, TOWNHOUSES, number
+from .county import Terrain as CountyTerrain
 from .gates import CREDIT, date_of
 from .geo import TILE, Projection, decimetres, delta_line, inside, signed_area, smallest_rect, tile_of
 from .match import corners
@@ -31,6 +32,8 @@ from .relations import with_holes
 RAW, SOURCE = "raw/us", "raw/bulk/osm/us.osm.pbf"
 SOME, SHAPES, OUT = f"{RAW}/pbf/parts.osm.pbf", f"{RAW}/pbf/parts.jsonl", f"{RAW}/parts"
 WANTED = ("wr/building:part",)
+
+DECKS = "decks.json"  # the lifted bridges, by county
 
 SHAPE = [
     "flat",
@@ -133,7 +136,7 @@ MOST = 250  # parts in one building, the largest ones
 HIGHER = 4  # metres between two parts that make it worth drawing them
 GAP = 0.15  # share of a building that no part covers before its own block fills it
 ABOVE = 10  # metres: a part that belongs to no building has to be this high, such as the tower of a bridge
-BEHIND = 0.25  # metres between two walls that would lie in one plane
+BEHIND = 0.3  # metres between two walls that would lie in one plane
 TIP = 0.1  # of an obelisk is its point
 
 
@@ -175,6 +178,31 @@ def beside(counties, at, reach=0.03):
     return best if best and away[best] < reach else None
 
 
+def county_finder():
+    """A function from a spot as (lon, lat) to (the code of its county, the point its map is measured from)."""
+    found = borders.read(borders.COUNTIES, "NAMELSAD")
+    counties = around.Counties(found)
+
+    def county_at(spot):
+        at = np.array([spot], float)
+        code = next((c for c in counties.near((*spot, *spot)) if around.inside(at, counties.rings[c])[0]), None)
+        code = code or beside(counties, at)
+        return code, borders.middle(found[code])
+
+    return county_at
+
+
+class Ground(sources.Terrain):
+    """The height of the land as the county files have it, without loading whole squares."""
+
+    def __init__(self, projection):
+        super().__init__(f"{RAW}/terrain", projection)
+        self.coarse = CountyTerrain(f"{RAW}/terrain", projection)
+
+    def height(self, x, y):
+        return self.coarse.grid(int(x // TILE), int(y // TILE))(x, y)
+
+
 def split():
     """raw/us/parts/<code>.jsonl for every county with parts."""
     prepare()
@@ -197,6 +225,9 @@ def split():
     for code, lines in found.items():
         with open(f"{OUT}/{code}.jsonl", "w") as f:
             f.writelines(lines)
+    everything = [json.loads(line) for lines in found.values() for line in lines]
+    with open(f"{OUT}/{DECKS}", "w") as f:
+        json.dump(decks.find(everything, part_of, county_finder(), Ground), f)
     print(f"{sum(map(len, found.values())):,} parts in {len(found):,} counties, {lost} outside any", flush=True)
 
 
@@ -348,12 +379,24 @@ def seen(parts):
                 p.low = q.high
         if p.top - p.low > 0.2:
             p.high = max(p.high, p.low)
-            for _ in range(4):  # back from one wall it can come into the plane of another
-                was, p.line = p.line, set_back(p, out)
-                if was == p.line:
-                    break
+            clear(p, out)
             out.append(p)
     return out
+
+
+def clear(p, others):
+    """Moves the walls of a part until none lies in one plane with a wall of the others."""
+    exact = lambda line: [(round(x, 1), round(y, 1)) for x, y in line]  # as the file has them
+    p.line = exact(p.line)
+    for n in range(20):  # back from one wall it can come into the plane of another
+        line = exact(set_back(p, others))
+        if line == p.line:
+            return
+        if signed_area(line) < 0.5 * p.area:  # a column is too thin for that: it gets a little smaller all round
+            (x0, y0, x1, y1), k = box_of(p.line), 0.9 if n < 6 else 0.97
+            x, y = (x0 + x1) / 2, (y0 + y1) / 2
+            line = [(x + (a - x) * k, y + (b - y) * k) for a, b in p.line]
+        p.line = exact(line)
 
 
 def set_back(p, others):
@@ -368,7 +411,7 @@ def set_back(p, others):
         ux, uy = (bx - ax) / long, (by - ay) / long
         behind = [0.0]
         for q in others:
-            if min(p.upright, q.upright) - max(p.low, q.low) < 0.2 or not boxes_touch(p.box, q.box):
+            if min(p.upright, q.upright) - max(p.low, q.low) < 0.04 or not boxes_touch(p.box, q.box):
                 continue
             for (cx, cy), (dx, dy) in zip(q.line, q.line[1:] + q.line[:1]):
                 wide = math.hypot(dx - cx, dy - cy)
@@ -381,7 +424,7 @@ def set_back(p, others):
         if (d := max(behind)) > 0:
             for k in (i, (i + 1) % n):
                 line[k] = line[k][0] - uy * d, line[k][1] + ux * d
-    return line if signed_area(line) > 0.5 * p.area else p.line  # a column is too thin for it
+    return line
 
 
 def boxes_touch(a, b):
@@ -429,11 +472,22 @@ def look(part, whole, domes):
     return GLASS if part.tags.get("building:material") in ("glass", "mirror") else WINDOWS
 
 
+def stately(tags):
+    """Old or public, such as a city hall. When the map has no colour for it, stone is a better guess than a tower of glass."""
+    return (
+        bool({"historic", "heritage"} & tags.keys())
+        or tags.get("amenity") in ("townhall", "courthouse", "library", "place_of_worship")
+        or tags.get("building") in ("government", "public", "civic", "cathedral", "church", "palace")
+    )
+
+
 def encode(part, tags, whole, domes, ox, oy):
     """[low, high, top, shape, turn, wall, roof, look, line]: lengths in dm, colours as numbers, -1 when the map has none."""
     wall = colour(part.tags, "building:colour", "building:material")
     if wall is None:
         wall = colour(tags, "building:colour", "building:material")
+    if wall is None and stately(tags):
+        wall = COLOURS["stone"]
     roof = colour(part.tags, "roof:colour", "roof:material")
     if roof is None and not part.tags:
         roof = colour(tags, "roof:colour", "roof:material")
@@ -592,6 +646,24 @@ def blocks_of(index, pack, squares):
     return out
 
 
+def lifted(code, projection):
+    """{(i, j): group} of the decks of bridges in a county, see decks.py. Their heights count from the sea and not from the ground below."""
+    path, out = f"{OUT}/{DECKS}", {}
+    if not os.path.exists(path):
+        return out
+    with open(path) as f:
+        found = json.load(f).get(code, [])
+    for ring, low, start, end, tags in found:
+        line = [projection.to_local(lat, lon) for lon, lat in ring]
+        (ax, ay), (bx, by) = line[:2] if start >= end else line[1::-1]
+        i, j = tile_of(*line[0])
+        sloped = abs(start - end) > 0.04
+        part = Part(tags, line, low, min(start, end), max(start, end), "skillion" if sloped else "flat")
+        part.turn = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+        out.setdefault((i, j), [0, 0, 0, [[0]], []])[4].append(encode(part, {}, {"bridge"}, [], i * TILE, j * TILE))
+    return out
+
+
 def write(path, chosen, updated):
     squares = {f"{i}_{j}": groups for (i, j), groups in sorted(chosen.items())}
     size = tiles.write_json(path, {**CREDIT, "updated": updated, "shapes": SHAPE, "squares": squares})
@@ -615,6 +687,8 @@ def county(code, updated, us="us", out=None):
         blocks = blocks_of(index["squares"], pack, index["squares"])
     tags = tagged(f"{RAW}/counties/{code}.osm.pbf", blocks, projection, lines(f"{RAW}/relations/{code}.jsonl"))
     chosen = choose(blocks, lines(f"{OUT}/{code}.jsonl"), tags, projection)
+    for square, deck in lifted(code, projection).items():
+        chosen.setdefault(square, []).append(deck)
     chosen = {k: g for k, g in chosen.items() if f"{k[0]}_{k[1]}" in index["squares"]}
     if chosen:
         write(f"{out or us}/{code}.parts.json.gz", chosen, updated)

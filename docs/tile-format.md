@@ -96,7 +96,7 @@ One per county with such buildings (`us/<code>.parts.json.gz`), and one for New 
 | `shapes` | the names of the roof shapes, by their number |
 | `squares` | `{"i_j": [[x, y, corners, also, parts], ...]}` |
 
-A building is named by what the square itself says of it: `x` and `y` are the first two numbers of its line, `corners` is how many points that line has. So nothing here depends on the order of the list, and a building that changed on the map keeps its block. `also` lists other buildings of the square, in the same way, that are in this one and are not drawn either. `[0, 0, 0, [], parts]` is no building, such as the tower of a bridge.
+A building is named by what the square itself says of it: `x` and `y` are the first two numbers of its line, `corners` is how many points that line has. So nothing here depends on the order of the list, and a building that changed on the map keeps its block. `also` lists other buildings of the square, in the same way, that are in this one and are not drawn either. `[0, 0, 0, [], parts]` is no building, such as the tower of a bridge. `[0, 0, 0, [[z]], parts]` is the deck of a bridge (`pipeline/decks.py`): its heights count from `z` dm above the sea and not from the land below, each part is one piece of street with its right side first, and the page draws lines on it and takes the street below away.
 
 Each of the `parts` is `[low, high, top, shape, turn, wall, roof, look, line]`:
 

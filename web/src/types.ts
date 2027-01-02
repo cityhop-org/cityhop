@@ -227,6 +227,7 @@ export interface Tile {
   used?: string; // its sources, see square.ts
   stale?: boolean | 'coming'; // has to be built again, or that is under way
   parts?: InParts;
+  unbury?: () => void; // gives back the street on the water below a bridge, see deck.ts
   hulls?: (Hull | null)[];
   solids?: Map<string, Wall[]>; // in a grid, by cell
   sold?: SoldBuilding[];

@@ -98,6 +98,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
     web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
+    pipeline/decks.py      lifts the deck of a bridge where the map gives a piece of it a height, so far the Golden Gate Bridge
+    web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
     web/src/parts-file.ts  what is in their file, and the check of it
     web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap

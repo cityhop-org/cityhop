@@ -180,3 +180,48 @@ test('a building of the next county is found in the metres of this page', () => 
   const d = design({ i, j, entries: [moved] }, [g], flat);
   assert.deepEqual([...d.of.keys()], [0]);
 });
+test('the deck of a bridge counts from the sea, and cars, walls and the street below know it', async () => {
+  const { bury, deckOf, decks, road } = await import('../../web/src/deck.ts');
+  const line = [1000, 1000, 1000, 0, 0, 200, -1000, 0], // 100 m to the east, 20 m wide
+    sloped = [480, 500, 530, 6, 270, 0xbf4e3b, 0x777777, 0, line], // down to the west
+    o = {
+      ...{ base: 100, h: Array(1089).fill(0), b: [], names: [''], p: [], t: [] },
+      r: [[80, 0, 0, [0, 1100, 5000, 0]]],
+    },
+    t = { i: 0, j: 0 };
+  build(t, o, new T.Texture());
+  const at = (x, y) => Math.round(road(t, x, y) * 10) / 10;
+  assert.equal(at(150, 110), 10);
+  const d = design(t, sorted({ squares: { '0_0': [[0, 0, 0, [[0]], [sloped]]] } }, SAME).get('0_0'), () => 10);
+  assert.ok(
+    heights(d.mesh.geometry).every((h) => h > 47.9 && h < 53.1),
+    'not 10 m higher, where the land is',
+  );
+  assert.ok(d.alone.every((w) => w.low === 48 && w.top > 50 && w.top < 53));
+  decks.push(
+    deckOf(sloped, [
+      [100, 100],
+      [200, 100],
+      [200, 120],
+      [100, 120],
+    ]),
+  );
+  assert.deepEqual([at(101, 110), at(150, 110), at(199, 110), at(210, 110)], [50, 51.5, 53, 10]);
+  const { mRoad } = await import('../../web/src/materials.ts');
+  const p = t.g.children.find((q) => q.material === mRoad).geometry.attributes.position,
+    size = () => {
+      let sum = 0;
+      for (let i = 0; i < p.count; i += 3)
+        sum += Math.abs(
+          (p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) -
+            (p.getX(i + 2) - p.getX(i)) * (p.getZ(i + 1) - p.getZ(i)),
+        );
+      return sum / 2;
+    },
+    whole = size();
+  bury(t);
+  assert.ok(Math.abs(size() / whole - 0.8) < 0.03, 'a fifth of the street lies below it');
+  t.unbury();
+  assert.equal(size(), whole);
+  decks.length = 0;
+});

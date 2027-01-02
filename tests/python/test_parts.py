@@ -164,3 +164,10 @@ def test_the_file_of_a_county(tmp_path):
     data = parts.gzip.open(tmp_path / "1.parts.json.gz").read()
     assert json.loads(data)["squares"].keys() == {"0_0"} and json.loads(data)["licence"] == "ODbL"
     assert TILE == 512
+
+
+def test_a_city_hall_without_a_colour_is_of_stone():
+    p = part(height=60)
+    wall = lambda tags: parts.encode(p, tags, set(), [], 0, 0)[5]
+    assert wall({"amenity": "townhall"}) == parts.COLOURS["stone"] == wall({"heritage": "2"})
+    assert wall({"amenity": "townhall", "building:colour": "red"}) == parts.NAMES["red"] and wall({}) == -1
