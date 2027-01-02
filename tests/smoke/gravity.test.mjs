@@ -183,6 +183,23 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     assert.ok(d < 250, `${d} m from it`);
     assert.ok(!(await page.isVisible('#homefar')));
   });
+  await t.test('it folds too when the jump comes before the next picture', async () => {
+    const folded = await page.evaluate(async () => {
+      const { index } = await import('/src/world.ts'),
+        homes = await ride.homes();
+      homes.close();
+      homes.nearest();
+      const [x, y] = homes.shown().at,
+        off = (s) => Math.abs(Math.hypot(s[0] - x, s[1] - y) - 3000),
+        [s] = Object.values(index().streets).sort((a, b) => off(a) - off(b));
+      Object.assign(ride.me, { x: s[0], y: s[1], v: 0, vz: 0, z: 0, h: null });
+      await new Promise((ok) => setTimeout(ok, 1500));
+      return !document.querySelector('#homefar').hidden;
+    });
+    assert.ok(folded, 'the card stayed as it was');
+    await page.click('#homefar .back');
+    await page.waitForSelector('#home:not([hidden])', { timeout: 10000 });
+  });
   await t.test('a click on the line opens the card right there, and Escape ends both', async () => {
     await leave(home);
     await page.click('#homefar .what');
