@@ -23,6 +23,11 @@ export function countGpu() {
         for (const r of kept) n += r.bytes;
         return n;
       },
+      get pictureBytes() {
+        let n = 0;
+        for (const r of kept) if (r.kind === 'texture') n += r.bytes;
+        return n;
+      },
       // The pictures that are kept, by size, to find out which ones pile up.
       get sizes() {
         const all = {};

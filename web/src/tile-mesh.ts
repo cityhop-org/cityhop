@@ -5,6 +5,7 @@ import type { Ground, Item, Place, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
 import { county } from './town.ts';
+import { onlyOnChip } from './chip.ts';
 import { isDry } from './buildings/region.ts';
 import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
@@ -113,9 +114,11 @@ export function build(
   const d = made ?? shape(o, wet?.spots),
     H = d.H;
   const g = (t.g = new T.Group()),
-    add = (p: Packed | null, m: T.Material, order = 0, name = '') => {
+    // keep: what of its shape is read or written later, see chip.ts.
+    add = (p: Packed | null, m: T.Material, order = 0, name = '', keep: string[] = []) => {
       if (!p) return null;
       const q = new T.Mesh(unpack(p), m);
+      onlyOnChip(q.geometry, keep);
       q.renderOrder = order;
       q.name = name;
       g.add(q);
@@ -126,7 +129,7 @@ export function build(
   t.sea = d.sea;
   t.wet = coarse(wet);
   add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
-  t.far = add(d.far, mBuild);
+  t.far = add(d.far, mBuild, 0, '', ['index']); // detail.ts blanks buildings in it
   add(d.cover, mBuild, 0, 'mapped cover');
   const items: Item[] = (t.items = []);
   for (let i = 0, a = d.items; i < a.length; i += 6)
@@ -156,7 +159,7 @@ export function build(
   t.walks = o.r.filter(([w, , kind]) => kind === 1 && (w === 18 || w === 15)).map((r) => un(r[3]));
   t.lines = o.r.filter((r) => r[2] === 0).map(([w, , , d]): [Point[], boolean] => [un(d), w >= 100]);
   add(d.stalls, mLine);
-  add(d.road, mRoad, -1);
+  add(d.road, mRoad, -1, '', ['position']); // for deck.ts and the X-ray view
   t.planted = d.planted;
   t.trees = trees(d.trees);
   t.flown = o.scan?.flown;

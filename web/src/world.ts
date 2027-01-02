@@ -12,11 +12,20 @@ import { mask } from './water.ts';
 import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
 import { timed } from './frames.ts';
+import { light } from './device.ts';
 import * as T from '../vendor/three.module.min.js';
 import type { Index, Square } from './formats.ts';
 import type { Heights, Shape } from './tile-shape.ts';
 import type { Rider, Tile } from './types.ts';
-export const VIEW = 1150,
+// How far one sees on the ground, where the haze begins, and how far before its end every square has to be there, in metres. A light device has
+// a third of the squares, see device.ts.
+export const VIEW = light ? 750 : 1150,
+  HAZE = light ? 200 : 350,
+  SOON = light ? 150 : 350,
+  // How far ahead of a fast rider it looks, and how much farther than VIEW a square may be before it is dropped. What was asked for ahead has to
+  // be within that.
+  LEAD = light ? 350 : 650,
+  KEEP = light ? 600 : 800,
   tiles = new Map<string, Tile>(),
   world: { idx: Index | null; firstMs: number; firstBytes: number; got: number; need: number } = {
     idx: null,
@@ -212,7 +221,7 @@ function free(t: Tile) {
   });
 }
 // From higher up you can see farther, so load farther.
-export const reach = (z: number) => Math.min(800, Math.max(0, z) * 6);
+export const reach = (z: number) => (light ? Math.min(300, Math.max(0, z) * 3) : Math.min(800, Math.max(0, z) * 6));
 // Whether the map ends within view: a square there is on no list, or did not come.
 export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
   const far = VIEW + reach(z),
@@ -230,7 +239,7 @@ const gapTo = ({ i, j }: Tile, { x, y }: Rider) =>
   Math.hypot(Math.max(i * S - x, 0, x - i * S - S), Math.max(j * S - y, 0, y - j * S - S));
 // The squares that have to be there and are not, nearest first, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
-  const ahead = Math.max(-300, Math.min(650, me.v * 4)),
+  const ahead = Math.max(-300, Math.min(LEAD, me.v * 4)),
     lx = me.x + Math.sin(me.a) * ahead,
     ly = me.y + Math.cos(me.a) * ahead,
     want: [far: number, key: string, i: number, j: number][] = [],
@@ -242,7 +251,7 @@ function wanted(me: Rider, far: number) {
   });
   for (const [k, i, j] of idx.at) {
     const d = Math.hypot(Math.max(i * S - lx, 0, lx - i * S - S), Math.max(j * S - ly, 0, ly - j * S - S));
-    if (d >= VIEW - 350 + far || tiles.has(k)) continue;
+    if (d >= VIEW - SOON + far || tiles.has(k)) continue;
     if (!early(k)) want.push([d, k, i, j]);
     else if (d < START) held++;
   }
@@ -282,7 +291,7 @@ export function stream(me: Rider, begin = true) {
   const ready = !later && close.every((t) => t.g) && (close.length || (!want.length && !busy));
   if (begin && !world.firstMs && ready) start();
   for (const [k, t] of tiles)
-    if (t.g && Math.hypot(t.i * S + 256 - me.x, t.j * S + 256 - me.y) > VIEW + 800 + far) drop(k, t);
+    if (t.g && Math.hypot(t.i * S + 256 - me.x, t.j * S + 256 - me.y) > VIEW + KEEP + far) drop(k, t);
 }
 // Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.
 let helping = false;

@@ -5,7 +5,7 @@ import type { Building } from './formats.ts';
 import type { PartRecord, PartsFile, PartsOf } from './parts-file.ts';
 import type { Shift } from './shift.ts';
 import type { Ground, Item, Point, Tile, Wall } from './types.ts';
-import * as T from '../vendor/three.module.min.js';
+import type * as T from '../vendor/three.module.min.js';
 import { counties, onJoin } from './county.ts';
 import { originOf, placeOf } from './files.ts';
 import { gz } from './net.ts';
@@ -13,7 +13,6 @@ import { on, onSource } from './sources.ts';
 import { county, DATA, town } from './town.ts';
 import { built, index, tiles } from './world.ts';
 import { S, hgt, un } from './tile-shape.ts';
-import { mBuild } from './materials.ts';
 import { isSame, put, shiftOf } from './shift.ts';
 import { hide } from './buildings/detail.ts';
 import { counterclockwise, footing } from './buildings/footprint.ts';
@@ -266,26 +265,11 @@ export function design(t: Tile, groups: Group[], ground: Ground) {
 }
 // The old block of a building as a mesh of its own, a hair larger so that it hides the new walls until it is gone.
 function ghost(t: Tile, it: Item) {
-  const g = t.far?.geometry,
-    ix = Uint32Array.from(it.keep ?? []);
-  if (!g || !ix.length) return null;
-  const from = ix.reduce((a, b) => Math.min(a, b)),
-    to = ix.reduce((a, b) => Math.max(a, b)) + 1,
-    o = new T.BufferGeometry();
-  for (const [name, a] of Object.entries(g.attributes))
-    if (name !== 'aX')
-      o.setAttribute(
-        name,
-        new T.BufferAttribute(a.array.slice(from * a.itemSize, to * a.itemSize), a.itemSize, a.normalized),
-      );
-  o.setIndex(
-    new T.BufferAttribute(
-      ix.map((v) => v - from),
-      1,
-    ),
-  );
-  o.computeBoundingBox();
-  return new T.Mesh(o, mBuild);
+  const k = new Kit(1024);
+  t.design?.(it.n)?.draw(k, false);
+  const mesh = k.mesh();
+  mesh?.geometry.computeBoundingBox();
+  return mesh;
 }
 interface Sinking {
   mesh: T.Mesh;

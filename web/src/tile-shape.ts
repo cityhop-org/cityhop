@@ -114,8 +114,18 @@ class Geo {
     if (!this.p.length) return null;
     const b = new T.BufferGeometry();
     b.setAttribute('position', new T.Float32BufferAttribute(this.sorted?.p ?? this.p, 3));
-    b.setAttribute('color', new T.Float32BufferAttribute(this.sorted?.c ?? this.c, 3));
     b.computeVertexNormals();
+    // Streets are a fifth of what a city takes on the graphics chip, so colours and normals are kept small, in steps of four bytes.
+    const normal = b.attributes.normal.array,
+      c = this.sorted?.c ?? this.c,
+      few = new Int8Array((c.length / 3) * 4),
+      tint = new Uint16Array(few.length).fill(65535);
+    for (let i = 0, k = 0; i < c.length; i++, k += i % 3 ? 1 : 2) {
+      few[k] = Math.round(normal[i] * 127);
+      tint[k] = Math.round(c[i] * 65535);
+    }
+    b.setAttribute('normal', new T.BufferAttribute(few, 4, true));
+    b.setAttribute('color', new T.BufferAttribute(tint, 4, true));
     b.computeBoundingSphere();
     return b;
   }

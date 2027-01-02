@@ -1,10 +1,13 @@
-// All shop signs of one tile, on one shared picture, so a tile's signs cost one draw call. Two kinds: a dark board with an icon
-// and light letters, like the labels over the view, for ordinary shops; and plain bold letters for places with a look of their own.
+// All shop signs of one tile, in one mesh, so they cost one draw call. Two kinds: a dark board with an icon and light letters, like the labels
+// over the view, for ordinary shops; and plain bold letters for places with a look of their own. The letters are on a sheet, see sheet.ts.
 import * as T from '../../vendor/three.module.min.js';
-import { mSign, once } from '../materials.ts';
+import { onlyOnChip } from '../chip.ts';
+import { mSign } from '../materials.ts';
 import { TYPES } from '../place-types.ts';
 import { at } from './kit.ts';
 import type { Plane } from './kit.ts';
+import { ROW, STEP, Sheet } from './sheet.ts';
+import type { Cell } from './sheet.ts';
 
 // One sign as plan() makes it: its wall, the middle along that wall, size, height of the middle, and the words.
 export interface SignBoard {
@@ -18,19 +21,10 @@ export interface SignBoard {
   board?: string | false; // the type of place for a dark board, else plain letters
   at?: Plane; // the wall itself, where W stands in front of it
 }
-// Where a sign lies on the shared picture.
-interface Spot {
-  x: number;
-  y: number;
-  w: number;
-}
 
-const ROW = 72,
-  WIDE = 2048,
-  FONT = '700 52px system-ui, sans-serif',
-  MONO = '600 34px "JetBrains Mono", ui-monospace, Menlo, monospace',
-  LETTER = 20.6,
-  PAD = 18;
+const LETTER = 20.6,
+  PAD = 18,
+  EDGE = 6; // pixels beside plain letters
 export const BOARD = 0.92; // metres high, the same for every shop, so a row of shops looks like one row
 export const boardWidth = (name: string) => ((ROW + 2 * PAD + name.length * LETTER) * BOARD) / ROW;
 // The name, cut with an ellipsis when it is longer than the room for it. Letters may be squeezed to three quarters first.
@@ -40,89 +34,99 @@ export function shorten(name: string, room: number) {
   return n < 2 ? '' : name.slice(0, n - 1).trimEnd() + '\u2026';
 }
 
-function board(g: CanvasRenderingContext2D, type: string, s: SignBoard, o: Spot) {
-  const [, color, icon] = TYPES[type],
-    text = shorten(s.name, o.w - ROW - 2 * PAD);
-  g.fillStyle = '#131416';
-  g.fillRect(o.x, o.y, o.w, ROW);
-  g.strokeStyle = '#4b4e55';
-  g.lineWidth = 3;
-  g.strokeRect(o.x + 1.5, o.y + 1.5, o.w - 3, ROW - 3);
-  if (text) {
-    g.fillStyle = '#4b4e55';
-    g.fillRect(o.x + ROW - 1, o.y, 2, ROW);
-  }
-  g.save();
-  g.translate(o.x + (text ? ROW : o.w) / 2 - 21, o.y + ROW / 2 - 21);
-  g.scale(1.75, 1.75);
-  g.strokeStyle = color;
-  g.lineWidth = 2;
-  g.lineJoin = g.lineCap = 'round';
-  if ('Path2D' in globalThis) g.stroke(new Path2D(icon));
-  g.restore();
-  g.font = MONO;
-  g.fillStyle = '#f4f4f1';
-  g.fillText(text, o.x + ROW + PAD, o.y + ROW / 2 + 2, o.w - ROW - 2 * PAD);
+// Two triangles of a sign: a whole board, or one plain letter. All in pixels. w: how wide it is, left: where its letters begin and wide: how wide
+// each one is. from: where it begins on the sign, and of: how wide that is.
+interface Written {
+  s: SignBoard;
+  w: number;
+  from: number;
+  of: number;
+  left: number;
+  wide: number;
+  cells: Cell[];
+  icon: number; // where it is on the sheet, 0 for none
+  color: string;
 }
-
+function letters(sheet: Sheet, s: SignBoard): Written[] | null {
+  const all = sheet.bold(s.name),
+    last = all?.at(-1);
+  if (!all || !last) return all && [];
+  const of = last.from + last.cell.w + 2 * EDGE,
+    one = { s, of, left: EDGE, icon: 0, color: s.color };
+  return all.map(({ cell, from }) => ({ ...one, from, w: cell.w + 2 * EDGE, wide: cell.w, cells: [cell] }));
+}
+function board(sheet: Sheet, s: SignBoard, type: string): Written[] | null {
+  const w = Math.round((s.w * ROW) / s.h),
+    room = w - ROW - 2 * PAD,
+    text = shorten(s.name, room),
+    cells = text ? sheet.name(text) : [];
+  if (!cells) return null;
+  // Letters are squeezed when there are too many.
+  const own = cells.reduce((n, c) => n + c.w, 0),
+    wide = cells.length ? Math.min(own, room) / cells.length : 1;
+  const [, color] = TYPES[type];
+  return [{ s, w, from: 0, of: w, left: text ? ROW + PAD : 0, wide, cells, icon: sheet.icon(type), color }];
+}
+const write = (sheet: Sheet, s: SignBoard) => (s.board ? board(sheet, s, s.board) : letters(sheet, s));
+// The sheet in use. When it is full the next square begins another, and the old one goes with the last square that has signs from it.
+let current: Sheet | null = null;
+function writeAll(list: SignBoard[]) {
+  let sheet = (current ??= new Sheet()),
+    all = list.map((s) => write(sheet, s));
+  if (all.includes(null) && sheet.users) {
+    sheet = current = new Sheet();
+    all = list.map((s) => write(sheet, s));
+  }
+  return { sheet, all: all.flatMap((o) => o ?? []) };
+}
+const WIDE = 256; // letters in a row of the picture that says which ones they are
 export function signs(list: SignBoard[]) {
-  if (!list.length) return null;
-  const c = document.createElement('canvas'),
-    g = c.getContext('2d');
-  if (!g) return null;
-  let x = 0,
-    y = 0;
-  c.width = WIDE;
-  g.font = FONT; // resizing a canvas resets its font
-  const spots = list.map((s): Spot => {
-    const w = Math.min(WIDE - 8, s.board ? Math.round((s.w * ROW) / s.h) : Math.ceil(g.measureText(s.name).width) + 12);
-    if (x + w > WIDE) {
-      x = 0;
-      y += ROW + 2;
-    }
-    const o = { x, y, w };
-    x += w + 4;
-    return o;
+  const written = list.length ? writeAll(list) : null;
+  if (!written?.all.length) return null;
+  const { all } = written,
+    n = all.length,
+    pos = new Float32Array(n * 12),
+    nor = new Int8Array(n * 16),
+    uv = new Float32Array(n * 8),
+    col = new Uint8Array(n * 16),
+    line = new Float32Array(n * 16),
+    size = new Float32Array(n * 8),
+    idx: number[] = [],
+    count = all.reduce((sum, o) => sum + o.cells.length, 0),
+    which = new Uint8Array(WIDE * Math.max(1, Math.ceil(count / WIDE)) * 2),
+    shade = new T.Color();
+  let first = 0;
+  all.forEach((o, i) => {
+    const { s } = o,
+      w = s.board ? s.w : Math.min(s.w, (s.h * 1.9 * o.of) / ROW), // keep the letters' shape
+      k = w / o.of, // metres a pixel
+      h = k * ROW;
+    const rgb = shade.set(o.color).getHex(),
+      ink = [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
+    [0, 1, 1, 0].forEach((a, c) => {
+      const b = c < 2 ? -1 : 1,
+        p = at(s.W, s.s - w / 2 + (o.from + a * o.w) * k, s.z + (b * h) / 2, 0.24),
+        v = i * 4 + c;
+      pos.set([p[0], p[2], -p[1]], v * 3);
+      nor.set([s.W.dy * 127, 0, s.W.dx * 127], v * 4);
+      uv.set([a > 0 ? o.w : 0, b < 0 ? ROW : 0], v * 2);
+      col.set([...ink, o.icon / STEP], v * 4);
+      line.set([first, o.cells.length, o.wide, o.cells[0]?.w ?? 1], v * 4);
+      size.set([o.w, o.left], v * 2);
+    });
+    for (const c of o.cells) which.set([c.x / STEP, c.y / ROW], first++ * 2);
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
   });
-  c.height = Math.min(4096, y + ROW);
-  g.textBaseline = 'middle';
-  const pos: number[] = [],
-    nor: number[] = [],
-    uv: number[] = [],
-    idx: number[] = [];
-  list.forEach((s, i) => {
-    const o = spots[i];
-    if (o.y + ROW > c.height) return;
-    if (s.board) board(g, s.board, s, o);
-    else {
-      g.font = FONT;
-      g.fillStyle = s.color;
-      g.fillText(s.name, o.x + 6, o.y + ROW / 2, o.w - 12);
-    }
-    const w = s.board ? s.w : Math.min(s.w, (s.h * 1.9 * o.w) / ROW),
-      h = (w * ROW) / o.w,
-      n = pos.length / 3; // keep the letters' shape
-    for (const [a, b] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      const p = at(s.W, s.s + (a * w) / 2, s.z + (b * h) / 2, 0.24);
-      pos.push(p[0], p[2], -p[1]);
-      nor.push(s.W.dy, 0, s.W.dx);
-      uv.push((o.x + (a > 0 ? o.w : 0)) / WIDE, 1 - (o.y + (b < 0 ? ROW : 0)) / c.height);
-    }
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  });
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 8;
-  once(t, c);
-  const b = new T.BufferGeometry();
-  b.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  b.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
-  b.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  b.setIndex(idx);
-  return new T.Mesh(b, mSign(t));
+  const t = new T.DataTexture(which, WIDE, which.length / 2 / WIDE, T.RGFormat);
+  t.needsUpdate = true;
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.BufferAttribute(nor, 4, true));
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  g.setAttribute('aInk', new T.BufferAttribute(col, 4));
+  g.setAttribute('aLine', new T.BufferAttribute(line, 4));
+  g.setAttribute('aSize', new T.BufferAttribute(size, 2));
+  g.setIndex(idx);
+  onlyOnChip(g);
+  return new T.Mesh(g, mSign(written.sheet, t));
 }

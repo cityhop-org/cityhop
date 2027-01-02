@@ -4,12 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
-const { ground, once } = await import('../../web/src/materials.ts');
+const { ground } = await import('../../web/src/materials.ts');
 const { none } = await import('../../web/src/water.ts');
 const { horizon } = await import('../../web/src/horizon.ts');
 const { square } = await import('../../web/src/square.ts');
 const { release } = await import('../../web/src/files.ts');
-const { onChip } = await import('../../web/src/datatab.ts');
 
 // What a browser has and Node has not.
 globalThis.ImageBitmap ??= class {};
@@ -66,14 +65,4 @@ test('a county that is far away takes its packed squares along', async (t) => {
   release('08031');
   assert.equal(await get('08059'), 0, 'the one next door stays');
   assert.equal(await get('08031'), 1, 'it was gone');
-});
-test('the canvas of shop signs is emptied once they are on the chip, and still counted', () => {
-  const canvas = { width: 2048, height: 300 },
-    t = new T.Texture(canvas);
-  once(t, canvas);
-  assert.equal(canvas.width, 2048, 'it is still needed');
-  t.onUpdate(t); // three.js says so after the upload
-  assert.deepEqual([canvas.width, canvas.height], [0, 0]);
-  const o = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ map: t }));
-  assert.equal(Math.round(onChip({ traverse: (f) => f(o) }).photos), Math.round(2048 * 300 * 4 * 1.33));
 });

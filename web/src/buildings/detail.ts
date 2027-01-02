@@ -1,6 +1,7 @@
 // Near and far versions. Every building is in its tile's far mesh; close to the rider it is swapped for a detailed one.
 // Detailed ones are built a few at a time, inside a small time budget, so nothing stutters.
 import { S as SIZE } from '../tile-shape.ts';
+import { onlyOnChip } from '../chip.ts';
 import { Kit } from './kit.ts';
 import type { Built } from '../tile-shape.ts';
 import type { Item, Rider, Tile } from '../types.ts';
@@ -57,6 +58,7 @@ function raise(t: Tile, it: Item) {
   built.draw(k, true);
   it.mesh = k.mesh();
   if (!it.mesh) return false;
+  onlyOnChip(it.mesh.geometry);
   t.g?.add(it.mesh);
   t.close = (t.close ?? 0) + 1;
   show(t, it, false);
