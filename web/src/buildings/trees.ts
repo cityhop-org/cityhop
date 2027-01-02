@@ -226,7 +226,7 @@ const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2
 // A laser scan does not say what kind a tree is. This guesses a pine where it is tall and slender.
 // In a desert nearly everything tall and narrow is a palm.
 const kindOf = (h: number, width: number, r: number): Kind => {
-  if (here?.dry) return h > 5 && width < 7 && h > width * (1.25 + r * 0.5) ? 'fan' : 'crown';
+  if (here?.dry) return h > 5 && width < 8 && h > width * (1.05 + r * 0.45) ? 'fan' : 'crown';
   return h > 11 && h > width * (1.5 + r * 1.3) ? 'slender' : 'crown';
 };
 // A tree that only the map or a photo hints at, in cell a, b of 2 m.
@@ -279,7 +279,8 @@ export function grow(
   return (['oak', 'pine', 'palm', 'crown', 'slender', 'fan'] as const)
     .filter((kind) => kinds[kind].length)
     .map((kind) => {
-      const list = kinds[kind],
+      const dusty = here?.dry && kind !== 'palm' && kind !== 'fan', // leaves that live on little water are more gray than green
+        list = kinds[kind],
         n = list.length,
         mat = new Float32Array(n * 16),
         col = new Float32Array(n * 3),
@@ -292,8 +293,8 @@ export function grow(
         xy[i * 2] = x;
         xy[i * 2 + 1] = y;
         col[i * 3] = 0.8 + r2 * 0.5;
-        col[i * 3 + 1] = 0.82 + r * 0.3;
-        col[i * 3 + 2] = 0.8 + r2 * 0.25;
+        col[i * 3 + 1] = (0.82 + r * 0.3) * (dusty ? 0.8 : 1);
+        col[i * 3 + 2] = (0.8 + r2 * 0.25) * (dusty ? 1.15 : 1);
       });
       return { kind, n, mat, col, xy };
     });

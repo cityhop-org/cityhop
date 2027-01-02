@@ -21,7 +21,7 @@ export function palm(near: boolean) {
     LEAF = rgb('#6f8748'),
     DEAD = rgb('#9a7d55');
   limb(G, [0, 0, 0], [0.04, 0.93, 0.02], 0.11, 0.075, rgb('#8d7a64'), near ? 7 : 4);
-  limb(G, [0.04, 0.8, 0.02], [0.04, 0.93, 0.02], 0.13, 0.3, DEAD, near ? 7 : 4);
+  limb(G, [0.04, 0.8, 0.02], [0.04, 0.93, 0.02], 0.13, 0.21, DEAD, near ? 7 : 4);
   const fronds = near ? 26 : 11,
     bends = near ? [0, 0.38, 0.72, 1] : [0, 0.55, 1];
   for (let i = 0; i < fronds; i++) {
