@@ -22,7 +22,7 @@ export type Report = Of<typeof isReport>;
 const LOOK = 20e3, // ms between looks at the clock
   KEEP = 20 * 60e3, // ms until the weather is asked again
   FAR = 25e3, // metres to ride until it is asked for another place
-  GLIDE = 1500; // ms from one light to the next
+  GLIDE = 90; // frames from one light to the next
 // Where the sun of the game has to stand. It rises at 6 and sets at 18, the real one does not: so the hours in between are made longer or
 // shorter. 12 is when the real one is highest. Good to a few minutes.
 export function sunHour(lat: number, lon: number, at: Date) {
@@ -58,7 +58,9 @@ export interface Screen {
 export function there({ shown, show }: Screen) {
   // Tests and pictures always have the same hour and clear weather. They ask for the real ones with ?real, in the
   // address the page was opened with: it is tidied up by now.
-  let on = !navigator.webdriver || /[?&]real\b/.test(performance.getEntriesByType('navigation')[0]?.name ?? ''),
+  let on =
+      !navigator.webdriver ||
+      /[?&]real\b/.test(location.search + (performance.getEntriesByType('navigation')[0]?.name ?? '')),
     night = false, // someone wants to see it dark
     told = false,
     failed = false, // then we do not ask again by ourselves
@@ -78,13 +80,13 @@ export function there({ shown, show }: Screen) {
   // Goes to another hour slowly, so that the light does not jump.
   function goTo(to: Shown) {
     const from = shown(),
-      start = performance.now(),
       mine = ++glide,
       still = Math.abs(to.sun - from.sun) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let k = still ? 1 : 0;
     const step = () => {
       if (mine !== glide || !ui.real) return;
-      const k = still ? 1 : Math.min(1, (performance.now() - start) / GLIDE),
-        mix = (a: number, b: number) => a + (b - a) * k * k * (3 - 2 * k);
+      k = Math.min(1, k + 1 / GLIDE);
+      const mix = (a: number, b: number) => a + (b - a) * k * k * (3 - 2 * k);
       show(k === 1 ? to : { hour: mix(from.hour, to.hour), sun: mix(from.sun, to.sun), weather: to.weather });
       if (k < 1) requestAnimationFrame(step);
       else tell();
@@ -142,7 +144,6 @@ export function there({ shown, show }: Screen) {
   });
   return {
     onChange: (f: () => void) => (tell = f),
-    seeNight,
     // Someone asks for it by hand: then it is the real hour, also at night.
     press() {
       on = night = true;

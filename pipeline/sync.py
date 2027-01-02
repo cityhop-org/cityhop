@@ -39,9 +39,10 @@ PARTS = {
     "roofs": ("roofs.json.gz",),
     "near": ("near.json.gz",),
     "schools": ("schools.json.gz",),
+    "districts": ("districts.json.gz",),
     "gates": ("gates.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
-    "ways": ("ways.json.gz",),
+    "ways": ("ways.pack", "ways.json.gz"),
 }  # what goes up together
 KINDS = {
     "map": "Streets and buildings",
@@ -55,6 +56,7 @@ KINDS = {
     "roofs": "Measured heights",
     "near": "What's nearby",
     "schools": "Schools",
+    "districts": "School districts",
     "gates": "Gates",
     "trees": "Measured trees",
     "ways": "Streets as a network",

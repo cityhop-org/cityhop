@@ -21,10 +21,12 @@ const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-
 const WINDOWS = {
   lay: '#layered input[type=checkbox]',
   filt: '#filter:not([hidden])',
+  dbg: '#debug:not([hidden]) dd',
   saves: '#saved:not([hidden]) .empty',
   sky: '#weather:not([hidden]) .kinds button',
   cover: '#covers .sources input',
   live: '#numbers[data-ready] .cover',
+  cust: '#custom[open] fieldset',
 };
 // Live numbers reads files that only the real site has. One that is missing or broken must not take the other parts away.
 const RUN = {
@@ -157,8 +159,8 @@ test('every window opens on the first click', async (t) => {
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
-      if (!['cover', 'live'].includes(button)) {
-        const panel = { lay: '#layered', filt: '#filter', saves: '#saved', sky: '#weather' }[button],
+      if (!['cover', 'live', 'cust'].includes(button)) {
+        const panel = { lay: '#layered', filt: '#filter', saves: '#saved', dbg: '#debug', sky: '#weather' }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();
         const was = await page.evaluate(() => ride.me.dist);
@@ -280,10 +282,14 @@ test('at night it starts by day and offers the night, and without an answer the 
   await page.waitForSelector('#said.on button', { timeout: 15000 });
   assert.match(await page.innerText('#said'), /It\u2019s 10:40 pm there/);
   await says('Time and weather: 1:00 pm, clear');
-  await page.click('#said button');
-  await says('Time and weather: 10:40 pm, clear');
   await page.click('#sky');
   await page.waitForSelector('#weather:not([hidden])');
+  const now = page.locator('#weather .at button');
+  assert.match(await page.innerText('#weather'), /10:40 pm and dark there\. You see it by day/);
+  assert.equal(await now.getAttribute('aria-pressed'), 'false');
+  await page.click('#said button');
+  await says('Time and weather: 10:40 pm, clear');
+  assert.equal(await now.getAttribute('aria-pressed'), 'true');
   assert.match(await page.innerText('#weather'), /There is no weather report from there right now/);
   assert.equal(asked.length, 1, 'never asked again by itself');
   assert.deepEqual(errors, []);

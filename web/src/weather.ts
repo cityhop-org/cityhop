@@ -217,6 +217,7 @@ void main(){gl_FragColor=vec4(${what === 'rain' ? 'uHaze*1.15+.1,vA*(1.-vP.y*vP.
     },
   };
 }
+const DRY = ['dry', 'estimated people']; // the sea, and people on the street
 const AGAIN = 20; // frames between looks for what has come new: squares, hedges, cars
 // own: what nothing lies on, the rider.
 export function weather(
@@ -246,7 +247,7 @@ export function weather(
   const wearers = (deep: boolean) => {
     const all = new Map<T.Material, T.Mesh>();
     scene.traverse((o) => {
-      if (!isMesh(o) || dry.has(o) || o.name === 'dry') return;
+      if (!isMesh(o) || dry.has(o) || DRY.includes(o.name)) return;
       const list: unknown[] = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of list) {
         if (!(m instanceof T.Material) || all.has(m)) continue;

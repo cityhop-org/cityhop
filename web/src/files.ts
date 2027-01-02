@@ -9,6 +9,7 @@ import {
   isCounty,
   isExactPiece,
   isFind,
+  isGates,
   isHouses,
   isIndex,
   isMap,
@@ -19,6 +20,7 @@ import {
   isPlaces,
   isPointsFile,
   isRoofsFile,
+  isScanFile,
   isSchools,
   isSoldFile,
   isStreetPiece,
@@ -38,7 +40,9 @@ import type {
   ObjectsFile,
   PointsFile,
   PointsSource,
+  RoofsFile,
   Sale,
+  ScanFile,
   SchoolsFile,
   Shot,
   SoldFile,
@@ -149,12 +153,24 @@ export const sales = (k: string): { sales: Sale[]; newest: string } | null => {
 // {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
 const tops = each((code) =>
   find(code, 'roofs', 'roofs.json.gz')
-    .then((u) => (u ? gz(u, isRoofsFile) : { squares: undefined }))
-    .then((r): Record<string, Measured | undefined> => r.squares ?? {})
-    .catch(() => ({})),
+    .then((u): Promise<RoofsFile> | RoofsFile => (u ? gz(u, isRoofsFile) : {}))
+    .catch((): RoofsFile => ({})),
 );
 export const roofs = (code = county ?? ''): Promise<Record<string, Measured | undefined>> =>
-  on('roofs') ? tops(code) : Promise.resolve({});
+  on('roofs') ? tops(code).then((r) => r.squares ?? {}) : Promise.resolve({});
+// The year that scan was made. Only asked where the heights are in use.
+export const scanYear = async (code = county ?? '') => {
+  const { flown } = await tops(code);
+  return typeof flown === 'string' && /^\d{4}$/.test(flown) ? flown : undefined;
+};
+// Where the real trees of each square are, for the few places with a laser scan that was looked through for them. null elsewhere.
+const scan = each((code) =>
+  find(code, 'trees', 'trees.json.gz')
+    .then((u) => (u ? gz(u, isScanFile) : null))
+    .catch(() => null),
+);
+export const scans = (code = county ?? ''): Promise<ScanFile | null> =>
+  on('scan') ? scan(code) : Promise.resolve(null);
 // {square: [where, colours, picture]} for the squares of a county that have an aerial photo.
 const shot = each((code) =>
   find(code, 'photo', 'photo.json.gz')
@@ -293,13 +309,21 @@ const found = each((code) =>
     .catch(() => null),
 );
 // Those of every county that is here, as one.
-export const objects = async (): Promise<ObjectsFile | null> => {
-  if (!on('objects')) return null;
+const ofEvery = async (get: typeof found): Promise<ObjectsFile | null> => {
   const codes = counties();
-  if (codes.length < 2) return found(codes.at(0));
-  const all = (await Promise.all(codes.map((c) => found(c)))).filter((d) => d !== null);
+  if (codes.length < 2) return get(codes.at(0));
+  const all = (await Promise.all(codes.map((c) => get(c)))).filter((d) => d !== null);
   return all.length ? joinedObjects(all) : null;
 };
+export const objects = (): Promise<ObjectsFile | null> => (on('objects') ? ofEvery(found) : Promise.resolve(null));
+// Gates and bollards, see gates.ts, in the same way.
+const gated = each((code) =>
+  find(code, 'gates', 'gates.json.gz')
+    .then((u) => (u ? gz(u, isGates) : null))
+    .then((d) => d && ours(code, d, (m) => m.objects))
+    .catch(() => null),
+);
+export const gates = (): Promise<ObjectsFile | null> => (on('gates') ? ofEvery(gated) : Promise.resolve(null));
 // Everyday places for "What's nearby", see nearby.ts: {updated, kinds}. null where nobody made the file. Asked again after a failure.
 const everyday = each((code) =>
   find(code, 'near', 'near.json.gz', town === 'local' ? null : DATA + 'near.json.gz')

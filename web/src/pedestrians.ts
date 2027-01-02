@@ -107,7 +107,7 @@ export function pedestrians(scene: T.Scene, tiles: Map<string, Tile>) {
   const mesh = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), limit * 11);
   mesh.frustumCulled = false;
   mesh.count = 0;
-  mesh.name = 'dry'; // no snow on people, see weather.ts
+  mesh.name = 'estimated people'; // for the X-ray view, see origins.ts. Snow does not stay on it, see weather.ts
   scene.add(mesh);
   const part = new T.Object3D(),
     base = new T.Object3D(),

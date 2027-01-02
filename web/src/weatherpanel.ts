@@ -11,7 +11,7 @@ const CSS = `
 #weather .at{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 16px 0}#weather output{font:600 26px/1.3 var(--data);letter-spacing:-.02em;font-variant-numeric:tabular-nums}#weather .at button{min-height:34px;padding:0 13px;letter-spacing:0;text-transform:none;font-size:13px}
 #weather .day{padding:4px 16px 0}#weather input{display:block;height:34px;cursor:pointer;touch-action:none;background:linear-gradient(90deg,#1a2740 20%,#e39a68 26%,#9cc3e0 35%,#9cc3e0 65%,#e39a68 74%,#1a2740 80%) center/100% 6px no-repeat;border-radius:3px}#weather .hours{display:flex;justify-content:space-between;font-size:12px;line-height:1.3;color:var(--muted)}#weather .hours span:nth-child(2n+1){min-width:38px}#weather .hours span:last-child{text-align:right}#weather .hours span:nth-child(3){text-align:center}
 #weather .kinds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:14px 16px 0}#weather .kinds button{display:grid;justify-items:center;gap:5px;min-height:58px;padding:9px 0 7px;border-color:var(--line);letter-spacing:0;text-transform:none;font-size:12.5px;line-height:1.2}#weather .kinds button:hover{border-color:var(--text)}#weather .kinds [aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}#weather svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#weather .at [aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}#weather p{margin:0;padding:12px 16px 0;font-size:13px;line-height:1.45}#weather .src{padding:5px 16px 13px;font-size:12px;color:var(--muted)}#weather .src a{color:inherit}#weather .dusk{min-height:34px;margin:8px 16px 2px;padding:0 13px;letter-spacing:0;text-transform:none;font-size:13px}
+#weather .at [aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}#weather p{margin:0;padding:12px 16px 0;font-size:13px;line-height:1.45}#weather .src{padding:5px 16px 13px;font-size:12px;color:var(--muted)}#weather .src a{color:inherit}
 @media(max-width:1090px){#weather{top:auto;bottom:70px;left:calc(50% - 20px);transform:translateX(-50%)}}
 @media(max-width:700px){#weather{left:12px;right:12px;width:auto;transform:none}#weather:not([hidden])~:is(#fly,#foot,#corner){display:none}#weather .x{width:44px;min-height:44px}#weather .at button{min-height:40px;margin-right:0}#weather input{height:40px}}
 `;
@@ -53,14 +53,6 @@ export function weatherPanel(button: HTMLElement, clock: Clock) {
       title: 'The real time and weather there',
       onclick: () => {
         clock.there()?.press();
-      },
-    }),
-    dusk = el('button', {
-      type: 'button',
-      className: 'dusk',
-      textContent: 'See it at night',
-      onclick: () => {
-        clock.there()?.seeNight();
       },
     }),
     slider: HTMLInputElement = el('input', {
@@ -124,7 +116,6 @@ export function weatherPanel(button: HTMLElement, clock: Clock) {
     ),
     row,
     said,
-    dusk,
     source,
   );
   box.setAttribute('aria-labelledby', 'weathert');
@@ -153,8 +144,7 @@ export function weatherPanel(button: HTMLElement, clock: Clock) {
       is = real?.status(),
       cars = clock.traffic();
     real?.onChange(draw);
-    again.setAttribute('aria-pressed', String(!!is?.real));
-    dusk.hidden = !is?.dark;
+    again.setAttribute('aria-pressed', String(!!is?.real && !is.dark));
     said.replaceChildren(...(is?.dark ? [`${is.dark} `, el('br')] : []), is ? words(is) : OWN);
     const link = el('a', {
       href: 'https://www.weather.gov',

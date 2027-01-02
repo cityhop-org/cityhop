@@ -71,6 +71,7 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
       o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3);
       o.instanceColor.setUsage(T.DynamicDrawUsage);
     }
+    o.name = 'estimated car'; // for the X-ray view, see origins.ts
     o.count = 0;
     o.frustumCulled = false;
     scene.add(o);

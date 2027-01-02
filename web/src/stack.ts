@@ -11,7 +11,7 @@ export const LAYERS = [
     name: 'Photo from a plane',
     from: 'USGS',
     url: 'https://www.usgs.gov/programs/national-geospatial-program/national-map',
-    text: 'The US government photographs the country from planes and gives the pictures away. They colour the ground and roofs. Big cities use them first. Other places get colours painted from the map.',
+    text: 'The US government photographs the country from planes and gives the pictures away. They color the ground and roofs. Big cities use them first. Other places get colours painted from the map.',
   },
   {
     name: 'Streets and outlines',

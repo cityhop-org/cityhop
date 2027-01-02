@@ -1,17 +1,21 @@
 // What nobody needs for the first picture, as one file that comes right after it: cars and people on the street, names and prices over
-// places, the flats that sold, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
+// places, the flats that sold, the search box, the small map and the compass. main.ts runs without it until then.
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
+import type { borderLines } from './border-lines.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
+import type { gateways } from './gates.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
 import type { there } from './there.ts';
 import type { Spot } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
-import { on, onSource } from './sources.ts';
-import { index, tiles } from './world.ts';
+import { now, onEnter, onJoin } from './county.ts';
+import { gates, scans } from './files.ts';
+import { LINES, on, onSource } from './sources.ts';
+import { index, tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { timed } from './frames.ts';
 import { toLocal, zipAt } from './geo.ts';
@@ -20,7 +24,7 @@ import { aim, settle } from './target.ts';
 import { compass } from './compass.ts';
 import { lamps } from './flat-mesh.ts';
 import { lightWith } from './sold.ts';
-import { flight, BUNNY } from './flight.ts';
+import { flight, BUNNY, WALLS } from './flight.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
 import { showLinks } from './links.ts';
@@ -31,7 +35,8 @@ import { pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
-import { settings } from './settings.ts';
+import { say } from './share.ts';
+import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
 // What main.ts hands over.
 export interface Hands {
@@ -94,6 +99,26 @@ function cost(z: string, known: boolean) {
   $('ph').title = $('pr').title = `Typical for zip ${z}, Zillow Research, ${prices.month}`;
   $('pa').title = `Typical home value in this neighbourhood, US Census, ${prices.years}`;
 }
+// Where counties, cities and zip codes end, see border-lines.ts. Fetched once a switch for one of them is on, and some seconds after the start:
+// the squares around the rider need the connection more.
+function lines(scene: T.Scene, cam: T.PerspectiveCamera) {
+  const LATER = 3000;
+  let here: ReturnType<typeof borderLines> | null = null,
+    asked = false;
+  return {
+    get: () => here,
+    look() {
+      if (asked || performance.now() < world.firstMs + LATER || !LINES.some(on)) return;
+      asked = true;
+      import('./border-lines.ts')
+        .then((m) => (here = m.borderLines(scene, cam, tiles, say)))
+        .catch((e: unknown) => {
+          console.warn('No lines for now', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
 function layerList() {
   let listing = false;
   const more = () => {
@@ -143,6 +168,44 @@ function search({ arrive, exactFrom }: Hands) {
   if (document.activeElement === q) q.dispatchEvent(new Event('focus'));
   if (sent) form.requestSubmit();
 }
+// Gates, see gates.ts. Most places have a few of them, New York has none, and there the code is never fetched.
+function gated(scene: T.Scene) {
+  const all: { now: ReturnType<typeof gateways> | null } = { now: null },
+    make = (m: { gateways: typeof gateways }) => {
+      if (all.now) return; // asked twice at once
+      all.now = m.gateways(scene);
+      $('credit').append(' Gates: OpenStreetMap. What they look like is mostly a guess.');
+    },
+    bring = async () => {
+      const d = await gates();
+      if (d && !all.now) make(await import('./gates.ts'));
+      all.now?.show(d);
+    },
+    again = () => {
+      bring().catch((e: unknown) => {
+        console.warn('The gates did not come', e);
+      });
+    };
+  again();
+  onSource('gates', again);
+  onJoin(again);
+  return all;
+}
+// What the trees of a laser scan are, where there are any.
+function scanCredit() {
+  let told = false;
+  const look = () =>
+    void scans(now.county ?? '').then((d) => {
+      if (!d || told) return;
+      told = true;
+      $('credit').append(
+        ` Real trees: ${d.source} laser scan of ${d.flown}, in a test area. Their place, height and width are measured, their kind is a guess.`,
+      );
+    });
+  look();
+  onSource('scan', look);
+  onEnter(look);
+}
 export function second(hands: Hands) {
   let level = ''; // how much traffic there is, in words
   const { scene, cam, gl, card, shown } = hands,
@@ -157,6 +220,8 @@ export function second(hands: Hands) {
     turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
+    borders = lines(scene, cam),
+    doors = gated(scene),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -166,11 +231,10 @@ export function second(hands: Hands) {
   let drawMap = () => {},
     homes = 0,
     priced = false;
-  const wanted = $('cust').dataset.sent;
-  settings($('cust'));
-  if (wanted) $('cust').click();
   flight($('flight'));
   flight($('float'), BUNNY);
+  flight($('solid'), WALLS);
+  const pull = switches($('corner'), hands.arrive);
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
@@ -188,6 +252,7 @@ export function second(hands: Hands) {
   });
   search(hands);
   layerList();
+  scanCredit();
   const listed = loadListings(scene).then(
     (n) => {
       homes = n;
@@ -200,7 +265,7 @@ export function second(hands: Hands) {
   void Promise.all([loadPrices(), listed])
     .then(() => {
       priced = true;
-      return minimap($('map'), saleMarkers());
+      return minimap($('map'), saleMarkers(), () => borders.get()?.map);
     })
     .then((f) => (drawMap = f))
     .then(() => {
@@ -212,30 +277,40 @@ export function second(hands: Hands) {
     })
     .catch(() => {}); // storage may be switched off
   return {
+    gravity: pull.gravity,
+    walls: pull.walls,
+    ridden: pull.draw,
     cars: cars.sim,
     chip,
     clock,
     there: () => real,
+    borders: () => borders.get()?.count(), // for the tests
+    gates: () => doors.now?.all ?? [],
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
+      doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
     // And what lies over the picture. tick: which frame it is.
     over(tick: number) {
       places.move();
       prices3d.move();
+      borders.get()?.frame(me);
       turnCompass(me.a);
       if (tick % 8 === 0) drawMap();
       if (ui.graph && tick % 6 === 3) drawPace();
     },
     // A few times a second. zip: of the rider.
     look(zip: string) {
+      borders.look();
       timed('traffic for new streets', () => {
         cars.sync();
       });
       walkers.sync(me);
+      pull.look();
+      doors.now?.look(me);
       showListings(me, ui.listings);
       places.pick(me, ui, prices3d.pick(me, ui), isListed);
       showQuality(ui.photos);

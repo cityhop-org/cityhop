@@ -20,6 +20,7 @@ function ways(from) {
 const LATER = [
   ...['second.ts', 'searchbox.ts', 'anywhere.ts', 'streets.ts', 'names.ts', 'minimap.ts', 'map-labels.ts'],
   ...['traffic.ts', 'traffic-model.ts', 'pedestrians.ts', 'markers.ts', 'listings.ts', 'layers.ts', 'links.ts'],
+  ...['switches.ts', 'way-out.ts', 'home-far.ts'],
   ...['settings.ts', 'flight.ts', 'compass.ts', 'framestrip.ts', 'project.ts', 'quality.ts'],
   ...[
     'home-card.ts',
@@ -32,19 +33,12 @@ const LATER = [
     'saved-panel.ts',
     'garden.ts',
     'street-objects.ts',
+    'gates.ts',
     'about.ts',
   ],
-  ...[
-    'coverage.ts',
-    'filterpanel.ts',
-    'sourcepanel.ts',
-    'testride.ts',
-    'weather.ts',
-    'weatherpanel.ts',
-    'zones.ts',
-    'there.ts',
-  ],
-  ...['route.ts', 'route-graph.ts', 'ways-file.ts'],
+  ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'debug-panel.ts', 'xray.ts', 'origins.ts', 'testride.ts'],
+  ...['weather.ts', 'weatherpanel.ts', 'zones.ts', 'there.ts'],
+  ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];
 test('the start needs nothing that can come later', () => {

@@ -1,14 +1,16 @@
 // Where planting and small things stand that no map has: hedges, flowering trees, pines, car park islands, lamp posts,
 // parked cars, street lights and stop signs.
-// They are estimated. Rules place them, always in the same spot, and keep them off roads, driveways, paths and doors. Worked out with the
+// They are estimated, and no tree is where a laser scan has looked: see real-trees.ts. Rules place them, always in the same spot, and keep them off roads, driveways, paths and doors. Worked out with the
 // rest of a square, in a worker. garden.ts draws what is close by.
 import type { Opening, Plane } from './buildings/kit.ts';
+import type { Scan } from './formats.ts';
 import type { Planned } from './tile-shape.ts';
 import type { Point, Segment, Site, Stall } from './types.ts';
 import { at } from './buildings/kit.ts';
 import { nearest, inside } from './buildings/footprint.ts';
 import { here } from './buildings/region.ts';
 import { paved } from './materials.ts';
+import { looked } from './real-trees.ts';
 // In the order they travel in.
 export const PLANTS = [
   'bed',
@@ -63,7 +65,7 @@ const dice = (x: number, y: number, n = 0) => {
 };
 
 // Every straight piece of some ways.
-const pieces = (list: Line[]): Segment[] =>
+export const pieces = (list: Line[]): Segment[] =>
   list
     .flatMap(([P, w]) =>
       P.slice(1).map((q, i) => ({
@@ -98,7 +100,7 @@ interface Yard {
   tree: (kind: Plant, x: number, y: number, r: number) => void;
 }
 // Whether a spot is r metres from every way.
-function offWays(c: Around) {
+export function offWays(c: Pick<Around, 'streets' | 'lanes' | 'drives' | 'paths'>) {
   const ways = [...c.streets, ...c.lanes, ...pieces(c.drives), ...c.paths];
   return (x: number, y: number, r: number) =>
     !ways.some((s) => {
@@ -206,7 +208,7 @@ function plantAround(yard: Yard, lanes: Segment[], s: Planned, south: boolean) {
   if (s.beds) laneLamps(yard, lanes, s, cx, cy);
 }
 // Car parks: a planted island at the end of a row, cars in about four stalls of ten.
-function fillStalls(out: Plan, stalls: Stall[], city: boolean) {
+function fillStalls(out: Plan, stalls: Stall[], city: boolean, scan?: Scan) {
   const taken: Point[] = [],
     room = (x: number, y: number, ox: number, oy: number) =>
       !taken.some((q) => {
@@ -222,7 +224,7 @@ function fillStalls(out: Plan, stalls: Stall[], city: boolean) {
       out.island.push([x, y, Math.atan2(oy, ox), 1, 0]);
       const k = dice(x, y, 1);
       if (k < 0.3) out.lamp.push([x, y, 0, 1.25, 0]);
-      else if (k < 0.75) out.bloom.push([x, y, k * 9, 0.1 + k * 0.5, dice(x, y, 5)]);
+      else if (k < 0.75 && !looked(scan, x, y)) out.bloom.push([x, y, k * 9, 0.1 + k * 0.5, dice(x, y, 5)]);
       else out.shrub.push([x, y, 0, 1.2, k]);
     }
   for (const [x, y, ox, oy, end] of stalls) {
@@ -234,7 +236,11 @@ function fillStalls(out: Plan, stalls: Stall[], city: boolean) {
   }
 }
 // What stands where in one tile: {kind: [[x, y, turn, size, tint], ...]} in tile metres. c is what tile-mesh.ts knows about the tile.
-export function plan(c: Around, specs: Planned[], { south = true, city = false } = {}) {
+export function plan(
+  c: Around,
+  specs: Planned[],
+  { south = true, city = false, scan }: { south?: boolean; city?: boolean; scan?: Scan } = {},
+) {
   const out: Plan = {
       bed: [],
       hedge: [],
@@ -254,7 +260,7 @@ export function plan(c: Around, specs: Planned[], { south = true, city = false }
       out,
       free,
       tree: (kind, x, y, r) => {
-        if (free(x, y, r) && !out[kind].some((q) => Math.hypot(q[0] - x, q[1] - y) < 4))
+        if (!looked(scan, x, y) && free(x, y, r) && !out[kind].some((q) => Math.hypot(q[0] - x, q[1] - y) < 4))
           out[kind].push([x, y, dice(x, y, 3) * 6.28, dice(x, y, 4), dice(x, y, 5)]);
       },
     },
@@ -263,7 +269,7 @@ export function plan(c: Around, specs: Planned[], { south = true, city = false }
     for (const s of specs) plantAround(yard, c.lanes, s, south);
     streets(c.roads || [], free, out);
   }
-  fillStalls(out, stalls, city);
+  fillStalls(out, stalls, city, scan);
   return out;
 }
 
@@ -311,8 +317,8 @@ function streets(roads: Line[], free: Free, out: Plan) {
 }
 
 // The same as rows of six numbers for each kind, x, y, ground, turn, size and tint, which pass between threads without a copy.
-export function planted(ctx: Site, specs: Planned[], paths: Line[], roads: Line[] = []) {
-  const all = plan({ ...ctx, paths: pieces(paths), roads }, specs, { south: here === null, city: !!paved.value }),
+export function planted(ctx: Site, specs: Planned[], paths: Line[], roads: Line[] = [], scan?: Scan) {
+  const all = plan({ ...ctx, paths: pieces(paths), roads }, specs, { south: here === null, city: !!paved.value, scan }),
     out: Planted = {};
   for (const kind of PLANTS) {
     const list = all[kind];

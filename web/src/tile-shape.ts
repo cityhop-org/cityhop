@@ -21,7 +21,8 @@ import { inside } from './buildings/footprint.ts';
 import { overlap, withSigns } from './buildings/overlap.ts';
 import { hasSea } from './water.ts';
 import { level } from './level.ts';
-import { planted } from './planting.ts';
+import { pieces, planted, row } from './planting.ts';
+import { freeFor, stood } from './real-trees.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
 export type Sent = Omit<Square, 'p'>;
 // The heights of a square: 33 x 33, 16 m apart.
@@ -357,6 +358,14 @@ function keepClear([ax, ay]: Point, [bx, by]: Point, w: number, busy: (x: number
     for (let e = -w / 2 - 0.7; e < w / 2 + 2; e += 1.5)
       busy(ax + ((bx - ax) * s) / n + ((by - ay) / l) * e, ay + ((by - ay) * s) / n - ((bx - ax) / l) * e);
 }
+// Where the trunk of a real tree may stand: on no street, path or driveway, in no building, bay or water.
+const groundFor = (ctx: Site, specs: Planned[], paths: [Point[], number][], wet: Uint8Array | null) =>
+  freeFor({
+    ways: [...ctx.streets, ...ctx.lanes, ...pieces(ctx.drives), ...pieces(paths)],
+    shapes: [...ctx.outlines, ...specs.map(row)].filter((P) => P !== null),
+    bays: (ctx.stalls ?? []).filter((s) => !s[4]),
+    wet,
+  });
 // wet says for each of 256 x 256 spots whether it is water, see water.ts.
 export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
   shapeIn(o.county);
@@ -397,6 +406,7 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
       busy,
     );
   for (const [P, w] of drives) for (let i = 0; i + 1 < P.length; i++) keepClear(P[i], P[i + 1], w, busy);
+  const paths = o.r.filter((r) => r[2] === 1).map((r): [Point[], number] => [un(r[3]), r[0] / 10]);
   return {
     moved,
     H,
@@ -412,15 +422,17 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     planted: planted(
       ctx,
       specs,
-      o.r.filter((r) => r[2] === 1).map((r): [Point[], number] => [un(r[3]), r[0] / 10]),
+      paths,
       o.r
         .filter(([w, n, path]) => !path && w >= 70 && (o.names[n] || w >= 80))
         .map((r): [Point[], number] => [un(r[3]), r[0] / 10]),
+      o.scan,
     ),
     trees: grow(
       o.t,
       (x, y) => hgt(t, x, y),
       (a, b) => spots[b * 256 + a] === 1 || wet?.[b * 256 + a] === 1,
+      o.scan && stood(o.scan, groundFor(ctx, specs, paths, wet)),
     ),
   };
 }

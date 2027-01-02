@@ -2,6 +2,7 @@
 import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
+import type { debugPanel } from './debug-panel.ts';
 import type { filterPanel } from './filterpanel.ts';
 import type { PointsSource } from './formats.ts';
 import type { homeCard } from './home-card.ts';
@@ -34,7 +35,7 @@ import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
 import { rich } from './materials.ts';
-import { ui, setConfig, loadConfig, onConfig } from './config.ts';
+import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
@@ -52,6 +53,9 @@ const credits = must($('by'), HTMLDetailsElement, 'by'),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
+// The debug panel, see debug-panel.ts. While its X-ray view is on, a tap asks where a thing comes from.
+let inside: Promise<ReturnType<typeof debugPanel>> | null = null,
+  looker: ReturnType<typeof debugPanel> | null = null;
 // Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
 let saves: Promise<ReturnType<typeof savedPanel>> | null = null;
 const putAway = () =>
@@ -94,10 +98,11 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     return { from: [p.x, -p.z, p.y], way: [v.x, -v.z, v.y] };
   },
   tapped = (ray: ReturnType<typeof sight>) => {
+    if (looker?.tap(ray)) return;
     const thing = furnish?.hit(ray);
     if (thing && told) {
       say(
-        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few metres off.`,
+        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few meters off.`,
         told.photosAt(toLatLon(thing.x, thing.y)),
         'See the real photos',
       );
@@ -148,17 +153,23 @@ function bringWeather() {
       console.warn('The weather did not come', e);
     });
 }
+let seeThrough = false; // the X-ray view shows its colours without haze, clouds and rain in front of them
 // What is on now.
 let shown: Shown = { hour: 13, sun: 13, weather: 'clear' };
 function show(s: Shown) {
   shown = s;
   light.setTime(s.sun);
-  light.setWeather(s.weather, !world.firstMs);
+  const w = seeThrough ? 'clear' : s.weather;
+  light.setWeather(w, !world.firstMs);
   rest?.clock(s.hour, s.sun);
   showSky($('sky'), s.hour, s.weather, s.sun);
-  if (s.weather !== 'clear') bringWeather();
+  if (w !== 'clear') bringWeather();
 }
 show(shown);
+const plain = (on: boolean) => {
+  seeThrough = on;
+  show(shown);
+};
 // Ride picker: four buttons that act as one radio group.
 const rides = RIDES.map((r, i) => {
   const b = document.createElement('button'),
@@ -177,6 +188,7 @@ function ride(i: number) {
   $('fly').hidden = !['rocket', 'bunny', 'bird'].includes(RIDES[i].kind);
   $('flight').hidden = RIDES[i].kind !== 'rocket';
   $('float').hidden = RIDES[i].kind !== 'bunny';
+  rest?.ridden();
   rides.forEach(({ b }, j) => {
     b.setAttribute('aria-checked', String(i === j));
     b.tabIndex = i === j ? 0 : -1;
@@ -297,9 +309,9 @@ $('live').onclick = () => {
 let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
   layered: ReturnType<typeof layerPanel> | null = null;
 let skies: Promise<ReturnType<typeof weatherPanel>> | null = null;
-// The panels under the search box share one place.
+// Only one panel is open at a time.
 function closeOthers(but: Promise<unknown> | null) {
-  for (const other of [layered, filters, skies])
+  for (const other of [layered, filters, skies, inside])
     if (other !== but)
       void other?.then((o) => {
         o.toggle(false);
@@ -342,6 +354,20 @@ $('saves').onclick = () => {
       late(e);
     });
 };
+$('dbg').onclick = () => {
+  void (inside ??= import('./debug-panel.ts').then(
+    (m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain })),
+  ))
+    .then((p) => {
+      closeOthers(inside);
+      putAway();
+      p.toggle();
+    })
+    .catch((e: unknown) => {
+      inside = null;
+      late(e);
+    });
+};
 // Time and weather, see weatherpanel.ts.
 $('sky').onclick = () => {
   void (skies ??= import('./weatherpanel.ts').then((m) =>
@@ -365,7 +391,7 @@ $('sky').onclick = () => {
 };
 onConfig(offCount);
 function offCount() {
-  const n = ui.off.length,
+  const n = ui.off.filter((id) => !FALLBACK.off.includes(id)).length,
     b = must($('lay').querySelector('b'), HTMLElement, 'count of layers that are off');
   b.hidden = !n;
   b.textContent = String(n);
@@ -414,10 +440,10 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
     document.body.classList.toggle('bare');
   },
   f() {
-    if (!$('flight').hidden) setConfig({ hover: !ui.hover });
-    if ($('float').hidden) return;
-    setConfig({ float: !ui.float });
-    say(ui.float ? 'Gravity off' : 'Gravity on');
+    rest?.gravity();
+  },
+  r() {
+    rest?.walls();
   },
 };
 addEventListener('keydown', (e) => {
@@ -524,8 +550,8 @@ arriveIn(() => {
 if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
-    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.'
-    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';
+    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
+    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
   $('tagnote').hidden = true;
   const named = new Set<string>();
   const credit = () => {
@@ -551,7 +577,7 @@ if (county) {
   });
 } else if (town !== 'local') {
   $('credit').textContent =
-    'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
+    'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colors are estimated.';
   $('tagnote').hidden = true;
 }
 // Exact house numbers may be shown when their publisher is named, with the licence and that we changed them.
@@ -567,7 +593,7 @@ const thanked = new Set<string>(),
       out(s.url, s.name),
       ' (',
       out(s.licence_url, s.licence),
-      '), rounded to whole metres.',
+      '), rounded to whole meters.',
     );
   };
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
@@ -720,13 +746,22 @@ function lookFar() {
       setTimeout(() => (looking = false), 5000);
     });
 }
-// The search box and the Customize window can be used before they are here: then it is done once they are, see second.ts.
+// The search box can be used before it is here: then it is done once it is, see second.ts.
 $('go').onsubmit = (e) => {
   e.preventDefault();
   $('go').dataset.sent = 'yes';
 };
+let custom: Promise<() => void> | null = null;
 $('cust').onclick = () => {
-  $('cust').dataset.sent = 'yes';
+  $('cust').blur();
+  void (custom ??= import('./settings.ts').then((m) => m.settings()))
+    .then((open) => {
+      open();
+    })
+    .catch((e: unknown) => {
+      custom = null;
+      late(e);
+    });
 };
 // Asked for when the first picture stands. Without it the ride still goes on, so it is tried a few times.
 const follow = (tries = 3): Promise<void> =>
@@ -821,6 +856,7 @@ try {
   // storage may be switched off
 }
 window.ride = {
+  borders: () => rest?.borders(),
   get planted() {
     return !!plant;
   },
@@ -838,6 +874,10 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  // Those of gates.ts near the rider.
+  get gates() {
+    return rest?.gates() ?? [];
   },
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {

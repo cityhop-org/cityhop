@@ -45,6 +45,16 @@ test('street objects are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('gates and real trees are map files too, the trees in pieces', async () => {
+  const env = { MAPS: { get: async (_, o) => ({ body: 'x'.repeat(o?.range.length ?? 1), size: 1000 }) } },
+    ask = async (p, range) =>
+      (await worker.fetch(new Request('https://x.test/us/' + p, { headers: range ? { range } : {} }), env)).status;
+  assert.equal(await ask('gates/13089/0123456789.gates.json.gz'), 200);
+  assert.equal(await ask('trees/13089/0123456789.trees.json.gz'), 200);
+  assert.equal(await ask('trees/13089/0123456789.trees.pack', 'bytes=10-29'), 206);
+  assert.equal(await ask('trees/13089/0123456789.trees.pack'), 416);
+  assert.equal(await ask('gates/13089/0123456789.gates.pack'), 404);
+});
 test('street networks are map files too, and nothing beside them', async () => {
   const env = { MAPS: { get: async () => ({ body: 'x' }) } },
     code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;

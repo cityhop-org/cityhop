@@ -59,6 +59,9 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 schools:        ## public and private schools of every finished county, once a year, from raw/us/schools/. See docs/tile-format.md
 	uv run python -m pipeline.us_schools
 
+districts:      ## school district borders of every finished county and New York, once a year, from raw/us/districts/. See docs/tile-format.md
+	uv run python -m pipeline.us_districts
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
@@ -69,8 +72,18 @@ addresses: node ## house numbers for every finished county, from the Census
 points:         ## exact house numbers of one county from an OpenAddresses source: make points SOURCE=<its .json>. See docs/tile-format.md
 	uv run python -m pipeline.openaddresses $(SOURCE) $(COUNTY)
 
-ways:           ## streets and paths of these counties as a network, for how long a trip takes: make ways COUNTY="36029 36063"
-	uv run python -m pipeline.ways $(COUNTY)
+ways:           ## streets and paths as a network, for how long a trip takes: every county and New York, one to two hours. Safe to stop and start. COUNTY="36029 36063" for some
+	mkdir -p raw/us/ways
+	@test -s raw/us/ways/over-water.json.gz || $(MAKE) --no-print-directory ways-water
+	uv run python -m pipeline.ways $(or $(COUNTY),all) --out raw/us/ways
+
+ways-water:     ## the bridges, causeways and tunnels that are in no county's map file, because counties end at the shore. ways does it by itself
+	osmium tags-filter --no-progress -O -o raw/us/ways/bridges.osm.pbf raw/us/pbf/us.osm.pbf w/bridge w/tunnel \
+	  w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link
+	uv run python -m pipeline.ways water --out raw/us/ways
+
+ways-check: node ## do those files work in the game? Tries two trips in each
+	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
