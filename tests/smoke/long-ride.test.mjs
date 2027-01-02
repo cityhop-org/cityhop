@@ -104,15 +104,18 @@ test('the signs come back after the graphics chip was taken away', async () => {
   await until(() => window.ride?.stats?.().firstMs > 0);
   await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale) && !ride.stats().missing);
   await until(() => [...window.signs].some((c) => c.width === 0)); // on the chip, and emptied
-  const before = await page.evaluate(() => {
-    const n = window.signs.size,
-      lose = window.chip.getExtension('WEBGL_lose_context');
+  await page.evaluate(() => {
+    const lose = window.chip.getExtension('WEBGL_lose_context');
+    window.chip.canvas.addEventListener('webglcontextrestored', () => {
+      window.old = new Set(ride.tiles.values());
+      window.drawn = window.signs.size;
+    });
     lose.loseContext();
     setTimeout(() => lose.restoreContext(), 500);
-    return n;
   });
-  await until((n) => window.signs.size > n, before);
-  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale));
-  assert.ok((await page.evaluate(() => window.signs.size)) >= before * 2, 'those of every square were drawn again');
+  await until(() => window.old);
+  // Every square that stood then has been made again, and with them their signs.
+  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale && !window.old.has(t)));
+  assert.ok(await page.evaluate(() => window.old.size > 10 && window.signs.size > window.drawn + 10));
   await page.close();
 });
