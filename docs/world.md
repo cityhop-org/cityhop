@@ -78,6 +78,8 @@ Each value has `value`, `source` and `sure`. It has `date` when the source gives
 
 `sure` is one of five words: `measured`, `recorded` (an official record), `mapped` (a person drew it), `seen` (read from a street photo) or `estimated`. We use no percentages, because we have nothing to base them on. The same words can colour the X-ray view ([#111](https://github.com/cityhop-org/cityhop/issues/111)).
 
+What each field may hold is written down in [schemas/world/building.schema.json](../schemas/world/building.schema.json). Who can say it:
+
 | Field | Type | Who can say it, best first |
 |---|---|---|
 | `id` | text | section 4 |
@@ -159,7 +161,7 @@ An entity mixes sources. With an outline from OpenStreetMap, we treat the whole 
 
 ## 7. One schema for every language
 
-**Recommendation: JSON Schema, in a new folder `schema/`.** It is a text file that says which fields exist and what they may hold. Python, TypeScript and Rust all have tools for it.
+**Recommendation: JSON Schema, in a new folder `schemas/world/`.** It is a text file that says which fields exist and what they may hold. Python, TypeScript and Rust all have tools for it.
 
 **(a) The long form**
 
@@ -214,7 +216,7 @@ Each step is one pull request.
 | | Step | Test that proves it |
 |---|---|---|
 | 1 | Done: keep the map's own ids in `cut.py` and renumber only the points | The same building has the same id after the map gets a new one before it |
-| 2 | `schema/` with buildings, and City Hall as the example | Python writes it, TypeScript reads it, both refuse broken ones |
+| 2 | Done: `schemas/world/` with buildings, and City Hall as the example | Python writes it, TypeScript reads it, both refuse broken ones |
 | 3 | `county.py` makes entities, and squares from those | Every square of Solana Beach is the same, byte for byte |
 | 4 | Laser heights become observations with an id. The `roofs` file is made from them at each build | Add a building, build again: all other heights are still there |
 | 5 | The list of what each source allows | The uploader refuses a file with a source that says no |
@@ -236,9 +238,9 @@ Roads, places, trees and street objects follow one at a time, each with its own 
 
 | Folder | May depend on |
 |---|---|
-| `schema/` (new) | nothing |
-| `pipeline/` | `schema/`, and `web/` as today |
-| `web/` | nothing new. It does not read `schema/` |
+| `schemas/` | nothing |
+| `pipeline/` | `schemas/`, and `web/` as today |
+| `web/` | nothing new. It does not read `schemas/` |
 | `worker/` | nothing |
 | `tools/`, `tests/` | everything |
 
