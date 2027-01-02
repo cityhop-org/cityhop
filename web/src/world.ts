@@ -78,10 +78,17 @@ function buildOne(w: Waiting) {
   }
 }
 // Building a square takes a while, so do one per frame once the ride has begun, nearest first. Before that, all at once.
+// Which finished square is put up next: the ones the first picture waits for, then the nearest. Where the ride begins can change after a square
+// was asked for, so its distance from back then does not say whether it is close now.
+interface Turn {
+  t: Pick<Tile, 'near'>;
+  d: number;
+}
+export const inTurn = (a: Turn, b: Turn) => Number(!!b.t.near) - Number(!!a.t.near) || a.d - b.d;
 function buildSome() {
   building = false;
   const t0 = performance.now();
-  waiting.sort((a, b) => a.d - b.d);
+  waiting.sort(inTurn);
   // At the start a far square that came in early waits: the ride begins when the close ones stand.
   if (!world.firstMs && !waiting[0]?.t.near && [...tiles.values()].some((t) => t.near && !t.g)) return;
   do {
