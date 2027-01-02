@@ -23,7 +23,7 @@ import subprocess
 import numpy as np
 import osmium
 
-from . import around, borders, decks, match, sources, tiles
+from . import around, borders, decks, match, tiles
 from .buildings import FIXED, HOUSE, OFFICE, PLACE, TOWNHOUSES, number
 from .county import Terrain as CountyTerrain
 from .gates import CREDIT, date_of
@@ -194,15 +194,14 @@ def county_finder():
     return county_at
 
 
-class Ground(sources.Terrain):
+class Ground:
     """The height of the land as the county files have it, without loading whole squares."""
 
     def __init__(self, projection):
-        super().__init__(f"{RAW}/terrain", projection)
-        self.coarse = CountyTerrain(f"{RAW}/terrain", projection)
+        self.land = CountyTerrain(RAW, projection)
 
     def height(self, x, y):
-        return self.coarse.grid(int(x // TILE), int(y // TILE))(x, y)
+        return self.land.grid(int(x // TILE), int(y // TILE))(x, y)
 
 
 def split():

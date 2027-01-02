@@ -7,7 +7,7 @@ import { onConfig } from './config.ts';
 import { on, turn, bones, everything } from './sources.ts';
 import type { Source } from './sources.ts';
 import { onJoin } from './county.ts';
-import { KINDS } from './areas.ts';
+import { KINDS, switchOf } from './areas.ts';
 import { sample } from './border-looks.ts';
 import { el } from './element.ts';
 import { panel } from './panel.ts';
@@ -38,7 +38,7 @@ export async function switches(open: () => boolean, name = 'src-') {
           },
         }),
         n = el('output'),
-        kind = KINDS.find((k) => k === s.id);
+        kind = KINDS.find((k) => switchOf(k) === s.id);
       if (kind) n.append(sample(kind)); // how that line looks
       return {
         s,

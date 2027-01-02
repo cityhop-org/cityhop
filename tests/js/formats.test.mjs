@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
 import { isDistricts } from '../../web/src/districts.ts';
+import { isZones } from '../../web/src/school-zones.ts';
 import { isOriginsFile } from '../../web/src/origins-file.ts';
 import { isPartsFile } from '../../web/src/parts-file.ts';
 import { unzip } from '../../web/src/net.ts';
@@ -379,6 +380,7 @@ test('all of New York passes', () => {
       destinations: F.isPlaces,
       dates: F.isDates,
       districts: isDistricts,
+      zones: isZones,
       parts: isPartsFile,
     },
     files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json.gz'));

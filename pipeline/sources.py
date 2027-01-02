@@ -137,18 +137,20 @@ def county_and_cities(raw, lat, lon):
 class Terrain:
     """Ground height in metres, from AWS terrain tiles (terrarium png)."""
 
+    zoom = TERRAIN_ZOOM
+
     def __init__(self, raw, projection):
         self.raw, self.projection, self.tiles = raw, projection, {}
 
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
-            url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png"
+            url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{self.zoom}/{tx}/{ty}.png"
             a = np.asarray(fetch_image(url, f"{self.raw}/t_{tx}_{ty}.png"), float)
             self.tiles[tx, ty] = mend(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768)
         return self.tiles[tx, ty]
 
     def height(self, x, y):
-        px, py = self.projection.to_pixel(x, y, TERRAIN_ZOOM)
+        px, py = self.projection.to_pixel(x, y, self.zoom)
         px, py = px - 0.5, py - 0.5
         ix, iy = math.floor(px), math.floor(py)
         fx, fy = px - ix, py - iy

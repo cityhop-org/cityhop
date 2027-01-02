@@ -292,7 +292,7 @@ export function groundFacts(k: Known, wet: boolean, street: string | null): Fact
     what: 'Height of the land',
     value: 'A point every 16 m',
     kind: MEASURED,
-    by: 'AWS Terrain Tiles, put together from public surveys',
+    by: 'USGS and AWS Terrain Tiles, from public surveys',
     row: 'hills',
   };
   if (wet)
