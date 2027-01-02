@@ -23,7 +23,7 @@ MODEL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/curre
 AGENT = {"User-Agent": "cityhop-map-builder/1.0"}
 KINDS = {3: "H", 4: "I", 12: "d"}  # of numbers in a TIFF
 HEAD = 1 << 16  # bytes: the lists of blocks are at the start of a file
-AT_ONCE = 4  # requests side by side
+AT_ONCE = 8  # requests side by side
 OPEN = 150  # blocks of a file in memory, 1 MB each: enough for a column of squares from south to north
 NOTHING = -(10**6)  # centimetres: no height known there
 
@@ -75,12 +75,16 @@ class Sheet:
         if head[:4] != b"II*\0":
             raise ValueError(f"{url} is another kind of TIFF")
         at, tags = struct.unpack_from("<I", head, 4)[0], {}
+        start = 0
+        if at > len(head) // 2:  # a few files, such as those of Hawaii, have their list of blocks at the end
+            head, start = self.kept("list", lambda: fetch(url, at, HEAD)), at
+        at -= start
         for n in range(struct.unpack_from("<H", head, at)[0]):
             tag, kind, many = struct.unpack_from("<HHI", head, at + 2 + 12 * n)
             if kind in KINDS:
                 form, place = f"<{many}{KINDS[kind]}", at + 10 + 12 * n
                 if struct.calcsize(form) > 4:
-                    place = struct.unpack_from("<I", head, place)[0]
+                    place = struct.unpack_from("<I", head, place)[0] - start
                 tags[tag] = struct.unpack_from(form, head, place)
         self.tags = tags
         self.width, self.height, self.block = (tags[n][0] for n in (256, 257, 322))
@@ -105,7 +109,7 @@ class Sheet:
         data = fetch(self.url, t[324][k], t[325][k])
         if data is None or len(data) != t[325][k]:
             raise OSError(f"{self.url} changed while we read it")
-        head = [(n, 3, t[n][0]) for n in (258, 259, 262, 277, 317, 322, 323, 339)]
+        head = [(n, 3, t.get(n, (1,))[0]) for n in (258, 259, 262, 277, 317, 322, 323, 339)]  # 317 may be missing
         head += [(256, 3, self.block), (257, 3, self.block), (325, 4, len(data)), (324, 4, 8 + 2 + 12 * 12 + 4)]
         entries = b"".join(struct.pack("<HHII", n, kind, 1, v) for n, kind, v in sorted(head))
         picture = b"II*\0" + struct.pack("<IH", 8, len(head)) + entries + bytes(4) + data

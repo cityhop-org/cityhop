@@ -19,19 +19,23 @@ def hill(lat, lon):
     return 300 + 1000 * (lat - 33.5) + 500 * (lon + 84.5) + 20 * (lon > -84.4)
 
 
-def tiff(heights, north, west):
+def tiff(heights, north, west, at_end=False):
     """Packed with zip and not as USGS does it, but laid out in the same way: blocks of 512, the corner and the size of a pixel."""
     blocks = [heights[r : r + 512, c : c + 512] for r in (0, 512) for c in (0, 512)]
     data = [zlib.compress(b.astype("<f4").tobytes()) for b in blocks]
-    after = 8 + 2 + 12 * 14 + 4
-    first = after + 72 + 32
+    lists = 8 + sum(map(len, data)) if at_end else 8
+    after = lists + 2 + 12 * 14 + 4
+    first = 8 if at_end else after + 72 + 32
     starts = [first + sum(map(len, data[:n])) for n in range(4)]
     shorts = {256: SIDE, 257: SIDE, 258: 32, 259: 8, 262: 1, 277: 1, 317: 1, 322: 512, 323: 512, 339: 3}
     tags = [(tag, 3, 1, v) for tag, v in shorts.items()]
     tags += [(33550, 12, 3, after), (33922, 12, 6, after + 24), (324, 4, 4, after + 72), (325, 4, 4, after + 88)]
-    head = b"II*\0" + struct.pack("<IH", 8, 14) + b"".join(struct.pack("<HHII", *t) for t in sorted(tags)) + bytes(4)
-    place = struct.pack("<9d", PIXEL, PIXEL, 0, 0, 0, 0, west, north, 0)
-    return head + place + struct.pack("<8I", *starts, *map(len, data)) + b"".join(data)
+    if at_end:  # such a file also leaves out the tag for "as it is"
+        tags = [(0, *t[1:]) if t[0] == 317 else t for t in tags]
+    found = struct.pack("<H", 14) + b"".join(struct.pack("<HHII", *t) for t in sorted(tags)) + bytes(4)
+    found += struct.pack("<9d", PIXEL, PIXEL, 0, 0, 0, 0, west, north, 0) + struct.pack("<8I", *starts, *map(len, data))
+    body = b"".join(data)
+    return b"II*\0" + struct.pack("<I", lists) + (body + found if at_end else found + body)
 
 
 @pytest.fixture
@@ -82,6 +86,14 @@ def truth(projection, i, j):
 def test_a_square_has_the_heights_of_the_better_model(tmp_path, model, old_source):
     ground = terrain(tmp_path, 33.5, -84.5)
     assert np.abs(heights(ground, 1, 2) - truth(ground.projection, 1, 2)).max() < 0.02  # the source before says -50
+
+
+def test_a_file_with_its_list_of_blocks_at_the_end(tmp_path, model, old_source):
+    """Hawaii has such files."""
+    model[0]["n34w085"].append(True)
+    ground = terrain(tmp_path, 33.5, -84.5)
+    assert np.abs(heights(ground, 1, 2) - truth(ground.projection, 1, 2)).max() < 0.02
+    assert (tmp_path / "elevation/n34w085/list").exists()
 
 
 def test_a_square_over_two_files_has_no_step_between_them(tmp_path, model, old_source):
