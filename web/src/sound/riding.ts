@@ -49,9 +49,9 @@ export function engine(kind: Kind, mph: number, v: number, out: Engine) {
     const from = i ? GEARS[i - 1] * 0.55 : 0,
       turns = within((fast - from) / (GEARS[i] - from)),
       moto = kind === 'wheels';
-    out.hz = (moto ? 52 : 38) + (moto ? 62 : 44) * turns;
+    out.hz = (moto ? 78 : 58) + (moto ? 84 : 56) * turns;
     out.tone = (moto ? 420 : 260) + 380 * turns;
-    out.loud = (moto ? 0.2 : 0.17) * (0.45 + 0.55 * within(fast / 8));
+    out.loud = (moto ? 0.13 : 0.11) * (0.45 + 0.55 * within(fast / 8));
     out.tyres = within(fast / 30) * 0.5;
   } else if (kind === 'wheels') {
     out.tyres = within(fast / 14) * 0.22;
@@ -133,7 +133,7 @@ export function riding(d: Desk, { me, kind, gait }: World, mph: () => number, un
           else if (k === 'feet') step(GROUNDS[under()], 0.3 + 0.2 * within(v / 10));
         }
       }
-      if (was < -3 && !off) step(GROUNDS[under()], within(-was / 22, 0.25, 1), 1.5);
+      if (was < -3 && !off) step(GROUNDS[under()], within(-was / 28, 0.2, 0.75), 1.5);
       else if (k === 'bunny' && !up && off && me.vz > 3) step(LEAP, 0.5);
       up = off;
       was = me.vz;
@@ -148,8 +148,8 @@ export function riding(d: Desk, { me, kind, gait }: World, mph: () => number, un
       engine(k, mph(), me.v, now);
       high.level.turn(now.loud * 0.4);
       deep.level.turn(now.loud);
-      high.tone.turn(now.hz, 0.15);
-      deep.tone.turn(now.hz / 2, 0.15);
+      high.tone.turn(now.hz * 2, 0.15);
+      deep.tone.turn(now.hz, 0.15);
       if (Math.abs(now.tone - tone) > 4) {
         tone = now.tone;
         tones.setTargetAtTime(tone, d.ctx.currentTime, 0.15);

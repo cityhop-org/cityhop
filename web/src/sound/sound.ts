@@ -45,7 +45,11 @@ export function sound(ctx: BaseAudioContext, world: World & { mph: () => number 
   limit.ratio.value = 6;
   limit.attack.value = 0.004;
   limit.release.value = 0.25;
-  all.connect(limit).connect(ctx.destination);
+  // Small speakers cannot play what is below this, and it would only push the rest down.
+  const floor = ctx.createBiquadFilter();
+  floor.type = 'highpass';
+  floor.frequency.value = 50;
+  all.connect(floor).connect(limit).connect(ctx.destination);
   const d = desk(ctx, all, rand),
     { near, look } = around(world, rand),
     ride = riding(d, world, world.mph, () => near.under),

@@ -88,6 +88,7 @@ test('sound', async (t) => {
   await t.test('it is off at first, also after a click, and nothing of it is loaded', async () => {
     await page.click('#menu');
     await page.click('#menu');
+    await page.mouse.move(640, 500); // a tooltip that shows has the title
     await page.waitForTimeout(500);
     assert.equal(await pressed(), 'false');
     assert.equal(await page.getAttribute('#snd', 'title'), 'Sound off (V)');
@@ -128,7 +129,6 @@ test('sound', async (t) => {
     await page.click('#menu');
     await page.click('#cust');
     await page.getByLabel('With clicks of the interface').click();
-    await page.screenshot({ path: join(ROOT, 'local/sound-settings.png') }).catch(() => {});
     await page.keyboard.press('Escape');
     await page.click('#menu');
     const n = await page.evaluate(() => ride.sound.clicks);

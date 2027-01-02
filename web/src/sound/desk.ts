@@ -93,9 +93,9 @@ export function hiss(
 export function wide(d: Desk, colour: Colour, type: BiquadFilterType, hz: number, to: AudioNode, q = 0.7) {
   const two = [-0.7, 0.7].map((pan) => hiss(d, colour, type, hz, to, { q, pan }));
   return {
-    set(level: number, tone = hz) {
+    set(level: number, tone = hz, soft?: number) {
       for (const h of two) {
-        h.level.turn(level);
+        h.level.turn(level, soft);
         h.tone.turn(tone);
       }
     },

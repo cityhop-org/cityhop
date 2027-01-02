@@ -36,12 +36,14 @@ const SONGS: Song[] = [
   Array.from({ length: 9 }, (_, i) => [i * 0.075, 0.045, 3500, 3250, 0.25 + 0.05 * Math.min(i, 9 - i)]),
   // a dove
   [
-    [0, 0.3, 430, 530, 0.8],
-    [0.34, 0.5, 520, 470, 1],
-    [1.15, 0.38, 470, 455, 0.9],
-    [1.75, 0.38, 470, 455, 0.8],
+    [0, 0.3, 430, 530, 0.3],
+    [0.34, 0.5, 520, 470, 0.4],
+    [1.15, 0.38, 470, 455, 0.35],
+    [1.75, 0.38, 470, 455, 0.3],
   ],
 ];
+// The dove, the last, is a rare one.
+const songOf = (dice: number) => SONGS[Math.min(SONGS.length - 1, Math.floor(dice * (SONGS.length - 0.6)))];
 const CALLS: Record<Weather, number> = { clear: 1, cloudy: 0.8, rain: 0.12, snow: 0.2, fog: 0.5 };
 // How much the birds sing, 0 to 1: most in the morning, never at night. sun: 6 at dawn, 12 at noon.
 export const singing = (trees: number, sun: number, dark: number, weather: Weather) =>
@@ -102,7 +104,7 @@ function passing(d: Desk, { me, cars }: World) {
     loud: () => voices.reduce((n, v) => n + v.at.level.at, 0),
     move(dt: number, calm: number) {
       const all = closest(cars(), me.x, me.y, near, far);
-      hum.set(0.11 * within(all / 90) * calm * (1 / (1 + me.z / 150)), 200 + 120 * calm);
+      hum.set(0.11 * within(all / 90) ** 1.5 * calm * (1 / (1 + me.z / 150)), 200 + 120 * calm);
       for (const { at, tyres, motor, car } of voices) {
         if (!car.now || !near.includes(car.now)) {
           if (at.level.at > 0) {
@@ -120,10 +122,10 @@ function passing(d: Desk, { me, cars }: World) {
           bend = car.d ? within((car.d - dist) / dt / 343, -0.1, 0.1) : 0;
         car.d = dist;
         at.put(ear, 0.9 * calm);
-        tyres.level.turn(0.75 * within(c.v / 15));
+        tyres.level.turn(1.1 * within(c.v / 15));
         tyres.tone.turn(480 + 28 * c.v);
         tyres.pitch.turn(1 + bend, 0.15);
-        motor.level.turn(0.3 + 0.25 * within(c.v / 12));
+        motor.level.turn(0.15 + 0.15 * within(c.v / 12));
       }
     },
   };
@@ -170,13 +172,13 @@ function living(d: Desk, { me, shown, dark, city }: World, near: Near) {
       level.birds = songs * calm;
       level.crickets = chirps * calm;
       for (const b of birds) {
-        b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.24 * (songs ? calm : 0));
+        b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.32 * (songs ? calm : 0));
         if (t < b.next) continue;
         // The first call waits too: nobody wants all of them at once.
         if (b.next && songs > 0.02 && calm > 0.2) {
           perch(b, some());
-          b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.24 * calm, 0.01);
-          sing(d, b, SONGS[Math.floor(d.rand() * SONGS.length)], 0.94 + 0.12 * d.rand());
+          b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.32 * calm, 0.01);
+          sing(d, b, songOf(d.rand()), 0.94 + 0.12 * d.rand());
         }
         b.next = t + (3 + 11 * d.rand()) / Math.max(0.3, songs);
       }
@@ -186,7 +188,7 @@ function living(d: Desk, { me, shown, dark, city }: World, near: Near) {
         const ear = hear(me, c.x, c.y, 25, TREES * 1.6, c.at.ear);
         // Left behind: it sings in another tree from now on.
         if (!ear.gain) c.x = 0;
-        c.at.put(ear, 0.06 * chirps * calm);
+        c.at.put(ear, 0.1 * chirps * calm);
         if (t < c.next || !chirps) continue;
         for (let n = 0; n < 3; n++) pluck(c.a.gain, d.ctx.currentTime + 0.02 + n * 0.042, 1, 0.008, 0.03);
         c.next = t + 0.62 + i * 0.17 + 0.25 * d.rand();
@@ -270,8 +272,9 @@ export function places(d: Desk, world: World, near: Near) {
       life.move(t, calm);
       water.move(t, calm);
       voices.move(t, calm);
-      rain.set(0.34 * falls * (0.9 + 0.1 * Math.sin(t * 0.4)));
-      drops.set((0.07 * falls) / (1 + me.z / 20));
+      // It sets in and ends slowly.
+      rain.set(0.34 * falls * (0.9 + 0.1 * Math.sin(t * 0.4)), 900, 1.5);
+      drops.set((0.07 * falls) / (1 + me.z / 20), 5200, 1.5);
     },
   };
 }

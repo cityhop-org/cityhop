@@ -26,8 +26,8 @@ const SCENES = {
   },
   suburb: {
     from: 'lines',
-    what: 'A quiet street with trees in Edgewater near Denver at 9 in the morning, on foot',
-    at: '?town=08031&near=39.7573,-105.0492',
+    what: 'A quiet street with trees in Denver at 9 in the morning, on foot',
+    at: '?town=08031&near=39.7600,-105.0430',
     hour: 9,
     ride: 'feet',
     keys: [
@@ -69,7 +69,7 @@ const SCENES = {
   night: {
     from: 'lines',
     what: 'The same quiet street at 11 at night: crickets, and after 20 seconds rain',
-    at: '?town=08031&near=39.7573,-105.0492',
+    at: '?town=08031&near=39.7600,-105.0430',
     hour: 23,
     rain: 20,
     keys: [],
@@ -311,7 +311,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
     `  octaves: ${[63, 125, 250, 500, 1000, 2000, 4000, 8000].map((hz) => `${hz} ${octave(mono, hz).toFixed(0)}`).join(', ')}`,
   );
   console.log(
-    `  made in ${r.made.toFixed(0)} ms, ${r.mean.toFixed(3)} ms a frame (at most ${r.worst.toFixed(1)}), audio thread ${(r.load * 100).toFixed(1)} % of a core`,
+    `  made in ${r.made.toFixed(0)} ms, ${(r.mean || 0).toFixed(3)} ms a frame (at most ${r.worst.toFixed(1)}), audio thread ${(r.load * 100).toFixed(1)} % of a core`,
   );
   if (process.argv.includes('--seen'))
     for (const s of r.seen)
