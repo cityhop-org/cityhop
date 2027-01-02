@@ -370,7 +370,7 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   f() {
     rest?.gravity();
   },
-  t() {
+  r() {
     rest?.walls();
   },
 };

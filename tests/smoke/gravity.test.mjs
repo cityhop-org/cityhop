@@ -106,7 +106,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     assert.ok(r.far > r.wall - 4, `it only came ${r.far} m of ${r.wall}`);
   });
   await t.test('with walls off it goes through', async () => {
-    await page.keyboard.press('t');
+    await page.keyboard.press('r');
     await said('Walls off');
     await page.waitForFunction(() => window.within(), null, { timeout: 10000 });
     await page.keyboard.up('ArrowUp');

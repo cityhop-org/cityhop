@@ -1,4 +1,4 @@
-// Gravity and walls, two switches that are easy to reach: a small button each, F and T, and a few words about what changed. Gravity is a
+// Gravity and walls, two switches that are easy to reach: a small button each, F and R, and a few words about what changed. Gravity is a
 // matter of the ride: the bunny and the rocket can do without, the others say why not. Walls are the same for every ride.
 import type { Spot } from './types.ts';
 import { inside } from './buildings/footprint.ts';
@@ -111,7 +111,7 @@ export function switches(corner: HTMLElement, arrive: (spot: Spot) => string | u
     const free = which();
     show(down, 'Gravity', 'F', !free || !ui[free]);
     down.setAttribute('aria-disabled', String(!free));
-    show(wall, 'Walls', 'T', ui.walls);
+    show(wall, 'Walls', 'R', ui.walls);
   }
   onConfig(draw);
   return { gravity, walls, look, draw };
