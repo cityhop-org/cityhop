@@ -306,6 +306,7 @@ function opens(id: string, get: () => Promise<Opens>, then = () => {}) {
   $(id).onclick = () => {
     void (panel ??= get())
       .then((p) => {
+        menu(false); // it would lie over the panel
         p.toggle();
         then();
       })

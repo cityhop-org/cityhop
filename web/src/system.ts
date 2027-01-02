@@ -116,7 +116,7 @@ const B: Box[] = [
     'on Cloudflare',
     0,
     'public-data/',
-    'One compressed shape file and one small aerial per square. There is no database. Cloudflare serves them from a data centre near you.',
+    'One compressed shape file and one small aerial per square. There is no database. Cloudflare serves them from a data center near you.',
   ],
   [
     'pins',

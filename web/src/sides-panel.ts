@@ -19,8 +19,8 @@ const CSS = `
 #sides .body>p{margin:0;padding:9px 16px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}#sides .body>p+p{padding-top:4px;border:0}#sides .body>p:last-child{padding-bottom:13px}#sides a{color:inherit}#sides .busy{min-height:180px}
 #sides:not([hidden])~#compass{visibility:hidden}
 @media(min-width:1091px){#sides:not([hidden])~#help{display:none}body:has(#sides:not([hidden])) #home{right:412px}}
-@media(max-width:1090px){#sides{top:auto;bottom:70px;max-height:calc((100vh - 90px)/var(--k,1))}body:has(#sides:not([hidden])) #home{display:none}}
-@media(max-width:700px){#sides{left:12px;right:12px;width:auto;max-height:58vh}#sides:not([hidden])~:is(#fly,#foot,#corner){display:none}}
+@media(max-width:1090px){body:has(#sides:not([hidden])) #home{display:none}}
+@media(max-width:700px){#sides{left:12px;right:12px;top:auto;bottom:70px;width:auto;max-height:58vh}#sides:not([hidden])~:is(#fly,#foot,#corner){display:none}}
 `;
 // One thing that is compared: the same text on both sides is shown once, over both columns.
 interface Row {

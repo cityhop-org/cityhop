@@ -144,7 +144,7 @@ SOURCES = [
     },
     {
         "id": "values",
-        "name": "Home values by neighbourhood",
+        "name": "Home values by neighborhood",
         "by": "US Census",
         "url": "https://www.census.gov/programs-surveys/acs",
         "unit": "areas",
@@ -229,7 +229,7 @@ SOURCES = [
         "by": "USGS",
         "url": "https://www.usgs.gov/programs/national-geospatial-program/national-map",
         "unit": "squares",
-        "about": "Ground and roof colours, from flights of different years. Elsewhere they are painted from the map",
+        "about": "Ground and roof colors, from flights of different years. Elsewhere they are painted from the map",
         "part": "photo",
         "file": "photo.json.gz",
         "count": lambda d: len(d["squares"]),

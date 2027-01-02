@@ -12,7 +12,7 @@ export const LAYERS = [
     name: 'Photo from a plane',
     from: 'USGS',
     url: 'https://www.usgs.gov/programs/national-geospatial-program/national-map',
-    text: 'The US government photographs the country from planes and gives the pictures away. They color the ground and roofs. Big cities use them first. Other places get colours painted from the map.',
+    text: 'The US government photographs the country from planes and gives the pictures away. They color the ground and roofs. Big cities use them first. Other places get colors painted from the map.',
   },
   {
     name: 'Streets and outlines',
@@ -434,7 +434,7 @@ export function buildStreet() {
     name.textContent = l ? `${k + 1}. ${l.name}` : 'All together';
     text.textContent = l
       ? l.text
-      : 'Pulled apart, you can see where each piece came from. Packed up, one square of New York half a kilometre wide is about 25 KB, less than most photos on your phone.';
+      : 'Pulled apart, you can see where each piece came from. Packed up, one square of New York half a kilometer wide is about 25 KB, less than most photos on your phone.';
     if (l?.url)
       src.replaceChildren(
         'Source: ',

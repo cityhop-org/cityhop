@@ -121,7 +121,7 @@ export function dataTab(scene: T.Scene) {
     ...[
       ['wait', 'Typical wait', 'From asking for a file to having all of it. The middle of your last 30.'],
       ['asks', 'Requests', 'Squares side by side are fetched together to keep this low.'],
-      ['from', 'Answered from', 'The Cloudflare data centre nearest to you, by airport code.'],
+      ['from', 'Answered from', 'The Cloudflare data center nearest to you, by airport code.'],
     ].map(([k, t, d]) => {
       const n = el('b');
       answers[k] = n;

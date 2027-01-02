@@ -68,7 +68,7 @@ export function frameStrip(root: HTMLElement, hasChip: boolean) {
   c.height = H * r;
   const g = c.getContext('2d');
   root.title =
-    'Grey: each frame. Green: our own code. Orange: late. Blue: a file arrived. The line is 60 frames a second.';
+    'Gray: each frame. Green: our own code. Orange: late. Blue: a file arrived. The line is 60 frames a second.';
   return () => {
     if (!g) return;
     const css = getComputedStyle(document.documentElement),

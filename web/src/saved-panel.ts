@@ -50,6 +50,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
       el('i', { className: 'est', textContent: '~' }),
       'not certain.',
     ),
+    foot = el('footer', {}, el('div', { className: 'do' }, both, copy), legend, text),
     { box, title, toggle } = panel(
       {
         id: 'saved',
@@ -71,7 +72,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
       where,
       undo,
       body,
-      el('footer', {}, el('div', { className: 'do' }, both, copy), legend, text),
+      foot,
     );
   undo.setAttribute('role', 'status');
   const picked = () => {
@@ -271,7 +272,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
     both.disabled = some.length < FEW;
     both.textContent = side ? 'Back to the list' : `Compare ${some.length < FEW ? '' : some.length}`.trim();
     both.title = both.disabled ? 'Choose two to four homes' : '';
-    copy.hidden = !all.length;
+    foot.hidden = !all.length;
     copy.textContent = 'Copy as text';
     text.hidden = true;
     where.textContent = stays()
@@ -288,7 +289,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
         el('p', {
           className: 'empty',
           textContent:
-            'None yet. Click a home, then \u201cSave this home\u201d on its card. With two or more you can compare them here.',
+            'None yet. Click a home, then \u201cSave\u201d on its card. With two or more you can compare them here.',
         }),
       );
       return;

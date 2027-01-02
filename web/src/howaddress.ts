@@ -160,7 +160,7 @@ export function finding() {
     ),
     part(
       'Exact where a county says so',
-      'Some counties publish the exact place of every address. Where the licence allows it, we use that first, and say \u201cexact\u201d and who published it. Everywhere else the spot is worked out from the range, and we say \u201cabout here\u201d.',
+      'Some counties publish the exact place of every address. Where the license allows it, we use that first, and say \u201cexact\u201d and who published it. Everywhere else the spot is worked out from the range, and we say \u201cabout here\u201d.',
     ),
     part(
       'Why it is quick',

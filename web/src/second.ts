@@ -107,7 +107,7 @@ function cost(z: string, known: boolean) {
   $('pr').textContent = q.rent ? dollars(q.rent) + '/mo' : '\u2013';
   $('pa').textContent = dollars(a?.value);
   $('ph').title = $('pr').title = `Typical for zip ${z}, Zillow Research, ${prices.month}`;
-  $('pa').title = `Typical home value in this neighbourhood, US Census, ${prices.years}`;
+  $('pa').title = `Typical home value in this neighborhood, US Census, ${prices.years}`;
 }
 // Where counties, cities and zip codes end, see border-lines.ts. Fetched once a switch for one of them is on, and some seconds after the start:
 // the squares around the rider need the connection more.

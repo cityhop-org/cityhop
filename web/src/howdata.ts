@@ -219,13 +219,13 @@ export function delivery() {
     {},
     part(
       'When you ride',
-      'Your browser asks the Cloudflare data centre nearest to you for small files. There is no database: Cloudflare hands over the file as it is, and your device does the drawing.',
+      'Your browser asks the Cloudflare data center nearest to you for small files. There is no database: Cloudflare hands over the file as it is, and your device does the drawing.',
       figure(
-        'The browser asks a nearby Cloudflare data centre for the page, the list of squares and then each nearby square, and draws them.',
+        'The browser asks a nearby Cloudflare data center for the page, the list of squares and then each nearby square, and draws them.',
         250,
         [
           [20, 30, 210, 'Your browser', 'decides what is near'],
-          [395, 30, 210, 'Cloudflare', 'data centre near you'],
+          [395, 30, 210, 'Cloudflare', 'data center near you'],
           [770, 30, 210, 'Site files', 'page, code, map files'],
           [20, 166, 210, 'Graphics chip', 'draws the city'],
         ],
@@ -335,7 +335,7 @@ const US: Sheet[] = [
     [
       ['zips', 'code, outline'],
       ['prices', 'typical value and rent, by zip and area'],
-      ['map', 'county, neighbours, towns'],
+      ['map', 'county, neighbors, towns'],
     ],
   ],
   ['Going back', 'history/06/2027-01-06.json', [['', 'what the live list said before that day']]],
@@ -483,6 +483,12 @@ function oldness() {
         .then((d) => {
           for (const r of d.rows) row(r.what, r.source, r.date);
           for (const l of layers) row(l.name, l.source, l.updated);
+          table.hidden = !body.firstChild;
+          if (table.hidden) {
+            note.textContent =
+              'Not recorded for this place. \u201cWhat covers this place\u201d in the menu says how old each source is.';
+            return;
+          }
           note.textContent = d.built
             ? `Checked on ${age(d.built).label}. Ground photos come from USGS flights of different years.`
             : '';
