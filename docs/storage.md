@@ -71,6 +71,16 @@ An old copy in a cache is never taken for a broken file: map files have a name m
 
 Every upload has to come from code that knows this. An older checkout still writes the list without looking.
 
+## Hints for a fast start
+
+Storage answers in some 70 ms when somebody nearby asked for the same file lately, and in 250 to 950 ms when nobody did (from Asia, January 2027). A start used to wait for three such answers in a row: `versions/`, the lists, the squares. So `hints/<state>.json` in git goes online as `data/first/<state>.json` and holds, for every county, the names in `versions/` that a start needs and which bytes of the packs the first squares are in:
+
+```
+{"32003": {"map": "df599385a7", "photo": "3d1d6ffad3", "water": "f2b3de331a", "squares": [[9060327, 24131], [9493672, 10461]], "photos": [[10064536, 32751], ...]}}
+```
+
+Run `make first` after an upload of maps or photos, and commit what changed. It only reads the live site, and only the counties that are new: a few seconds, or two and a half minutes for all. These are hints: `versions/` is still asked and decides. An old one shows nothing wrong, the start of that county is only slower and fetches up to some 100 KB for nothing.
+
 ## Files nobody needs
 
 An upload that stopped or went back leaves files that no list names. `python -m pipeline.sync unused` shows them, `unused 13` those of one state. It only reads.

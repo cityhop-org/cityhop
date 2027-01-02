@@ -170,6 +170,8 @@ function lost(k: string, e: unknown) {
 }
 export async function open(sc: T.Scene) {
   scene = sc;
+  // In a desert it takes one more file of code, and the first square would only then find out. need() says so again when it did not come.
+  need().catch(() => {});
   world.idx = await openIndex();
   paved.value = world.idx.city ? 1 : 0;
 }
@@ -356,7 +358,7 @@ function start() {
 function load(k: string, t: Tile, d: number, old?: Tile) {
   busy++;
   if (old) redo++;
-  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
+  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k], undefined, !!t.near && !world.firstMs)).then(
     async ([o, x]) => {
       await need(o.county, !!o.a);
       const wet = o.water ? mask(o.water) : null,

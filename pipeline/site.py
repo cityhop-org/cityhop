@@ -5,6 +5,7 @@ Python itself, and Node with the packages of `pnpm install` to pack the code. `m
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -57,6 +58,8 @@ HEADERS = """/*
 /data/*
   Cache-Control: public, max-age=86400
 /v/*
+  Cache-Control: public, max-age=31536000, immutable
+/lib/*
   Cache-Control: public, max-age=31536000, immutable
 """
 
@@ -117,6 +120,40 @@ def version_folder(out, commit):
         f.write(text)
 
 
+def name_library(out):
+    """A second visit asked whether the library is still the same, and the code waited for the answer. So it gets a folder named after
+    its content, and browsers keep it. The plain name stays too: the code of earlier versions, see pipeline/keep.py, still asks for it."""
+    for name in os.listdir(f"{out}/vendor"):
+        if not name.endswith(".js"):
+            continue
+        with open(f"{out}/vendor/{name}", "rb") as f:
+            mark = hashlib.sha256(f.read()).hexdigest()[:10]
+        os.makedirs(f"{out}/lib/{mark}", exist_ok=True)
+        shutil.copyfile(f"{out}/vendor/{name}", f"{out}/lib/{mark}/{name}")
+        for folder, _, names in os.walk(out):
+            for file in names:
+                if not file.endswith((".js", ".html")) or folder.startswith((f"{out}/vendor", f"{out}/lib")):
+                    continue
+                with open(f"{folder}/{file}") as f:
+                    text = f.read()
+                if f"vendor/{name}" in text:
+                    with open(f"{folder}/{file}", "w") as f:
+                        f.write(text.replace(f"vendor/{name}", f"lib/{mark}/{name}"))
+
+
+def put_setup_in(out):
+    """ui.json goes into the page: it is some hundred bytes, every start waits for it, and browsers asked for it on every visit."""
+    ask = "ask('ui.json')"
+    with open(f"{out}/index.html") as f:
+        text = f.read()
+    if text.count(ask) != 1:
+        raise RuntimeError(f"index.html no longer says {ask}: update pipeline/site.py")
+    with open(f"{out}/ui.json") as f:
+        setup = json.dumps(json.load(f), separators=(",", ":")).replace("<", "\\u003c")
+    with open(f"{out}/index.html", "w") as f:
+        f.write(text.replace(ask, f"early['ui.json']=Promise.resolve(new Response({json.dumps(setup)}))"))
+
+
 def pack(out):
     """One file of code in place of some sixty, see tools/bundle.mjs. Returns the files main.js needs at once."""
     done = subprocess.run(["node", "tools/bundle.mjs", out], stdout=subprocess.PIPE, text=True)
@@ -157,12 +194,17 @@ def assemble(web, data, out, packed=True):
             f.write(text)
     if packed:
         preload(out, pack(out))
+        put_setup_in(out)
     version_folder(out, commit)
+    if packed:
+        name_library(out)
     if commit:
         start_list(out, commit[:10])
     with open(f"{out}/_headers", "w") as f:
         f.write(HEADERS)
     shutil.copytree(data, f"{out}/data")
+    if os.path.isdir("hints"):  # where the first squares of each county are, see pipeline/first.py
+        shutil.copytree("hints", f"{out}/data/first")
 
 
 if __name__ == "__main__":

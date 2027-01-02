@@ -84,7 +84,44 @@ async function ride(name, query) {
   measured[`${name}: whole visit, KB`] = sent.bytes / 1e3;
   await context.close();
 }
+// How many times in a row the first picture waits for an answer. Far from our servers each costs a quarter of a second, and in a place where nobody
+// was lately a file of a county can take longer than that. Code, lists and the first squares count. What comes after them is not waited for.
+async function inARow(name, query) {
+  const slow = await publish(ROOT, { us: join(ROOT, 'tests/fixtures/counties'), quiet: 700 }),
+    context = await browser.newContext({ viewport: { width: 1280, height: 720 } }),
+    visit = async () => {
+      const page = await context.newPage();
+      await page.goto(`${slow.url}${query}`);
+      await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+      await page.waitForTimeout(3000); // what comes after it
+      await page.close();
+    },
+    squares = (rounds) => rounds.flat().filter((u) => /\.pack/.test(u));
+  await visit();
+  const before = new Set(squares(slow.rounds)),
+    visits = slow.rounds.length;
+  await visit();
+  slow.close();
+  // A browser only keeps a piece of a file that has a tag, see worker/index.ts.
+  if (before.size)
+    measured[`${name}, second visit: squares asked for again`] = squares(slow.rounds.slice(visits)).filter((u) =>
+      before.has(u),
+    ).length;
+  const first = (is) => slow.rounds.findIndex((all) => all.some((u) => is.test(u))) + 1,
+    needed = [
+      /\/main\.js$/,
+      /\/start-[^/]+\.js$/,
+      /three\.module/,
+      /\/index\.json|\/us\/map\/.*json\.gz$/,
+      /\.pack|\d_-?\d+\.json/,
+    ];
+  const at = needed.map(first);
+  if (at.includes(0)) throw Error(`${name}: not all of the start was asked for: ${at}`);
+  measured[`${name}, before the first picture: answers in a row`] = Math.max(...at);
+}
 await ride('New York', 'nyc');
+await inARow('New York', '');
+await inARow('A county', '?town=08031');
 await browser.close();
 site.close();
 
@@ -93,8 +130,13 @@ const limits = existsSync(LIMITS) ? JSON.parse(readFileSync(LIMITS)) : {},
 if (process.argv.includes('--update')) {
   writeFileSync(
     LIMITS,
-    JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.ceil(v * 1.15)])), null, 1) +
-      '\n',
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(measured).map(([k, v]) => [k, /in a row|again$/.test(k) ? v : Math.ceil(v * 1.15)]),
+      ),
+      null,
+      1,
+    ) + '\n',
   );
   console.log('new limits written');
   process.exit();
