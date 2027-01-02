@@ -2,6 +2,7 @@
 // each person's own choices are kept in their browser and win over the defaults.
 import { isBoolean, isNumber, isObject, isString, oneOf, orNull, parsed, tuple } from './read.ts';
 import type { Check, Of } from './read.ts';
+import { LEVELS, firstLevel, light } from './device.ts';
 const KEY = 'city-ride-ui',
   listeners: ((ui: Config) => void)[] = [];
 const isTheme = oneOf('simple', 'terminal'),
@@ -9,8 +10,7 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
-  // Low is for phones and comes with #80. Until then it is Normal.
-  isGraphics = oneOf('low', 'normal', 'high', 'ultra', 'max'),
+  isGraphics = oneOf(...LEVELS),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
@@ -98,7 +98,7 @@ export const FALLBACK: Config = {
   data: true,
   units: 'mph',
   scale: 1,
-  graphics: 'normal',
+  graphics: firstLevel(light),
   patient: false,
   layers: [],
   over: ['sold'],

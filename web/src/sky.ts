@@ -2,7 +2,7 @@
 // what falls are in weather.ts, which comes when someone picks it.
 import * as T from '../vendor/three.module.min.js';
 import { setNight } from './materials.ts';
-import { VIEW, reach } from './world.ts';
+import { HAZE, VIEW, reach } from './world.ts';
 import { more } from './more.ts';
 import type { Weather } from './config.ts';
 import type { Rider } from './types.ts';
@@ -48,7 +48,7 @@ export function sky(scene: T.Scene) {
     sun = new T.DirectionalLight('#fff1d6', 2.2),
     lamp = new T.SpotLight('#ffe9c4', 0, 70, 0.5, 0.6, 1.2),
     back = day.clone(),
-    fog = new T.Fog('#b9d3e6', 350, VIEW),
+    fog = new T.Fog('#b9d3e6', HAZE, VIEW),
     air: Air = { ...AIR.clear },
     cloud = C(AIR.clear.colour),
     now = { up: 1, low: 0 }; // how high the sun is, and how close to the horizon, from 0 to 1
@@ -103,7 +103,7 @@ export function sky(scene: T.Scene) {
       if (turned < 1) turn(turned + dt / TURN);
       const far = reach(me.z);
       fog.far = (VIEW + more.view + far * 0.95) * air.far;
-      fog.near = (350 + more.view * 0.5 + far * 0.6) * air.near;
+      fog.near = (HAZE + more.view * 0.5 + far * 0.6) * air.near;
       const h = (me.h ?? 300) + me.z;
       lamp.position.set(me.x, h + 1.6, -me.y);
       lamp.target.position.set(me.x + Math.sin(me.a) * 20, h - 0.5 - me.z * 0.3, -(me.y + Math.cos(me.a) * 20));

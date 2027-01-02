@@ -4,13 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
-const { ground, once } = await import('../../web/src/materials.ts');
+const { ground } = await import('../../web/src/materials.ts');
 const { none } = await import('../../web/src/water.ts');
 const { horizon } = await import('../../web/src/horizon.ts');
 const { world } = await import('../../web/src/world.ts');
-const { square } = await import('../../web/src/square.ts');
+const { forget, square } = await import('../../web/src/square.ts');
 const { release } = await import('../../web/src/files.ts');
-const { onChip } = await import('../../web/src/datatab.ts');
 
 // What a browser has and Node has not.
 globalThis.ImageBitmap ??= class {};
@@ -48,7 +47,8 @@ test('the land still to come uses the same memory, however often squares come an
     .slice(1)
     .forEach((a, n) => assert.equal(a.array, sizes[n], 'nothing is made anew, so nothing is left on the chip'));
 });
-test('a county that is far away takes its packed squares along', async (t) => {
+// Squares from a made-up network. What comes back gives how many pieces of the map it was asked for.
+function network(t) {
   const o = { base: 0, h: Array(33 * 33).fill(0), b: [], r: [], names: [], p: [], t: [] },
     shapes = gzipSync(JSON.stringify(o)),
     asked = [];
@@ -60,11 +60,14 @@ test('a county that is far away takes its packed squares along', async (t) => {
       new Response(Buffer.concat([shapes, Buffer.alloc(8)]).subarray(+from, +to + 1), { status: 206 }),
     );
   });
-  const get = async (code) => {
+  return async (code, k = '3_4') => {
     asked.length = 0;
-    await square('3_4', [0, shapes.length, 8], code);
+    await square(k, [0, shapes.length, 8], code);
     return asked.filter((u) => /\.pack/.test(u)).length;
   };
+}
+test('a county that is far away takes its packed squares along', async (t) => {
+  const get = network(t);
   assert.equal(await get('08031'), 1);
   assert.equal(await get('08059'), 1);
   assert.equal(await get('08031'), 0, 'it is still here, packed');
@@ -72,13 +75,16 @@ test('a county that is far away takes its packed squares along', async (t) => {
   assert.equal(await get('08059'), 0, 'the one next door stays');
   assert.equal(await get('08031'), 1, 'it was gone');
 });
-test('the canvas of shop signs is emptied once they are on the chip, and still counted', () => {
-  const canvas = { width: 2048, height: 300 },
-    t = new T.Texture(canvas);
-  once(t, canvas);
-  assert.equal(canvas.width, 2048, 'it is still needed');
-  t.onUpdate(t); // three.js says so after the upload
-  assert.deepEqual([canvas.width, canvas.height], [0, 0]);
-  const o = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ map: t }));
-  assert.equal(Math.round(onChip({ traverse: (f) => f(o) }).photos), Math.round(2048 * 300 * 4 * 1.33));
+test('who turns around gets the squares from before, but not those from long ago', async (t) => {
+  const get = network(t);
+  assert.equal(await get('32003', '0_0'), 1);
+  forget('0_0', '32003');
+  assert.equal(await get('32003', '0_0'), 0, 'left just now');
+  for (let i = 1; i < 60; i++) {
+    await get('32003', `${i}_0`);
+    forget(`${i}_0`, '32003');
+  }
+  assert.equal(await get('32003', '0_0'), 0, 'it is in use again');
+  assert.equal(await get('32003', '1_0'), 1, 'long ago');
+  assert.equal(await get('32003', '59_0'), 0);
 });

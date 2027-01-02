@@ -14,6 +14,7 @@ import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { fields, isNumber, maybe } from './read.ts';
 import * as T from '../vendor/three.module.min.js';
+import { light as small } from './device.ts';
 import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
 import { objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
@@ -699,6 +700,7 @@ $('go').onsubmit = (e) => {
   $('go').dataset.sent = 'yes';
 };
 let camera: Promise<() => void> | null = null;
+$('shoot').hidden = small; // its memory is not enough for it, see device.ts
 $('shoot').onclick = () => {
   $('shoot').blur();
   const made = rest?.picture;

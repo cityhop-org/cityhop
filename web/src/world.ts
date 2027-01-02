@@ -13,11 +13,16 @@ import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
 import { more } from './more.ts';
 import { timed } from './frames.ts';
+import { light } from './device.ts';
 import * as T from '../vendor/three.module.min.js';
 import type { Index, Square } from './formats.ts';
 import type { Heights, Shape } from './tile-shape.ts';
 import type { Rider, Tile } from './types.ts';
-export const VIEW = 1150,
+// How far one sees on the ground, where the haze begins, and how far before its end every square has to be there, in metres. A light device has
+// fewer squares, see device.ts.
+export const VIEW = light ? 950 : 1150,
+  HAZE = light ? 300 : 350,
+  SOON = light ? 200 : 350,
   tiles = new Map<string, Tile>(),
   world: { idx: Index | null; firstMs: number; firstBytes: number; got: number; need: number } = {
     idx: null,
@@ -85,7 +90,7 @@ function buildOne(w: Waiting) {
 // Someone fast needs what lies ahead: squares are asked for around the whole way of the next seconds, up to so many metres. Farther, such as
 // 1,200, brought a third more squares and left no fewer of them missing: they only wait for each other then.
 const LEAD = 4,
-  MOST = 650;
+  MOST = light ? 400 : 650;
 export const lead = (v: number) => Math.max(-300, Math.min(MOST, v * LEAD));
 type Course = Pick<Rider, 'x' | 'y' | 'a' | 'v'>;
 // How far a square is from the way ahead, in metres.
@@ -264,7 +269,7 @@ function free(t: Tile) {
   });
 }
 // From higher up you can see farther, so load farther.
-export const reach = (z: number) => Math.min(800, Math.max(0, z) * 6);
+export const reach = (z: number) => (light ? Math.min(500, Math.max(0, z) * 4) : Math.min(800, Math.max(0, z) * 6));
 // A county this close is worth getting ready for, in metres: farther than anyone sees from the ground. From the air they see more. And some
 // seconds of the way ahead.
 export const CLOSE = 1500,
@@ -283,7 +288,7 @@ function wanted(me: Rider, far: number) {
   });
   for (const [k, i, j] of idx.at) {
     const d = offWay(me, i, j);
-    if (d >= VIEW + more.view - 350 + far || tiles.has(k)) continue;
+    if (d >= VIEW + more.view - SOON + far || tiles.has(k)) continue;
     if (!early(k)) want.push([d, k, i, j, rank(me, i, j)]);
     else if (d < START) held++;
   }
@@ -300,7 +305,7 @@ function ask(want: ReturnType<typeof wanted>['want'], most: number) {
   }
 }
 // A square is kept until it is this much farther away than where it came into view, so that nobody asks for it twice, in metres.
-const KEEP = 500;
+export const KEEP = light ? 200 : 500;
 // How many squares may be on their way at once. A county sends many in one answer.
 function atOnce(me: Rider) {
   if (index().squares) return 32;
@@ -324,7 +329,8 @@ export function stream(me: Rider, begin = true) {
   sharpen(me);
   const ready = !later && close.every((t) => t.g) && (close.length || (!want.length && !busy));
   if (begin && !world.firstMs && ready) start();
-  for (const [k, t] of tiles) if (offWay(me, t.i, t.j) > VIEW + more.view + (more.tidy ? -350 : KEEP) + far) drop(k, t);
+  for (const [k, t] of tiles)
+    if (offWay(me, t.i, t.j) > VIEW + more.view + (more.tidy ? -SOON : KEEP) + far) drop(k, t);
   more.tidy = false;
 }
 // Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.

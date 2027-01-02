@@ -4,7 +4,7 @@ import { ui, setConfig, resetConfig, onConfig } from './config.ts';
 import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
 import { el } from './element.ts';
-import { LEVELS } from './graphics.ts';
+import { CHOICES } from './graphics.ts';
 import { dialog } from './panel.ts';
 // The settings that hold this kind of value.
 type Having<V> = { [K in keyof Config]: Config[K] extends V ? K : never }[keyof Config];
@@ -170,7 +170,7 @@ export function settings() {
           ['km/h', 'km/h'],
         ]),
       ),
-      group('Graphics', ...pick('graphics', LEVELS)),
+      group('Graphics', ...pick('graphics', CHOICES)),
       group(
         'Places',
         choose('markers', 'Show as', [

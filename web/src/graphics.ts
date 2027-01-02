@@ -1,17 +1,22 @@
 // The graphics setting: fetches what High and Ultra need when they are picked, and nothing before that. Normal is drawn by main.ts itself, and
 // Low is what device.ts does for phones. When a higher one is too slow here, it offers once to go one step down.
 import { ui, setConfig, onConfig } from './config.ts';
-import type { Config } from './config.ts';
+import { levelFor, light } from './device.ts';
+import type { Level } from './device.ts';
 import type * as Extras from './fine/extra/index.ts';
 import type { Stage, fine } from './fine/index.ts';
 import type { Look } from './fine/looks.ts';
 import { health } from './frames.ts';
 import { offer, say } from './share.ts';
-type Level = Config['graphics'];
 // Dots for each point of the screen on Normal, at most.
 export const PIXELS = 1.75;
 // Each with one sentence, for the window where they are picked.
-export const LEVELS: { id: Level; name: string; about: string }[] = [
+const ALL: { id: Level; name: string; about: string }[] = [
+  {
+    id: 'low',
+    name: 'Low',
+    about: 'What this device can do: you see a little less far, so that its memory is enough.',
+  },
   { id: 'normal', name: 'Normal', about: 'Starts fast and runs smoothly on almost every computer.' },
   {
     id: 'high',
@@ -29,8 +34,10 @@ export const LEVELS: { id: Level; name: string; about: string }[] = [
     about: 'Soft shadows, light that bounces, haze and real grass. Needs a strong graphics chip and may be slow.',
   },
 ];
+// The ones this device has.
+export const CHOICES = ALL.filter(({ id }) => levelFor(id, light) === id);
 export const BELOW: Partial<Record<Level, Level>> = { max: 'ultra', ultra: 'high', high: 'normal' };
-const nameOf = (id: Level) => LEVELS.find((l) => l.id === id)?.name ?? id;
+const nameOf = (id: Level) => ALL.find((l) => l.id === id)?.name ?? id;
 // Whether a level has been slow for long enough to say so. typical: ms between two frames now, usual: on Normal, before. Some screens and
 // batteries allow only 30 pictures a second, and then a lower level would not help.
 export const SLOW = 22,
@@ -150,7 +157,7 @@ export function graphics(stage: Stage) {
       say('The higher graphics did not come. Reload the page to try again.');
     });
   const follow = () => {
-    if (!posing) void go(hidden ? 'normal' : ui.graphics);
+    if (!posing) void go(hidden ? 'normal' : levelFor(ui.graphics, light));
   };
   function drop() {
     shot?.dispose();
