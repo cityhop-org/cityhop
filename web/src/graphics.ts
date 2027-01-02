@@ -21,12 +21,12 @@ export const LEVELS: { id: Level; name: string; about: string }[] = [
   {
     id: 'ultra',
     name: 'Ultra',
-    about: 'The same, sharper, and you see almost twice as far. For the fastest computers, and it uses more battery.',
+    about: 'The same, sharper, with real reflections, and you see almost twice as far. Uses more battery.',
   },
   {
     id: 'max',
     name: 'Max',
-    about: 'Everything the game can do. Needs a strong graphics chip, and may be slow even then.',
+    about: 'Soft shadows, light that bounces, haze and real grass. Needs a strong graphics chip and may be slow.',
   },
 ];
 export const BELOW: Partial<Record<Level, Level>> = { max: 'ultra', ultra: 'high', high: 'normal' };

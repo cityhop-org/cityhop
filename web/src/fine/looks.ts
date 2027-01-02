@@ -40,7 +40,7 @@ export const LOOKS = {
     sky: true,
     detail: true,
     glow: true,
-    extra: [],
+    extra: ['depth', 'seen', 'leaves'], // the three that cost next to nothing here
     farther: 900,
   },
   max: {
