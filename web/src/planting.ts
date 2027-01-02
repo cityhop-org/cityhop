@@ -3,6 +3,7 @@
 // They are estimated, and no tree is where a laser scan has looked: see real-trees.ts. Rules place them, always in the same spot, and keep them off roads, driveways, paths and doors. Worked out with the
 // rest of a square, in a worker. garden.ts draws what is close by.
 import type { Opening, Plane } from './buildings/kit.ts';
+import type { Color } from '../vendor/three.module.min.js';
 import type { Scan } from './formats.ts';
 import type { Planned } from './tile-shape.ts';
 import type { Point, Rect, Segment, Site, Stall } from './types.ts';
@@ -51,6 +52,7 @@ export interface Grounds {
   yard?: Rect; // a house in a desert: its own walls in its own metres, for the walls around its yard
   shop?: boolean;
   edges?: { W: Plane; l: number; front?: boolean; ops: Opening[] }[];
+  glow?: Color | null; // a hotel with lights, see desert.ts
   beds?: Bed[];
 }
 // A way as its points and its width in metres.
@@ -290,27 +292,30 @@ export function plan(
 // Street lights along streets, and stop signs where a small street meets a wider one. Both stand on the verge, right of the traffic they
 // face. garden.ts leaves out those near a real one. roads: [line, width] of streets with a name or wider than a lane.
 const LIGHTS = 55,
-  BIG = 11;
+  BIG = 11,
+  grand = (w: number) => !!here?.casino && w >= 13;
 function streets(roads: Line[], free: Free, out: Plan) {
   const beside = (kind: Plant, x: number, y: number, ux: number, uy: number, w: number, apart: number) => {
     for (const o of [1.3, 2.2, 3.2]) {
       const a = x + uy * (w / 2 + o),
         b = y - ux * (w / 2 + o);
       if (free(a, b, 0.5) && !out[kind].some((q) => Math.hypot(q[0] - a, q[1] - b) < apart)) {
-        out[kind].push([a, b, -Math.atan2(ux, uy), 1, 0]);
+        // The lamps of a boulevard in a casino city are taller, and light the road: see nightLight() in desert.ts.
+        out[kind].push([a, b, -Math.atan2(ux, uy), grand(w) ? 1.2 : 1, 0]);
         return;
       }
     }
   };
   for (const [P, w] of roads) {
-    let left = LIGHTS / 2;
+    const apart = grand(w) ? 34 : LIGHTS;
+    let left = apart / 2;
     for (let i = 0; i + 1 < P.length; i++) {
       const [x, y] = P[i],
         l = Math.hypot(P[i + 1][0] - x, P[i + 1][1] - y),
         ux = (P[i + 1][0] - x) / l,
         uy = (P[i + 1][1] - y) / l;
       if (l < 0.1) continue;
-      for (; left < l; left += LIGHTS) beside('streetlight', x + ux * left, y + uy * left, ux, uy, w, LIGHTS * 0.6);
+      for (; left < l; left += apart) beside('streetlight', x + ux * left, y + uy * left, ux, uy, w, apart * 0.6);
       left -= l;
     }
     if (w >= BIG) continue;

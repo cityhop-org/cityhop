@@ -8,9 +8,10 @@ import type { Ground, Vec3 } from '../types.ts';
 
 // The last two are those of a laser scan, kept apart from the guessed ones.
 // palm is a guess, fan one that a scan measured.
-type Kind = 'oak' | 'pine' | 'palm' | 'crown' | 'slender' | 'fan';
+// lit: a measured palm with a lamp at its foot.
+type Kind = 'oak' | 'pine' | 'palm' | 'crown' | 'slender' | 'fan' | 'lit';
 // Also the small flowering tree of garden.ts.
-type Look = Exclude<Kind, 'slender' | 'palm' | 'fan'> | 'bloom';
+type Look = Exclude<Kind, 'slender' | 'palm' | 'fan' | 'lit'> | 'bloom';
 type Blob = [x: number, y: number, z: number, radius: number, height: number];
 // A shape while it is made: corners, normals, colours, places on the leaf picture, and triangles.
 interface Draft {
@@ -197,7 +198,7 @@ const PINES: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeomet
   farTree('pine', 0),
 ];
 const SHAPE: Record<
-  Exclude<Kind, 'palm' | 'fan'>,
+  Exclude<Kind, 'palm' | 'fan' | 'lit'>,
   [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]
 > = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
@@ -217,11 +218,11 @@ interface One {
 }
 // Palms are loaded only where there are any, see desert.ts.
 const shapeOf = (kind: Kind) => {
-  if (kind !== 'palm' && kind !== 'fan') return SHAPE[kind];
-  return extra.desert?.palms() ?? SHAPE.pine;
+  if (kind !== 'palm' && kind !== 'fan' && kind !== 'lit') return SHAPE[kind];
+  return extra.desert?.palms(kind === 'lit') ?? SHAPE.pine;
 };
 // How far the leaves of a shape reach, over the radius it is drawn with.
-const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1, palm: 1, fan: 0.95 };
+const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1, palm: 1, fan: 0.95, lit: 0.95 };
 const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2: ((x * 13 + y * 7) % 17) / 17 });
 // A laser scan does not say what kind a tree is. This guesses a pine where it is tall and slender.
 // In a desert nearly everything tall and narrow is a palm.
@@ -256,13 +257,14 @@ export function grow(
   height: Ground,
   blocked: (i: number, j: number) => boolean,
   real: number[] = [],
+  lit?: (x: number, y: number) => boolean,
 ): Grown[] {
   const M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
-    kinds: Record<Kind, One[]> = { oak: [], pine: [], palm: [], crown: [], slender: [], fan: [] };
+    kinds: Record<Kind, One[]> = { oak: [], pine: [], palm: [], crown: [], slender: [], fan: [], lit: [] };
   for (let i = 0; i + 1 < cells.length; i += 2) {
     const a = cells[i],
       b = cells[i + 1];
@@ -270,16 +272,20 @@ export function grow(
     const g = guessed(a, b);
     kinds[g.kind].push(g);
   }
+  const kindAt = (x: number, y: number, h: number, width: number, r: number) => {
+    const kind = kindOf(h, width, r);
+    return kind === 'fan' && lit?.(x, y) ? 'lit' : kind;
+  };
   for (let i = 0; i + 3 < real.length; i += 4) {
     const [x, y, h, width] = real.slice(i, i + 4),
       { r, r2 } = dice(x, y),
-      kind = kindOf(h, width, r);
+      kind = kindAt(x, y, h, width, r);
     kinds[kind].push({ x, y, w: width / 2 / WIDER[kind], h, r, r2 });
   }
-  return (['oak', 'pine', 'palm', 'crown', 'slender', 'fan'] as const)
+  return (['oak', 'pine', 'palm', 'crown', 'slender', 'fan', 'lit'] as const)
     .filter((kind) => kinds[kind].length)
     .map((kind) => {
-      const dusty = here?.dry && kind !== 'palm' && kind !== 'fan', // leaves that live on little water are more gray than green
+      const dusty = here?.dry && kind !== 'palm' && kind !== 'fan' && kind !== 'lit', // leaves that live on little water are more gray than green
         list = kinds[kind],
         n = list.length,
         mat = new Float32Array(n * 16),
@@ -300,7 +306,8 @@ export function grow(
     });
 }
 // For the X-ray view, see named() in origins.ts. What is known of the others depends on their square.
-const nameOf = (kind: Kind) => (kind === 'crown' || kind === 'slender' || kind === 'fan' ? 'measured tree' : '');
+const nameOf = (kind: Kind) =>
+  kind === 'crown' || kind === 'slender' || kind === 'fan' || kind === 'lit' ? 'measured tree' : '';
 // Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
 export function trees(grown: Grown[]): Trees {
   const group = new T.Group(),

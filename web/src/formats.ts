@@ -84,6 +84,7 @@ export interface SquareFile {
   t: number[];
   w?: string;
   c?: Looks[];
+  a?: Line[]; // streets for feet with a roof over them
   y?: number[];
   s?: FlatSales[];
   v?: TaxRecord[];
@@ -192,6 +193,7 @@ const isSquareParts: Check<SquareFile> = fields({
   t: isTrees,
   w: maybe(isString),
   c: maybe(list(isLooks)),
+  a: maybe(list(isLine)),
   y: maybe(isNumbers),
   s: maybe(list(isFlats)),
   v: maybe(list(isTax)),
@@ -250,6 +252,7 @@ const mendSquare: Mend = (x) => {
     t: isTrees(x.t) ? x.t : [],
     w: fits(x.w) ? x.w : undefined,
     c: some(looks, x.c),
+    a: some(isLine, x.a),
     y: fits(x.y) ? x.y : undefined,
     s: some(here, x.s),
     v: some(isTax, x.v),

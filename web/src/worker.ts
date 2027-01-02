@@ -12,7 +12,7 @@ const say = (answer: Answer, transfer: ArrayBuffer[] = []) => {
 const answer = async ({ id, o, wet, city }: Question) => {
   let d: Shape | null = null;
   try {
-    await need(o.county);
+    await need(o.county, !!o.a);
     paved.value = city;
     d = shape(o, wet);
   } catch (e) {

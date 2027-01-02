@@ -109,6 +109,7 @@ export const isTile = (c: Color) => c.r > c.b * 1.7 && c.r > c.g * 1.25;
 // What only deserts and casino cities need, loaded when a square of one is near. Both the page and the worker wait for it before they shape such
 // a square, see need().
 export const extra: { desert: typeof desert | null } = { desert: null };
-export async function need(code: string | null = county) {
-  if (!extra.desert && (isDry(code) || isCasino(code))) extra.desert = await import('./desert.ts');
+// covered: whether it has a street with a roof over it, which is drawn by the same file.
+export async function need(code: string | null = county, covered = false) {
+  if (!extra.desert && (covered || isDry(code) || isCasino(code))) extra.desert = await import('./desert.ts');
 }
