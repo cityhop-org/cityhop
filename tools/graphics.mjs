@@ -56,6 +56,7 @@ const { high, ultra, max } = LOOKS,
     glow: { ...NONE, glow: true },
     farther: { ...NONE, farther: ultra.farther },
     high,
+    picked: 'high', // as someone who picks it gets it: with fewer dots when it is too slow
     ultra,
     max,
     ...Object.fromEntries(max.extra.map((e) => [e, { ...ultra, extra: e === 'haze' ? ['soft', e] : [e] }])),
@@ -166,7 +167,7 @@ for (const [name, place] of Object.entries(PLACES).filter(
             memory: window.gpu.bytes / 1e6,
             calls: s.calls,
             tris: s.tris / 1e6,
-            dots: document.querySelector('canvas').width * document.querySelector('canvas').height,
+            dots: Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.width * c.height)),
           };
         },
         [start, place.still, +arg('speed', 12), 1000 * arg('seconds', 5)],
