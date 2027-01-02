@@ -254,6 +254,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     tools/serve.mjs        the game on your computer: make serve, or as it runs online
     tools/ts.mjs           takes the types out of a file, for browsers. Node does that by itself
     tools/need-node.mjs    says so when Node is too old
+    tools/video.mjs        the README's video and pictures, from the real game with made-up homes: make video, make pictures
     tools/share.mjs        the packed game in a folder, for make share
 
 ## TypeScript
