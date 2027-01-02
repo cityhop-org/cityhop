@@ -91,7 +91,7 @@ export const FALLBACK: Config = {
   layers: [],
   over: ['sold'],
   filter: {},
-  off: [],
+  off: ['districts', 'cities', 'zips'], // too many lines hide the city
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
 export const PRESETS: Record<string, Partial<Config>> = {
@@ -226,7 +226,8 @@ export function merge(base: Config, extra: unknown): Config {
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }
-// v marks saved choices made since the faster rocket; older ones move up to newer defaults.
+// v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
+// districts, most of them off at first.
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
 // gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
 const saved = (): unknown => {
@@ -240,12 +241,14 @@ const saved = (): unknown => {
   if (!isObject(s)) return s;
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
+  const v = isNumber(s.v) ? s.v : 0;
+  if (Array.isArray(s.off)) s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []));
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
 let defaults = FALLBACK;
 const kept = saved();
-export let ui = merge(FALLBACK, { off: isObject(kept) ? kept.off : [] });
+export let ui = merge(FALLBACK, { off: isObject(kept) ? kept.off : undefined });
 const tell = () => {
   for (const f of listeners) f(ui);
 };
@@ -253,7 +256,7 @@ export async function loadConfig() {
   const file: unknown = await (globalThis.early?.['ui.json'] ?? fetch('ui.json'))
     .then((r): unknown => (r.ok ? r.json() : null))
     .catch(() => null);
-  defaults = merge(FALLBACK, isObject(file) ? { ...file, off: [] } : null);
+  defaults = merge(FALLBACK, isObject(file) ? { ...file, off: FALLBACK.off } : null);
   if (innerWidth < 800 || innerHeight < 780) defaults.bigMap = false;
   if (innerWidth <= 700) defaults.hud = 'compact'; // small screens start with small panels
   ui = merge(defaults, saved());
@@ -262,7 +265,7 @@ export async function loadConfig() {
 export function setConfig(change: Partial<Config>) {
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 3 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 5 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }

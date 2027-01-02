@@ -103,6 +103,20 @@ test('a dense city gets parked cars and no gardens, and only the South gets tall
   assert.equal(p.hedge.length + p.pine.length + p.island.length + p.bloom.length, 0);
   assert.equal(plan(c, specs, { south: false }).pine.length, 0);
 });
+test('where a laser scan looked no tree is made up, and hedges, islands and cars stay', () => {
+  const { c, specs } = town(),
+    before = plan(c, specs),
+    after = plan(c, specs, { scan: { boxes: [[0, 0, 512, 512]], trees: [] } }),
+    part = plan(c, specs, { scan: { boxes: [[0, 0, 330, 512]], trees: [] } });
+  assert.ok(before.pine.length + before.bloom.length > 3);
+  assert.equal(after.pine.length + after.bloom.length, 0);
+  for (const k of ['bed', 'hedge', 'island', 'sedan', 'suv', 'lamp']) assert.deepEqual(after[k], before[k], k);
+  assert.ok(before.hedge.length > 8);
+  assert.deepEqual(
+    part.pine,
+    before.pine.filter(([x]) => x >= 330),
+  );
+});
 test('the shade lies outside the wall and fades to nothing', () => {
   for (const P of [box(0, 0, 10, 8), box(0, 0, 10, 8).reverse()]) {
     const { p, c } = shade([P, null], () => 3);

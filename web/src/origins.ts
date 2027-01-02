@@ -160,6 +160,15 @@ export function buildingFacts(b: Building, n: number, k: Known, { year = 0, wall
   if (year) out.push({ what: 'Built', value: String(year), kind: SEEN, by: 'NYC Open Data', row: 'towers' });
   return out;
 }
+// A tree of a laser scan. flown: the year of the scan.
+export const scanTreeFacts = (flown?: string): Fact[] => {
+  const by = { kind: MEASURED, by: SCAN, date: flown && `Scanned in ${flown}` } as const;
+  return [
+    { what: 'Where it stands', value: 'Below its crown, beside a street or wall when one is there', ...by },
+    { what: 'Height and width', value: 'As in the scan', ...by },
+    { what: 'Kind of tree', value: 'Tall, slender ones are drawn as pines', kind: GUESS, by: RULE },
+  ];
+};
 export const treeFacts = (k: Known): Fact[] => [
   treesOf(k) === SEEN
     ? {
@@ -217,8 +226,25 @@ export function groundFacts(k: Known, wet: boolean, street: string | null): Fact
   ];
 }
 export const seenFacts = (word: string): Fact[] => [
-  { what: word, value: 'Can be a few metres off', kind: SEEN, by: 'Mapillary, found in street photos', row: 'objects' },
+  { what: word, value: 'Can be a few meters off', kind: SEEN, by: 'Mapillary, found in street photos', row: 'objects' },
   { what: 'Shape', value: 'The same model for all of them', kind: GUESS, by: RULE },
+];
+// A gate or a row of bollards, see gates.ts.
+export const gateFacts = (type: string): Fact[] => [
+  {
+    what: type === 'bollard' ? 'Bollard' : 'Gate',
+    value: 'Its place and direction',
+    kind: SEEN,
+    by: MAP,
+    row: 'map',
+  },
+  {
+    what: 'Width',
+    value: 'As on the map, or as wide as its street',
+    kind: UNKNOWN,
+    by: 'The file does not say which',
+  },
+  { what: 'Shape', value: 'Made up, unless the map names its type', kind: GUESS, by: RULE },
 ];
 const WORDS: Record<string, string | undefined> = {
   bed: 'Flower bed',
@@ -244,15 +270,17 @@ export const guessFacts = (type: string): Fact[] => [
     by: type === 'car' || type === 'people' ? 'Simulated' : RULE,
   },
 ];
-// The name that garden.ts, traffic.ts and the others give to what they draw: 'seen light', 'estimated hedge'.
+// The name that garden.ts, traffic.ts and the others give to what they draw: 'seen light', 'mapped gate', 'measured tree', 'estimated hedge'.
 export function named(name: string): { kind: Kind; type: string } | null {
   const [how, type = ''] = name.split(/ (.*)/);
-  if (how === 'seen') return { kind: SEEN, type };
+  if (how === 'seen' || how === 'mapped') return { kind: SEEN, type };
+  if (how === 'measured') return { kind: MEASURED, type };
   return how === 'estimated' ? { kind: GUESS, type } : null;
 }
-// In which line of the panel such a thing counts. Cars that drive and people are left out: they are a simulation, not the place.
+// In which line of the panel such a thing counts. Cars that drive and people are left out: they are a simulation, not the place. A gate is made
+// of many parts, so xray.ts counts those itself.
 export function groupOf(type: string): 'trees' | 'things' | null {
-  if (type === 'car' || type === 'people') return null;
+  if (['car', 'people', 'gate', 'bollard'].includes(type)) return null;
   return /^(bloom|pine|hedge|shrub|bed|island)/.test(type) ? 'trees' : 'things';
 }
 export type Tally = [number, number, number, number];

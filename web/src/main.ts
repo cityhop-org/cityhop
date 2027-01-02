@@ -33,7 +33,7 @@ import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
 import { rich } from './materials.ts';
-import { ui, setConfig, loadConfig, onConfig } from './config.ts';
+import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
@@ -99,7 +99,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     const thing = furnish?.hit(ray);
     if (thing && told) {
       say(
-        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few metres off.`,
+        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few meters off.`,
         told.photosAt(toLatLon(thing.x, thing.y)),
         'See the real photos',
       );
@@ -339,7 +339,7 @@ $('dbg').onclick = () => {
 };
 onConfig(offCount);
 function offCount() {
-  const n = ui.off.length,
+  const n = ui.off.filter((id) => !FALLBACK.off.includes(id)).length,
     b = must($('lay').querySelector('b'), HTMLElement, 'count of layers that are off');
   b.hidden = !n;
   b.textContent = String(n);
@@ -538,7 +538,7 @@ const thanked = new Set<string>(),
       out(s.url, s.name),
       ' (',
       out(s.licence_url, s.licence),
-      '), rounded to whole metres.',
+      '), rounded to whole meters.',
     );
   };
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
@@ -791,6 +791,7 @@ try {
   // storage may be switched off
 }
 window.ride = {
+  borders: () => rest?.borders(),
   get planted() {
     return !!plant;
   },
@@ -807,6 +808,10 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  // Those of gates.ts near the rider.
+  get gates() {
+    return rest?.gates() ?? [];
   },
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {

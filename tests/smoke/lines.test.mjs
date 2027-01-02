@@ -187,6 +187,111 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('the county line is drawn, says once that it was crossed, and has a switch', async () => {
+  // The pieces of the counties come without their towns, so this is a made-up one around the start.
+  const near = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.around.json.gz')))),
+    { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
+    [x, y] = start.map(Math.round);
+  near.map.cities = [['Acorn', [x, y], [[x - 200, y - 300, 600, 0, 0, 600, -600, 0, 0, -600]]]];
+  made['/data/us/08031.around.json.gz'] = near;
+  const page = await visit(DENVER),
+    lines = () => page.evaluate(() => ride.borders?.() ?? null),
+    sign = () => page.evaluate(() => [...document.querySelectorAll('#marks .end')].map((e) => e.textContent).join());
+  await until(page, () => ride.borders?.()?.counties > 0);
+  assert.deepEqual(Object.keys(await lines()), ['counties'], 'only that one is on at the start');
+  // Up to the line: both names hang there.
+  await page.evaluate(() => Object.assign(ride.me, { x: ride.me.x - 200, v: 0, h: null }));
+  await until(page, () => /Jefferson County.*Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
+  await page.evaluate(() => {
+    window.heard = [];
+    new MutationObserver(() => {
+      const t = document.getElementById('said').textContent;
+      if (t) window.heard.push(t);
+    }).observe(document.getElementById('said'), { childList: true });
+  });
+  await turn(page, 270, 25);
+  await until(page, () => window.heard.length > 0);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => window.heard), ['Now in Jefferson County']);
+  // Off: nothing is left of it, and the choice is kept.
+  await page.click('#lay');
+  await page.click('#lay-counties');
+  await until(page, () => !Object.keys(ride.borders()).length);
+  assert.equal(await sign(), '');
+  const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'zips']);
+  for (const id of ['districts', 'cities', 'zips']) {
+    await page.click(`#lay-${id}`);
+    await until(page, (id) => Object.keys(ride.borders()).join() === id, id);
+    await page.click(`#lay-${id}`);
+    await until(page, () => !Object.keys(ride.borders()).length);
+  }
+  delete made['/data/us/08031.around.json.gz'];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('school districts: their line, and what the card of a home near it says', async () => {
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  await settled(page);
+  assert.ok(!asked.some((p) => p.includes('districts')), 'nothing is asked for before someone wants it');
+  const card = (far) =>
+    page.evaluate(
+      async ([x, far]) => {
+        const { buildings } = await import('/src/homes.ts'),
+          all = [...ride.tiles.values()].flatMap((t) => buildings(t)).filter((q) => q.kind === 1),
+          off = (q) => Math.hypot(q.at[0] - x - far, q.at[1] - ride.me.y);
+        await (await ride.homes()).openAt(...all.sort((a, b) => off(a) - off(b))[0].at);
+      },
+      [line, far],
+    );
+  // The answer comes late, and nothing on the card moves for it.
+  const places = () =>
+    page.evaluate(() => [
+      document.getElementById('homedistrict').offsetHeight,
+      ...[...document.getElementById('homedistrict').parentElement.children].map((e) => e.offsetTop),
+    ]);
+  let go;
+  await page.route('**/*districts.json.gz', async (route) => {
+    await new Promise((ok) => (go = ok));
+    await route.continue();
+  });
+  await card(60);
+  await until(page, () => /Looking/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  await page.waitForTimeout(1500); // the rest of the card is here by then
+  const before = await places();
+  go();
+  await until(page, () => /ask the district/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.deepEqual(await places(), before, 'nothing moved');
+  await page.unroute('**/*districts.json.gz');
+  assert.match(await text(page, 'homedistrict'), /Another \d+ ft (north|south)?west/);
+  await page.click('#homedistrict .beside');
+  assert.match(
+    await page.textContent('#homedistrict .more-district'),
+    /Denver County School District 1 here.*west: Jefferson County School District/,
+  );
+  await card(500);
+  await until(page, () => /School District 1/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.doesNotMatch(await text(page, 'homedistrict'), /Another/);
+  await page.keyboard.press('Escape');
+  await page.click('#lay');
+  await page.click('#lay-districts');
+  await page.click('#layered .x');
+  await until(page, () => ride.borders?.()?.counties > 0);
+  // The county line is theirs too, and says so.
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 60);
+  await until(page, () => {
+    const t = document.querySelector('.end')?.textContent ?? '';
+    return (
+      /Jefferson County\nJefferson County School District/.test(t) &&
+      /Denver County\nDenver County School District 1/.test(t)
+    );
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('the card of a home, its label and what is nearby are those of the county it is in', async () => {
   // Each county has a store of its own, and one street with a number for every house, all in its own metres.
   for (const code of ['08031', '08059']) {
@@ -407,7 +512,7 @@ test('far from a line nothing is asked for', async () => {
   const page = await visit('');
   await page.waitForTimeout(3000);
   assert.deepEqual(
-    asked.filter((p) => /beside|lines\.ts|seam\.ts|\/us\//.test(p)),
+    asked.filter((p) => /beside|\/lines\.ts|seam\.ts|\/us\//.test(p)),
     [],
   );
   await page.close();

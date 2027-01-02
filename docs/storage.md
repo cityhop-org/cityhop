@@ -13,11 +13,12 @@ addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone t
 points/13089/d5e6....points.pack      exact house numbers, for counties that publish them, and points.json.gz saying where each street is
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
+districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
-gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
-trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
+gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
+trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
 ways/36029/c9d0....ways.pack         streets and paths as a network, in squares, for walking times, and ways.json.gz saying where each square is
 versions/06.json                     which of these are live, for every county in state 06

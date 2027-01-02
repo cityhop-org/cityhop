@@ -56,6 +56,7 @@ JOBS = {
     "around": about("Typical prices and zip codes", None, ["us/?????.around.json.gz"], 100, "make around"),
     "near": about("What's nearby", None, ["us/?????.near.json.gz"], 200, "make nearby"),
     "schools": about("Schools", None, ["us/?????.schools.json.gz"], 730, "make schools"),
+    "districts": about("School districts", None, ["us/?????.districts.json.gz"], 730, "make districts"),
     "photo": about("Aerial photos", None, ["us/?????.photo.pack", "us/?????.photo.json.gz"], how="make photos"),
     "objects": about("Street lights, signs and bins", None, ["us/?????.objects.json.gz"], how="pipeline.mapillary"),
     "roofs": about("Measured heights", None, ["us/?????.roofs.json.gz"], how="pipeline.laser"),

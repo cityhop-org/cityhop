@@ -14,6 +14,7 @@ import { mGlow, mLeaf, mLine, mPool, mRoad, mSold, shared, trustOf } from './mat
 import { hit, meets } from './homes.ts';
 import { outline } from './home-outline.ts';
 import { wordFor } from './street-objects.ts';
+import { shown } from './gates.ts';
 import { ui } from './config.ts';
 import {
   GUESS,
@@ -21,6 +22,7 @@ import {
   SEEN,
   UNKNOWN,
   buildingFacts,
+  gateFacts,
   groundFacts,
   groundOf,
   groupOf,
@@ -29,6 +31,7 @@ import {
   knownOf,
   named,
   none,
+  scanTreeFacts,
   seenFacts,
   stripOf,
   treeFacts,
@@ -120,6 +123,8 @@ function known(t: Tile, laser: Record<string, Measured | undefined>, flown?: str
     flown,
   });
 }
+// Where a measured tree stands beside guessed ones, as on a county line, each has its own colour.
+const kindOfTree = (o: T.Object3D, k: Known) => named(o.name)?.kind ?? treesOf(k);
 const isMany = (o: T.Object3D): o is T.InstancedMesh => o instanceof T.InstancedMesh,
   isMesh = (o?: T.Object3D): o is T.Mesh => o instanceof T.Mesh;
 interface Square {
@@ -178,6 +183,10 @@ export function past({ from, way }: Ray, [x, y, z]: Vec3, wide: number, low: num
     up = from[2] + way[2] * s - z;
   return off < wide && up > low && up < high ? s : Infinity;
 }
+const factsOf = (kind: Kind, type: string) => {
+  if (type === 'gate' || type === 'bollard') return gateFacts(type);
+  return kind === SEEN ? seenFacts(wordFor(type)) : guessFacts(type);
+};
 const nearTo = (t: Tile, x: number, y: number, far: number) =>
   Math.hypot(Math.max(t.i * S - x, 0, x - t.i * S - S), Math.max(t.j * S - y, 0, y - t.j * S - S)) < far;
 export function xray(scene: T.Scene, me: Rider) {
@@ -246,9 +255,8 @@ export function xray(scene: T.Scene, me: Rider) {
   const square = (t: Tile, q: Square) => {
     for (const o of t.g?.children ?? []) laid(t, q, o);
     if (t.close) for (const it of t.items ?? []) if (it.mesh) wear(it.mesh, solid[q.kinds[it.n]]);
-    const kind = treesOf(q.k);
     for (const o of t.trees?.group.children ?? [])
-      if (o instanceof T.Mesh) wear(o, o.material === mLeaf ? leaf[kind] : solid[kind]);
+      if (o instanceof T.Mesh) wear(o, (o.material === mLeaf ? leaf : solid)[kindOfTree(o, q.k)]);
   };
   const thing = (o: T.Object3D) => {
     const what = o.visible ? named(o.name) : null;
@@ -326,8 +334,8 @@ export function xray(scene: T.Scene, me: Rider) {
       if (!t.g || !q || !nearTo(t, me.x, me.y, NEAR)) continue;
       for (const it of t.items ?? [])
         if (close(t.i * S + it.x, t.j * S + it.y)) all.buildings[heightOf((t.entries ?? [])[it.n], it.n, q.k)]++;
-      const tree = treesOf(q.k);
       treesIn(t, (o) => {
+        const tree = kindOfTree(o, q.k);
         each(o, t, (x, y) => {
           if (close(x, y)) all.trees[tree]++;
         });
@@ -343,6 +351,7 @@ export function xray(scene: T.Scene, me: Rider) {
           if (close(x, y)) all[to][kind]++;
         });
     });
+    for (const g of shown.all) if (close(g.x, g.y)) all.things[SEEN]++;
     const sum = (t: Tally) => t.reduce((a, b) => a + b, 0).toLocaleString('en-US');
     return [
       { id: 'buildings', name: 'Buildings, by height', count: sum(all.buildings), tally: all.buildings },
@@ -373,12 +382,16 @@ export function xray(scene: T.Scene, me: Rider) {
       const q = squares.get(t);
       if (q && nearTo(t, ray.from[0], ray.from[1], best.far))
         treesIn(t, (o) => {
-          look(o, t, () => ({ title: 'Tree', facts: treeFacts(q.k) }), true);
+          const say = () => ({
+            title: 'Tree',
+            facts: named(o.name) ? scanTreeFacts(t.flown) : treeFacts(q.k),
+          });
+          look(o, t, say, true);
         });
     }
     named_((o, { kind, type }) => {
       const say = (): Answer => {
-        const facts = kind === SEEN ? seenFacts(wordFor(type)) : guessFacts(type);
+        const facts = factsOf(kind, type);
         return { title: facts[0].what, facts };
       };
       look(o, null, say, /^(bloom|pine)/.test(type));

@@ -1,10 +1,11 @@
-"""Gates across streets, driveways and paths: python -m pipeline.gates [county code ...] [--us FOLDER] [--out FOLDER]   (no codes: every finished county)
+"""Gates and bollards across streets, driveways and paths: python -m pipeline.gates [county code ...] [--us FOLDER] [--out FOLDER]   (no codes: every finished county)
 
 OpenStreetMap has them as points on the way they close. Writes <code>.gates.json.gz:
 {"source", "url", "licence", "updated", "types": [name, ...], "squares": {"i_j": [[type, x, y, heading, width], ...]}} with type a position
 in types, x and y in tenths of a metre from the square's south-west corner, heading the way through the gate in whole degrees clockwise from
 north, 0 to 179 since it has no front, and width the opening in tenths of a metre. Only gates on ways that the squares have too:
-one on a farm track, which is not drawn, would stand in a field for no reason."""
+one on a farm track, which is not drawn, would stand in a field for no reason. And bollards only where they are a point of the way itself:
+the many beside streets and squares do not stand across anything."""
 
 import argparse
 import collections
@@ -21,12 +22,21 @@ from . import tiles
 from .geo import TILE, Projection, tile_of
 
 CREDIT = {"source": "OpenStreetMap", "url": "https://www.openstreetmap.org/copyright", "licence": "ODbL"}
-TYPES = ["gate", "swing", "sliding", "lift", "foot"]  # "gate" when the map does not say which. foot: on a path
+TYPES = [
+    "gate",
+    "swing",
+    "sliding",
+    "lift",
+    "foot",
+    "bollard",
+]  # "gate" when the map does not say which. foot: on a path. New ones go at the end
 BESIDE = 5  # metres from the middle of a way within which a gate that is not part of one still belongs to it
 SAME = 2  # metres within which two gates are one
 
 
 def type_of(barrier, highway):
+    if barrier == "bollard":
+        return barrier
     for name in ("lift", "sliding", "swing"):
         if f"{name}_gate" in barrier:
             return name
@@ -50,7 +60,8 @@ def read(path):
     """({node: (lat, lon, tags)} of every gate, [(tags, [node, ...], [(lat, lon), ...])] of every street and path)."""
     gates, ways = {}, []
     for o in osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.KeyFilter("barrier", "highway")):
-        if o.is_node() and "gate" in o.tags.get("barrier", ""):
+        barrier = o.tags.get("barrier", "")
+        if o.is_node() and ("gate" in barrier or barrier == "bollard"):
             gates[o.id] = o.location.lat, o.location.lon, dict(o.tags)
         elif o.is_way() and "highway" in o.tags:
             nodes = [n for n in o.nodes if n.location.valid()]
@@ -90,6 +101,9 @@ def place(gates, ways, projection):
             _, a, b, tags = on[n]
         elif n in hidden:
             lost["on a way we do not draw"] += 1
+            continue
+        elif gates[n][2]["barrier"] == "bollard":
+            lost["a bollard beside a way"] += 1
             continue
         else:  # part of a fence, or of nothing
             a, d = segments[:, :2], segments[:, 2:] - segments[:, :2]

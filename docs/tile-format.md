@@ -72,22 +72,22 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
 
-## `gates.json.gz`, gates across streets, driveways and paths
+## `gates.json.gz`, gates and bollards across streets, driveways and paths
 
-Not drawn yet. One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
+One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
 
 | Key | Value |
 |---|---|
 | `source`, `url`, `licence` | whom to credit |
 | `updated` | date of the OpenStreetMap file |
-| `types` | `["gate", "swing", "sliding", "lift", "foot"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path |
+| `types` | `["gate", "swing", "sliding", "lift", "foot", "bollard"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path. `bollard` is one or a row of them across a way, only where it is a point of the way itself |
 | `squares` | `{"i_j": [[type, x, y, heading, width], ...]}`: position in `types`, x and y in dm from the corner of the square, the direction of the way through the gate in whole degrees clockwise from north, and the opening in dm |
 
 A gate has no front, so the heading is 0 to 179. The gate itself stands across it. The width is the one on the map, else that of the street as the squares have it. Only gates on ways that are in the squares are in the file, or within 5 m of one.
 
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
-Not drawn yet. Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
+Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
 
 | Key in `trees.json.gz` | Value |
 |---|---|
@@ -184,6 +184,23 @@ An eleventh value is the code of the county the school is in, when that is anoth
 - Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
 - **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
 
+## `districts.json.gz`, school districts
+
+One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pipeline/us_districts.py`. Fetched when the lines of school districts are switched on, or a home card opens. Half of the counties are under 18 KB, the largest, on the coast of Louisiana, has 520 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `year` | `"2025-26"`, the school year. Show it beside the name |
+| `error` | 5, how many metres a border may be off from the one in the source, because it was made simpler |
+| `districts` | `[[code, name, lowest grade, highest grade, [ring, ...]], ...]`. The code is the seven-digit one of NCES, as in `schools.json.gz`. Grades are `PK`, `K`, `1` to `12`, or `""`. A ring is a first point and steps, in whole metres from the county's origin. A spot is inside when it is inside an odd number of rings |
+
+- **Two districts can serve one address**: one for elementary and middle school, one for high school. The grades tell which. One with grades from `PK` or `K` to `12` does it all.
+- Whole districts are in the file, also what lies in the next county, and so are those within about 300 m of the county. So a home at a county line can be told about the district over there.
+- Neighbours share their border point for point, give or take the rounding.
+- Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
+- **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -256,6 +273,9 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
 | exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
+| gates | a type that is in `types`, and a width from 1 to 300 dm | `pose` in gates.ts puts a post or bar for each metre | the gate goes |
+| trees: list | bytes from 1 to 1,000,000 | `scanned` in square.ts asks for them | the square goes, and keeps its estimates |
+| trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
