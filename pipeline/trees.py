@@ -32,6 +32,8 @@ ROUGH, THROUGH = 0.35, 0.15  # metres off a smooth surface, or the share of puls
 REACH = 0.12  # a tree's top is the highest spot within this share of its height, and 1 to 4 m
 SLENDER = 0.3  # thickness of a crown from above over its length: below this it is a wire or a wall
 FULL = 0.55  # share of a crown's ellipse that has points in it
+ABOVE, ENOUGH = 1.9, 200  # times what 90% of the trees stay under, and from how many trees on that says something
+TALL = 30  # metres: a tree up to here is never too tall
 DEEP = 0.2  # share of its height over which a tree has points. A wire has them at one height only
 
 
@@ -150,6 +152,12 @@ def find(points, buildings):
     return np.column_stack([mx, my, tall, width])[good]
 
 
+def too_tall(heights):
+    """From which height on something is no tree here but a crane, a mast or the corner of a tower, in metres. Trees of one place are about as
+    tall as each other: where most stay under 17 m, one of 45 m is a crane, and among the oaks of Atlanta it is a tree."""
+    return max(TALL, ABOVE * float(np.percentile(heights, 90))) if len(heights) >= ENOUGH else math.inf
+
+
 def packed(trees):
     """A square's trees as bytes for the pack."""
     t = np.column_stack([np.floor(trees[:, :2]), np.round(trees[:, 2:])]).astype(int)
@@ -166,7 +174,8 @@ def main(code, wanted=(), us="us", out=None, say=print):
     squares = [k for k in index["squares"] if not wanted or k in wanted]
     squares.sort(key=lambda k: [int(n) for n in k.split("_")])  # side by side, so files are shared
     path = f"{out or us}/{code}.trees"
-    with open(f"{us}/{code}.pack", "rb") as pack, open(f"{path}.part", "wb") as to:
+    found = {}
+    with open(f"{us}/{code}.pack", "rb") as pack:
         for key in squares:
             first, size, *_ = index["squares"][key]
             pack.seek(first)
@@ -179,15 +188,20 @@ def main(code, wanted=(), us="us", out=None, say=print):
             if trees is None:
                 say(f"{key}: not in the scan", flush=True)
                 continue
+            found[key] = trees
+            say(
+                f"{key}: {len(trees)} trees, {time.time() - read:.1f} s to find them, "
+                f"{time.time() - start:.0f} s and {scan.bytes / 1e6:.0f} MB read so far",
+                flush=True,
+            )
+    most = too_tall(np.concatenate([t[:, 2] for t in found.values()] or [[]]))
+    with open(f"{path}.part", "wb") as to:
+        for key, trees in found.items():
+            trees = trees[trees[:, 2] <= most]
             data = packed(trees)
             to.write(data)
             listed[key] = [at, len(data), len(trees)]
             at += len(data)
-            say(
-                f"{key}: {len(trees)} trees, {len(data)} bytes, {time.time() - read:.1f} s to find them, "
-                f"{time.time() - start:.0f} s and {scan.bytes / 1e6:.0f} MB read so far",
-                flush=True,
-            )
     os.replace(f"{path}.part", f"{path}.pack")
     about = {"source": "USGS 3DEP", "scan": name, "flown": flown, "updated": datetime.date.today().isoformat()}
     tiles.write_json(f"{path}.json.gz", {**about, "squares": listed})

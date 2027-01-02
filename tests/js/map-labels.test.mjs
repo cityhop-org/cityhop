@@ -55,14 +55,14 @@ test('a New York building gives its middle price, and none when it is not clear'
 });
 test('one price for many homes side by side is not shown, the same price across town is', () => {
   const row = (x, price) => [x, 10, price, '2026-05', 0, '1 A St'],
-    near = rows('0_0', [row(0, 500), row(10, 500), row(20, 500), row(30, 640)]);
+    near = rows('0_0', [row(0, 500), row(10, 500), row(20, 500), row(30, 640)], '2026-07');
   assert.deepEqual(
     near.map((p) => p.text),
     ['', '', '', '$640K'],
   );
   assert.match(near[0].full, /not clear, May 2026/);
   assert.deepEqual(
-    rows('0_0', [row(0, 500), row(200, 500), row(400, 500)]).map((p) => p.text),
+    rows('0_0', [row(0, 500), row(200, 500), row(400, 500)], '2026-07').map((p) => p.text),
     ['$500K', '$500K', '$500K'],
   );
 });
@@ -75,7 +75,7 @@ test('the mouse finds the closest dot within reach', () => {
 test('with a filter on, a label tells only of the sales it leaves', () => {
   const t = { i: 0, j: 0 },
     q = { x0: 0, x1: 10, y0: 0, y1: 10 },
-    r = (price, month) => ({ of: 'sold', price, month }),
+    r = (price, month) => ({ of: 'sold', since: { newest: '2026-07' }, price, month }),
     b = { q, records: [r(900, '2026-11'), r(2000, '2026-10'), r(5000, '2026-02')], floors: new Map() },
     price = FILTERS.find((f) => f.kind === 'range' && f.of === 'sold').id;
   assert.equal(building(t, b).text, '$2M');

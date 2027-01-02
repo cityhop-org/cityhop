@@ -361,6 +361,8 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 
 No file: `worker/people.ts` answers it. `online` (`null`: paused for today), `today` and `month` (visits), `since` (the day counting began), `states` (`[[code, visits], ...]`, from ten up), `connected` (whether the Worker has a key to ask Cloudflare) and `cloud`: `null`, or `at` (when Cloudflare was asked), `requests` (today), `reads` and `writes` (this month), `files` and `bytes`, each `null` when not known. Days and months are in UTC.
 
+For the graphs, oldest first and without holes, `null` where nobody counted: `days` with `first` (a day), `visits`, `requests` and `bytes`, equally long and 400 at most, the last one today. And `hours` with `first` (a time) and `online`, the most people at once in each of the last 48 hours, the last one this hour.
+
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
 Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py` and read by `web/src/home-facts.ts`. The page asks for them when somebody opens a home, not before: the index once, and the one square with that home.
@@ -421,7 +423,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
-| water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
+| water | kind 0 to 3 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
 | exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |

@@ -14,7 +14,8 @@ export function pictures(camera: ReturnType<typeof graphics>) {
           download: `cityhop-${document.title
             .replace('Cityhop: ', '')
             .toLowerCase()
-            .replace(/[^a-z]+/g, '-')}.png`,
+            .replace(/[^a-z]+/g, '-')
+            .replace(/^-|-$/g, '')}.png`,
         }).click();
         setTimeout(() => {
           URL.revokeObjectURL(url);

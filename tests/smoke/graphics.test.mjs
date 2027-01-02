@@ -164,7 +164,7 @@ test('graphics up and down again', async (t) => {
   assert.equal(await still(), from);
   await page.keyboard.up('ArrowUp');
   const [saved] = await Promise.all([page.waitForEvent('download'), page.click('#shot button:has-text("Save")')]);
-  assert.equal(saved.suggestedFilename(), 'cityhop-new-york.png');
+  assert.equal(saved.suggestedFilename(), 'cityhop-new-york-manhattan.png');
   assert.ok(statSync(await saved.path()).size > 100e3);
   await page.click('#shot button:has-text("Back")');
   await page.waitForFunction(() => ride.picture.ready() && !ride.picture.posing(), null, { timeout: 30000 });
