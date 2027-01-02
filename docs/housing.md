@@ -61,7 +61,7 @@ A few Illinois counties stay almost empty, such as Champaign, because the addres
 
 **One price for many homes.** Who buys forty homes with one deed pays one price, and the records often give it to each of the forty. `pipeline/deals.py` leaves such sales out:
 
-- homes on the same deed, with the same day and price, where the source gives the number of the deed: Florida, Illinois, New Jersey, Maryland, Allegheny County, Denver, Pitkin County. A flat and its parking space at one address count as one home
+- homes on the same deed, with the same day and price, where the source gives the number of the deed: Florida, Illinois, New Jersey, Maryland, Allegheny County, Denver, Pitkin County. A flat and its parking space at one address count as one home. The Florida files of 2 January 2027 were made before the deeds were asked for, so there the next rule was used
 - elsewhere, three homes or more with one day and price, when chance cannot explain it and they lie apart or cost 1.6 times what homes around them do. Eight new houses in one street at the usual price stay
 - two neighbours with one price of 1.6 times the usual
 
