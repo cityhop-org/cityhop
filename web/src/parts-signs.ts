@@ -2,9 +2,10 @@
 // air. So a sign of a building in parts stays only where one of its parts has a wall behind it.
 import type { Point, Tile, Wall } from './types.ts';
 import { inside } from './buildings/footprint.ts';
+import { ends } from './buildings/signs.ts';
 import { S } from './tile-mesh.ts';
 const BEHIND = 1.2, // metres from a sign to what it hangs on: it stands a little in front, and a part can lie a little back
-  CORNERS = 4;
+  CORNERS = 4; // of a board, or of one plain letter
 export function unhang(t: Tile) {
   const { parts, outlines, signs } = t,
     p = signs?.geometry.attributes.position,
@@ -15,13 +16,20 @@ export function unhang(t: Tile) {
     holds = (w: Wall, x: number, y: number, z: number) =>
       (w.low ?? -Infinity) <= z && w.top >= z && inside(w.P, x + t.i * S, y + t.j * S),
     old = p.array.slice();
-  let some = false;
-  for (let i = 0; i + CORNERS <= p.count; i += CORNERS) {
-    const x = (p.getX(i) + p.getX(i + 2)) / 2 - way.getX(i) * BEHIND,
-      y = -(p.getZ(i) + p.getZ(i + 2)) / 2 + way.getZ(i) * BEHIND,
-      z = (p.getY(i) + p.getY(i + 2)) / 2;
+  let some = false,
+    i = 0;
+  for (const end of ends.get(signs.geometry) ?? []) {
+    const from = i,
+      far = end - CORNERS + 2, // the corner across from the first one
+      x = (p.getX(from) + p.getX(far)) / 2 - way.getX(from) * BEHIND,
+      y = -(p.getZ(from) + p.getZ(far)) / 2 + way.getZ(from) * BEHIND,
+      z = (p.getY(from) + p.getY(far)) / 2;
+    i = end;
     if (!gone.some((P) => inside(P, x, y)) || all.some((w) => holds(w, x, y, z))) continue;
-    for (let n = i + 1; n < i + CORNERS; n++) p.setXYZ(n, p.getX(i), p.getY(i), p.getZ(i));
+    for (let n = from; n < end; n++) {
+      const first = n - (n % CORNERS);
+      p.setXYZ(n, p.getX(first), p.getY(first), p.getZ(first));
+    }
     some = true;
   }
   if (!some) return;

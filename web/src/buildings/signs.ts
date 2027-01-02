@@ -79,6 +79,8 @@ function writeAll(list: SignBoard[]) {
   }
   return { sheet, all: all.flatMap((o) => o ?? []) };
 }
+// Where the corners of each sign end in such a shape, for who takes a whole sign away.
+export const ends = new WeakMap<T.BufferGeometry, number[]>();
 const WIDE = 256; // letters in a row of the picture that says which ones they are
 export function signs(list: SignBoard[]) {
   const written = list.length ? writeAll(list) : null;
@@ -127,6 +129,12 @@ export function signs(list: SignBoard[]) {
   g.setAttribute('aLine', new T.BufferAttribute(line, 4));
   g.setAttribute('aSize', new T.BufferAttribute(size, 2));
   g.setIndex(idx);
-  onlyOnChip(g);
+  onlyOnChip(g, ['position', 'normal']); // parts-signs.ts takes some away
+  // Plain letters are several pieces that belong together.
+  const last: number[] = [];
+  all.forEach((o, i) => {
+    if (all[i + 1]?.s !== o.s) last.push(i * 4 + 4);
+  });
+  ends.set(g, last);
   return new T.Mesh(g, mSign(written.sheet, t));
 }
