@@ -138,8 +138,9 @@ function sources(facts: Facts[]) {
     ]),
   );
 }
-const NOTE =
-  'Typical prices describe an area, not one home: the zip code, and the neighborhood right here. A border here can be some tens of meters off. Which school serves an address, the district knows.';
+export const note = (feet = ui.units === 'mph') =>
+  'Typical prices describe an area, not one home: the zip code, and the neighborhood right here. ' +
+  `A border here can be off by ${feet ? 'a hundred feet' : 'some tens of meters'}. Which school serves an address, the district knows.`;
 export function sidesPanel() {
   document.head.append(el('style', { textContent: CSS }));
   const body = el('div', { className: 'body' });
@@ -168,7 +169,7 @@ export function sidesPanel() {
       toggle(true);
       const facts = await bothSides(where);
       if (mine !== turn) return;
-      const parts = [...table(where.kind, facts), el('p', { textContent: NOTE }), sources(facts)];
+      const parts = [...table(where.kind, facts), el('p', { textContent: note() }), sources(facts)];
       body.replaceChildren(...parts.flatMap((p) => (p ? [p] : [])));
       box.scrollTop = 0;
     },

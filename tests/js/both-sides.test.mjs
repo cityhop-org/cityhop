@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MILE, named, soldNear, taught, whyNot } from '../../web/src/both-sides.ts';
-import { rows } from '../../web/src/sides-panel.ts';
+import { note, rows } from '../../web/src/sides-panel.ts';
 import { struck } from '../../web/src/border-tap.ts';
 import { across } from '../../web/src/border-signs.ts';
 const make = document.createElement;
@@ -125,6 +125,13 @@ test('a row that neither side can fill is left out, and one that only one side c
   const r = rows([facts('A', '1', 1, { sold }), facts('B', '2', 2)]).at(-1);
   assert.match(r.label, /sold within a mile/);
   assert.equal(r.cells.length, 2);
+});
+test('in miles and feet unless someone chose kilometers', () => {
+  assert.match(note(true), /a hundred feet/);
+  assert.match(note(false), /tens of meters/);
+  const sold = { n: 1, middle: 1, from: '2025-07', to: '2026-06' },
+    words = [note(), ...rows([facts('A', '1', 1, { sold }), facts('B', '2', 2)]).map((r) => r.label)].join(' ');
+  assert.doesNotMatch(words, /\b(met(er|re)s?|km|m)\b/);
 });
 test('no side is called better', () => {
   for (const f of ['sides-panel.ts', 'both-sides.ts']) {
