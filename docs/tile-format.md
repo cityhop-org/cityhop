@@ -65,7 +65,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
-| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs` |
+| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs`. One over 15 m high is drawn as kind 0 with its name as a sign: people live or work above the store |
 | `school`, `fire_station`, `hotel` | those tags |
 | `tower` | `building=office` or `commercial`, at least 20 m high |
 | `flats` | `building=apartments`; or a plain untagged or residential rectangle of 380 to 2500 m2, not on commercial land, that has a twin within 200 m or is a house-like building with walls over 8.5 m |
