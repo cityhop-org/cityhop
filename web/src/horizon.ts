@@ -6,6 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import { VIEW, groundOf, reach } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { ground } from './materials.ts';
+import { one } from './water.ts';
 const CELL = 64, // metres between the points it is made of
   N = S / CELL,
   // It also goes a little way under the squares around it, this far below them, so that no crack shows.
@@ -72,12 +73,6 @@ export function absent(tiles: Map<string, Tile>, x: number, y: number, far: numb
 const ALONG = N + 3, // points along one side of a piece, with one more on either side
   CORNERS = ALONG * ALONG,
   CORNER = [0, 1, ALONG, ALONG + 1, ALONG, 1]; // of a cell, as two triangles
-// One colour everywhere, for the water: where and how it moves, the material works out by itself.
-const one = (...rgba: number[]) => {
-  const t = new T.DataTexture(new Uint8Array(rgba), 1, 1);
-  t.needsUpdate = true;
-  return t;
-};
 export function horizon(scene: T.Scene, tiles: Map<string, Tile>) {
   const geometry = new T.BufferGeometry(),
     mesh = new T.Mesh(geometry, [
