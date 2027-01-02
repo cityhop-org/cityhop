@@ -17,6 +17,7 @@ import gzip
 import hashlib
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -29,6 +30,7 @@ LIVE = "https://cityhop.cityhop.workers.dev/us/" + KEY
 KEEP = 10  # runs of each job
 PATIENCE = 3  # days a scheduled job may be late: GitHub starts them when it has room
 SAME_RUN = datetime.timedelta(hours=4)  # a record younger than this is from the workflow that is running now
+TRIES = 8  # how often an upload tries to change a list that others change too
 GITHUB, HAND = "On GitHub", "By hand"
 
 
@@ -58,6 +60,13 @@ JOBS = {
     "schools": about("Schools", None, ["us/?????.schools.json.gz"], 730, "make schools"),
     "districts": about("School districts", None, ["us/?????.districts.json.gz"], 730, "make districts"),
     "zones": about("School zones", None, ["us/?????.zones.json.gz"], 730, "make zones"),
+    "people": about(
+        "Around here, from the Census",
+        None,
+        ["us/?????.people.json.gz", "us/?????.ethnicity.json.gz"],
+        1460,
+        "make people",
+    ),
     "photo": about("Aerial photos", None, ["us/?????.photo.pack", "us/?????.photo.json.gz"], how="make photos"),
     "objects": about("Street lights, signs and bins", None, ["us/?????.objects.json.gz"], how="pipeline.mapillary"),
     "roofs": about("Measured heights", None, ["us/?????.roofs.json.gz"], how="pipeline.laser"),
@@ -79,6 +88,11 @@ KEY_FOUND = "a file looked as if it held a key"
 NOT_CHECKED = "the files could not be checked for keys"
 NO_ANSWER = "a source did not answer"
 STORAGE = "storage did not take the files"
+BUSY = "other uploads kept changing the same list"
+CLASH = "another upload changed the map of the same county"
+WENT_BACK = "new files were broken on the site, so the version from before is live again"
+NOT_BACK = "new files were broken on the site, and somebody else had published since, so nothing went back"
+NOT_SEEN = "the new files are live, but the site could not be asked whether they are good"
 STOPPED = "it was stopped by hand"
 BROKE = "it stopped with an error"
 CUT_OFF = "it ended before it could say why"
@@ -91,6 +105,11 @@ WORDS = {
     NOT_CHECKED,
     NO_ANSWER,
     STORAGE,
+    BUSY,
+    CLASH,
+    WENT_BACK,
+    NOT_BACK,
+    NOT_SEEN,
     STOPPED,
     BROKE,
     CUT_OFF,
@@ -115,6 +134,11 @@ class Refused(SystemExit):
     def __init__(self, why, text):
         super().__init__(text)
         self.why = why
+
+
+def wait(turn):
+    """Before trying again. Not the same for two uploads, or they would meet again."""
+    time.sleep(random.uniform(1, 2 + turn))
 
 
 def reason(error):
@@ -333,11 +357,18 @@ def settle(runs, results, at):
 
 def send(store, results=None, at=None):
     """Adds the waiting records to the public list. Returns how many runs it learned something new about."""
-    at, new, old = at or now(), waiting(), read(store.get(KEY))
-    runs = settle(add(old, [(name, run) for _, name, run in new]), results or {}, at)
-    fresh = sum(r not in old.get(k, []) for k, v in runs.items() for r in v)
-    if fresh:
-        store.put(KEY, json.dumps(public(runs, at), separators=(",", ":")).encode(), "public, max-age=60")
+    at, new = at or now(), waiting()
+    for turn in range(TRIES):
+        body, tag = store.read(KEY)
+        old = read(body)
+        runs = settle(add(old, [(name, run) for _, name, run in new]), results or {}, at)
+        fresh = sum(r not in old.get(k, []) for k, v in runs.items() for r in v)
+        text = json.dumps(public(runs, at), separators=(",", ":")).encode()
+        if not fresh or store.replace(KEY, text, "public, max-age=60", tag):
+            break
+        wait(turn)  # another upload was quicker: add ours to its list
+    else:
+        raise Trouble(BUSY, "Other uploads kept changing the list of jobs")
     for path, *_ in new:
         os.remove(path)
     return fresh

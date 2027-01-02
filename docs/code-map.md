@@ -46,6 +46,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
     web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
+    web/src/people.ts      who lives around a home, from the Census: the file of a county, and the numbers in words
+    web/src/people-part.ts that as a part of the home card: one line, the table behind it, and the switch for race and ethnicity
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
@@ -60,6 +62,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/appear.ts      lets the houses and trees of a square that comes while you ride rise out of its ground
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/buildings/sheet.ts  the letters and icons of all shop signs, on one picture. signs.ts says which ones a sign has, mSign in materials.ts puts them together
+    web/src/chip.ts        lets go of the numbers of a shape once the graphics chip has them
+    web/src/device.ts      whether this device can do less, and then sees less far
     web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city
     web/src/buildings/finish.ts   what a tall building is made of: the map's color and glass first, then a guess
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
@@ -158,6 +163,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
     web/src/numbers.ts     "Live numbers": people, requests, jobs, storage, counties and version. See docs/live-numbers.md
+    web/src/graphs.ts      its graphs: columns, a line over time, runs of jobs, and the number under the finger
+    web/src/graph-words.ts what they show: days and hours with their names, and the sentence over each
     web/src/here.ts        says "still here" about once a minute, so that people can be counted without knowing who
     web/src/states.ts      the names of the states by their Census code
     worker/people.ts       adds up who is here, and asks Cloudflare how much we use
@@ -236,7 +243,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/around.py     zip borders, prices and small maps for every county
     pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
-    pipeline/sync.py       uploads finished counties to R2
+    pipeline/sync.py       uploads finished counties to R2, goes back to earlier versions, and finds files nobody needs
+    pipeline/live.py       are the new files of an upload good? Asks the game's checks before and the live site after
+    tools/opens.mjs        can the game open these map files? For pipeline/live.py
     pipeline/records.py    what each job did, for anyone to read, and the issue when one fails or its data gets old
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
@@ -246,6 +255,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
     pipeline/us_districts.py  borders of school districts, one file per county
     pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
+    pipeline/us_people.py  who lives around a home, by census tract: two small files per county, see around-here.md
     sources/zones/         one settings file per publisher of school zones, see school-zones.md
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
