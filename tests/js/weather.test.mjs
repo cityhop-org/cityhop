@@ -7,6 +7,7 @@ import { SIGNS, clockWords, showSky } from '../../web/src/skybutton.ts';
 import { hourIn, zoneOf } from '../../web/src/zones.ts';
 import { sky } from '../../web/src/sky.ts';
 import { mBuild, mPool, mRoad } from '../../web/src/materials.ts';
+import { inWords, isDark, question, sunHour } from '../../web/src/there.ts';
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
 globalThis.matchMedia ??= () => ({ matches: false });
 const rider = { x: 0, y: 0, z: 0, a: 0, h: 10 };
@@ -162,4 +163,37 @@ test('the shaders change only while the weather is not clear, and every place to
     all.map((m) => m.customProgramCacheKey()),
     keys,
   );
+});
+
+test('the sun of the game stands where the real one does, in summer and winter', () => {
+  const ny = (at) => sunHour(40.7, -74, new Date(at)),
+    near = (a, b) => assert.ok(Math.abs(a - b) < 0.15, `${a} is not about ${b}`);
+  near(ny('2027-01-02T21:39:00Z'), 18); // sunset at 4:39 pm
+  near(ny('2027-01-02T12:20:00Z'), 6); // sunrise at 7:20 am
+  near(ny('2027-01-02T17:00:00Z'), 12);
+  near(ny('2027-07-01T00:31:00Z'), 18); // and at 8:31 pm in summer
+  near(ny('2027-07-01T09:28:00Z'), 6);
+  assert.ok(
+    isDark(ny('2027-01-02T22:45:00Z')) && !isDark(ny('2027-07-01T22:45:00Z')),
+    'chosen by the sun, not by the hour',
+  );
+  assert.ok(!isDark(sunHour(61.2, -149.9, new Date('2027-06-21T07:00:00Z'))), 'eleven at night in June in Anchorage');
+  for (let h = 0; h < 24; h++)
+    for (const lat of [18, 40, 71])
+      assert.ok(Number.isFinite(sunHour(lat, -100, new Date(Date.UTC(2027, 11, 21, h)))), `${lat} ${h}`);
+});
+test('the question says only which few miles, and the answer fits in a line', () => {
+  assert.equal(question(40.740929, -73.988288), 'us/weather/40.7,-74.0.json');
+  const r = { kind: 'snow', at: '2027-01-02T02:25:00.000Z', station: 'Buffalo Airport', c: 1 };
+  assert.equal(inWords(r, 'America/New_York', false), 'snow, 34\u00b0F, at 9:25 pm in Buffalo Airport');
+  assert.equal(inWords(r, 'America/New_York', true), 'snow, 1\u00b0C, at 9:25 pm in Buffalo Airport');
+  assert.equal(
+    inWords({ kind: 'cloudy', at: '2027-01-02T02:00:00.000Z' }, 'America/Anchorage', false),
+    'cloudy, by the forecast for 5:00 pm',
+  );
+});
+test('real is on until someone picked by hand, also before there was a real one', () => {
+  assert.equal(merge(FALLBACK, {}).real, true);
+  assert.equal(merge(FALLBACK, { real: false }).real, false);
+  assert.equal(merge(FALLBACK, { real: 'no' }).real, true);
 });

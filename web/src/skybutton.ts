@@ -19,9 +19,10 @@ export function clockWords(h: number) {
   return `${((hour + 11) % 12) + 1}:${String(all % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
 }
 export const isNight = (h: number) => h < 6 || h >= 18;
-export function showSky(button: HTMLElement, hour: number, weather: Weather) {
+// sun: the hour the sun of the game stands at, which in real time is another one.
+export function showSky(button: HTMLElement, hour: number, weather: Weather, sun = hour) {
   const time = clockWords(hour);
-  button.querySelector('path')?.setAttribute('d', SIGNS[weather === 'clear' && isNight(hour) ? 'night' : weather]);
+  button.querySelector('path')?.setAttribute('d', SIGNS[weather === 'clear' && isNight(sun) ? 'night' : weather]);
   button.lastElementChild?.replaceChildren(time);
   button.setAttribute('aria-label', `Time and weather: ${time}, ${weather}`);
 }

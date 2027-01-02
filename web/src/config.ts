@@ -52,6 +52,7 @@ export interface Config {
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
+  real: boolean; // the time and the weather there now, until someone picks their own
 }
 export const FALLBACK: Config = {
   theme: 'simple',
@@ -99,6 +100,7 @@ export const FALLBACK: Config = {
   off: [],
   hour: 13,
   weather: 'clear',
+  real: true,
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
 export const PRESETS: Record<string, Partial<Config>> = {
@@ -232,6 +234,7 @@ export function merge(base: Config, extra: unknown): Config {
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
+    real: yes('real', base.real),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }
@@ -247,6 +250,8 @@ const saved = (): unknown => {
   if (!isObject(s)) return s;
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
+  // Picked by hand before there was a real one.
+  if (s.real === undefined && ((s.hour ?? 13) !== 13 || (s.weather ?? 'clear') !== 'clear')) s.real = false;
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.

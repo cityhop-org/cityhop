@@ -39,6 +39,7 @@ import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
 import { sky } from './sky.ts';
+import type { Shown } from './sky.ts';
 import { showSky } from './skybutton.ts';
 import { recheck, forget as forgetSides } from './sold-homes.ts';
 import { aim, settle, vouch } from './target.ts';
@@ -131,14 +132,6 @@ size();
 // What comes right after the first picture, see second.ts.
 let rest: ReturnType<typeof second> | null = null;
 const light = sky(scene);
-let hour = 13;
-function setHour(h: number) {
-  hour = h;
-  light.setTime(h);
-  rest?.clock(h);
-  showSky($('sky'), h, ui.weather);
-}
-setHour(hour);
 // Wet streets, snow and what falls, see weather.ts. Fetched and made ready when the
 // panel opens, so that the first choice does not stop the ride, or after the first picture for someone who left in the rain.
 let falls: ReturnType<typeof weather> | null = null,
@@ -155,10 +148,17 @@ function bringWeather() {
       console.warn('The weather did not come', e);
     });
 }
-function setWeather(u: Config) {
-  light.setWeather(u.weather, !world.firstMs);
-  if (u.weather !== 'clear') bringWeather();
+// What is on now.
+let shown: Shown = { hour: 13, sun: 13, weather: 'clear' };
+function show(s: Shown) {
+  shown = s;
+  light.setTime(s.sun);
+  light.setWeather(s.weather, !world.firstMs);
+  rest?.clock(s.hour, s.sun);
+  showSky($('sky'), s.hour, s.weather, s.sun);
+  if (s.weather !== 'clear') bringWeather();
 }
+show(shown);
 // Ride picker: four buttons that act as one radio group.
 const rides = RIDES.map((r, i) => {
   const b = document.createElement('button'),
@@ -345,7 +345,12 @@ $('saves').onclick = () => {
 // Time and weather, see weatherpanel.ts.
 $('sky').onclick = () => {
   void (skies ??= import('./weatherpanel.ts').then((m) =>
-    m.weatherPanel($('sky'), { hour: () => hour, set: setHour, traffic: () => rest?.traffic() ?? '' }),
+    m.weatherPanel($('sky'), {
+      shown: () => shown,
+      show,
+      traffic: () => rest?.traffic() ?? '',
+      there: () => rest?.there(),
+    }),
   ))
     .then((p) => {
       closeOthers(skies);
@@ -458,9 +463,7 @@ expand(
   },
 );
 onConfig((u) => {
-  if (u.hour !== hour) setHour(u.hour);
-  setWeather(u);
-  showSky($('sky'), hour, u.weather);
+  if (!u.real) show({ hour: u.hour, sun: u.hour, weather: u.weather });
   $('map').classList.toggle('big', u.bigMap);
   document.documentElement.dataset.theme = u.theme;
   document.documentElement.dataset.hud = u.hud;
@@ -729,7 +732,7 @@ $('cust').onclick = () => {
 const follow = (tries = 3): Promise<void> =>
   import('./second.ts')
     .then((m) => {
-      rest = m.second({ scene, cam, gl: R.getContext(), hour: () => hour, card: homes3d, arrive, exactFrom });
+      rest = m.second({ scene, cam, gl: R.getContext(), shown: () => shown, show, card: homes3d, arrive, exactFrom });
     })
     .catch(async (e: unknown) => {
       if (tries < 2) {

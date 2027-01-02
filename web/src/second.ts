@@ -5,6 +5,8 @@ import type * as T from '../vendor/three.module.min.js';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { Found } from './search.ts';
+import type { Shown } from './sky.ts';
+import type { there } from './there.ts';
 import type { Spot } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
@@ -36,7 +38,8 @@ export interface Hands {
   scene: T.Scene;
   cam: T.PerspectiveCamera;
   gl: WebGLRenderingContext | WebGL2RenderingContext;
-  hour: () => number;
+  shown: () => Shown;
+  show: (s: Shown) => void;
   card: () => Promise<ReturnType<typeof homeCard>>;
   arrive: (spot: Spot) => string | undefined; // what went wrong, if anything
   exactFrom: (source: PointsSource) => void;
@@ -142,7 +145,7 @@ function search({ arrive, exactFrom }: Hands) {
 }
 export function second(hands: Hands) {
   let level = ''; // how much traffic there is, in words
-  const { scene, cam, gl, card, hour } = hands,
+  const { scene, cam, gl, card, shown } = hands,
     before = scene.children.length,
     cars = traffic(scene, tiles),
     parts = scene.children.slice(before),
@@ -154,9 +157,12 @@ export function second(hands: Hands) {
     turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
-    clock = (h: number) => {
-      level = cars.setHour(h);
+    clock = (h: number, sun: number) => {
+      level = cars.setHour(h, sun);
     };
+  // The real time and weather there. Without them it stays one in the afternoon.
+  let real: ReturnType<typeof there> | null = null;
+  void import('./there.ts').then((m) => (real = m.there(hands))).catch(() => {});
   let drawMap = () => {},
     homes = 0,
     priced = false;
@@ -168,7 +174,7 @@ export function second(hands: Hands) {
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
-  clock(hour());
+  clock(shown().hour, shown().sun);
   lightWith(lamps);
   const forSale = () => {
     $('homes').hidden = !ui.links && (!homes || !ui.listings);
@@ -178,7 +184,7 @@ export function second(hands: Hands) {
     forSale();
     $('pace').hidden = !u.graph;
     parts.forEach((o) => (o.visible = u.traffic));
-    if (u.traffic) clock(hour());
+    if (u.traffic) clock(shown().hour, shown().sun);
   });
   search(hands);
   layerList();
@@ -209,11 +215,12 @@ export function second(hands: Hands) {
     cars: cars.sim,
     chip,
     clock,
+    there: () => real,
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
-      walkers.step(dt, me, hour(), ui.pedestrians);
+      walkers.step(dt, me, shown().hour, ui.pedestrians);
     },
     // And what lies over the picture. tick: which frame it is.
     over(tick: number) {
