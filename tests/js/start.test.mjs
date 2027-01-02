@@ -66,7 +66,7 @@ const LATER = [
     'school-part.ts',
   ],
   ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
-  ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
+  ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts', 'appear.ts'],
 ];
 test('the start needs nothing that can come later', () => {
   const start = ways(join(SRC, 'main.ts'));

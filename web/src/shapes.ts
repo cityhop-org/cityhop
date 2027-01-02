@@ -7,7 +7,7 @@ import type { Shape } from './tile-shape.ts';
 interface Job {
   o: Square;
   wet: Uint8Array | null | undefined;
-  far: number;
+  far: () => number; // as it is now: who moves fast is somewhere else by the time it is its turn
   first: boolean; // the first picture waits for it
   done: (d: Shape | null) => void;
   slow?: ReturnType<typeof setTimeout>;
@@ -62,11 +62,19 @@ export function desk(make: () => Worker, patience = 8000) {
   };
   const send = () => {
     while (w && ready && out.size < most && line.length) {
-      const q = line.splice(
-          line.reduce((b, q, i) => (q.far < line[b].far ? i : b), 0),
-          1,
-        )[0],
+      let best = 0,
+        least = Infinity;
+      line.forEach((q, i) => {
+        const d = q.far();
+        if (d < least) [best, least] = [i, d];
+      });
+      const q = line.splice(best, 1)[0],
         id = next++;
+      // Nobody wants it any more.
+      if (least === Infinity) {
+        q.done(null);
+        continue;
+      }
       out.set(id, q);
       q.slow = setTimeout(close, patience);
       const question: Question = { id, o: part(q.o), wet: q.wet, city: paved.value };
@@ -110,8 +118,8 @@ export function desk(make: () => Worker, patience = 8000) {
       most = 2;
       send();
     },
-    // far: how far away the square is. wait: whether it is worth waiting for a worker that is still starting.
-    shape(o: Square, wet: Uint8Array | null | undefined, far = 0, wait = true): Promise<Shape | null> {
+    // far: says how far away the square is, Infinity once it is not wanted any more. wait: whether it is worth waiting for a worker that is still starting.
+    shape(o: Square, wet: Uint8Array | null | undefined, far = () => 0, wait = true): Promise<Shape | null> {
       return !w || (!ready && !wait)
         ? Promise.resolve(null)
         : new Promise((done) => {
