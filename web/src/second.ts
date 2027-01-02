@@ -205,6 +205,7 @@ function scanCredit() {
   onEnter(look);
 }
 export function second(hands: Hands) {
+  let level = ''; // how much traffic there is, in words
   const { scene, cam, gl, card, hour } = hands,
     before = scene.children.length,
     cars = traffic(scene, tiles),
@@ -220,7 +221,7 @@ export function second(hands: Hands) {
     borders = lines(scene, cam),
     doors = gated(scene),
     clock = (h: number) => {
-      $('tr').textContent = cars.setHour(h);
+      level = cars.setHour(h);
     };
   let drawMap = () => {},
     homes = 0,
@@ -282,6 +283,7 @@ export function second(hands: Hands) {
     clock,
     borders: () => borders.get()?.count(), // for the tests
     gates: () => doors.now?.all ?? [],
+    traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
