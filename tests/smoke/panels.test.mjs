@@ -17,6 +17,9 @@ const ROOT = join(import.meta.dirname, '../..'),
     '.css': 'text/css',
   };
 const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-117.2600' };
+// The button for saved homes only shows to someone who saved one. This list is empty again, as it is right after the last one was taken off it.
+const savedOnce = (page) =>
+  page.addInitScript(() => localStorage.setItem('cityhop-homes', '{"v":1,"homes":[],"was":{"at":0}}'));
 // The button, and something that is only there once its window works.
 const WINDOWS = {
   lay: '#layered input[type=checkbox]',
@@ -74,6 +77,7 @@ async function numbersWindow(browser, url) {
       ? r.fulfill({ status: 404 })
       : r.fulfill({ body: typeof body === 'string' ? body : JSON.stringify(body) });
   });
+  await savedOnce(page);
   await page.goto(url);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
   for (const [kind, words] of Object.entries(SAYS)) {
@@ -140,6 +144,7 @@ async function play(t) {
     });
     page.on('request', (r) => asked.push(new URL(r.url()).pathname));
     await before?.(page);
+    await savedOnce(page);
     await page.goto(url + query);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     return { page, errors, asked };
@@ -220,6 +225,7 @@ test('one panel is open at a time, its X is large, and Escape goes back to the b
           };
         }, id);
     page.on('pageerror', (e) => errors.push(e.message));
+    await savedOnce(page);
     await page.goto(`${url}?town=06073&near=32.9935,-117.2600`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     for (const [button, id] of Object.entries(PANELS)) {
