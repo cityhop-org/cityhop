@@ -112,7 +112,7 @@ export function dataTab(scene: T.Scene) {
       'Work out where you will be in about 4 seconds, from your speed and direction.',
       `Ask for any missing square within ${VIEW - SOON} m of that point, nearest first, a few files at a time. The higher you fly, the farther it looks.`,
       'Unpack each one and build its shapes. Squares close to you then get the sharp photo.',
-      `Forget squares more than about ${((VIEW + KEEP - 150) / 1000).toFixed(1)} km behind you, which frees the memory.`,
+      `Forget squares more than about ${((VIEW + KEEP) / 1000).toFixed(1)} km behind you, which frees the memory.`,
     ].map((t) => el('li', { textContent: t })),
   );
   const wire = el(

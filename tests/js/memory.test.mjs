@@ -7,6 +7,7 @@ import * as T from '../../web/vendor/three.module.min.js';
 const { ground } = await import('../../web/src/materials.ts');
 const { none } = await import('../../web/src/water.ts');
 const { horizon } = await import('../../web/src/horizon.ts');
+const { world } = await import('../../web/src/world.ts');
 const { forget, square } = await import('../../web/src/square.ts');
 const { release } = await import('../../web/src/files.ts');
 
@@ -24,23 +25,27 @@ test('the picture of the water goes with its square, the one for dry land stays'
   ground(new T.Texture()).dispose();
   assert.equal(gone, 1);
 });
-test('the land beyond the map lets go of its old shape before it gets a new one', (t) => {
-  let now = 0;
-  t.mock.method(performance, 'now', () => (now += 10e3));
+test('the land still to come uses the same memory, however often squares come and go', () => {
   const scene = new T.Scene(),
     tile = (i) => ({ i, j: 0, g: new T.Group(), H: new Float32Array(33 * 33) }),
-    tiles = new Map([['0_0', tile(0)]]),
-    move = horizon(scene, tiles);
-  const { geometry } = scene.children[0];
-  const at = [];
-  geometry.addEventListener('dispose', () => at.push(geometry.attributes.position));
-  move({ x: 100, y: 100, z: 0 });
-  const first = geometry.attributes.position;
-  assert.ok(first.count > 0);
-  tiles.set('1_0', tile(1));
-  move({ x: 400, y: 100, z: 0 });
-  assert.notEqual(geometry.attributes.position, first);
-  assert.equal(at.at(-1), first, 'the chip was told while the old shape was still there');
+    tiles = new Map([['0_0', tile(0)]]);
+  world.idx = { set: new Set(['0_0', '1_0', '2_0']) };
+  const move = horizon(scene, tiles),
+    { geometry } = scene.children[0],
+    kept = () => [geometry, geometry.index, ...Object.values(geometry.attributes)],
+    first = kept(),
+    sizes = first.slice(1).map((a) => a.array);
+  for (let n = 0; n < 6; n++) {
+    if (n % 2) tiles.set('1_0', tile(1));
+    else tiles.delete('1_0');
+    for (let k = 0; k < 60; k++) move({ x: 100 + n * 300, y: 100, z: 0, v: 0, a: 0 });
+  }
+  world.idx = null;
+  assert.equal(scene.children.length, 1);
+  kept().forEach((a, n) => assert.equal(a, first[n]));
+  first
+    .slice(1)
+    .forEach((a, n) => assert.equal(a.array, sizes[n], 'nothing is made anew, so nothing is left on the chip'));
 });
 // Squares from a made-up network. What comes back gives how many pieces of the map it was asked for.
 function network(t) {

@@ -51,11 +51,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
-    web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
+    web/src/beyond.ts      lines.ts and what it needs, as one file to fetch
     web/src/lines.ts       riding over it: which counties are here, and what the squares of this page are made of
     web/src/seam.ts        one square from the squares of several counties
     web/src/shift.ts       from one county's metres to another's
-    web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
+    web/src/horizon.ts     plain land or water where no square stands, or none yet, so that the ground never ends in the sky. rider.ts rides over it
+    web/src/appear.ts      lets the houses and trees of a square that comes while you ride rise out of its ground
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
     web/src/buildings/sheet.ts  the letters and icons of all shop signs, on one picture. signs.ts says which ones a sign has, mSign in materials.ts puts them together
@@ -106,6 +107,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/roof-trees.ts  takes trees off roofs that reach over from the next square
+    web/src/parts-signs.ts takes away the names of towers that would hang in the air where their building is drawn in parts
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
     pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
