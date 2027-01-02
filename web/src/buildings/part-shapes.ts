@@ -20,6 +20,7 @@ export interface Part {
   style: number; // of its windows, see finish.ts
   foot: number; // where its walls really begin: what stands on a slope goes down to the lowest ground
   seed: number;
+  open?: boolean; // a piece of deck: it goes on before and after, so there is no wall on those sides
 }
 type Edge = [a: Point, b: Point];
 // The sides of an outline, without the cut that joins a courtyard to the outer wall.
@@ -212,7 +213,7 @@ function roof(k: Kit, q: Part, edges: Edge[]) {
   }
 }
 export function drawPart(k: Kit, q: Part) {
-  const edges = sides(q.P);
+  const edges = q.open ? sides(q.P).filter((_, i) => i % 2 === 0) : sides(q.P);
   walls(k, q, edges);
   if (q.low > 0.5) {
     k.ink(q.wall, K.STUCCO);

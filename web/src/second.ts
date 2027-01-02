@@ -36,6 +36,7 @@ import { pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
+import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
 import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
@@ -240,6 +241,7 @@ export function second(hands: Hands) {
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
+  roofTrees();
   clock(shown().hour, shown().sun);
   lightWith(lamps);
   const forSale = () => {
