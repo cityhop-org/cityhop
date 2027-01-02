@@ -6,6 +6,7 @@ import { frames, health } from './frames.ts';
 import { tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { S } from './tile-mesh.ts';
+import { emptied } from './materials.ts';
 import { el } from './element.ts';
 export function size(b: number) {
   const few = (v: number) => v.toFixed(v < 10 ? 1 : 0);
@@ -17,15 +18,14 @@ export function size(b: number) {
 const drawn = (o: T.Object3D) =>
   o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points || o instanceof T.Sprite ? o : null;
 // The pixels of a photo, 0 while it is not there.
-const pixels = (image: unknown) =>
-  typeof image === 'object' &&
-  image !== null &&
-  'width' in image &&
-  'height' in image &&
-  isNumber(image.width) &&
-  isNumber(image.height)
+const pixels = (image: unknown) => {
+  if (typeof image !== 'object' || image === null) return 0;
+  const was = emptied.get(image);
+  if (was !== undefined) return was;
+  return 'width' in image && 'height' in image && isNumber(image.width) && isNumber(image.height)
     ? image.width * image.height
     : 0;
+};
 const bytes = (shape: unknown) => {
   if (!(shape instanceof T.BufferGeometry)) return 0;
   const all: unknown = shape.attributes;

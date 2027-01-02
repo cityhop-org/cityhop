@@ -13,7 +13,14 @@ const ROOT = join(import.meta.dirname, '..'),
   SOLD = join(ROOT, 'sold'), // from make sold
   port = +process.argv[2] || 8933,
   open = process.argv.includes('--plain'),
-  worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: need-node.mjs has to come first
+  online = open ? null : await import('../worker/index.ts'), // not at the top: need-node.mjs has to come first
+  worker = online?.default;
+// The counter of people, in memory. This copy only counts a page that is opened with ?count.
+const kept = new Map(),
+  counter =
+    online &&
+    new online.People({ storage: { get: async (k) => kept.get(k), put: async (k, v) => kept.set(k, v) } }, {}),
+  PEOPLE = { getByName: () => counter };
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -27,7 +34,7 @@ const TYPES = {
 const MARK = '0'.repeat(10),
   local = (key) => {
     const m =
-      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|ways|gates|origins|parts|trees|facts|sold|roads)\/(\d{5})\/\w+\.(.+)$/.exec(
+      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|zones|ways|roads|gates|origins|parts|trees|facts|sold)\/(\d{5})\/\w+\.(.+)$/.exec(
         key,
       );
     return m && join(m[1] === 'facts' ? FACTS : m[1] === 'sold' ? SOLD : US, `${m[2]}.${m[3]}`);
@@ -39,7 +46,7 @@ const MAPS = {
       return {
         body: JSON.stringify(
           Object.fromEntries(
-            readdirSync(US)
+            (existsSync(US) ? readdirSync(US) : []) // without any county there is still New York
               .filter((f) => f.startsWith(v[1]) && /^\d{5}\.pack$/.test(f))
               .map((f) => [
                 f.slice(0, 5),
@@ -62,6 +69,7 @@ const MAPS = {
                   ...(existsSync(join(US, f.replace('.pack', '.ways.json.gz'))) && { ways: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.roads.json.gz'))) && { roads: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.districts.json.gz'))) && { districts: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.zones.json.gz'))) && { zones: MARK }),
                   ...(existsSync(join(FACTS, f.replace('.pack', '.facts.json.gz'))) && { facts: MARK }),
                   ...(existsSync(join(SOLD, f.replace('.pack', '.sold.json.gz'))) && { sold: MARK }),
                 },
@@ -84,7 +92,16 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`),
     path = normalize(url.pathname);
   if (worker && path.startsWith('/us/')) {
-    const r = await worker.fetch(new Request(url, { headers: { range: req.headers.range || '' } }), { MAPS });
+    let body = '';
+    if (req.method === 'POST') for await (const part of req) body += part;
+    const r = await worker.fetch(
+      new Request(url, {
+        method: req.method,
+        headers: { range: req.headers.range || '' },
+        ...(req.method === 'POST' && { body }),
+      }),
+      { MAPS, PEOPLE },
+    );
     return res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
   }
   const file = path === '/' ? join(ROOT, 'web/index.html') : join(ROOT, 'web', path);

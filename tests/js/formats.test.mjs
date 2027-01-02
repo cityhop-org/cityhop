@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
 import { isDistricts } from '../../web/src/districts.ts';
+import { isZones } from '../../web/src/school-zones.ts';
 import { isOriginsFile } from '../../web/src/origins-file.ts';
 import { isPartsFile } from '../../web/src/parts-file.ts';
 import { unzip } from '../../web/src/net.ts';
@@ -379,6 +380,7 @@ test('all of New York passes', () => {
       destinations: F.isPlaces,
       dates: F.isDates,
       districts: isDistricts,
+      zones: isZones,
       parts: isPartsFile,
     },
     files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json.gz'));
@@ -539,4 +541,15 @@ test('trees with one bad number are refused together, for each counts from the o
     (t) => t.pop(),
   ])
     await refused(F.isTreeLists, spoiled(good, spoil));
+});
+test('the description of the format has all seven numbers of a row of townhouses', () => {
+  const row = [2000, 2000, 300, 110, 0.5, 1, 4],
+    line = readFileSync(new URL('../../docs/tile-format.md', import.meta.url), 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('| 2 | row of townhouses'));
+  assert.ok(
+    F.isSquare({ ...square(), b: [HOUSE, [90, 2, 0x777777, row], SHOP, CHURCH] }),
+    'the game takes the seventh',
+  );
+  assert.match(line, /`homes`/);
 });

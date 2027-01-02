@@ -9,6 +9,7 @@ from .geo import distance_to_segment, signed_area, smallest_rect
 OFFICE, HOUSE, TOWNHOUSES, SHOP, PLACE = 0, 1, 2, 3, 4  # numbers used in the tile files
 HOUSE_TAGS = ("house", "residential", "detached", "garage", "shed", "terrace")
 ROW_TAGS = ("yes", "apartments", "terrace", "residential")
+FOR_ONE = ("house", "detached", "garage", "shed")  # never a tower, whatever number somebody typed
 # Amenities with a shop front and a sign. Others (school, church, fire station, ...) are commercial but not shops.
 STOREFRONTS = (
     "restaurant",
@@ -143,8 +144,12 @@ def read_building(way, ring):
     tags = way["tags"]
     tag = tags["building"]
     house = tag in HOUSE_TAGS or (tag == "yes" and area < 520)
-    levels = number(tags.get("building:levels"), 200)
-    tagged = number(tags.get("height", "").removesuffix("m"), 1000)  # metres; some cities have measured every one
+    small = tag in FOR_ONE
+    # Now and then the house number got into the field for the floors.
+    levels = number(tags.get("building:levels"), 10 if small else 200)
+    tagged = number(
+        tags.get("height", "").removesuffix("m"), 40 if small else 1000
+    )  # metres; some cities have measured every one
     height = tagged or levels * (3 if house else 3.8) or guess_height(area, house, tag)
     centre = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
     business = bool(tags.get("shop") or tags.get("amenity") or tags.get("office"))

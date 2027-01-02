@@ -8,7 +8,7 @@ import type { MyPlace } from './my-places.ts';
 import { tripNow, tripTo } from './trips.ts';
 import type { Trip } from './drive-words.ts';
 import { ABOUT, aboutRush, mapLink, PRIVATE, wordsOf } from './drive-words.ts';
-const CSS = `#home .near .drives li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 12px;padding:7px 18px}#home .near .drives svg{grid-row:1/3}#home .drives .min{font-variant-numeric:tabular-nums}#home .drives .sub{grid-column:2/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;min-height:20px}#home .drives .sub a{color:inherit;text-underline-offset:3px;position:relative}#home .drives .sub a::after{content:'';position:absolute;inset:-12px -6px}`;
+const CSS = `#home .drives .name{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#home .drives .sub{flex:1 0 auto;text-align:right;white-space:nowrap}#home .drives .min{min-width:0;font-variant-numeric:tabular-nums}`;
 let worn = false;
 const spoken = (min: string) => min.replace(/ min$/, ' minutes').replace(/ h\b/, ' hours');
 // home: where it stands. open: the button that opens the panel for the places.
@@ -29,21 +29,19 @@ export function driveParts(home: Place, open: HTMLElement): Node[] {
     }
     return el(
       'li',
-      { title: `${p.title}, ${p.sub}` },
-      icon('drive'),
-      el('span', { className: 'name', textContent: p.name }),
-      time,
+      {},
       el(
-        'span',
-        { className: 'sub' },
-        el('span', { textContent: more }),
-        el('a', {
+        'a',
+        {
           href: mapLink(at, p.at),
           target: '_blank',
           rel: 'noopener noreferrer',
-          textContent: 'Live traffic',
-          title: `Opens Google Maps, which then learns this home and ${p.name}`,
-        }),
+          title: `${p.title}, ${p.sub}. Live traffic: opens Google Maps, which then learns this home and ${p.name}`,
+        },
+        icon('drive'),
+        el('span', { className: 'name', textContent: p.name }),
+        el('span', { className: 'sub', textContent: more.replace(/ min$/, '') }),
+        time,
       ),
     );
   };

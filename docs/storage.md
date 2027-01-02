@@ -14,6 +14,7 @@ points/13089/d5e6....points.pack      exact house numbers, for counties that pub
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
 districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
+zones/17031/d0e1....zones.json.gz     school zones, only where a publisher allows it, see school-zones.md
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
@@ -60,7 +61,9 @@ Every job that fetches or uploads data writes a small record when it ends, also 
 
 **How much is stored.** With the records, the uploader writes `status/storage.json`: files and bytes of each kind, earlier versions included. The names of the kinds are in `KINDS` in `pipeline/sync.py`. Files of a kind that is not there count as "Other".
 
-The window "Live numbers" in the game shows both, from the menu or from "What covers this place". A job by hand that failed is marked there too, but opens no issue: whoever ran it saw it. Counting people is a plan: [live numbers](live-numbers.md).
+The window "Live numbers" in the game shows both, from the menu or from "What covers this place". A job by hand that failed is marked there too, but opens no issue: whoever ran it saw it. How many people are here, and what Cloudflare counts, comes from `status/live.json`, which is no file in storage: the Worker answers it, see [live numbers](live-numbers.md).
+
+**When the window says that there is no record yet,** `status/jobs.json` or `status/storage.json` is not in storage: no upload that writes them has run since they were invented. They come with `python -m pipeline.sync`, `pipeline.sold upload`, `pipeline.facts upload` or the scheduled job on GitHub. An upload by a script of one's own that only copies files writes neither.
 
 **When something is wrong.** After each scheduled run, `python -m pipeline.records tell` looks at all jobs. It opens one issue, "Data job needs a look: ...", when
 

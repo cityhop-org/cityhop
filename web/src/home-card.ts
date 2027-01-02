@@ -14,7 +14,7 @@ import { ui } from './config.ts';
 import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
-import { districtPart } from './district-part.ts';
+import { schoolPart } from './school-part.ts';
 import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
 import { ownTrips } from './own-trips.ts';
@@ -236,6 +236,15 @@ export function homeCard(
     opener(button, list)(false);
     return [el('li', {}, button), list];
   };
+  // What is known of the home, and below it or behind it the sidewalk of its street.
+  const factsList = (w: Words, others: Node | null, why: Node[]) =>
+    el(
+      'ul',
+      { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed && !w.sidewalk },
+      ...w.facts.map((s) => el('li', {}, ...said(s, why))),
+      others,
+      w.sidewalk ? el('li', { className: 'walk', textContent: w.sidewalk }) : null,
+    );
   function show(q: Home, f: ReturnType<typeof facts>) {
     const w = words(f),
       why: Node[] = [],
@@ -251,16 +260,11 @@ export function homeCard(
     body.replaceChildren(
       heading(w.title, keep?.button, place),
       numbersOf(w),
-      el(
-        'ul',
-        { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed },
-        ...w.facts.map((s) => el('li', {}, ...said(s, why))),
-        others,
-      ),
+      factsList(w, others, why),
       ...why,
       ...(sales ? [sales] : []),
       ...(keep ? [keep.rest] : []),
-      ...(school ? [school] : []),
+      school ?? '',
       ...(around ? [around.root, trips.root] : []),
       el(
         'nav',
@@ -292,7 +296,7 @@ export function homeCard(
     far.watch(q);
     known = null;
     dark();
-    school = districtPart(q.at);
+    school = schoolPart(q.at);
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
     trips.about(q);

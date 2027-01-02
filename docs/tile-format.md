@@ -27,9 +27,10 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | Key | Value |
 |---|---|
 | `base` | lowest ground height in the tile, dm above sea level |
-| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it |
+| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it. Counties have them from the 10 m model of USGS (`pipeline/elevation.py`), the towns from AWS Terrain Tiles |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
+| `sw` | sidewalks, one character for each road in `r`, see below. Left out of files from before January 2027 |
 | `a` | streets for feet with a roof over them, such as Fremont Street in Las Vegas: a line each, like those in `r`, which has them too. Left out when there is none |
 | `c` | what the map says about the looks of some buildings, `[[building, colour, glass, hotel], ...]`: its place in `b`, the walls as `0xRRGGBB` or -1, 1 for walls of glass or mirrors, 1 for a hotel or casino. Left out when nothing is known |
 | `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
@@ -42,13 +43,28 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `t` | trees, `[x, y, x, y, ...]` in 2 m steps, not steps from the last tree. The tree stands at `x*2+1, y*2+1` metres |
 | `g` | props from `overrides.json`, `[type, x, y, heading, width]` in metres. The only type so far is `gate` |
 
+`sw` is what OpenStreetMap says about the sidewalks of each road, in the order of `r`. Each side is 0 not known, 1 none, 2 there is one, 3 there is one and it is in `r` as a path of its own. Left is as the line runs, and the character is left + 4 * right as a hexadecimal digit. `g` means there is one, but not on which side. A reader takes any other character as not known. Zeros at the end are left out, so a square where nothing is known has `""`. Without `sw` nobody asked, and the home card says nothing.
+
+- It comes from the tags of the street (`sidewalk`, `sidewalk:left` and so on). Where they say nothing, a path that the map calls a sidewalk, within 7 m of the edge of the street and along at least 80% of the piece, counts as the sidewalk of that side. What a tag says wins: `pipeline/sidewalks.py`.
+- The game draws a 2 along the street. How wide it is and how far from the street are ours. A 3 is drawn already, as a path. For anything else nothing is drawn.
+- **Most streets are not known**, and that is not "none". Measured on the files of December 2026 with `make sidewalks COUNTY="06075 13089"`, by length, without driveways and motorways:
+
+| County | Tags say nothing | Not known, with the paths beside streets | Yes | No |
+|---|---|---|---|---|
+| San Francisco, CA | 34% | 19% | 79% | 2% |
+| King (Seattle), WA | 72% | 64% | 31% | 6% |
+| Clark (Las Vegas), NV | 90% | 77% | 22% | 1% |
+| Polk (Des Moines), IA | 92% | 77% | 23% | 1% |
+| DeKalb (Atlanta), GA | 94% | 85% | 13% | 2% |
+| Autauga, AL | 99.8% | 99.8% | 0% | 0.2% |
+
 Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kind` decides the shape:
 
 | `kind` | Meaning | `shape` |
 |---|---|---|
 | 0 | office, apartments, school, other commercial | line around the footprint, counter-clockwise, first point not repeated |
 | 1 | house | same |
-| 2 | row of townhouses | `[x, y, length, depth, angle, side]`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right |
+| 2 | row of townhouses | `[x, y, length, depth, angle, side]`, or with a seventh number, `homes`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right. `homes` is how many there are, only when `overrides.json` says so; otherwise the viewer works it out from the length |
 | 3 | shop: anything with a storefront, such as a store, restaurant or bank, that is not one of the places below | same as 0 |
 | 4 | place: a type people recognise by its shape | same as 0 |
 
@@ -65,7 +81,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
-| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs` |
+| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs`. One over 15 m high is drawn as kind 0 with its name as a sign: people live or work above the store |
 | `school`, `fire_station`, `hotel` | those tags |
 | `tower` | `building=office` or `commercial`, at least 20 m high |
 | `flats` | `building=apartments`; or a plain untagged or residential rectangle of 380 to 2500 m2, not on commercial land, that has a twin within 200 m or is a house-like building with walls over 8.5 m |
@@ -138,7 +154,7 @@ Each of the `parts` is `[low, high, top, shape, turn, wall, roof, look, line]`:
 - `look`: 0 plain, 1 with windows, 2 glass. Monuments, churches, towers, tanks and what carries a dome are plain. 4 more when the roof is a rule of ours: the point of an obelisk is a tenth of its height.
 - `line` in dm from the corner of the square, counterclockwise, as for buildings.
 
-What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw.
+What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw. A county's file is at most 250 KB: where people have drawn thousands of small buildings in parts, the tiny pieces go first, and then the lowest buildings stay blocks.
 
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
@@ -283,6 +299,25 @@ One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pi
 - Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
 - **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
 
+## `zones.json.gz`, school zones
+
+One per county (`us/<code>.zones.json.gz`) and one for New York, made by `pipeline/us_zones.py`, and only where somebody publishes zones that anyone may reuse: see [school-zones.md](school-zones.md). Fetched when the lines of school zones are switched on, or a home card opens. At most 139 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `licence_url` | whom to credit, and the terms |
+| `must_say` | words the publisher wants to see wherever its data is shown. May be missing |
+| `year` | `"2026-27"`, the school year. Show it beside the name |
+| `note` | what there is to choose besides the school of the zone, one or two sentences |
+| `changed` | the day the publisher last changed its map, `""` when it does not say |
+| `error` | 5, how many metres a border may be off from the one in the source |
+| `zones` | `[[level, [[school, grades, x, y], ...], [ring, ...]], ...]`. The level is 0 for elementary, 1 for middle and 2 for high school. No school at all: families choose. Several: the publisher names them all. Grades are like `"K-5"`, or `""`. `x` and `y` are `null` when the school is not on our list for certain. A ring is a position in `rings` |
+| `rings` | `[[x, y, dx, dy, ...], ...]`, a first point and steps, in whole metres from the county's origin. Levels often share them. A spot is inside a zone when it is inside an odd number of its rings |
+
+- **It is not a promise.** Publishers say so themselves. Always say "ask the district".
+- Zones that touch the county are in the file as a whole, so a home at a county line can be told about the one over there.
+- A spot without a zone is not "no school": nobody has published one there.
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -321,6 +356,10 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 ## status/storage.json
 
 `{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
+
+## status/live.json
+
+No file: `worker/people.ts` answers it. `online` (`null`: paused for today), `today` and `month` (visits), `since` (the day counting began), `states` (`[[code, visits], ...]`, from ten up), `connected` (whether the Worker has a key to ask Cloudflare) and `cloud`: `null`, or `at` (when Cloudflare was asked), `requests` (today), `reads` and `writes` (this month), `files` and `bytes`, each `null` when not known. Days and months are in UTC.
 
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
@@ -395,6 +434,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
+| school zones | a source, a link, terms, a school year and the note on choice | school-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |

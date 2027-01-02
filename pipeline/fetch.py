@@ -144,7 +144,7 @@ def make(path, town):
 def main(only):
     for path in sorted(glob.glob("sources/*/*.json")):
         town, name = path[:-5].split("/")[1:]
-        if town in ("sold", "homes"):  # these have their own rules, see sold.py and facts.py
+        if town in ("sold", "homes", "zones"):  # these have their own rules, see sold.py, facts.py and us_zones.py
             continue
         if only and f"{town}/{name}" not in only:
             continue

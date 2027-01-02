@@ -11,6 +11,7 @@ import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
 import { soldHomes } from './sold-homes.ts';
 import { coarse, mask } from './water.ts';
+import { walkwaysOf } from './sidewalks.ts';
 import { S, hgt, un, plans, shape, unpack } from './tile-shape.ts';
 export { S, hgt };
 export function label(n: string, color = '#b3235a') {
@@ -134,11 +135,12 @@ export function build(
   t.close = 0;
   let drawing: ReturnType<typeof plans> | null = null;
   t.design = (n) => (drawing ??= plans({ H }, o)).plan(n);
-  const sign = signs(d.signs);
+  const sign = (t.signs = signs(d.signs));
   if (sign) g.add(sign);
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
+  t.walkways = walkwaysOf(o);
   t.moved = d.moved;
   t.entries = o.b;
   t.looks = o.c;

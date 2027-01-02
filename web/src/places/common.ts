@@ -168,7 +168,7 @@ export function flatRoof(k: Kit, P: (Point | Vec3)[], h: number, color: T.Color,
     [],
   )) {
     const [p, q, r] = t.map((i) => P[i]);
-    k.tri([p[0], p[1], h], [q[0], q[1], h], [r[0], r[1], h], [...p, ...q, ...r]);
+    k.tri([p[0], p[1], h], [q[0], q[1], h], [r[0], r[1], h], [p[0], p[1], q[0], q[1], r[0], r[1]]); // a corner may have a height, and that is no part of the pattern
   }
 }
 export const post = (k: Kit, x: number, y: number, h0: number, h1: number, r: number) => {

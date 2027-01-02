@@ -8,7 +8,6 @@ import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
 import type { garden } from './garden.ts';
 import type { savedPanel } from './saved-panel.ts';
-import type { horizon } from './horizon.ts';
 import type { second } from './second.ts';
 import type { weather } from './weather.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
@@ -21,7 +20,7 @@ import { objects, homes as homesSold, numbers, findable, pointsOf, started } fro
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
-import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { missing, open, stream, where, openGates, renew, tiles, world, index, plain as land } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
 import { S } from './tile-mesh.ts';
@@ -31,7 +30,7 @@ import { begin, end, timed, health, frames } from './frames.ts';
 import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
-import { rich } from './materials.ts';
+import { ground, rich } from './materials.ts';
 import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
@@ -106,6 +105,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
   };
 R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.append(R.domElement);
+R.domElement.addEventListener('webglcontextrestored', renew);
 controls(R.domElement, sight, tapped);
 // The outline of the home under the mouse, see hover.ts. Nothing is loaded for it on a phone.
 let pointed: ReturnType<typeof hover> | null = null;
@@ -500,8 +500,8 @@ arriveIn(() => {
 if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
-    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
-    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
+    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: USGS and AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
+    : 'Heights: OpenStreetMap where known, else estimated. Hills: USGS and AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
   $('tagnote').hidden = true;
   const named = new Set<string>();
   const credit = () => {
@@ -688,19 +688,6 @@ for (const id of ['plants', 'surfaces'])
     if (yes) planting(0);
   });
 onConfig(() => (rich.value = on('surfaces') ? 1 : 0));
-// The land where the map has no square, see horizon.ts. Fetched once such a place is in view.
-let beyond: ReturnType<typeof horizon> | null = null,
-  looking = false;
-function lookFar() {
-  if (looking || !world.firstMs || !ends(me)) return;
-  looking = true;
-  import('./beyond.ts')
-    .then((m) => (beyond = m.horizon(scene, tiles)))
-    .catch((e: unknown) => {
-      console.warn('The land ends where the map does', e);
-      setTimeout(() => (looking = false), 5000);
-    });
-}
 // The search box can be used before it is here: then it is done once it is, see second.ts.
 $('go').onsubmit = (e) => {
   e.preventDefault();
@@ -746,7 +733,6 @@ function count(now: number) {
 function lookAround() {
   stream(me);
   border(me);
-  lookFar();
   settle(me);
   $('st').textContent = where(me) || 'Unnamed road or path';
   const [la, lo] = toLatLon(me.x, me.y),
@@ -783,8 +769,7 @@ function frame(now: number) {
   test?.(dt, gap);
   step(dt, cam);
   rest?.step(dt);
-  sea(scene, tiles, me, now);
-  beyond?.(me);
+  sea(scene, tiles, me, now, ground);
   rest?.over(tick);
   opened?.move();
   light.follow(me, dt);
@@ -840,7 +825,7 @@ window.ride = {
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {
     if (tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`)?.g) return 'square';
-    return beyond?.at(x, y) ? 'plain' : null;
+    return (land.height?.(x, y) ?? null) === null ? null : 'plain';
   },
 };
 requestAnimationFrame(frame);

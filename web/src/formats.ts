@@ -82,6 +82,7 @@ export interface SquareFile {
   names: string[];
   p: Sign[];
   t: number[];
+  sw?: string; // the sidewalks of each road in `r`, see sidewalks.ts. Shorter than `r` when nothing is known of the last ones
   w?: string;
   c?: Looks[];
   a?: Line[]; // streets for feet with a roof over them
@@ -201,6 +202,7 @@ const isSquareParts: Check<SquareFile> = fields({
   names: list(isString),
   p: isSigns,
   t: isTrees,
+  sw: maybe(isString),
   w: maybe(isString),
   c: maybe(list(isLooks)),
   a: maybe(list(isLine)),
@@ -219,7 +221,8 @@ function isGround({ base, h }: SquareFile) {
   return h.length === POINTS;
 }
 // Lists that go by a building's place have one thing for each, and what points at a building or a name finds it.
-const agrees = ({ b, r, names, w, c, y, s }: SquareFile) =>
+const agrees = ({ b, r, names, w, c, y, s, sw }: SquareFile) =>
+  (sw === undefined || sw.length <= r.length) &&
   (c === undefined || c.every(([n]) => n < b.length)) &&
   (w === undefined || w.length === b.length) &&
   (y === undefined || y.length === b.length) &&
@@ -241,6 +244,11 @@ const mendBuilding: Mend = (x) => {
   return copy;
 };
 const isMendable = mending(isBuilding, mendBuilding);
+// The sidewalks go by the places of the roads, so they only count while none of those had to go.
+const walksFor = ({ r, sw }: Record<string, unknown>, good: unknown) =>
+  isString(sw) && Array.isArray(r) && Array.isArray(good) && good.length === r.length && sw.length <= r.length
+    ? sw
+    : undefined;
 // Without its ground, its buildings or its roads there is no square. All else can go.
 const mendSquare: Mend = (x) => {
   if (!isObject(x) || !Array.isArray(x.b) || !list(isString)(x.names)) return x;
@@ -260,6 +268,7 @@ const mendSquare: Mend = (x) => {
     r: list(isRoad)(roads) ? roads.map((r) => (r[1] < names.length ? r : [r[0], nameless, r[2], r[3]])) : roads,
     p: some(isSign, x.p) ?? [],
     t: isTrees(x.t) ? x.t : [],
+    sw: walksFor(x, roads),
     w: fits(x.w) ? x.w : undefined,
     c: some(looks, x.c),
     a: some(isLine, x.a),

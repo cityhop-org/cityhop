@@ -4,6 +4,7 @@ import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
 import type { Piece } from './lit-flats.ts';
+import type { Walkways } from './sidewalks.ts';
 import type { Building, Looks, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
@@ -27,6 +28,7 @@ export interface Segment {
   dy: number;
   l2: number;
   w: number;
+  walk?: number; // metres beyond its edge that a sidewalk takes, where we draw one
 }
 // The middle of a marked bay in a car park, the way it looks, away from the aisle, and whether it ends its row.
 export type Stall = [x: number, y: number, ox: number, oy: number, end: boolean];
@@ -87,7 +89,6 @@ export interface Pin {
   z?: number;
   colour?: string;
   ink?: string;
-  address?: string;
   outline?: Point[]; // of its building, for the card
   flat?: Piece; // the one it points at
 }
@@ -218,6 +219,7 @@ export interface Tile {
   lines?: [path: Point[], wide: boolean][];
   plan?: Path2D[]; // those lines on the small map, wide ones first
   roads?: [name: string, path: Point[]][];
+  walkways?: Walkways; // which of its streets have a sidewalk, as far as the map says
   trees?: Trees;
   flown?: string; // the year of the laser scan that its measured trees are from
   planted?: Planted; // what garden.ts draws close by
@@ -229,6 +231,8 @@ export interface Tile {
   stale?: boolean | 'coming'; // has to be built again, or that is under way
   parts?: InParts;
   unbury?: () => void; // gives back the street on the water below a bridge, see deck.ts
+  signs?: T.Mesh | null; // on its buildings, four corners each
+  rehang?: () => void; // gives back the signs that had no wall behind them any more, see parts-signs.ts
   hulls?: (Hull | null)[];
   solids?: Map<string, Wall[]>; // in a grid, by cell
   sold?: SoldBuilding[];

@@ -105,6 +105,25 @@ test('the Chrysler Building has its spire', async (t) => {
     assert.equal(await turn(false), 0);
     assert.ok((await turn(true)) > 0);
   });
+  await t.test('no name of a tower hangs in the air, and it is back with the block', async () => {
+    // Boards that can be seen more than 200 m up, in the squares around: the Empire State Building has its name on two sides of the block.
+    const names = (on) =>
+      page.evaluate(async (on) => {
+        const { turn } = await import('/src/sources.ts');
+        turn('parts', on);
+        let seen = 0;
+        for (const { signs } of ride.tiles.values()) {
+          const p = signs?.geometry.attributes.position;
+          for (let c = 0; c < (p?.count ?? 0); c += 4)
+            if (p.getY(c) > 200 && Math.hypot(p.getX(c) - p.getX(c + 1), p.getZ(c) - p.getZ(c + 1)) > 0.5) seen++;
+        }
+        return seen;
+      }, on);
+    const before = await names(true),
+      blocks = await names(false);
+    assert.equal(await names(true), before);
+    assert.ok(before < blocks, `${before} with parts, ${blocks} with blocks`);
+  });
   await t.test('X-ray says that the map has it', async () => {
     const facts = await page.evaluate(async ({ x, y, top }) => {
       const { xray } = await import('/src/xray.ts');
