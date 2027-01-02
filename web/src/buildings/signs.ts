@@ -104,19 +104,37 @@ export function signs(list: SignBoard[]) {
       k = w / o.of, // metres a pixel
       h = k * ROW;
     const rgb = shade.set(o.color).getHex(),
-      ink = [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
-    [0, 1, 1, 0].forEach((a, c) => {
-      const b = c < 2 ? -1 : 1,
-        p = at(s.W, s.s - w / 2 + (o.from + a * o.w) * k, s.z + (b * h) / 2, 0.24),
-        v = i * 4 + c;
-      pos.set([p[0], p[2], -p[1]], v * 3);
-      nor.set([s.W.dy * 127, 0, s.W.dx * 127], v * 4);
-      uv.set([a > 0 ? o.w : 0, b < 0 ? ROW : 0], v * 2);
-      col.set([...ink, o.icon / STEP], v * 4);
-      line.set([first, o.cells.length, o.wide, o.cells[0]?.w ?? 1], v * 4);
-      size.set([o.w, o.left], v * 2);
-    });
-    for (const c of o.cells) which.set([c.x / STEP, c.y / ROW], first++ * 2);
+      begin = s.s - w / 2 + o.from * k,
+      own = o.cells[0]?.w ?? 1;
+    for (let c = 0; c < 4; c++) {
+      const right = c === 1 || c === 2,
+        low = c < 2,
+        p = at(s.W, begin + (right ? o.w * k : 0), s.z + (low ? -h : h) / 2, 0.24),
+        v = i * 4 + c,
+        q = v * 4;
+      pos[v * 3] = p[0];
+      pos[v * 3 + 1] = p[2];
+      pos[v * 3 + 2] = -p[1];
+      nor[q] = s.W.dy * 127;
+      nor[q + 2] = s.W.dx * 127;
+      uv[v * 2] = right ? o.w : 0;
+      uv[v * 2 + 1] = low ? ROW : 0;
+      col[q] = rgb >> 16;
+      col[q + 1] = (rgb >> 8) & 255;
+      col[q + 2] = rgb & 255;
+      col[q + 3] = o.icon / STEP;
+      line[q] = first;
+      line[q + 1] = o.cells.length;
+      line[q + 2] = o.wide;
+      line[q + 3] = own;
+      size[v * 2] = o.w;
+      size[v * 2 + 1] = o.left;
+    }
+    for (const c of o.cells) {
+      which[first * 2] = c.x / STEP;
+      which[first * 2 + 1] = c.y / ROW;
+      first++;
+    }
     idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
   });
   const t = new T.DataTexture(which, WIDE, which.length / 2 / WIDE, T.RGFormat);

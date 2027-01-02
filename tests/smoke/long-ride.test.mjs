@@ -98,11 +98,10 @@ test('pictures and shop signs around Times Square take little of the graphics ch
   const seen = await page.evaluate(() => {
     let twice = 0,
       shops = 0;
-    for (const t of ride.tiles.values())
-      for (const o of t.g.children) {
-        if (o.geometry?.attributes.aInk) shops++;
-        if (o === t.far) twice += o.geometry.attributes.position.array.byteLength;
-      }
+    for (const t of ride.tiles.values()) {
+      if (t.signs) shops++;
+      twice += t.far?.geometry.attributes.position.array.byteLength ?? 0;
+    }
     return { pictures: window.gpu.pictureBytes / 1e6, twice, shops };
   });
   await page.close();

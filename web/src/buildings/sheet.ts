@@ -34,6 +34,7 @@ export class Sheet {
   declare users: number;
   declare private g: CanvasRenderingContext2D;
   declare private cells: Map<string, Cell>;
+  declare private widths: Map<string, number>;
   declare private x: number;
   declare private y: number;
   constructor() {
@@ -50,6 +51,7 @@ export class Sheet {
     this.g = g;
     this.step = g.measureText('M').width || 20.4; // as wide as every letter on a board
     this.cells = new Map();
+    this.widths = new Map();
     this.x = this.y = this.users = 0;
     const t = (this.texture = new T.CanvasTexture(c));
     // How much of a pixel is letter: one byte. The colours are added by the shader.
@@ -98,8 +100,7 @@ export class Sheet {
     const all: Cell[] = [];
     for (const c of text.normalize('NFC')) {
       const broad = BROAD.test(c);
-      this.g.font = MONO;
-      if (!broad && !(PLAIN.test(c) && Math.abs(this.g.measureText(c).width - this.step) < 0.5)) {
+      if (!broad && !(PLAIN.test(c) && Math.abs(this.width(c, MONO) - this.step) < 0.5)) {
         const one = this.words(text, MONO, 2);
         return one && [one];
       }
@@ -111,31 +112,41 @@ export class Sheet {
     }
     return all;
   }
-  // A name in plain bold letters, which are not equally wide. Each with where it begins, closer together where two of them go well. Anything
-  // but single letters stays in one piece.
+  // A name in plain bold letters, which are not equally wide. Each with where it begins. Some pairs stand closer together than they are wide:
+  // that is shared out over the whole name, since asking how wide a text is takes long. Anything but single letters stays in one piece.
   bold(text: string): Placed[] | null {
-    const { g } = this,
-      whole = text.normalize('NFC'),
-      single = SINGLE.test(whole),
+    const whole = text.normalize('NFC'),
       out: Placed[] = [];
     let to = 0;
-    for (const c of single ? whole : [whole]) {
-      g.font = BOLD;
-      to += c.length;
-      const from = g.measureText(whole.slice(0, to)).width - g.measureText(c).width;
-      if (c === ' ') continue;
-      const cell = this.words(c, BOLD, 0);
-      if (!cell) return null;
-      out.push({ cell, from });
+    for (const c of SINGLE.test(whole) ? whole : [whole]) {
+      const cell = c === ' ' ? null : this.words(c, BOLD, 0);
+      if (cell) out.push({ cell, from: to });
+      else if (c !== ' ') return null;
+      to += this.width(c, BOLD);
     }
+    if (out.length < 2 || !to) return out;
+    this.g.font = BOLD;
+    const closer = this.g.measureText(whole).width / to;
+    for (const o of out) o.from *= closer;
     return out;
+  }
+  // How wide a letter is, asked once.
+  private width(c: string, font: string) {
+    const key = `${font} ${c}`;
+    let w = this.widths.get(key);
+    if (w === undefined) {
+      this.g.font = font;
+      w = this.g.measureText(c).width;
+      this.widths.set(key, w);
+    }
+    return w;
   }
   // half: which one of a letter that is as wide as two. What is left of the other goes into the empty pixels, so that no gap shows between them.
   private letter(c: string, half: number) {
     return this.put(`${half}${c}`, this.step, ({ x, y }) => {
       const { g } = this,
-        broad = BROAD.test(c),
-        from = broad ? this.step - g.measureText(c).width / 2 : 0;
+        from = BROAD.test(c) ? this.step - this.width(c, MONO) / 2 : 0;
+      g.font = MONO;
       g.save();
       g.beginPath();
       g.rect(x - PAD, y, this.step + 2 * PAD, ROW);
@@ -145,10 +156,13 @@ export class Sheet {
     });
   }
   private words(text: string, font: string, down: number) {
-    const { g } = this;
-    g.font = font;
-    const w = Math.min(WIDE - 2 * PAD - STEP, Math.ceil(g.measureText(text).width) || 1);
-    return this.put(`${font} ${text}`, w, ({ x, y }) => {
+    const key = `${font} ${text}`,
+      known = this.cells.get(key);
+    if (known) return known;
+    const w = Math.min(WIDE - 2 * PAD - STEP, Math.ceil(this.width(text, font)) || 1);
+    return this.put(key, w, ({ x, y }) => {
+      const { g } = this;
+      g.font = font;
       g.fillText(text, x, y + ROW / 2 + down, w);
     });
   }
