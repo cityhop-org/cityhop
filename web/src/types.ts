@@ -184,13 +184,21 @@ export interface Item {
   gone?: boolean; // drawn in parts instead, see parts.ts
   keep?: T.TypedArray;
 }
+// A landmark of landmark-list.ts: what X-ray says of it.
+export interface ByHand {
+  name: string;
+  size: { from: 'scan'; year: number } | { from: 'map' | 'guess' };
+  guess?: string;
+}
 // The buildings of a square that are drawn in parts, see parts.ts.
 export interface InParts {
   mesh: T.Mesh;
-  of: Map<number, { walls: Wall[]; count: number; guessed: boolean }>; // by their place in the list
+  of: Map<number, { walls: Wall[]; count: number; guessed: boolean; made?: ByHand }>; // by their place in the list
   also: Set<number>; // buildings that are in one of them
   guess: Point[]; // which corners of the mesh are a guess: from, to
+  sized: [from: number, to: number, measured: boolean][]; // and which are of a landmark made by hand
   alone: Wall[]; // what is no building, such as the tower of a bridge
+  things: { walls: Wall[]; made: ByHand }[]; // and which landmark of it is made by hand
 }
 // A square that is loaded or on its way. Until build() in tile-mesh.ts has run, only the first three are there.
 export interface Tile {

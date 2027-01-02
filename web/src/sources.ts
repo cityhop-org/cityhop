@@ -44,6 +44,11 @@ export const SOURCES: Source[] = [
     town: 'parts.json.gz',
   },
   {
+    id: 'landmarks',
+    name: 'Landmarks made by hand',
+    by: 'Our own models, as large as a laser scan or the map says. Colors and lights are ours',
+  },
+  {
     id: 'photo',
     name: 'Aerial photos',
     by: 'USGS',

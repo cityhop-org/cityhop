@@ -6,6 +6,7 @@ import type { borderLines } from './border-lines.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { gateways } from './gates.ts';
+import type { landmarks } from './landmarks.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
 import type { there } from './there.ts';
@@ -192,6 +193,38 @@ function gated(scene: T.Scene) {
   onJoin(again);
   return all;
 }
+// Landmarks made by hand, see landmarks.ts. Their list is small and comes some seconds after the start, what draws them only near one.
+function famous(parts: ReturnType<typeof buildingParts>) {
+  const LATER = 1200,
+    NEAR = 4000; // metres, farther than anyone sees
+  let here: ReturnType<typeof landmarks> | null = null,
+    spots: [lat: number, lon: number][] | null = null,
+    busy = false;
+  const ask = async () => {
+    spots ??= (await import('./landmark-list.ts')).LANDMARKS.map((l) => l.at);
+    const near = spots.some((p) => {
+      const [x, y] = toLocal(...p);
+      return Math.hypot(x - me.x, y - me.y) < NEAR;
+    });
+    if (near) here = (await import('./landmarks.ts')).landmarks(parts);
+  };
+  return {
+    step(dt: number) {
+      here?.step(dt);
+    },
+    look() {
+      if (here || busy || !on('landmarks') || performance.now() < world.firstMs + LATER) return;
+      busy = true;
+      ask().then(
+        () => (busy = false),
+        (e: unknown) => {
+          console.warn('No landmarks for now', e);
+          setTimeout(() => (busy = false), 5000);
+        },
+      );
+    },
+  };
+}
 // What the trees of a laser scan are, where there are any.
 function scanCredit() {
   let told = false;
@@ -224,6 +257,7 @@ export function second(hands: Hands) {
     borders = lines(scene, cam),
     doors = gated(scene),
     domes = buildingParts(),
+    marks = famous(domes),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -294,6 +328,7 @@ export function second(hands: Hands) {
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       domes.step(dt);
+      marks.step(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
@@ -309,6 +344,7 @@ export function second(hands: Hands) {
     // A few times a second. zip: of the rider.
     look(zip: string) {
       borders.look();
+      marks.look();
       timed('traffic for new streets', () => {
         cars.sync();
       });

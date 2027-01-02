@@ -1,6 +1,7 @@
 // Where each thing in the city comes from, as far as the map files say. Only rules and words, no drawing: xray.ts colours by it and
 // debug-panel.ts shows it. What a file does not record is unknown here too. It is never worked out from how a value looks.
 import type { Building, Looks, Measured, Shot } from './formats.ts';
+import type { ByHand } from './types.ts';
 import { printOf } from './square.ts';
 // The places of these in KINDS are the numbers that the drawing works with.
 export const MEASURED = 0,
@@ -155,9 +156,26 @@ const blockFacts = (b: Building, n: number, k: Known, feet: boolean, wall: numbe
 export interface Parts {
   count: number;
   guessed: boolean; // a roof of it comes from a rule
+  made?: ByHand; // or it is a landmark made by hand
+}
+// A landmark made by hand: our own model, in the size that was measured or is on the map.
+export function handFacts({ name, size, guess }: ByHand): Fact[] {
+  const from: Record<ByHand['size']['from'], Fact> = {
+    scan: { what: 'Size', value: 'As in the scan', kind: MEASURED, by: SCAN },
+    map: { what: 'Size', value: 'As on the map', kind: SEEN, by: MAP, row: 'map' },
+    guess: { what: 'Size', value: 'Made up', kind: GUESS, by: RULE },
+  };
+  const unknown: Fact = { what: guess ?? '', value: 'Made up', kind: GUESS, by: RULE };
+  return [
+    { what: 'Shape', value: `Made by hand: ${name}, in a simple form`, kind: GUESS, by: 'Our own model' },
+    { ...from[size.from], date: size.from === 'scan' ? `Scanned in ${size.year}` : undefined },
+    ...(guess ? [unknown] : []),
+    { what: 'Colors and lights', value: 'Ours. The real ones change', kind: GUESS, by: 'Our own model' },
+  ];
 }
 // One that is drawn in parts: what the map says of it, in place of the height, the roof and the walls of a block.
-function partFacts({ count, guessed }: Parts): Fact[] {
+function partFacts({ count, guessed, made }: Parts): Fact[] {
+  if (made) return handFacts(made);
   const seen: Pick<Fact, 'kind' | 'by' | 'row'> = { kind: SEEN, by: MAP, row: 'map' },
     tip: Fact = { what: 'Point of the roof', value: 'Usual for an obelisk', kind: GUESS, by: RULE };
   return [

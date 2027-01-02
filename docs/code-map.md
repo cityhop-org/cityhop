@@ -102,6 +102,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
     web/src/parts-file.ts  what is in their file, and the check of it
     web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
+    web/src/landmark-list.ts  landmarks made by hand, a recipe of a few hundred bytes each, see docs/landmarks.md
+    web/src/buildings/landmark-shapes.ts  draws one: a pyramid, a ball, a tower of iron, a mast with a pod, a wheel
+    web/src/landmarks.ts   puts those near you in place of their block, and makes their lights move
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
