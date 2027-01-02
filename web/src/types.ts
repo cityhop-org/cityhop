@@ -87,7 +87,6 @@ export interface Pin {
   z?: number;
   colour?: string;
   ink?: string;
-  address?: string;
   outline?: Point[]; // of its building, for the card
   flat?: Piece; // the one it points at
 }
