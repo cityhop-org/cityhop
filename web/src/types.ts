@@ -212,6 +212,7 @@ export interface Tile {
   doors?: Point[];
   taxed?: TaxRecord[];
   years?: number[];
+  cells?: number[]; // where its trees stand, as in the file
   walls?: string; // what each is made of by the records, one digit each
   walks?: Point[][];
   lines?: [path: Point[], wide: boolean][];

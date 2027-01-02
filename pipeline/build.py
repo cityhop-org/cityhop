@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from . import homes, kinds, measured, minimap, places, relations, sales, sources, tiles as tile_files, towers
+from . import homes, kinds, measured, minimap, origins, places, relations, sales, sources, tiles as tile_files, towers
 from .buildings import big_city
 from .destinations import destinations
 from .geo import TILE, Projection, inside, tile_of
@@ -257,7 +257,10 @@ def main():
     parser.add_argument("--overrides", default="local/overrides.json", help="hand corrections for this town")
     args = parser.parse_args()
     overrides = read_json(args.overrides, {"buildings": {}, "props": []})
-    sizes = build(read_json(args.town, None), args.raw, args.out, overrides)
+    town = read_json(args.town, None)
+    sizes = build(town, args.raw, args.out, overrides)
+    if town.get("towers"):
+        origins.town(town, args.raw, args.out)  # where its heights and trees are from, for the X-ray view
     with open(f"{args.raw}/sizes.json", "w") as f:
         json.dump(sizes, f)
     report(sizes)

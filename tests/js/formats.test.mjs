@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
 import { isDistricts } from '../../web/src/districts.ts';
+import { isOriginsFile } from '../../web/src/origins-file.ts';
 import { isPartsFile } from '../../web/src/parts-file.ts';
 import { unzip } from '../../web/src/net.ts';
 import { build } from '../../web/src/tile-mesh.ts';
@@ -371,6 +372,7 @@ test('all of New York passes', () => {
       near: F.isNear,
       schools: F.isSchools,
       objects: F.isObjects,
+      origins: isOriginsFile,
       prices: F.isPrices,
       minimap: F.isMap,
       layers: F.isLayers,
@@ -394,6 +396,7 @@ test('the pieces of real counties pass', () => {
       near: F.isNear,
       schools: F.isSchools,
       objects: F.isObjects,
+      origins: isOriginsFile,
       roofs: F.isRoofsFile,
       water: F.isWaterFile,
       districts: isDistricts,

@@ -74,6 +74,36 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
 
+## `origins.json.gz`, where heights, types and trees are from
+
+One per county (`us/<code>.origins.json.gz`) and one for New York, made by `pipeline/origins.py`. A square has one number for a height, whoever said it. This file says who. Only the X-ray view fetches it, when it is switched on. A page that does not know it, or a county without it, loses nothing: then it is unknown.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | as for gates |
+| `trees` | `[the first, the rest]`: what the trees at the start of a square's list are from, and those after them. `["map", "rule"]` in a county, `["city", "photo"]` in New York |
+| `squares` | `{"i_j": [letters, trees, fingerprint]}` |
+
+`letters` has one letter for each building, in the order of the square: `A` plus four times where its height is from, plus where its type is from. `trees` is how many trees at the start of `t` are the first kind. The fingerprint is as in the roofs file (`pipeline/match.py`): a square that was built again since does not fit, and counts as unknown.
+
+| Height | Where it is from |
+|---|---|
+| 0 | unknown: the building is not in the map file it was built from |
+| 1 | a height on OpenStreetMap |
+| 2 | the city's own list, measured from the air (New York) |
+| 3 | a laser scan, when it also decided what the building is |
+| 4 | the number of floors on the map, times what is usual for one |
+| 5 | our rules, from its size and type |
+
+| Type | |
+|---|---|
+| 0 | unknown, such as a part of a tower |
+| 1 | its tags on the map, or those of the business in it, say so |
+| 2 | worked out from its size and what stands around it |
+| 3 | the whole building is ours: the roof over the pumps of a petrol station that the map does not have |
+
+**It claims only what the square shows.** The height in the square is compared with what the map and the city say. Is it the same number? Then it is from there. Does the map say another one, because a rule of ours had the last word? Then it is ours. The heights of `roofs.json.gz` come on top: where that file has one, it is from the scan.
+
 ## `gates.json.gz`, gates and bollards across streets, driveways and paths
 
 One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
@@ -322,6 +352,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | county list: `squares` | a name such as `12_-3`, and whole numbers from 0 | net.ts asks for these bytes | the square goes |
 | town list: `tiles`, `sharp`, `streets`, `zips` | the same names, a point, rings | world.ts, geo.ts | the record goes |
 | both: `origin` | latitude within 89, longitude within 180 | geo.ts | refused |
+| origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |

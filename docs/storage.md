@@ -17,6 +17,7 @@ districts/06073/c9d0....districts.json.gz  school district borders, once a year,
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
+origins/06073/c8d9....origins.json.gz  where each height, type and tree is from, for the X-ray view
 parts/11001/c8d9....parts.json.gz     buildings in parts, such as domes and towers, from OpenStreetMap
 gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
@@ -35,6 +36,8 @@ status/storage.json                  how many files of each kind, and how large
 `roofs/` and `photo/` say something about each building of a square, in the order of the buildings. After a county is built again that order can be another, and heights would land on the wrong house. So each square in these files carries a fingerprint of the buildings it was made for (`pipeline/match.py`). The page leaves out a square that does not fit, and keeps the estimate. The uploader leaves out the whole file and says so: make it again with `pipeline.laser` or `pipeline.photos`.
 
 Most squares hold the same buildings in the same order after a county is built again. Their heights and colours are kept and get the new fingerprint. A square where a building came, went or moved loses them until laser heights go by the building's id ([world.md](world.md), step 4). For this both files must be in `us/`, beside the old map, **before** you build. Is one online and not in `us/`? Then the uploader does not send the new map of that county and says so.
+
+`origins/` goes by a building's place too, and is never carried over: a height can change while the building stays. The builder makes it again with each county. For one that was built before, run `python -m pipeline.origins <county>`. It reads the map file and the finished squares, takes about a third of a build, and changes neither.
 
 Files from before January 2027 have no fingerprint. There only the number of buildings is compared. `python -m pipeline.match stamp <county>` adds them to a file that is newer than the map beside it; upload it afterwards.
 

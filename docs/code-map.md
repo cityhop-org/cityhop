@@ -29,6 +29,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
     web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins-file.ts  what the builder wrote down about that, its check and its loader. Only X-ray asks for it
+    web/src/xray-trees.ts  tells real trees from filled-in ones, one by one
     web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
@@ -99,6 +101,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
     web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
     pipeline/decks.py      lifts the deck of a bridge where the map gives a piece of it a height, so far the Golden Gate Bridge
