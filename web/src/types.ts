@@ -228,6 +228,8 @@ export interface Tile {
   stale?: boolean | 'coming'; // has to be built again, or that is under way
   parts?: InParts;
   unbury?: () => void; // gives back the street on the water below a bridge, see deck.ts
+  signs?: T.Mesh | null; // on its buildings, four corners each
+  rehang?: () => void; // gives back the signs that had no wall behind them any more, see parts-signs.ts
   hulls?: (Hull | null)[];
   solids?: Map<string, Wall[]>; // in a grid, by cell
   sold?: SoldBuilding[];

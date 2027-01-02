@@ -138,7 +138,7 @@ Each of the `parts` is `[low, high, top, shape, turn, wall, roof, look, line]`:
 - `look`: 0 plain, 1 with windows, 2 glass. Monuments, churches, towers, tanks and what carries a dome are plain. 4 more when the roof is a rule of ours: the point of an obelisk is a tenth of its height.
 - `line` in dm from the corner of the square, counterclockwise, as for buildings.
 
-What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw.
+What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw. A county's file is at most 250 KB: where people have drawn thousands of small buildings in parts, the tiny pieces go first, and then the lowest buildings stay blocks.
 
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
