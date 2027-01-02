@@ -8,11 +8,11 @@ Part of [issue 225](https://github.com/cityhop-org/cityhop/issues/225) and [issu
 
 | Job | Source | Runs on day | Source changes | Needs | Download | Time on GitHub | Memory |
 |---|---|---|---|---|---|---|---|
-| `districts`, school districts | NCES EDGE | 1st of each month | once a year, in fall | nothing | 210 MB, only for a new year | DISTRICTS_TIME | DISTRICTS_MEM |
+| `districts`, school districts | NCES EDGE | 1st of each month | once a year, in fall | nothing | 210 MB, only for a new year | under a minute when there is nothing new, else 16 minutes | 2.7 GB |
 | `zones`, school zones, 6 parts | states, cities and districts | 4th of each month | mostly spring to September | the live list of schools | 7 MB | about a minute a part | 0.3 GB |
 | `schools` | NCES | 10th of each month: looks for a newer list | once a year, private ones every second | nothing | 260 MB, only when started by hand | *about 15 minutes* | *1 to 2 GB* |
-| `points`, exact addresses, 4 parts | DC, KY, TX, UT | 13th of February, May, August, November | every few weeks to months | the live zip borders | 2 to 150 MB a state | KY KY_TIME. *DC 5 minutes, UT 15 minutes, TX 2.5 hours* | KY_MEM |
-| `facts`, size and rooms of homes, 15 parts | tax offices, see [home facts](home-facts.md) | 17th of the same months | every few weeks to once a year | the live map of its counties | 2 to 200 MB a source, and the maps, 1.1 GB for all | Bexar BEXAR_TIME. *Others 2 minutes to 2.5 hours* | BEXAR_MEM |
+| `points`, exact addresses, 4 parts | DC, KY, TX, UT | 13th of February, May, August, November | every few weeks to months | the live zip borders | 2 to 150 MB a state | KY 17 minutes. *DC 5 minutes, UT 15 minutes, TX 1.5 to 2.5 hours* | 0.7 GB for KY |
+| `facts`, size and rooms of homes, 15 parts | tax offices, see [home facts](home-facts.md) | 17th of the same months | every few weeks to once a year | the live map of its counties | 2 to 200 MB a source, and the maps, 1.1 GB for all | Bexar County 6 minutes. *Others 2 minutes to 2.5 hours* | 1.8 GB for Bexar County, *6 GB for Los Angeles* |
 | `people`, around here | US Census, ACS | 20th of each month | once a year, in December or January | nothing | 900 MB, only for a new year | *about 15 minutes* | *2 GB* |
 | `roads`, main roads | our own street files | 23rd of each month | after `make ways` | the live `ways` files | 570 MB, and the streets of what changed | ROADS_TIME | ROADS_MEM |
 | `streets`, search list of streets | our own files | 26th of each month | after a map or address update | live `addr`, `find` and `around` | 620 MB | STREETS_TIME | STREETS_MEM |
@@ -83,7 +83,7 @@ Each morning at 07:23 UTC `plan` looks at the list. Most days nothing is due. Th
 - a county that had at least 50 has less than half of them left
 - its data is older than what is live, or has no date any more
 
-Files that say the same as the live ones are left out. Then come the checks of [every upload](storage.md#uploading): keys, whether the game can open the files, and whether the live site gives them out.
+Files that say the same as the live ones are left out. The first runs on GitHub send some more: its processors round a few border points the other way, by less than 5 m, and pack some files to another length. Then come the checks of [every upload](storage.md#uploading): keys, whether the game can open the files, and whether the live site gives them out.
 
 | What goes wrong | What is live | What happens |
 |---|---|---|

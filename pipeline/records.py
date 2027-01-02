@@ -15,6 +15,7 @@ import datetime
 import glob
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import random
@@ -152,9 +153,13 @@ def reason(error):
         return STOPPED
     if isinstance(error, urllib.error.HTTPError):
         return f"a source answered {error.code}"
-    if isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError)):
+    library = type(error).__module__.split(".")[0]
+    if (
+        isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException))
+        or library == "urllib3"
+    ):
         return NO_ANSWER
-    if type(error).__module__.split(".")[0] in ("botocore", "boto3"):
+    if library in ("botocore", "boto3"):
         return STORAGE
     return BROKE
 

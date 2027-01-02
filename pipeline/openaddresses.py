@@ -157,7 +157,7 @@ def ask(url, **query):
             answer = reply.json()
             if "error" not in answer:
                 return answer
-            problem = RuntimeError(f"{url}: {answer['error'].get('message')}")
+            problem = records.Trouble(records.NO_ANSWER, f"{url}: {answer['error'].get('message')}")
         except (OSError, ValueError, urllib3.exceptions.HTTPError) as error:
             problem = error
         time.sleep(PAUSE * 4**attempt / 2)

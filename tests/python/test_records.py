@@ -1,11 +1,13 @@
 import datetime
 import glob
 import gzip
+import http.client
 import json
 import re
 import urllib.error
 
 import pytest
+import urllib3
 from test_sync import Fake
 
 from pipeline import records, sync
@@ -57,6 +59,8 @@ def test_a_job_writes_what_it_changed(tmp_path):
     [
         (urllib.error.HTTPError("https://x.test/?key=made-up", 503, "busy", {}, None), "a source answered 503"),
         (urllib.error.URLError("no route"), records.NO_ANSWER),
+        (urllib3.exceptions.ReadTimeoutError(None, "https://x.test", "slow"), records.NO_ANSWER),
+        (http.client.IncompleteRead(b""), records.NO_ANSWER),
         (KeyboardInterrupt(), records.STOPPED),
         (records.Refused(records.LOOKS_WRONG, "09190 count: 9 before"), records.LOOKS_WRONG),
         (records.Trouble(records.TOO_LARGE, "06 would"), records.TOO_LARGE),
