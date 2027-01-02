@@ -41,6 +41,7 @@ import { searchBox } from './searchbox.ts';
 import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
 import { switches } from './switches.ts';
+import { tips } from './tips.ts';
 import { traffic } from './traffic.ts';
 // What main.ts hands over.
 export interface Hands {
@@ -250,7 +251,8 @@ export function second(hands: Hands) {
   flight($('flight'));
   flight($('float'), BUNNY);
   flight($('solid'), WALLS);
-  const pull = switches($('corner'), hands.arrive);
+  const pull = switches(hands.arrive);
+  tips();
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));

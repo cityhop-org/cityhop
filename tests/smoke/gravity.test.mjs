@@ -46,12 +46,12 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/?town=nyc`);
-  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0 && document.querySelector('.pull'), null, {
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0 && document.querySelector('#pull'), null, {
     timeout: 60000,
   });
   const said = (text) =>
       page.waitForFunction((s) => document.getElementById('said').textContent.includes(s), text, { timeout: 10000 }),
-    pressed = (name) => page.getAttribute(`.pull [aria-label="${name}"]`, 'aria-pressed'),
+    pressed = (name) => page.getAttribute(`#pull [aria-label="${name}"]`, 'aria-pressed'),
     full = () => page.evaluate(() => document.getElementById('hud').offsetHeight);
   // Which building the rider is in, if any. The real code says so, and it is not the code that is tested here.
   await page.evaluate(async () => {
@@ -123,7 +123,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
       }
     });
     assert.ok(await page.evaluate(() => window.within()));
-    await page.click('.pull [aria-label="Walls"]');
+    await page.click('#pull [aria-label="Walls"]');
     await said('you are beside it');
     assert.equal(await page.evaluate(() => window.within()), false);
     const d = await page.evaluate(() => ride.me.dist);
@@ -143,7 +143,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     const z = await page.evaluate(() => ride.me.z);
     await page.waitForTimeout(500);
     assert.ok(Math.abs((await page.evaluate(() => ride.me.z)) - z) < 1, 'it stays up there');
-    await page.click('.pull [aria-label="Gravity"]');
+    await page.click('#pull [aria-label="Gravity"]');
     await said('Gravity on');
     await page.waitForFunction((z) => ride.me.z < z - 5, z, { timeout: 10000 });
     await page.keyboard.press('1');
