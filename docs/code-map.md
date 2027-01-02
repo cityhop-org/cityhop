@@ -82,6 +82,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
+    pipeline/osm_points.py     the same from OpenStreetMap, for a county whose own list may not be used
     pipeline/whole_states.py   the same for every county of a state at once, from the descriptions in pipeline/points/
     pipeline/gdb.py            reads chosen columns of a zipped Esri geodatabase on a server, without saving it
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
