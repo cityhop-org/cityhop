@@ -128,7 +128,30 @@ Counted on 2 January 2027 from the publishers' own lists of columns ([#218](http
 - **Measured lots.** Where the lot comes from the outline, the card says so under More.
 - Money without a year is left out by `pipeline/facts.py`. Years set by hand have an end (`until`), so that a later download does not get the year of this one.
 
-COUNTS
+How many buildings of the files of 2 January 2027 got what. One of the 99 files, Rich County, Utah, has no home in it:
+
+| Source | Counties | Buildings | Lot | Value for tax | Tax | KB per county, before and after |
+|---|---|---|---|---|---|---|
+| Los Angeles County, CA | 1 | 1,482,407 | 1,471,903 | 1,469,033 | - | 19,379 to 26,291 |
+| New Jersey | 21 | 673,916 | 617,537 | 673,587 | 673,474 | 393 to 621 |
+| Maryland | 24 | 1,092,115 | 1,076,489 | 1,088,418 | - | 678 to 898 |
+| Connecticut | 9 | 878,362 | 876,664 | 876,664 | - | 1,717 to 2,225 |
+| Twin Cities, MN | 7 | 460,935 | 458,625 | 241,463 | 241,043 | 823 to 1,099 |
+| Utah | 24 | 597,152 | 591,293 | 596,924 | - | 341 to 438 |
+| San Antonio and Bexar County, TX | 1 | 280,595 | 280,315 | - | - | 3,296 to 3,767 |
+| Portland, OR | 3 | 408,991 | 408,988 | 408,336 | - | 1,772 to 2,263 |
+| Allegheny County, PA | 1 | 151,062 | 148,895 | 148,669 | - | 2,780 to 3,423 |
+| San Francisco, CA | 1 | 105,361 | 99,415 | 99,549 | - | 1,306 to 1,676 |
+| Denver, CO | 1 | 122,268 | 121,451 | - | - | 1,391 to 1,561 |
+| Boston, MA | 1 | 62,371 | 54,415 | 54,429 | 54,429 | 863 to 1,263 |
+| Sonoma County, CA | 1 | 96,712 | 89,219 | 96,666 | - | 1,583 to 2,026 |
+| Cleveland, OH | 1 | 32,316 | 32,143 | - | - | 429 to 478 |
+| Florida | 1 | 16,147 | 16,135 | - | - | 242 to 278 |
+| Worcester, MA | 1 | 30,420 | 30,117 | 30,177 | - | 420 to 543 |
+| Napa County, CA | 1 | 18,128 | 16,354 | 18,121 | - | 318 to 403 |
+| **All** | 99 | 6,509,258 | 6,389,958 | 5,802,036 | 968,946 | 922 to 1,225 |
+
+Denver, Cleveland, Bexar County and two counties of the Twin Cities get only the lot. So does Leon County, Florida: its server is slow, and the value comes with the next download.
 
 ## How the card shows it
 
