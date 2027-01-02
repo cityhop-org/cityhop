@@ -1,5 +1,5 @@
 // What nobody needs for the first picture, as one file that comes right after it: cars and people on the street, names and prices over
-// places, the flats that sold, the search box, the small map and the compass. main.ts runs without it until then.
+// places, the land where no square is yet, the flats that sold, the search box, the small map and the compass. main.ts runs without it until then.
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
 import type { borderLines } from './border-lines.ts';
@@ -24,10 +24,12 @@ import { toLocal, zipAt } from './geo.ts';
 import { areaAt, dollars, loadPrices, prices } from './prices.ts';
 import { aim, settle } from './target.ts';
 import { compass } from './compass.ts';
+import { appear } from './appear.ts';
 import { lamps } from './flat-mesh.ts';
 import { lightWith } from './sold.ts';
 import { flight, BUNNY, WALLS } from './flight.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
+import { horizon } from './horizon.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
 import { showLinks } from './links.ts';
 import { isListed, loadListings, pins, saleMarkers, showListings } from './listings.ts';
@@ -239,6 +241,8 @@ export function second(hands: Hands) {
     borders = lines(scene, cam),
     doors = gated(scene),
     domes = buildingParts(),
+    land = horizon(scene, tiles),
+    rising = appear(),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -320,6 +324,10 @@ export function second(hands: Hands) {
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       domes.step(dt);
+      timed('land still to come', () => {
+        land(me);
+      });
+      rising(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
