@@ -105,7 +105,7 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 
 ## `ways.json.gz`, streets as a network
 
-One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. Nothing on screen uses it yet. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
+One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. The home card uses it for walks, and only once it is open. New York has one of its own in `public-data/nyc/ways.json.gz`, which measures from that town's origin. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
 
 | Key | Value |
 |---|---|

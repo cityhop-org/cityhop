@@ -60,6 +60,7 @@ export async function walksTo(
   from: Point,
   goals: Goal[],
   ask: (t: Trip) => Promise<(Walk | null)[] | null> = route,
+  place: (x: number, y: number) => Point = toLatLon,
 ): Promise<Map<Goal, Walk | null> | null> {
   const close = goals.filter(walkable);
   if (!close.length || saving()) return null;
@@ -71,8 +72,8 @@ export async function walksTo(
     .map(([c]) => c);
   const found = await ask({
     by: 'walk',
-    from: toLatLon(...from),
-    to: close.map((g) => toLatLon(g.x, g.y)),
+    from: place(...from),
+    to: close.map((g) => place(g.x, g.y)),
     counties: [code, ...next],
     most: MOST,
   }).catch(() => null);

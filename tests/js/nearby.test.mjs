@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { closestOf, edge, timeOf, timeTo, onStreet, KINDS } from '../../web/src/nearby.ts';
+import { closestFew, closestOf, edge, timeTo, onStreet, KINDS } from '../../web/src/nearby.ts';
+import { timeOf } from '../../web/src/walks.ts';
 import { tiles } from '../../web/src/world.ts';
 import worker from '../../worker/index.ts';
 const read = (p) => JSON.parse(gunzipSync(readFileSync(new URL('../../' + p, import.meta.url))));
@@ -34,10 +35,18 @@ test('the closest of each kind, and the map may know none', () => {
   assert.equal(by('park').far, 100);
   assert.equal(by('gym').far, undefined);
 });
+test('the closest few of a kind, the closest first', () => {
+  const grocery = [900, 300, 700, 100, 500, 800, 200].map((x) => [x, 0, String(x)]),
+    few = (n) => closestFew({ kinds: { grocery } }, 0, 0, n)[0].map((p) => p.far);
+  assert.deepEqual(few(5), [100, 200, 300, 500, 700]);
+  assert.deepEqual(few(1), [100]);
+  assert.deepEqual(few(20).length, 7);
+  assert.deepEqual(closestFew({ kinds: {} }, 0, 0)[0], []);
+});
 test('times are rounded, and there is none for a place that is right here', () => {
   assert.equal(timeOf(10), null);
-  assert.deepEqual(timeOf(1000), { min: 15, by: 'walk' });
-  assert.deepEqual(timeOf(1700), { min: 4, by: 'drive' });
+  assert.deepEqual(timeOf(1000), { min: 15, by: 'walk', guess: true });
+  assert.deepEqual(timeOf(1700), { min: 4, by: 'drive', guess: true });
 });
 test('a short walk is given on foot, the rest by car', () => {
   assert.equal(timeTo(10), 'right here');
