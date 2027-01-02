@@ -4,7 +4,7 @@ Cityhop is a 3D map of US cities in the browser, built from open data. Where thi
 
 ## What it is for, and how we choose
 
-> **See a place before you go.** Look up any US address, explore the neighborhood, and find out if you'd want to live there.
+> **Get a feel for a place before you go.** Look up any US address, explore the neighborhood, and find out if you'd want to live there.
 >
 > **How we choose:** useful first, then fast, then realistic.
 >

@@ -1,6 +1,7 @@
 // The video and the pictures of the README, made from the real game: make video.
-// node tools/video.mjs                  about 30 seconds, to local/video/cityhop.mp4, with its first frame as start.jpg. Needs ffmpeg
-// node tools/video.mjs --only=flight    some scenes, separated by commas, to try a change: see SCENES below
+// node tools/video.mjs                  about 30 seconds, to local/video/cityhop.mp4. Needs ffmpeg
+// node tools/video.mjs --only=flight    some scenes, separated by commas, see SCENES below. Each is a file of its own in local/video/scenes/, and
+//                                       all of them are joined again, so a mistake in one costs only that one
 // node tools/video.mjs --sheet          two pictures a second instead of a video, to check it by eye
 // node tools/video.mjs --pictures       the pictures in docs/images/ that the README shows
 // The page gets a clock that only moves when this asks for the next frame. So a slow computer takes longer, and the video stays smooth.
@@ -9,12 +10,16 @@
 //     With --bare there is nothing but the city in them
 // node tools/video.mjs --extra=us       with the map files in that folder in place of those on the website, before they are uploaded
 // New York comes from this repository, the other places from the website: their files are public, and stay in local/video/us/ after the first
-// time. To have their newest files, take that folder away. The address typed is Las Vegas City Hall. Every sale and the address of every home
-// is made up. Nobody walks about, or they would stand in front of the bunny. The small map and the readout are away: the view is the thing, and they would say where the home is.
+// time. To have their newest files, take that folder away. The address typed is Las Vegas City Hall, and "Work" is a train station.
+// Homes sold are real, with their real price and month. WHERE THEY ARE IS MASKED: before the game sees a file, the address of every sale is
+// taken out and "A home in Denver" stands in its place, and apartments in New York lose their number. The files that could name a house by
+// themselves are left out for that county. So no house number of a home can come into a picture. Keep it that way.
+// Nobody walks about, or they would stand in front of the bunny. The small map and the readout are away: the view is the thing, and they
+// would say where the home is.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
@@ -23,6 +28,9 @@ import { read } from './ts.mjs';
 
 const ROOT = join(import.meta.dirname, '..'),
   OUT = join(ROOT, 'local/video'),
+  PARTS = join(OUT, 'scenes'),
+  SAVED = join(PARTS, 'saved.json'), // the home saved in one scene, for those after it
+  LINE = 'Get a feel for a place before you go',
   FPS = 30,
   MOST = 10e6, // bytes: what GitHub takes
   sheet = process.argv.includes('--sheet'),
@@ -33,11 +41,12 @@ const ROOT = join(import.meta.dirname, '..'),
     .split(',');
 const CITY_HALL = '495 S Main St, Las Vegas, NV 89101',
   NEW_YORK = '?town=nyc&spot=40.742440,-73.988940,28',
-  COUNTY = '32003',
-  VEGAS = `?town=${COUNTY}&near=36.1665,-115.1485`,
+  VEGAS = '?town=32003&near=36.1665,-115.1485',
+  DENVER = '?town=08031&near=39.696,-104.958', // a neighborhood, not a house
+  MASKED = { '08031': 'A home in Denver' },
+  WORK = { name: 'Work', title: 'Union Station', sub: 'Denver, CO', at: [39.7527, -104.9997], county: '08031' },
   LIVE = 'https://cityhop.cityhop.workers.dev',
-  EXTRA = 'e'.repeat(10),
-  MADE = '0'.repeat(10), // stands for a version of a file, as the website has them
+  EXTRA = 'e'.repeat(10), // stands for a version of a file, as the website has them
   spots = process.argv
     .find((a) => a.startsWith('--spots='))
     ?.slice(8)
@@ -52,11 +61,10 @@ if (!sheet && !pictures && !spots && spawnSync('ffmpeg', ['-version']).error) {
   process.exit(1);
 }
 
-// What is made up: homes sold in the county, once it is known which home will be clicked.
-const made = {};
-// The versions of a state's counties, with what is made up and what is not on the website yet.
+// The versions of a state's counties, without the files that name a house, and with what is not on the website yet.
 function versions(all) {
-  if (made.sold && all[COUNTY]) all[COUNTY].sold = MADE;
+  for (const code of Object.keys(MASKED))
+    if (all[code]) for (const kind of ['addr', 'points', 'facts']) delete all[code][kind];
   for (const dir of extra ?? [])
     for (const f of readdirSync(dir)) {
       const [, code, rest] = /^(\d{5})\.(.+)$/.exec(f) ?? [];
@@ -71,8 +79,6 @@ function partOf(body, range) {
 }
 // A file of a county, or the part of it that was asked for, from the website or from the last time.
 async function ofCounty(path, range) {
-  const kind = /^\/us\/(\w+)\/\d{5}\/0{10}\./.exec(path)?.[1];
-  if (kind) return made[kind] && { status: 200, body: gzipSync(JSON.stringify(made[kind])) };
   const [, code, end] = /^\/us\/\w+\/(\d{5})\/e{10}\.(.+)$/.exec(path) ?? [],
     own = code && extra.map((dir) => join(dir, `${code}.${end}`)).find((f) => existsSync(f));
   if (code) return own ? partOf(readFileSync(own), range) : null;
@@ -84,21 +90,19 @@ async function ofCounty(path, range) {
     writeFileSync(file, Buffer.from(await r.arrayBuffer()));
   }
   let body = readFileSync(file);
+  const [, sold] = /^\/us\/sold\/(\d{5})\//.exec(path) ?? [];
+  if (sold) body = gzipSync(JSON.stringify(withoutAddresses(JSON.parse(gunzipSync(body)), MASKED[sold] ?? 'A home')));
   if (path.startsWith('/us/versions/')) body = Buffer.from(JSON.stringify(versions(JSON.parse(body))));
   return { status: range ? 206 : 200, body };
 }
-// The flats sold in New York: on the real buildings, so that it looks as it does, with other floors, prices and months.
-function otherSales(square) {
-  let seed = 7;
-  const next = (n) => (seed = (seed * 48271) % 2147483647) % n;
-  for (const [, , flats] of square.s ?? [])
-    for (const flat of flats) {
-      flat[0] = `${2 + next(9)}${'ABCDEF'[next(6)]}`;
-      flat[1] = flat[1] && Math.max(2, flat[1] - 2 + next(5));
-      flat[2] = 600 + next(48) * 50;
-      flat[3] = `2026-${String(1 + next(11)).padStart(2, '0')}`;
-    }
-  for (const b of square.s ?? []) b[2].sort((p, q) => (p[3] < q[3] ? 1 : -1));
+// Homes sold in a county: the real price and month, and no address.
+function withoutAddresses(d, name) {
+  for (const list of Object.values(d.squares)) for (const sale of list) sale[5] = name;
+  return d;
+}
+// Apartments sold in New York: on the real building and floor, for the real price and month, and without their number.
+function withoutUnits(square) {
+  for (const [, , flats] of square.s ?? []) for (const flat of flats) flat[0] = 'Sold';
   return square;
 }
 const TYPES = {
@@ -125,7 +129,7 @@ const server = createServer(async (req, res) => {
   if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
   let all = read(file);
   if (/^\/data\/nyc\/-?\d+_-?\d+\.json\.gz$/.test(path))
-    all = gzipSync(JSON.stringify(otherSales(JSON.parse(gunzipSync(all)))));
+    all = gzipSync(JSON.stringify(withoutUnits(JSON.parse(gunzipSync(all)))));
   const part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
   res
     .writeHead(part ? 206 : 200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
@@ -152,7 +156,7 @@ await page.route(
 );
 
 // Runs in the page before its own code: time stands still until film.step(). Chance is the same each time.
-await page.addInitScript(() => {
+await page.addInitScript((work) => {
   let now = 1,
     id = 0,
     frames = new Map(),
@@ -165,7 +169,7 @@ await page.addInitScript(() => {
     };
   Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   performance.now = () => now;
-  Date.now = () => began + now;
+  Date.now = () => Math.floor(began + now); // whole, as the real one
   window.requestAnimationFrame = (f) => {
     frames.set(++id, f);
     return id;
@@ -223,6 +227,7 @@ await page.addInitScript(() => {
       mouse.style.cssText = `left:${x - 4}px;top:${y - 3}px;transform:scale(${down ? 0.8 : 1});display:${x < 0 ? 'none' : 'block'}`;
     },
   };
+  localStorage.setItem('cityhop-places', JSON.stringify({ v: 1, places: [work] }));
   localStorage.setItem(
     'city-ride-ui',
     JSON.stringify({
@@ -233,7 +238,7 @@ await page.addInitScript(() => {
       pedestrians: false,
     }),
   );
-});
+}, WORK);
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms)),
   mouse = { x: -50, y: -50, down: false };
@@ -254,6 +259,8 @@ async function until(what, f, arg) {
     }
     await pause(10);
   }
+  // What it looked like, to find out why.
+  await page.screenshot({ path: join(OUT, 'failed.jpg'), type: 'jpeg', quality: 70 }).catch(() => null);
   throw Error(`Waited too long for ${what}`);
 }
 const calm = async () => {
@@ -276,7 +283,7 @@ async function shoot() {
   const jpeg = await page.screenshot({ type: 'jpeg', quality: sheet ? 70 : 96, caret: 'initial' });
   if (sheet) writeFileSync(join(OUT, `sheet-${((shots - 1) / FPS).toFixed(1).padStart(4, '0')}.jpg`), jpeg);
   else {
-    if (!shots++) writeFileSync(join(OUT, 'start.jpg'), jpeg);
+    shots++;
     if (!encoder.stdin.write(jpeg)) await once(encoder.stdin, 'drain');
   }
 }
@@ -338,20 +345,12 @@ const FREMONT = [-15768, 27132, 2.065],
   DUSK = 18.2,
   NIGHTFALL = 19.5,
   EVENING = [-18309, 19560, 85, 0],
-  OVER = [-18309, 19700, 95, 0],
-  HOME = [-34048, 25856],
-  PRICE = 715, // in $1000
-  ADDRESS = '12 Maple St';
-const vegas = async () => {
-    if (!at(VEGAS)) await open(VEGAS);
-  },
-  newYork = async () => {
-    if (!at(NEW_YORK)) await open(NEW_YORK);
-  };
+  OVER = [-18309, 19700, 95, 0];
 
-// Stands in front of a house near HOME, on a side from which nothing hides it, and close to a street.
-const atHome = (near = HOME) =>
-  page.evaluate(async ([hx, hy]) => {
+// Stands in front of a home that sold once, near the rider, on a side from which nothing hides it, and close to a street.
+const atHome = (near = null) =>
+  page.evaluate(async (near) => {
+    const [hx, hy] = near ?? [window.ride.me.x, window.ride.me.y];
     const { buildings, hit } = await import('/src/homes.ts'),
       { at } = await import('/src/world.ts'),
       AWAY = 24,
@@ -386,7 +385,9 @@ const atHome = (near = HOME) =>
         );
       return !taken && seen?.id === q.id ? [x, y] : null;
     };
-    for (const q of all.slice(0, 80))
+    const sold = (q) =>
+      near || (q.sales?.length === 1 && q.sales.every(([x, y]) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1));
+    for (const q of all.filter(sold).slice(0, 80))
       for (let k = 0; k < 16; k++) {
         const a = (k * Math.PI) / 8,
           spot = seenFrom(q, a);
@@ -413,40 +414,34 @@ const onScreen = () =>
       }
     throw Error('the house is not on the screen');
   });
-// Which house it will be has to be known before its made-up sale can be in the files.
-async function makeUpSale() {
-  await open(VEGAS);
-  await stand(...HOME, 0, 5);
-  await calm();
-  const q = await atHome();
-  made.sold = {
-    source: 'Made-up records',
-    newest: '2026-09',
-    squares: { [q.square]: [[q.x, q.y, PRICE, '2026-09', 0, ADDRESS]] },
-  };
-}
-// A page that was open before the sale was made up does not know it, and would name the real address. So it is loaded again, once.
-let told = false;
 async function openHome() {
-  if (!told) await open(VEGAS);
-  told = true;
-  await sky(13);
-  await stand(...HOME, 0, 5);
-  await calm();
+  await open(DENVER);
+  // No cars in front of the house.
+  await page.evaluate(async () => {
+    const { setConfig } = await import('/src/config.ts');
+    setConfig({ traffic: false });
+  });
+  await until('the sales', async () => {
+    const { buildings } = await import('/src/homes.ts');
+    return [...window.ride.tiles.values()].some((q) => buildings(q).some((b) => b.sales));
+  });
   await atHome();
   await calm();
 }
-// Nothing is filmed or kept while the card names anything but the made-up address.
+// Nothing is filmed or kept when the card or the label over the roof names anything but the masked home.
 async function cardOpen() {
   await until('the card', walked);
-  const title = await page.textContent('#homet');
-  if (title.trim() !== ADDRESS) throw Error('The card does not show the made-up address');
+  const names = await page.evaluate(() => [
+    document.querySelector('#homet').textContent.trim(),
+    document.querySelector('#homelabel text')?.textContent.trim(),
+  ]);
+  if (names.some((name) => name !== MASKED['08031'])) throw Error('The card shows more than the masked address');
 }
 // Places over New York: metres east and north, height, heading. A park, and a tower where several flats were sold.
 const PARK = [-353, -960, 108, 0.49],
   TOWER = [-125, -465, 124, 0.5],
   ABOVE = [-120, -455, 230, 0.5],
-  BESIDE = [-114, -444, 120, 0.85];
+  BESIDE = [-114, -444, 120, 1];
 // Puts the rider part of the way from one to the other.
 const fly = (from, to = from, part = 0) =>
   page.evaluate(
@@ -470,10 +465,11 @@ const listed = (yes) =>
   page.evaluate((yes) => {
     document.querySelector('#go [role=listbox]').style.visibility = yes ? '' : 'hidden';
   }, yes);
-// The card is there, with a walk along real streets in place of the first guess.
+// The card is there, with a walk along real streets in place of the first guess where one can walk, and the time to work.
 const walked = () => {
-  const time = document.querySelector('#home .quick .time');
-  return !!time && !time.textContent.includes('~');
+  const times = [...document.querySelectorAll('#home .quick .time')],
+    drive = document.querySelector('#home .drives .min');
+  return times.some((t) => !t.textContent.includes('~')) && /\d/.test(drive?.textContent ?? '');
 };
 // Two seconds of another city: from a link to a spot, so many metres straight on.
 async function past(query, name, far = 240) {
@@ -482,9 +478,10 @@ async function past(query, name, far = 240) {
   // Without the line of a county through the picture, nor the count of what is off.
   await page.evaluate(async () => {
     const { setConfig } = await import('/src/config.ts');
-    setConfig({ off: ['counties', 'districts', 'cities', 'zips'] });
+    setConfig({ off: ['counties', 'districts', 'zones', 'cities', 'zips'] });
     document.body.classList.add('past');
   });
+  await calm();
   await calm();
   Object.assign(mouse, { x: -50, y: -50 });
   say(name);
@@ -496,29 +493,27 @@ async function past(query, name, far = 240) {
 const SCENES = {
   // The Strip in the evening, when its hotels light up.
   async strip() {
-    await vegas();
+    await open(VEGAS);
     await sky(DUSK);
     await fly(EVENING);
     await calm();
     Object.assign(mouse, { x: 860, y: 470 });
-    say('See a place before you go.', true);
+    say(LINE, true);
     await roll(2, (t) => fly(EVENING, OVER, t));
   },
-  // Under the roof of light over Fremont Street, which is for feet.
-  async hop() {
-    await vegas();
+  // Under the roof of light over Fremont Street, which is for feet, and from there to an address.
+  async street() {
+    await open(VEGAS);
     await sky(NIGHTFALL);
     await stand(...FREMONT);
     await calm();
+    Object.assign(mouse, { x: 860, y: 470 });
     say('Hop down a street');
     await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.down('w');
-    await roll(2.3);
+    await roll(2.35);
     await page.keyboard.up('w');
     await page.evaluate(() => (window.ride.me.v = 0));
-  },
-  async address() {
-    await vegas();
     say('Look up an address');
     await click('#q', 0.4);
     // The list waits until the whole address is there: what it guesses from half of one says nothing.
@@ -538,25 +533,15 @@ const SCENES = {
     await roll(0.6);
   },
   async home() {
-    await vegas();
-    await sky(13);
     await openHome();
     Object.assign(mouse, { x: 300, y: 600 });
     say('Click a home');
+    await roll(0.4);
     await glide(...(await onScreen()), 0.7);
     await press();
     await cardOpen();
-    say('What it sold for, and how far you walk');
-    await roll(1);
-  },
-  // Opening the schools scrolls the card, so the button to save comes first.
-  async save() {
-    await vegas();
-    if (!(await page.isVisible('#home'))) {
-      await openHome();
-      await page.mouse.click(...(await onScreen()));
-      await cardOpen();
-    }
+    say('What it sold for, and how long to work');
+    await roll(1.8);
     say('Save it, and compare it with others');
     await click('#home .save', 0.5);
     await roll(0.3);
@@ -564,9 +549,9 @@ const SCENES = {
     const bar = await page.locator('#saves').boundingBox();
     if (bar) await glide(bar.x + bar.width / 2, bar.y + bar.height / 2, 0.45);
     await roll(0.4);
-    say('The closest schools');
-    await click('#home .near .fold', 0.4);
-    await roll(0.9);
+    const homes = await page.evaluate(() => localStorage.getItem('cityhop-homes'));
+    if (!homes?.includes('"at":')) throw Error('The home was not saved');
+    writeFileSync(SAVED, JSON.stringify(homes));
   },
   washington: () => past('?town=11001&spot=38.8899,-77.0150,90,70', 'Washington, DC'),
   stlouis: () => past('?town=29510&spot=38.6247,-90.1775,270,200', 'St. Louis', 90),
@@ -574,7 +559,7 @@ const SCENES = {
   sanfrancisco: () => past('?town=06075&spot=37.8080,-122.4740,328,150', 'San Francisco', 140),
   // Over a park in New York, where much of what is seen is a layer.
   async layers() {
-    await newYork();
+    await open(NEW_YORK);
     await fly(PARK);
     await calm();
     Object.assign(mouse, { x: 760, y: 300 });
@@ -585,10 +570,9 @@ const SCENES = {
     await roll(0.8);
     await click('#layered .pick button:last-child', 0.2);
     await roll(0.5);
-    await page.click('#layered .x');
   },
   async weather() {
-    await newYork();
+    await open(NEW_YORK);
     await fly(PARK);
     await calm();
     say('Change the weather and the time of day');
@@ -607,14 +591,9 @@ const SCENES = {
     mouse.down = false;
     await page.mouse.up();
     await roll(0.5);
-    // Back to a clear day for what follows.
-    await page.click('#weather .kinds button:nth-child(1)');
-    await page.locator('#weather input').fill('13');
-    await page.click('#weather .x');
-    await calm();
   },
   async flight() {
-    await newYork();
+    await open(NEW_YORK);
     mouse.x = -50;
     say('In New York, see which floor sold');
     await fly(PARK);
@@ -625,14 +604,14 @@ const SCENES = {
   },
 };
 
-// The README's pictures: without words, except the first, and with the same made-up sales.
+// The README's pictures: without words, except the first, and masked in the same way.
 const PICTURES = {
   // What stands in for the video until it is there: its first frame.
   async start() {
     await open(VEGAS);
     await sky(DUSK);
     await fly(EVENING);
-    say('See a place before you go.', true);
+    say(LINE, true);
   },
   async address() {
     await open(NEW_YORK);
@@ -648,7 +627,6 @@ const PICTURES = {
     await until('the panel', () => !!document.querySelector('#filter:not([hidden])'));
   },
   async nearby() {
-    await open(VEGAS);
     await openHome();
     await page.mouse.click(...(await onScreen()));
     await cardOpen();
@@ -679,22 +657,56 @@ async function takePictures() {
     console.log(`${file}  ${Math.round(statSync(file).size / 1000)} KB`);
   }
 }
-async function film() {
-  const file = join(OUT, 'cityhop.mp4');
-  mkdirSync(OUT, { recursive: true });
-  // H.264 in the colours every player knows, and never more than 2.5 Mbit a second: 30 seconds stay under 10 MB.
-  const how =
-    `-y -loglevel error -f image2pipe -c:v mjpeg -framerate ${FPS} -i - -vf scale=out_range=tv,format=yuv420p ` +
-    '-c:v libx264 -preset slow -crf 20 -maxrate 2500k -bufsize 5000k -movflags +faststart -an';
-  if (!sheet) encoder = spawn('ffmpeg', [...how.split(' '), file], { stdio: ['pipe', 'inherit', 'inherit'] });
-  for (const name of only ?? Object.keys(SCENES)) {
+// Runs ffmpeg, and waits for it when everything is there.
+const ffmpeg = (how, file) =>
+  spawn('ffmpeg', ['-y', '-loglevel', 'error', ...how.split(' '), file], { stdio: ['pipe', 'inherit', 'inherit'] });
+const done = async (run) => {
+  run.stdin.end();
+  const [code] = await once(run, 'close');
+  if (code) throw Error(`ffmpeg stopped with ${code}`);
+};
+const part = (name) => join(PARTS, `${name}.mp4`);
+// One scene, in a file of its own. The old one stays until the new one is whole.
+async function record(name) {
+  const file = join(PARTS, 'now.mp4'),
+    from = shots;
+  Object.assign(mouse, { x: -50, y: -50, down: false });
+  say('');
+  // H.264 in the colors every player knows, and never more than 2.5 Mbit a second: 30 seconds stay under 10 MB.
+  if (!sheet)
+    encoder = ffmpeg(
+      `-f image2pipe -c:v mjpeg -framerate ${FPS} -i - -vf scale=out_range=tv,format=yuv420p -c:v libx264 -preset slow -crf 20 ` +
+        '-maxrate 2500k -bufsize 5000k -an',
+      file,
+    );
+  try {
     await SCENES[name]();
-    console.log(`${name}: ${(shots / FPS).toFixed(1)} s`);
+  } finally {
+    if (!sheet) await done(encoder);
+  }
+  if (!sheet) renameSync(file, part(name));
+  console.log(`${name}: ${((shots - from) / FPS).toFixed(1)} s`);
+}
+async function film() {
+  const file = join(OUT, 'cityhop.mp4'),
+    all = Object.keys(SCENES);
+  mkdirSync(PARTS, { recursive: true });
+  for (const name of all.filter((n) => !only || only.includes(n))) {
+    if (all.indexOf(name) > all.indexOf('home') && existsSync(SAVED))
+      await page.addInitScript(
+        (homes) => localStorage.setItem('cityhop-homes', homes),
+        JSON.parse(readFileSync(SAVED, 'utf8')),
+      );
+    await record(name).catch(async (e) => {
+      console.error(`${name}: ${e.message.split('\n')[0]} Once more.`);
+      await record(name);
+    });
   }
   if (sheet) return;
-  encoder.stdin.end();
-  const [code] = await once(encoder, 'close');
-  if (code) throw Error(`ffmpeg stopped with ${code}`);
+  const missing = all.filter((n) => !existsSync(part(n)));
+  if (missing.length) throw Error(`Not joined yet, these scenes are missing: ${missing.join(', ')}`);
+  writeFileSync(join(PARTS, 'list.txt'), all.map((n) => `file '${n}.mp4'\n`).join(''));
+  await done(ffmpeg(`-f concat -i ${join(PARTS, 'list.txt')} -c copy -movflags +faststart`, file));
   const { size } = statSync(file);
   console.log(`${file}  ${(size / 1e6).toFixed(1)} MB`);
   if (size > MOST) throw Error('More than 10 MB: GitHub will not take it');
@@ -704,7 +716,7 @@ async function lookAround() {
   for (const [n, spot] of spots.entries()) {
     if (typeof spot === 'string') await open(spot);
     else {
-      await vegas();
+      if (!at(VEGAS)) await open(VEGAS);
       const [x, y, a, z, hour = 13] = spot;
       await sky(hour);
       await stand(x, y, a, z);
@@ -722,10 +734,7 @@ try {
   const unknown = only?.filter((n) => !(n in (pictures ? PICTURES : SCENES)));
   if (unknown?.length) throw Error(`No scene called ${unknown.join(', ')}`);
   if (spots) await lookAround();
-  else {
-    if (!only || only.some((n) => ['home', 'save', 'nearby'].includes(n))) await makeUpSale();
-    await (pictures ? takePictures() : film());
-  }
+  else await (pictures ? takePictures() : film());
 } finally {
   await browser.close();
   server.close();

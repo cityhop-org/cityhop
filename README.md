@@ -1,11 +1,11 @@
 <h1 align="center"><img src="web/logo.svg" width="44" alt=""> Cityhop</h1>
 
-<p align="center"><b>See a place before you go.</b> Look up any US address, explore the neighborhood, and find out if you'd want to live there.</p>
+<p align="center"><b>Get a feel for a place before you go.</b> Look up any US address, explore the neighborhood, and find out if you'd want to live there.</p>
 
 <p align="center"><a href="https://cityhop.org"><b>Play now</b></a>, free in your browser. Nothing to install, no account.</p>
 
 <!-- The video goes here, in place of the picture: drop local/video/cityhop.mp4 (make video) into this file in GitHub's editor. Its link has to stand on a line of its own. -->
-<p align="center"><a href="https://cityhop.org"><img src="docs/images/start.jpg" width="800" alt="A bunny above the Strip in Las Vegas at dusk, with the words: See a place before you go"></a></p>
+<p align="center"><a href="https://cityhop.org"><img src="docs/images/start.jpg" width="800" alt="A bunny above the Strip in Las Vegas at dusk, with the words: Get a feel for a place before you go"></a></p>
 
 <p align="center">
   <a href="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml"><img src="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
@@ -17,12 +17,12 @@
 | | |
 |---|---|
 | ![The search box with an address in Las Vegas typed in New York](docs/images/address.jpg) | **Look up an address.** Or a street, a place, a town or a zip code, anywhere in the US. You land in front of it, and can walk, ride or fly on from there, also over the county line. |
-| ![New York with the floors lit where an apartment was sold](docs/images/sold.jpg) | **See what homes sold for.** In Manhattan and Connecticut, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
-| ![The card of a home, with the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, the school district, and the closest schools with their grades and sizes. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
+| ![New York with the floors lit where an apartment was sold](docs/images/sold.jpg) | **See what homes sold for.** Real sales from public records, in 243 counties and Manhattan so far, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
+| ![The card of a home, with its price, the time to work, and the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, and the closest schools with their grades and sizes. Add the place where you work, and it says how long the drive is. In 100 counties and New York it also names the schools the home is zoned for. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
 | ![The panel with map layers beside a park in New York](docs/images/layers.jpg) | **Switch map layers on and off.** See what each source adds, and which ones this place has. |
 | ![A street in New York in the rain, and the panel for time and weather](docs/images/weather.jpg) | **Change the time and the weather.** You start with the real local time and weather. Then see it at night, in rain, snow or fog. |
 
-The homes sold, their prices and the home's address in these pictures are made up.
+The homes sold in these pictures are real, with their real price and month. Their addresses are hidden.
 
 ## How we choose
 
@@ -36,10 +36,12 @@ Useful first, then fast, then realistic.
 |---|---|---|
 | **Streets and buildings** | Streets and outlines, in every county. Domes, towers and some bridges in their real shape, in 16 counties so far | Windows, doors and walls. Many heights and building types |
 | **Addresses** | Exact in 420 counties so far, such as the one around Las Vegas | Elsewhere, to within a few houses |
-| **Homes sold** | Public records: apartments in Manhattan, homes in Connecticut | Which side of a floor an apartment is on |
+| **Homes sold** | Public records: more than 1.2 million sales in 243 counties, and apartments in Manhattan | Which side of a floor an apartment is on |
 | **A home's year and size** | Tax records, in 98 counties so far. Beds and baths in 15 of them | Not shown elsewhere |
 | **Typical prices** | By zip code and area, nearly everywhere | They say little about one home |
-| **What is nearby** | Places on OpenStreetMap. Schools and school districts from national records | Minutes: walks follow real streets, but the pace is an average. Drives are worked out from the distance |
+| **Time to work** | The quickest way by car on real streets | Rush hour: an average for the whole metro area |
+| **Schools** | Schools and districts from national records. School zones in 100 counties and New York | Ask the district to be sure |
+| **What is nearby** | Places on OpenStreetMap | Minutes: walks follow real streets, but the pace is an average. Drives are worked out from the distance |
 | **Time and weather** | The local time, and the weather from the National Weather Service | How the rain and snow look |
 | **Trees** | The city's own count in Manhattan. Laser scans in parts of three counties | Most others, and hedges and parked cars |
 | **Traffic and people** | | All of it. Please don't judge a commute by it |

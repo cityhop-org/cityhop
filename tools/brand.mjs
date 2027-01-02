@@ -89,7 +89,7 @@ else {
   await card.setContent(`<style>*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;background:#0a0a0a;color:#f4f4f1;font-family:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
     #city{position:absolute;left:${LEFT}px;top:0;width:${1200 - LEFT}px;height:630px;object-fit:cover}#side{position:absolute;inset:0 auto 0 0;width:${LEFT}px;padding:52px 48px;border-right:2px solid #f4f4f1;display:flex;flex-direction:column}
     #name{display:flex;align-items:center;gap:14px;font-size:42px;font-weight:700;letter-spacing:-.03em}#name img{width:92px;margin:-10px 0 0 -14px}h1{margin:auto 0;font-size:60px;line-height:1.14;letter-spacing:-.05em}p{margin:0;font-size:21px;color:#4ade80;letter-spacing:-.02em;white-space:nowrap}</style>
-    <img id="city" src="${photo}"><div id="side"><div id="name"><img src="${logo}">cityhop</div><h1>See a<br>place<br>before<br>you go</h1><p>Free in your browser</p></div>`);
+    <img id="city" src="${photo}"><div id="side"><div id="name"><img src="${logo}">cityhop</div><h1>Get a feel<br>for a place<br>before<br>you go</h1><p>Free in your browser</p></div>`);
   await card.waitForTimeout(300);
   await card.screenshot({ path: join(WEB, 'preview.jpg'), type: 'jpeg', quality: 88 });
   for (const [size, path] of [
