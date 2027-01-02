@@ -55,9 +55,14 @@ export function sorted({ source, url, year, districts }: DistrictsFile, put: (p:
   return { source, url, year, first: all.filter((d) => !(+d.low > 5)), later: all.filter((d) => +d.low > 5) };
 }
 const kept = new Map<string, Promise<Districts | null>>();
+const fileOf = async (code: string) => {
+  const own = town === 'local' ? null : DATA + 'districts.json.gz';
+  return code ? (await placeOf(code))('districts', 'districts.json.gz') : own;
+};
+// Whether there is a file for this county, without asking for it.
+export const hasDistricts = async (code: string) => (await fileOf(code)) !== null;
 const load = async (code: string): Promise<Districts | null> => {
-  const own = town === 'local' ? null : DATA + 'districts.json.gz',
-    u = code ? (await placeOf(code))('districts', 'districts.json.gz') : own;
+  const u = await fileOf(code);
   if (!u) return null;
   const file = await gz(u, isDistricts),
     { beyond } = now,
@@ -105,14 +110,18 @@ export function served({ first, later }: Districts, x: number, y: number): Serve
 }
 export const distance = (m: number, metric = ui.units !== 'mph') =>
   metric ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${Math.max(50, Math.round((m * 3.281) / 50) * 50)} ft`;
-// The line of the card, in words: ['School district', 'Oak Valley'], and the hint when a border is close.
-export function words({ own, other }: Served) {
-  const grades = (d: District) => (own.length > 1 && d.low && d.high ? ` (${d.low}-${d.high})` : '');
+// What the card says: two short lines, a few words when a border is close, and the whole of it for who wants to know more.
+export function words({ own, other }: Served, year: string) {
+  const grades = (d: District) => (d.low && d.high ? `${d.low}\u2013${d.high} ` : ''),
+    names = own.map((d) => (own.length > 1 ? grades(d) : '') + d.name),
+    close = 'Close to a border: ask the district',
+    where = other ? `${distance(other.far)} ${other.way}` : '';
   return {
     title: own.length > 1 ? 'School districts' : 'School district',
-    names: own.map((d) => d.name + grades(d)).join(', '),
-    hint: other
-      ? `Another school district starts about ${distance(other.far)} ${other.way}: ${other.district.name}. This close to a border, ask the district.`
-      : '',
+    lines: [names.at(0) ?? '', names.at(1) ?? (other ? close : `School year ${year}`)],
+    near: other ? `Another ${where}` : '',
+    more: other
+      ? `${own.map((d) => d.name).join(' and ')} here. Another school district starts about ${where}: ${other.district.name}. This close to a border, ask the district.`
+      : `${own.map((d) => d.name).join(' and ')}. No other district starts within ${distance(CLOSE)}. Which school it is, the district knows.`,
   };
 }

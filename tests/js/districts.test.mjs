@@ -37,19 +37,21 @@ test('another district is only mentioned when it is close, with how far and whic
   assert.equal(served(d, 500, 960).other.way, 'north');
   assert.equal(served(d, 500, 1040).other.way, 'south');
 });
-test('the card says it in words', () => {
-  const both = words(served(d, 910, 500));
+test('the card says it in two lines, and the rest when asked', () => {
+  const both = words(served(d, 910, 500), '2025-26');
   assert.equal(both.title, 'School districts');
-  assert.equal(both.names, 'Oak Elementary District (PK-8), Hill High School District (9-12)');
-  assert.equal(
-    both.hint,
-    'Another school district starts about 300 ft east: Elm Elementary District. This close to a border, ask the district.',
+  assert.deepEqual(both.lines, ['PK\u20138 Oak Elementary District', '9\u201312 Hill High School District']);
+  assert.equal(both.near, 'Another 300 ft east');
+  assert.match(
+    both.more,
+    /starts about 300 ft east: Elm Elementary District\. This close to a border, ask the district\./,
   );
-  assert.deepEqual(words(served(d, 500, 1500)), {
-    title: 'School district',
-    names: 'Lake Unified District',
-    hint: '',
-  });
+  const one = words(served(d, 500, 1500), '2025-26');
+  assert.deepEqual(
+    [one.title, one.lines, one.near],
+    ['School district', ['Lake Unified District', 'School year 2025-26'], ''],
+  );
+  assert.equal(words(served(d, 500, 1040), '2025-26').lines[1], 'Close to a border: ask the district');
   assert.equal(distance(92, true), '90 m');
   assert.equal(distance(3, false), '50 ft');
 });
