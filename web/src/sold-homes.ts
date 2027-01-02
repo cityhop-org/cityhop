@@ -218,7 +218,7 @@ function salesOf(h: SoldHome) {
 }
 // The pin over a home at x, y.
 function pinOf(h: SoldHome, seen: Sale[], x: number, y: number): Pin {
-  const [, , price, month, , address] = seen[0],
+  const [, , price, month] = seen[0],
     same = alike(h.sales.map((s) => ({ price: s[2], month: s[3] })))({ price, month });
   return {
     d: {
@@ -233,7 +233,6 @@ function pinOf(h: SoldHome, seen: Sale[], x: number, y: number): Pin {
     price: same < MANY ? money(price) : 'Sold',
     more: seen.length > 1 ? `${seen.length} sold` : when(month),
     z: h.top + 2,
-    address,
     colour: colourOf(month),
     ink: inkOf(month),
   };

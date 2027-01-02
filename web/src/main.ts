@@ -30,7 +30,7 @@ import { begin, end, timed, health, frames } from './frames.ts';
 import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
-import { rich } from './materials.ts';
+import { ground, rich } from './materials.ts';
 import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
@@ -769,7 +769,7 @@ function frame(now: number) {
   test?.(dt, gap);
   step(dt, cam);
   rest?.step(dt);
-  sea(scene, tiles, me, now);
+  sea(scene, tiles, me, now, ground);
   rest?.over(tick);
   opened?.move();
   light.follow(me, dt);
@@ -819,6 +819,9 @@ window.ride = {
     return rest?.parts() ?? null;
   },
   // Those of gates.ts near the rider.
+  get fountains() {
+    return rest?.fountains() ?? 0;
+  },
   get gates() {
     return rest?.gates() ?? [];
   },

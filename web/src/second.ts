@@ -7,7 +7,9 @@ import type { Crossed } from './both-sides.ts';
 import type { sidesPanel } from './sides-panel.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
+import type { fountains } from './fountains.ts';
 import type { gateways } from './gates.ts';
+import type { landmarks } from './landmarks.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
 import type { there } from './there.ts';
@@ -28,6 +30,7 @@ import { appear } from './appear.ts';
 import { lamps } from './flat-mesh.ts';
 import { lightWith } from './sold.ts';
 import { flight, BUNNY, WALLS } from './flight.ts';
+import { LANDMARKS } from './landmark-list.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { horizon } from './horizon.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
@@ -209,6 +212,55 @@ function gated(scene: T.Scene) {
   onJoin(again);
   return all;
 }
+// Fountains, see fountains.ts. They are part of the water, and most places have none nearby: then the code is never fetched.
+function jets(scene: T.Scene) {
+  let here: ReturnType<typeof fountains> | null = null,
+    asked = false;
+  return {
+    get: () => here,
+    look() {
+      here?.look(me, on('water'));
+      if (asked || ![...tiles.values()].some((t) => t.jets?.length && t.g)) return;
+      asked = true;
+      import('./fountains.ts')
+        .then((m) => (here = m.fountains(scene)))
+        .catch((e: unknown) => {
+          console.warn('No fountains for now', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
+// Landmarks made by hand, see landmarks.ts. Their list is small and comes along here, what draws them only near one.
+function famous(parts: ReturnType<typeof buildingParts>) {
+  const LATER = 1200,
+    NEAR = 4000; // metres, farther than anyone sees
+  let here: ReturnType<typeof landmarks> | null = null,
+    busy = false;
+  const ask = async () => {
+    const near = LANDMARKS.some((l) => {
+      const [x, y] = toLocal(...l.at);
+      return Math.hypot(x - me.x, y - me.y) < NEAR;
+    });
+    if (near) here = (await import('./landmarks.ts')).landmarks(parts);
+  };
+  return {
+    step(dt: number) {
+      here?.step(dt);
+    },
+    look() {
+      if (here || busy || !on('landmarks') || performance.now() < world.firstMs + LATER) return;
+      busy = true;
+      ask().then(
+        () => (busy = false),
+        (e: unknown) => {
+          console.warn('No landmarks for now', e);
+          setTimeout(() => (busy = false), 5000);
+        },
+      );
+    },
+  };
+}
 // What the trees of a laser scan are, where there are any.
 function scanCredit() {
   let told = false;
@@ -241,6 +293,8 @@ export function second(hands: Hands) {
     borders = lines(scene, cam),
     doors = gated(scene),
     domes = buildingParts(),
+    marks = famous(domes),
+    spouts = jets(scene),
     land = horizon(scene, tiles),
     rising = appear(),
     clock = (h: number, sun: number) => {
@@ -249,6 +303,14 @@ export function second(hands: Hands) {
   // The real time and weather there. Without them it stays one in the afternoon.
   let real: ReturnType<typeof there> | null = null;
   void import('./there.ts').then((m) => (real = m.there(hands))).catch(() => {});
+  // Counts this page as one more person here, without knowing who. Nothing waits for it, and the squares around the rider go first.
+  setTimeout(() => {
+    import('./here.ts')
+      .then((m) => {
+        m.countMe();
+      })
+      .catch(() => {});
+  }, 8000);
   let drawMap = () => {},
     homes = 0,
     priced = false;
@@ -311,11 +373,14 @@ export function second(hands: Hands) {
     parts: () => domes,
     tap: (ray: { from: Vec3; way: Vec3 }) => borders.get()?.tap(ray, me),
     gates: () => doors.now?.all ?? [],
+    fountains: () => spouts.get()?.count() ?? 0, // for the tests
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       domes.step(dt);
+      marks.step(dt);
+      spouts.get()?.step(dt);
       timed('land still to come', () => {
         land(me);
       });
@@ -335,6 +400,8 @@ export function second(hands: Hands) {
     // A few times a second. zip: of the rider.
     look(zip: string) {
       borders.look();
+      marks.look();
+      spouts.look();
       timed('traffic for new streets', () => {
         cars.sync();
       });

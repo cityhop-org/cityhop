@@ -10,6 +10,7 @@ import { ground, paved, trustOf } from './materials.ts';
 import { isDry } from './buildings/region.ts';
 import { now } from './county.ts';
 import { county } from './town.ts';
+import { one } from './water.ts';
 const CELL = 64, // metres between the points in the middle of a piece
   FINE = 16, // and along its edges: as far apart as those of a square, so that the two meet
   // It also goes a little way under the squares around it, so that no crack shows.
@@ -181,12 +182,6 @@ export function pattern() {
 }
 const P = pattern(),
   POINTS = P.at.length;
-// One colour everywhere, for the water: where and how it moves, the material works out by itself.
-const one = (...rgba: number[]) => {
-  const t = new T.DataTexture(new Uint8Array(rgba), 1, 1);
-  t.needsUpdate = true;
-  return t;
-};
 // Plain land. Where more is to come, thin lines lie on it, as on a plan that is not drawn yet.
 function drawn() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });

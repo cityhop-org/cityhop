@@ -1,7 +1,7 @@
 // Which home was clicked, and what we know about it. No drawing here: home-words.ts makes it short, home-card.ts and home-label.ts show it.
 // Buildings of a square are one mesh, so a click is tested against their outlines and heights instead.
 import type { PricesFile, Sale, SoldFile, TaxRecord, ZipPrice } from './formats.ts';
-import type { Home, Looker, Point, Rect, Tile, Vec3 } from './types.ts';
+import type { ByHand, Home, Looker, Point, Rect, Tile, Vec3 } from './types.ts';
 import { tiles, where } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { inside } from './buildings/footprint.ts';
@@ -15,6 +15,7 @@ import { parse } from './addresses.ts';
 import { area, match } from './sold-homes.ts';
 import { dollars } from './prices.ts';
 import { homeLinks } from './links.ts';
+import { sidewalkOf } from './home-sidewalk.ts';
 const OFFICE = 0,
   HOUSE = 1,
   ROW = 2,
@@ -211,6 +212,22 @@ export function meets(q: Home, a: Vec3, d: Vec3) {
       meetsWalls({ P, x0, y0, x1, y1 }, low ?? q.lo - 1, top, from, d),
     ),
   );
+}
+// The landmark under a click that is no building, such as a big wheel, and how far away it is.
+export function thingAt(from: Vec3, way: Vec3) {
+  const best: { far: number; made: ByHand | null } = { far: Infinity, made: null };
+  for (const t of tiles.values())
+    for (const { walls, made } of t.parts?.things ?? [])
+      for (const {
+        P,
+        low = -1e9,
+        top,
+        box: [x0, y0, x1, y1],
+      } of walls) {
+        const far = meetsWalls({ P, x0, y0, x1, y1 }, low, top, from, way);
+        if (far < best.far) Object.assign(best, { far, made });
+      }
+  return best;
 }
 // The building under a click: `from` and `way` are [x, y, height] in metres from the town's origin, way one metre long.
 // A hill in between hides it. From the street only what is near can be meant, from the air more.
@@ -545,6 +562,7 @@ export function facts(q: Home, known: Known = {}) {
     what: { ...what, source: what.source === 'sale' ? from : what.source },
     place: q.flat ? whereabouts(q.flat) : null, // of the flat that was clicked
     rows: [last, tax, ...ageRows(q, known.record)].filter((r) => r !== null),
+    sidewalk: sidewalkOf(q, tiles.values()),
     sales: allSales(q),
     typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),

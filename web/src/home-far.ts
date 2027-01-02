@@ -74,7 +74,8 @@ export function farAway(
       home = q;
       folded = false;
       line.hidden = true;
-      closest = Infinity;
+      // Now, and not with the next picture: by then someone may have jumped far away, and it would count as having been there all along.
+      closest = distance();
       if (!q) return;
       // The street in front of it, found while its square is here.
       stand = onStreet(...q.at) ?? [...q.at];

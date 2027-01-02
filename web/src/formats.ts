@@ -62,7 +62,7 @@ export type TaxRecord = [
   units: number,
   address: string,
 ];
-// 0 water, 1 sand, 2 sea, and its rings.
+// 0 water, 1 sand, 2 sea, and its rings. 3 the jets of fountains, one ring of points.
 export type Water = [kind: number, ...rings: number[][]];
 // Wall heights and roof shapes from laser scans, for one square. print: of the version of the square it was made for.
 export type Measured = [buildings: number, heights: number[], roofs: number[], print?: number];
@@ -82,6 +82,7 @@ export interface SquareFile {
   names: string[];
   p: Sign[];
   t: number[];
+  sw?: string; // the sidewalks of each road in `r`, see sidewalks.ts. Shorter than `r` when nothing is known of the last ones
   w?: string;
   c?: Looks[];
   a?: Line[]; // streets for feet with a roof over them
@@ -191,6 +192,7 @@ const isSquareParts: Check<SquareFile> = fields({
   names: list(isString),
   p: isSigns,
   t: isTrees,
+  sw: maybe(isString),
   w: maybe(isString),
   c: maybe(list(isLooks)),
   a: maybe(list(isLine)),
@@ -209,7 +211,8 @@ function isGround({ base, h }: SquareFile) {
   return h.length === POINTS;
 }
 // Lists that go by a building's place have one thing for each, and what points at a building or a name finds it.
-const agrees = ({ b, r, names, w, c, y, s }: SquareFile) =>
+const agrees = ({ b, r, names, w, c, y, s, sw }: SquareFile) =>
+  (sw === undefined || sw.length <= r.length) &&
   (c === undefined || c.every(([n]) => n < b.length)) &&
   (w === undefined || w.length === b.length) &&
   (y === undefined || y.length === b.length) &&
@@ -231,6 +234,11 @@ const mendBuilding: Mend = (x) => {
   return copy;
 };
 const isMendable = mending(isBuilding, mendBuilding);
+// The sidewalks go by the places of the roads, so they only count while none of those had to go.
+const walksFor = ({ r, sw }: Record<string, unknown>, good: unknown) =>
+  isString(sw) && Array.isArray(r) && Array.isArray(good) && good.length === r.length && sw.length <= r.length
+    ? sw
+    : undefined;
 // Without its ground, its buildings or its roads there is no square. All else can go.
 const mendSquare: Mend = (x) => {
   if (!isObject(x) || !Array.isArray(x.b) || !list(isString)(x.names)) return x;
@@ -250,6 +258,7 @@ const mendSquare: Mend = (x) => {
     r: list(isRoad)(roads) ? roads.map((r) => (r[1] < names.length ? r : [r[0], nameless, r[2], r[3]])) : roads,
     p: some(isSign, x.p) ?? [],
     t: isTrees(x.t) ? x.t : [],
+    sw: walksFor(x, roads),
     w: fits(x.w) ? x.w : undefined,
     c: some(looks, x.c),
     a: some(isLine, x.a),
@@ -350,8 +359,9 @@ export const isBeside: Check<Record<string, string[] | undefined>> = table(list(
 // Which files each county has, by kind, and the mark in their names.
 export const isVersions: Check<Record<string, Record<string, string>>> = table(table(isString));
 // A shape of a kind we don't know is left out. Drawing it as water could flood a street.
+const WATERS: unknown[] = [0, 1, 2, 3];
 const isWater = (x: unknown): x is Water =>
-  Array.isArray(x) && (x[0] === 0 || x[0] === 1 || x[0] === 2) && x.slice(1).every((r) => isPairs(r));
+  Array.isArray(x) && WATERS.includes(x[0]) && x.slice(1).every((r) => isPairs(r));
 const isWaters = list(isWater);
 export const isWaterFile = mending(
   fields({ squares: maybe(table(isWaters)) }),

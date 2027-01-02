@@ -86,3 +86,9 @@ test('a pin says price and month, and hides behind another house or when switche
   assert.equal(soldNear(me, true)[0].o.more, '2 sold');
   tiles.clear();
 });
+test('the address of a sold home is in the words of its pin, and the pin is no link: a click opens the card', () => {
+  street([sale(105, 90, 640, '2025-03', 0, '1 Main St')]);
+  const [pin] = soldNear({ x: 105, y: 40, a: 0, h: 5, z: 0 }, true);
+  assert.match(pin.o.d.text, /^1 Main St /);
+  assert.ok(!('address' in pin.o) && !('address' in pin.o.d), 'an address that nobody reads');
+});

@@ -37,6 +37,10 @@ const LATER = [
     'parts.ts',
     'parts-file.ts',
     'deck.ts',
+    'fountains.ts',
+    'landmarks.ts',
+    'landmark-list.ts',
+    'landmark-shapes.ts',
     'part-shapes.ts',
     'desert.ts',
     'finish.ts',
@@ -54,6 +58,7 @@ const LATER = [
     'testride.ts',
   ],
   ...['weather.ts', 'weatherpanel.ts', 'zones.ts', 'there.ts'],
+  ...['here.ts', 'numbers.ts', 'states.ts'],
   ...['own-trips.ts', 'my-places.ts', 'drive-part.ts', 'drive.ts', 'trips.ts', 'lookup.ts', 'my-places-panel.ts'],
   ...[
     'border-lines.ts',

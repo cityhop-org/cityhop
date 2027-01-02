@@ -11,7 +11,7 @@ import { roofs, scanYear } from './files.ts';
 import { at, index, tiles } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { mGlow, mLeaf, mLine, mPool, mRoad, mSold, shared, trustOf } from './materials.ts';
-import { hit, meets } from './homes.ts';
+import { hit, meets, thingAt } from './homes.ts';
 import { groves } from './xray-trees.ts';
 import { origins } from './origins-file.ts';
 import type { OriginsFile } from './origins-file.ts';
@@ -21,14 +21,17 @@ import { shown } from './gates.ts';
 import { ui } from './config.ts';
 import {
   GUESS,
+  MEASURED,
   KINDS,
   SEEN,
   UNKNOWN,
   buildingFacts,
+  fountainFacts,
   gateFacts,
   groundFacts,
   groundOf,
   groupOf,
+  handFacts,
   guessFacts,
   heightOf,
   knownOf,
@@ -176,7 +179,14 @@ function markParts(parts: Tile['parts']) {
   const g = parts.mesh.geometry,
     a = new Uint8Array(g.attributes.position.count).fill(SEEN);
   for (const [from, to] of parts.guess) a.fill(GUESS, from, to);
+  for (const [from, to, measured] of parts.sized) a.fill(measured ? MEASURED : SEEN, from, to);
   g.setAttribute('aX', new T.BufferAttribute(a, 1));
+}
+// The same for a whole building of them. null for one that is a block.
+function partKind(parts: Tile['parts'], n: number): Kind | null {
+  const q = parts?.of.get(n);
+  if (!q) return null;
+  return q.made?.size.from === 'scan' ? MEASURED : SEEN;
 }
 // Writes the kind of every building and every strip of street into the meshes of a square.
 function mark(t: Tile, q: Square) {
@@ -213,6 +223,7 @@ export function past({ from, way }: Ray, [x, y, z]: Vec3, wide: number, low: num
   return off < wide && up > low && up < high ? s : Infinity;
 }
 const factsOf = (kind: Kind, type: string) => {
+  if (type === 'fountain') return fountainFacts();
   if (type === 'gate' || type === 'bollard') return gateFacts(type);
   return kind === SEEN ? seenFacts(wordFor(type)) : guessFacts(type);
 };
@@ -267,7 +278,7 @@ export function xray(scene: T.Scene, me: Rider) {
     const k = known(t, laser, flown, written);
     if (!k) return null;
     const { parts } = t,
-      kinds = Uint8Array.from(t.entries ?? [], (b, i) => (parts?.of.has(i) ? SEEN : heightOf(b, i, k))),
+      kinds = Uint8Array.from(t.entries ?? [], (b, i) => partKind(parts, i) ?? heightOf(b, i, k)),
       q = { k, kinds, parts };
     mark(t, q);
     squares.set(t, q);
@@ -278,8 +289,10 @@ export function xray(scene: T.Scene, me: Rider) {
     const m: unknown = o.material;
     const what = named(o.name);
     if (what) wear(o, solid[what.kind]);
-    else if (o === t.far || o === t.parts?.mesh) wear(o, walls);
-    else if (o === t.tint) wear(o, hidden);
+    else if (o === t.far || o === t.parts?.mesh) {
+      wear(o, walls);
+      for (const c of o.children) if (isMesh(c)) wear(c, hidden); // the lights of a landmark
+    } else if (o === t.tint) wear(o, hidden);
     else if (m instanceof T.Material) {
       const coat = coats.get(m);
       if (coat) wear(o, coat);
@@ -448,7 +461,7 @@ export function xray(scene: T.Scene, me: Rider) {
         parts: h.t.parts?.of.get(h.n),
         looks: h.t.looks?.find(([n]) => n === h.n),
       });
-    return { title: typeName(b), facts };
+    return { title: h.t.parts?.of.get(h.n)?.made?.name ?? typeName(b), facts };
   }
   // The street a spot lies on. null when it lies on none.
   function streetAt(t: Tile, x: number, y: number) {
@@ -520,8 +533,11 @@ export function xray(scene: T.Scene, me: Rider) {
         h = hit(ray.from, ray.way, at),
         a: Vec3 | null = h && [ray.from[0] - h.t.i * S, ray.from[1] - h.t.j * S, ray.from[2]],
         wall = h && a ? meets(h, a, ray.way) : Infinity,
-        land = landing(ray, Math.min(1500, wall, small.far));
+        alone = thingAt(ray.from, ray.way),
+        land = landing(ray, Math.min(1500, wall, small.far, alone.far));
       if (small.say && small.far < Math.min(wall, land)) return small.say();
+      if (alone.made && alone.far < Math.min(wall, land))
+        return { title: alone.made.name, facts: handFacts(alone.made) };
       if (h && wall < land) {
         const q = squares.get(h.t);
         if (!q) return null;

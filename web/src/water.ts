@@ -7,7 +7,8 @@ const N = 256,
   S = 512;
 export const WATER = 0,
   SAND = 1,
-  SEA = 2;
+  SEA = 2,
+  JETS = 3; // its one ring is no outline but the jets of fountains, see fountains.ts
 // Red is water, green is sand. Sand comes last: the two sources disagree a little on where the tide is, and a beach should show.
 export function mask(shapes: Water[]) {
   const c = document.createElement('canvas');
@@ -19,7 +20,7 @@ export function mask(shapes: Water[]) {
   g.fillRect(0, 0, N, N);
   for (const kind of [WATER, SAND])
     for (const [what, ...rings] of shapes) {
-      if ((what === SAND) !== (kind === SAND)) continue;
+      if (what === JETS || (what === SAND) !== (kind === SAND)) continue;
       g.fillStyle = what === SAND ? '#0f0' : '#f00';
       g.beginPath();
       for (const r of rings) {
@@ -52,8 +53,22 @@ export const none = new T.DataTexture(new Uint8Array(4), 1, 1);
 none.needsUpdate = true;
 export const time = { value: 0 };
 export const hasSea = (shapes?: Water[]) => !!shapes?.some((s) => s[0] === SEA);
+// One colour everywhere, for the water: where and how it moves, the material works out by itself.
+export const one = (...rgba: number[]) => {
+  const t = new T.DataTexture(new Uint8Array(rgba), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
 let sheet: T.Mesh | null = null;
-export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: number) {
+// like: how the ground is painted, see materials.ts. The sheet is the same water as that of the squares. A bay that the map does not count
+// as sea keeps its deep floor, so there the sheet is what one sees, right beside the sea of a square.
+export function sea(
+  scene: T.Scene,
+  tiles: Map<string, Tile>,
+  me: Rider,
+  now: number,
+  like: (map: T.Texture, wet: T.Texture) => T.Material,
+) {
   time.value = (now / 1000) % 1000;
   let any = false;
   for (const t of tiles.values())
@@ -65,7 +80,7 @@ export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: nu
     if (!any) return;
     sheet = new T.Mesh(
       new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2),
-      new T.MeshLambertMaterial({ color: '#2f5a70' }),
+      like(one(47, 90, 112, 255), one(255, 0, 0, 255)),
     );
     sheet.position.y = -1.5;
     sheet.renderOrder = -3;

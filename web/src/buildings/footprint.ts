@@ -181,6 +181,7 @@ export interface Nearest {
   x: number;
   y: number;
   w: number;
+  walk?: number; // see Segment
 }
 export function nearest(segs: Segment[], x: number, y: number, max: number): Nearest | null {
   let best: Nearest | null = null,
@@ -195,7 +196,7 @@ export function nearest(segs: Segment[], x: number, y: number, max: number): Nea
     if (d < bd || (d === bd && best && n < at)) {
       bd = d;
       at = n;
-      best = { d, x: px, y: py, w: s.w };
+      best = { d, x: px, y: py, w: s.w, walk: s.walk };
     }
   };
   if (segs.length < 24) {

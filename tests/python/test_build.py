@@ -34,7 +34,7 @@ def test_index(out):
 
 def test_tile(out):
     tile = read(out / "0_0.json.gz")
-    assert set(tile) == {"base", "h", "b", "r", "names", "p", "t", "g", "w", "v"}
+    assert set(tile) == {"base", "h", "b", "r", "names", "p", "t", "g", "w", "v", "sw"}
     house, row = tile["b"]
     assert house[:2] == [56, 1] and house[3] == [600, 300, 140, 0, 0, 100, -140, 0]
     assert row[:2] == [90, 2] and row[3][:4] == [1250, 460, 500, 120] and len(row[3]) == 6

@@ -30,6 +30,7 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it. Counties have them from the 10 m model of USGS (`pipeline/elevation.py`), the towns from AWS Terrain Tiles |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
+| `sw` | sidewalks, one character for each road in `r`, see below. Left out of files from before January 2027 |
 | `a` | streets for feet with a roof over them, such as Fremont Street in Las Vegas: a line each, like those in `r`, which has them too. Left out when there is none |
 | `c` | what the map says about the looks of some buildings, `[[building, colour, glass, hotel], ...]`: its place in `b`, the walls as `0xRRGGBB` or -1, 1 for walls of glass or mirrors, 1 for a hotel or casino. Left out when nothing is known |
 | `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
@@ -42,13 +43,28 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `t` | trees, `[x, y, x, y, ...]` in 2 m steps, not steps from the last tree. The tree stands at `x*2+1, y*2+1` metres |
 | `g` | props from `overrides.json`, `[type, x, y, heading, width]` in metres. The only type so far is `gate` |
 
+`sw` is what OpenStreetMap says about the sidewalks of each road, in the order of `r`. Each side is 0 not known, 1 none, 2 there is one, 3 there is one and it is in `r` as a path of its own. Left is as the line runs, and the character is left + 4 * right as a hexadecimal digit. `g` means there is one, but not on which side. A reader takes any other character as not known. Zeros at the end are left out, so a square where nothing is known has `""`. Without `sw` nobody asked, and the home card says nothing.
+
+- It comes from the tags of the street (`sidewalk`, `sidewalk:left` and so on). Where they say nothing, a path that the map calls a sidewalk, within 7 m of the edge of the street and along at least 80% of the piece, counts as the sidewalk of that side. What a tag says wins: `pipeline/sidewalks.py`.
+- The game draws a 2 along the street. How wide it is and how far from the street are ours. A 3 is drawn already, as a path. For anything else nothing is drawn.
+- **Most streets are not known**, and that is not "none". Measured on the files of December 2026 with `make sidewalks COUNTY="06075 13089"`, by length, without driveways and motorways:
+
+| County | Tags say nothing | Not known, with the paths beside streets | Yes | No |
+|---|---|---|---|---|
+| San Francisco, CA | 34% | 19% | 79% | 2% |
+| King (Seattle), WA | 72% | 64% | 31% | 6% |
+| Clark (Las Vegas), NV | 90% | 77% | 22% | 1% |
+| Polk (Des Moines), IA | 92% | 77% | 23% | 1% |
+| DeKalb (Atlanta), GA | 94% | 85% | 13% | 2% |
+| Autauga, AL | 99.8% | 99.8% | 0% | 0.2% |
+
 Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kind` decides the shape:
 
 | `kind` | Meaning | `shape` |
 |---|---|---|
 | 0 | office, apartments, school, other commercial | line around the footprint, counter-clockwise, first point not repeated |
 | 1 | house | same |
-| 2 | row of townhouses | `[x, y, length, depth, angle, side]`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right |
+| 2 | row of townhouses | `[x, y, length, depth, angle, side]`, or with a seventh number, `homes`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right. `homes` is how many there are, only when `overrides.json` says so; otherwise the viewer works it out from the length |
 | 3 | shop: anything with a storefront, such as a store, restaurant or bank, that is not one of the places below | same as 0 |
 | 4 | place: a type people recognise by its shape | same as 0 |
 
@@ -65,7 +81,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
-| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs` |
+| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs`. One over 15 m high is drawn as kind 0 with its name as a sign: people live or work above the store |
 | `school`, `fire_station`, `hotel` | those tags |
 | `tower` | `building=office` or `commercial`, at least 20 m high |
 | `flats` | `building=apartments`; or a plain untagged or residential rectangle of 380 to 2500 m2, not on commercial land, that has a twin within 200 m or is a house-like building with walls over 8.5 m |
@@ -341,6 +357,10 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 
 `{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
 
+## status/live.json
+
+No file: `worker/people.ts` answers it. `online` (`null`: paused for today), `today` and `month` (visits), `since` (the day counting began), `states` (`[[code, visits], ...]`, from ten up), `connected` (whether the Worker has a key to ask Cloudflare) and `cloud`: `null`, or `at` (when Cloudflare was asked), `requests` (today), `reads` and `writes` (this month), `files` and `bytes`, each `null` when not known. Days and months are in UTC.
+
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
 Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py` and read by `web/src/home-facts.ts`. The page asks for them when somebody opens a home, not before: the index once, and the one square with that home.
@@ -401,7 +421,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
-| water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
+| water | kind 0 to 3 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
 | exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |

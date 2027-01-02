@@ -11,7 +11,8 @@ import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
 import { soldHomes } from './sold-homes.ts';
-import { coarse, mask } from './water.ts';
+import { coarse, JETS, mask } from './water.ts';
+import { walkwaysOf } from './sidewalks.ts';
 import { S, hgt, un, plans, shape, unpack } from './tile-shape.ts';
 export { S, hgt };
 export function label(n: string, color = '#b3235a') {
@@ -99,6 +100,7 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
+const jetsIn = (o: Square) => o.water?.flatMap(([kind, ...rings]) => (kind === JETS ? rings.flat() : []));
 const dryIn = (o: Square) => {
   if (!isDry(o.county ?? county)) return 0;
   return o.photo ? 2 : 1;
@@ -128,6 +130,7 @@ export function build(
   t.H = H;
   t.sea = d.sea;
   t.wet = coarse(wet);
+  t.jets = jetsIn(o);
   add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild, 0, '', ['index']); // detail.ts blanks buildings in it
   add(d.cover, mBuild, 0, 'mapped cover');
@@ -142,6 +145,7 @@ export function build(
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
+  t.walkways = walkwaysOf(o);
   t.moved = d.moved;
   t.entries = o.b;
   t.looks = o.c;

@@ -11,6 +11,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/sources.py    downloads, kept in raw/
     pipeline/elevation.py  ground heights of the counties, from the 10 m model of USGS
     pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
+    pipeline/terrain.py    finds ground heights that cannot be real, and fills them in from the ground around
     pipeline/buildings.py  decides house, townhouse row or commercial
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
     pipeline/world.py      the long record of a building, with the source of each value, and a check of it. Not used by the builder yet
@@ -116,6 +117,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
     web/src/parts-file.ts  what is in their file, and the check of it
     web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
+    web/src/fountains.ts   jets of water where the map has a fountain
+    web/src/landmark-list.ts  landmarks made by hand, a recipe of a few hundred bytes each, see docs/landmarks.md
+    web/src/buildings/landmark-shapes.ts  draws one: a pyramid, a ball, a tower of iron, a mast with a pod, a wheel
+    web/src/landmarks.ts   puts those near you in place of their block, and makes their lights move
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
@@ -150,7 +155,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/quality.ts     how good the data is at each spot, and the overlay for it
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
-    web/src/numbers.ts     "Live numbers": jobs, storage, counties and version, from status/ in storage. Plan for more: docs/live-numbers.md
+    web/src/numbers.ts     "Live numbers": people, requests, jobs, storage, counties and version. See docs/live-numbers.md
+    web/src/here.ts        says "still here" about once a minute, so that people can be counted without knowing who
+    web/src/states.ts      the names of the states by their Census code
+    worker/people.ts       adds up who is here, and asks Cloudflare how much we use
     web/src/tile-shape.ts  from a square's numbers to its triangles. Runs in worker.ts, which shapes.ts hands the work
     web/src/walls.ts       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.ts     gravity, jumps, thrust, hills
@@ -188,6 +196,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    pipeline/sidewalks.py  which streets have a sidewalk, from OpenStreetMap, and how many streets nobody has said that of: make sidewalks
+    web/src/sidewalks.ts   what the letters for that mean, and where to draw one
+    web/src/home-sidewalk.ts  the sidewalk of the street a home stands on, for the card
     web/src/home-place.ts  the town, state and zip code a home stands in
     web/src/home-look.ts   how the card looks, loaded with it
     web/src/home-icons.ts  the small grey pictures in the card
@@ -257,6 +268,8 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 ## Over a county line
 
 Every county is a map of its own, with its own middle and its own grid of squares, and its file holds all that touches the county. The page counts its metres from the county it was opened with, and goes on doing so. When another county is close, `lines.ts` fetches its lists, and a square of this page that it reaches into is made from both: `seam.ts` puts the other county's buildings, streets, trees, water and heights into it, and leaves out what came twice. The rest of the code sees ordinary squares.
+
+How high the ground is at a spot goes by the spot alone, never by the square that asks: the spot's own county says it, else the first county with a square there, else the closest square of any. So two squares side by side are equally high along their edge. `planOf()` in `lines.ts` works out from the lists alone which squares that takes, and a square is made again when a county that comes or goes changes its plan.
 
 - **A loader in `files.ts`** takes a county's code, and without one means the county the rider is in. What it gives is in the metres of this page. Only what becomes a link stays in the county's own metres: `numbersOf()`.
 - **Something that is about the place the rider is in** asks `now.county` or `placeNow()` from `county.ts` each time it needs it, and uses `onEnter()` to hear about a new one. `county` in `town.ts` is only where the page was opened.

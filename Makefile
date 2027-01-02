@@ -97,6 +97,9 @@ roads:          ## the main roads of every county in one small file each, for tr
 commute:        ## where each county is, and the rush hour of 55 metro areas from sources/rush.csv, for the whole site
 	uv run python -m pipeline.commute
 
+sidewalks:      ## for how many streets does OpenStreetMap say whether they have a sidewalk? Only counts: make sidewalks COUNTY="06075 13089"
+	uv run python -m pipeline.sidewalks $(COUNTY)
+
 ways-check: node ## do those files work in the game? Tries two trips in each
 	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 

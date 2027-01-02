@@ -4,6 +4,7 @@ import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
 import type { Piece } from './lit-flats.ts';
+import type { Walkways } from './sidewalks.ts';
 import type { Building, Looks, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
@@ -27,6 +28,7 @@ export interface Segment {
   dy: number;
   l2: number;
   w: number;
+  walk?: number; // metres beyond its edge that a sidewalk takes, where we draw one
 }
 // The middle of a marked bay in a car park, the way it looks, away from the aisle, and whether it ends its row.
 export type Stall = [x: number, y: number, ox: number, oy: number, end: boolean];
@@ -87,7 +89,6 @@ export interface Pin {
   z?: number;
   colour?: string;
   ink?: string;
-  address?: string;
   outline?: Point[]; // of its building, for the card
   flat?: Piece; // the one it points at
 }
@@ -184,13 +185,21 @@ export interface Item {
   gone?: boolean; // drawn in parts instead, see parts.ts
   keep?: T.TypedArray;
 }
+// A landmark of landmark-list.ts: what X-ray says of it.
+export interface ByHand {
+  name: string;
+  size: { from: 'scan'; year: number } | { from: 'map' | 'guess' };
+  guess?: string;
+}
 // The buildings of a square that are drawn in parts, see parts.ts.
 export interface InParts {
   mesh: T.Mesh;
-  of: Map<number, { walls: Wall[]; count: number; guessed: boolean }>; // by their place in the list
+  of: Map<number, { walls: Wall[]; count: number; guessed: boolean; made?: ByHand }>; // by their place in the list
   also: Set<number>; // buildings that are in one of them
   guess: Point[]; // which corners of the mesh are a guess: from, to
+  sized: [from: number, to: number, measured: boolean][]; // and which are of a landmark made by hand
   alone: Wall[]; // what is no building, such as the tower of a bridge
+  things: { walls: Wall[]; made: ByHand }[]; // and which landmark of it is made by hand
 }
 // A square that is loaded or on its way. Until build() in tile-mesh.ts has run, only the first three are there.
 export interface Tile {
@@ -200,6 +209,7 @@ export interface Tile {
   g?: T.Group;
   H?: Float32Array;
   sea?: boolean;
+  jets?: number[]; // the jets of fountains in it, x and y in turn, see fountains.ts
   wet?: Uint8Array; // where water is, 32 x 32 spots, see horizon.ts
   far?: T.Mesh | null;
   items?: Item[];
@@ -218,6 +228,7 @@ export interface Tile {
   lines?: [path: Point[], wide: boolean][];
   plan?: Path2D[]; // those lines on the small map, wide ones first
   roads?: [name: string, path: Point[]][];
+  walkways?: Walkways; // which of its streets have a sidewalk, as far as the map says
   trees?: Trees;
   flown?: string; // the year of the laser scan that its measured trees are from
   planted?: Planted; // what garden.ts draws close by
