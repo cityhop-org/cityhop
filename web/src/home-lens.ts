@@ -124,6 +124,11 @@ async function ask(t: Tile, sq: Square) {
   for (const o of tiles.values()) if (o !== t && codeOf(o) === code) for (const k of readyIn(o)) learn(k, fields);
   blank(code, fields);
 }
+// Someone rode into another county, whose sales nobody has looked through yet.
+export const entered = () => {
+  const code = now.county ?? '';
+  blank(code, saidIn(code));
+};
 // Every home around the rider that was looked up.
 export const knownHomes = () => [...tiles.values()].flatMap(readyIn);
 export const passing = (k: Known) => k.rows.some((r) => passes(r));

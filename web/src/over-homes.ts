@@ -10,7 +10,7 @@ import { onConfig } from './config.ts';
 import { raised } from './buildings/detail.ts';
 import { onEnter } from './county.ts';
 import { timed } from './frames.ts';
-import { findTimes, known, lookUp, passing, placeFor, say } from './home-lens.ts';
+import { entered, findTimes, known, lookUp, passing, placeFor, say } from './home-lens.ts';
 import { OTHERS, lensOf } from './lenses.ts';
 import { lensNow } from './over-need.ts';
 import { inkOf, paintItem, paintTile, unpaint } from './paint.ts';
@@ -249,7 +249,10 @@ function legend() {
 export function overHomes() {
   const name = legend();
   onMine(learned);
-  onEnter(learned);
+  onEnter(() => {
+    learned();
+    if (asks) entered();
+  });
   raised.tell = (t: Tile, it: Item) => {
     const coat = worn.get(t)?.coat;
     if (coat) paintItem(it, coat);
