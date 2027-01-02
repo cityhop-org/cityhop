@@ -1,0 +1,29 @@
+{
+ "name": "City of Worcester, Massachusetts, GIS",
+ "url": "https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de",
+ "licence": "Own terms",
+ "licence_url": "https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de",
+ "says": "The data can be freely distributed as long as the metadata entry is not modified or deleted",
+ "kind": "arcgis",
+ "counties": {
+  "25027": {
+   "address": "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services/Property_Layers_Update/FeatureServer/21",
+   "item": "14aa69447036464ab7301d57616a32de",
+   "where": "Year_Built > 1600"
+  }
+ },
+ "columns": {
+  "address": "Full_Site_Address",
+  "type": "Use_Code",
+  "year": "Year_Built",
+  "area": "Finished_Living_Area",
+  "storeys": "Number_of_Stories"
+ },
+ "types": {
+  "1010": "house",
+  "1020": "flat",
+  "1040": "2",
+  "1050": "3"
+ },
+ "added_by": "zackasaurus"
+}

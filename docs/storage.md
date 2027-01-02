@@ -23,6 +23,7 @@ gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
 ways/36029/c9d0....ways.pack         streets and paths as a network, in squares, for walking times, and ways.json.gz saying where each square is
+roads/36029/a3b4....roads.json.gz     the main roads of the county as a network, for trips by car
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 status/jobs.json                     the last ten runs of each job, see below

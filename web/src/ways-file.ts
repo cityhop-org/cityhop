@@ -46,6 +46,12 @@ export interface WaysSquare {
 }
 // A square with what it needs to be put together with others: x and y count from the origin of the county.
 export type WaysPart = WaysHead & WaysSquare;
+// The main roads of a whole county, see pipeline/roads.py. Where only small streets join them there is no crossing. past: how many of those a
+// piece passes. apart: crossings at the same metre as another one that they have nothing to do with, each measured from the one before.
+export interface RoadsPart extends Omit<WaysPart, 'seam' | 'size'> {
+  past: number[];
+  apart: number[];
+}
 
 const isStep = between(-1e6, 1e6),
   isMetres = between(0, 1e6),
@@ -72,18 +78,35 @@ const isStep = between(-1e6, 1e6),
     seam: tuple(list(isCount), list(isCount)),
     edge: list(isEdge),
   });
+const isRoadsParts: Check<RoadsPart> = fields({
+  origin: isOrigin,
+  kinds: list(isString),
+  roads: list(tuple(isCount, isLimit)),
+  x: list(isStep),
+  y: list(isStep),
+  from: list(isCount),
+  to: list(isCount),
+  more: list(isMetres),
+  road: list(isCount),
+  use: list(isNumber),
+  past: list(isCount),
+  apart: list(isCount),
+  edge: list(isEdge),
+});
 // A limit that cannot be counts as not known: somebody typed 302 mph.
 const mendRoad = (r: unknown): unknown => (Array.isArray(r) && isCount(r[0]) && !isLimit(r[1]) ? [r[0], 0] : r);
+const mendRoads = (x: unknown): unknown => (Array.isArray(x) ? x.map(mendRoad) : x);
 export const isWaysIndex: Check<WaysIndex> = mending(
   (x: unknown): x is WaysIndex =>
     isIndexParts(x) &&
     x.j.length === x.i.length &&
     x.bytes.length === x.i.length &&
     x.roads.every(([kind]) => kind < x.kinds.length),
-  mendFields({ roads: (x) => (Array.isArray(x) ? x.map(mendRoad) : x) }),
+  mendFields({ roads: mendRoads }),
 );
+const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 // Every piece begins and ends at a crossing that is there, and every number that stands for something in another list finds it.
-const fits = (w: WaysSquare) => {
+const joins = (w: Omit<WaysSquare, 'seam'>) => {
   const nodes = w.x.length,
     pieces = w.from.length;
   if (w.y.length !== nodes || [w.to, w.more, w.road, w.use].some((l) => l.length !== pieces)) return false;
@@ -92,18 +115,27 @@ const fits = (w: WaysSquare) => {
     at += w.from[i];
     if (at + w.to[i] >= nodes) return false;
   }
+  return w.edge.every((e) => e[0] < nodes);
+};
+const fits = (w: WaysSquare) => {
   const [node, number] = w.seam;
-  return (
-    node.length === number.length &&
-    node.reduce((a, b) => a + b, 0) < Math.max(1, nodes) &&
-    w.edge.every((e) => e[0] < nodes)
-  );
+  return joins(w) && node.length === number.length && sum(node) < Math.max(1, w.x.length);
 };
 // Streets are counted from each other, so one that is wrong spoils those after it, and the square is refused. Only the places at the county
 // line stand alone: without one of them a street ends there.
 export const isWaysSquare: Check<WaysSquare> = mending(
   (x: unknown): x is WaysSquare => isSquareParts(x) && fits(x),
   mendFields({ edge: sift(isEdge) }),
+);
+export const isRoads: Check<RoadsPart> = mending(
+  (x: unknown): x is RoadsPart =>
+    isRoadsParts(x) &&
+    joins(x) &&
+    x.past.length === x.to.length &&
+    sum(x.apart) < Math.max(1, x.x.length) &&
+    x.road.every((r) => r < x.roads.length) &&
+    x.roads.every(([kind]) => kind < x.kinds.length),
+  mendFields({ edge: sift(isEdge), roads: mendRoads }),
 );
 // null when a street is of a kind that the index does not have: then the two do not belong together.
 export function partOf({ origin, kinds, roads, size }: WaysHead, [i, j]: Point, square: WaysSquare): WaysPart | null {

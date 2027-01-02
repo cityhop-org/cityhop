@@ -1,4 +1,4 @@
-// How long it takes to walk, cycle or drive somewhere, and which way. Nothing is fetched or started before the first question, and no
+// How long it takes to walk or cycle somewhere close, and which way, and the worker that finds it, which drive.ts uses too. Nothing is fetched or started before the first question, and no
 // question leaves this device: only the squares with the streets around it are asked for. See issue 21.
 import { placeOf } from './files.ts';
 import { toLocal } from './geo.ts';
@@ -19,18 +19,16 @@ export interface Trip {
   reach: number; // metres. Streets further than this from the start are not looked at
   most?: number; // seconds. Anything further counts as not there, and is found out sooner
 }
-// What the worker is sent: each square once, and then questions.
+// What the worker is sent: each part of the map once, and then questions. square: without it the part is the main roads of a county.
 export interface Streets {
   name: string;
-  head: WaysHead;
-  i: number;
-  j: number;
   zipped: ArrayBuffer;
+  square?: { head: WaysHead; i: number; j: number };
 }
 export interface Question {
   name?: undefined;
   id: number;
-  squares: string[];
+  parts: string[];
   origin: Point;
   by: By;
   from: Point;
@@ -42,28 +40,24 @@ export interface Answer {
   id: number;
   ways: (Way | null)[] | null;
 }
-type Found = Answer['ways'];
-// Where streets come from. index: null for a county without them. square: the bytes of one.
-export interface Source {
-  index: (code: string) => Promise<WaysIndex | null>;
-  square: (code: string, at: WaysAt) => Promise<ArrayBuffer>;
+export type Found = Answer['ways'];
+// A part of the map, by the name the worker keeps it under, and how to fetch it.
+export interface Piece {
+  name: string;
+  square?: Streets['square'];
+  get: () => Promise<ArrayBuffer>;
 }
-// Bytes for one question, with what lies between two squares and comes along, see joined(). In the middle of the densest cities this is just
-// about all within 3 km, and the ones left out are the furthest.
-const MOST = 270e3;
-const weight = (near: { code: string; s: WaysAt }[]) =>
-  [...new Set(near.map((n) => n.code))]
-    .flatMap((code) => joined(near.filter((n) => n.code === code).map(({ s }) => ({ at: s.at, n: s.bytes }))))
-    .reduce((sum, r) => sum + r.n, 0);
+export type Asked = Omit<Question, 'name' | 'id' | 'parts'> & { pieces: Piece[] };
+export type Finder = (q: Asked) => Promise<Found>;
 
-// rest: milliseconds without a question after which the worker and its streets are let go.
-export function router(source: Source, make: () => Worker, rest = 120e3) {
+// Hands questions to the worker, with the parts of the map it does not have yet. rest: milliseconds without a question after which the worker
+// and its streets are let go.
+export function finder(make: () => Worker, rest = 120e3): Finder {
   let worker: Worker | null = null,
     next = 0,
     idle: ReturnType<typeof setTimeout> | undefined,
-    sent = new Map<string, Promise<void>>(); // squares this worker has, or will have
-  const open = new Map<number, (ways: Found) => void>(),
-    lists = new Map<string, Promise<WaysIndex | null>>();
+    sent = new Map<string, Promise<void>>(); // parts this worker has, or will have
+  const open = new Map<number, (ways: Found) => void>();
   const close = () => {
     clearTimeout(idle);
     worker?.terminate();
@@ -86,42 +80,19 @@ export function router(source: Source, make: () => Worker, rest = 120e3) {
     };
     return w;
   };
-  // Asked once for each county, and again after a failure.
-  const listOf = (code: string) => {
-    const known = lists.get(code);
-    if (known) return known;
-    const got = source.index(code);
-    lists.set(code, got);
-    got.catch(() => lists.delete(code));
-    return got;
-  };
-  const send = (w: Worker, code: string, list: WaysIndex, s: WaysAt): [name: string, sent: Promise<void>] => {
-    const name = `${code}/${s.i}_${s.j}`,
-      has = sent,
+  const send = (w: Worker, { name, square, get }: Piece): Promise<void> => {
+    const has = sent,
       known = has.get(name);
-    if (known) return [name, known];
-    const { origin, kinds, roads, size } = list,
-      got = source.square(code, s).then((zipped) => {
-        const streets: Streets = { name, head: { origin, kinds, roads, size }, i: s.i, j: s.j, zipped };
-        if (worker === w) w.postMessage(streets, [zipped]);
-      });
+    if (known) return known;
+    const got = get().then((zipped) => {
+      const streets: Streets = { name, zipped, square };
+      if (worker === w) w.postMessage(streets, [zipped]);
+    });
     has.set(name, got);
     got.catch(() => has.delete(name));
-    return [name, got];
+    return got;
   };
-  // The answer is null when it cannot be known, and an entry is null when there is no way there.
-  return async ({ by, from, to, counties, reach, most }: Trip): Promise<Found> => {
-    const found = await Promise.all(counties.map((c) => listOf(c).catch(() => null))),
-      origin = found[0]?.origin;
-    if (!origin) return null;
-    const near = counties
-      .flatMap((code, n) => {
-        const list = found[n];
-        return list ? squaresAround(list, toLocal(...from, list.origin), reach).map((s) => ({ code, list, s })) : [];
-      })
-      .sort((a, b) => a.s.away - b.s.away);
-    while (weight(near) > MOST) near.pop();
-    if (!near.length) return null;
+  return async ({ pieces, ...asked }) => {
     clearTimeout(idle);
     try {
       worker ??= start();
@@ -130,39 +101,98 @@ export function router(source: Source, make: () => Worker, rest = 120e3) {
     }
     const id = next++,
       mine = worker,
-      answer = new Promise<Found>((done) => open.set(id, done)),
-      squares = near.map(({ code, list, s }) => send(mine, code, list, s));
+      answer = new Promise<Found>((done) => open.set(id, done));
     try {
-      await Promise.all(squares.map(([, sent]) => sent));
+      await Promise.all(pieces.map((p) => send(mine, p)));
     } catch {
       open.delete(id);
       if (worker === mine) rested();
       return null;
     }
     if (worker === mine && open.has(id)) {
-      const question: Question = { id, squares: squares.map(([name]) => name), origin, by, from, to, most };
+      const question: Question = { id, parts: pieces.map((p) => p.name), ...asked };
       mine.postMessage(question);
     }
     return answer;
   };
 }
-// New York is a town of its own here, and Manhattan a county with streets like all others. Any other town has none.
-const MANHATTAN = '36061',
-  fileOf = async (code: string, end: 'pack' | 'json.gz') => {
-    const county = code || (town === 'nyc' && MANHATTAN);
-    return county ? (await placeOf(county))('ways', `ways.${end}`) : null;
+
+// Where streets come from. index: null for a county without them. square: the bytes of one.
+export interface Source {
+  index: (code: string) => Promise<WaysIndex | null>;
+  square: (code: string, at: WaysAt) => Promise<ArrayBuffer>;
+}
+// The same, with each index asked for once, and again after a failure.
+export function kept<S extends Source>(source: S): S {
+  const lists = new Map<string, Promise<WaysIndex | null>>();
+  const index = (code: string) => {
+    const known = lists.get(code);
+    if (known) return known;
+    const got = source.index(code);
+    lists.set(code, got);
+    got.catch(() => lists.delete(code));
+    return got;
   };
-export const route = router(
-  {
-    index: async (code) => {
-      const u = await fileOf(code, 'json.gz');
-      return u ? gz(u, isWaysIndex) : null;
-    },
-    square: async (code, { at, bytes }) => {
-      const u = await fileOf(code, 'pack');
-      if (!u) throw Error('This county has no streets');
-      return part(u, at, bytes);
-    },
+  return { ...source, index };
+}
+// Bytes for the streets around a spot, with what lies between two squares and comes along, see joined(). In the middle of the densest cities
+// this is just about all within 3 km, and the ones left out are the furthest.
+const MOST = 270e3;
+const weight = (near: { code: string; s: WaysAt }[]) =>
+  [...new Set(near.map((n) => n.code))]
+    .flatMap((code) => joined(near.filter((n) => n.code === code).map(({ s }) => ({ at: s.at, n: s.bytes }))))
+    .reduce((sum, r) => sum + r.n, 0);
+// The squares of these counties around a spot, the closest first.
+export async function around(
+  source: Source,
+  counties: string[],
+  spot: Point,
+  reach: number,
+  most = MOST,
+): Promise<{ origin: Point | undefined; pieces: Piece[] }> {
+  const found = await Promise.all(counties.map((c) => source.index(c).catch(() => null))),
+    near = counties
+      .flatMap((code, n) => {
+        const list = found[n];
+        return list ? squaresAround(list, toLocal(...spot, list.origin), reach).map((s) => ({ code, list, s })) : [];
+      })
+      .sort((a, b) => a.s.away - b.s.away);
+  while (weight(near) > most) near.pop();
+  return {
+    origin: found[0]?.origin,
+    pieces: near.map(({ code, list: { origin, kinds, roads, size }, s }) => ({
+      name: `${code}/${s.i}_${s.j}`,
+      square: { head: { origin, kinds, roads, size }, i: s.i, j: s.j },
+      get: () => source.square(code, s),
+    })),
+  };
+}
+// The answer is null when it cannot be known, and an entry is null when there is no way there.
+export const router = (source: Source, ask: Finder) => {
+  const streets = kept(source);
+  return async ({ counties, reach, ...trip }: Trip): Promise<Found> => {
+    const { origin, pieces } = await around(streets, counties, trip.from, reach);
+    return origin && pieces.length ? ask({ ...trip, origin, pieces }) : null;
+  };
+};
+// New York is a town of its own here, and Manhattan a county with streets like all others. Any other town has none.
+const MANHATTAN = '36061';
+export const countyOf = (code: string) => code || (town === 'nyc' ? MANHATTAN : '');
+// Where a county's file is, null when it has none.
+export const fileOf = async (code: string, kind: 'ways' | 'roads', end: 'pack' | 'json.gz') => {
+  const county = countyOf(code);
+  return county ? (await placeOf(county))(kind, `${kind}.${end}`) : null;
+};
+export const STREETS: Source = kept({
+  index: async (code) => {
+    const u = await fileOf(code, 'ways', 'json.gz');
+    return u ? gz(u, isWaysIndex) : null;
   },
-  () => new Worker(new URL('./route-worker.ts', import.meta.url), { type: 'module' }),
-);
+  square: async (code, { at, bytes }) => {
+    const u = await fileOf(code, 'ways', 'pack');
+    if (!u) throw Error('This county has no streets');
+    return part(u, at, bytes);
+  },
+});
+export const find = finder(() => new Worker(new URL('./route-worker.ts', import.meta.url), { type: 'module' }));
+export const route = router(STREETS, find);
