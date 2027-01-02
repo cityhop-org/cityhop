@@ -1,5 +1,6 @@
 // "What's next": one made-up building that gets closer to the real one, step by step, beside the few numbers that describe it.
 // The plan in full is docs/detail.md. An illustration, not the real map. `now` marks what the game already does.
+import { el } from './element.ts';
 export const STEPS: { name: string; from: string; now?: boolean; add: string; text: string }[] = [
   {
     name: 'Today',
@@ -345,15 +346,6 @@ const ARROW: [from: string, to: string, now?: number][] = [
   ['near', 'draw'],
   ['own', 'draw'],
 ];
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
 const COLUMNS: [x: number, title: string][] = [
   [10, 'Sources'],
   [300, 'We keep only facts'],

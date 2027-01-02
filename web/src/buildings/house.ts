@@ -6,7 +6,7 @@ import type { Ground, Point, Rect, Site } from '../types.ts';
 import { K } from '../materials.ts';
 import { box, rects, area, footing, nearest } from './footprint.ts';
 import type { Box, Nearest } from './footprint.ts';
-import { here, wallsFrom, TILES, isTile } from './region.ts';
+import { here, wallsFrom, SANDY, TILES, isTile } from './region.ts';
 import { rgb, rng, plane, wall, board, opening, roof } from './kit.ts';
 import type { Kit, Opening, Paint, Plane, Roof } from './kit.ts';
 
@@ -15,7 +15,9 @@ const C = (a: string[]) => a.map(rgb),
 const BRICK = C(['#8c5645', '#7f4d40', '#96665a', '#a07560', '#845a4b', '#8f6d5b']),
   PALE = C(['#d8d3c6', '#c9c1b1', '#b8ab98', '#dedbd2']);
 const BOARD = C(['#d9d6cb', '#cfc7b4', '#b7b8ae', '#9fa9a6', '#8d9a9e', '#c2b59c', '#a8a590', '#e2dfd6', '#7f8a86']),
-  STUCCO = C(['#d8cdb8', '#cfc0a6', '#ddd6c8', '#c4b8a3']);
+  STUCCO = C(['#d8cdb8', '#cfc0a6', '#ddd6c8', '#c4b8a3']),
+  SAND = C(['#cdb795', '#d9c6a6', '#bda283', '#cbad8c', '#dfcfb5', '#c2ab90', '#b59a7e']),
+  SAGE = C(['#6d7a4e', '#7d8660', '#5c6b41', '#8a8a63']);
 const SHUTTER = C(['#23282b', '#26352c', '#2b3646', '#4a2b27', '#3b3a36']),
   DOORS = C(['#5b2420', '#2a2d30', '#4a3020', '#24384a', '#6b4a2c', '#33473a']);
 const WHITE = rgb('#ebe8df'),
@@ -24,6 +26,7 @@ const WHITE = rgb('#ebe8df'),
   STONE = rgb('#a9a498'),
   SHRUB = C(['#3f5a2a', '#4c6531', '#35502b', '#5d6b34']),
   MULCH = rgb('#4b3427'),
+  GRAVEL = rgb('#9c8a70'),
   BLOOM = C(['#a8476a', '#d9d3d8', '#b0524f']),
   BLACK = rgb('#1f2123');
 
@@ -80,6 +83,7 @@ export interface House {
   shed: boolean;
   reach: number;
   seed: number;
+  yard?: Rect; // all of it as one box, where walls stand around the yards
   porch?: Porch;
   walk?: Point; // where the front path starts
   chimney?: { f: Stretch; s: number; top: number };
@@ -211,9 +215,11 @@ function blocks(boxes: Rect[], floors: number, H: number, r: () => number) {
 // The roof's own colour greyed, or clay tile where that is usual and no aerial photo tells.
 function roofColour(roofRgb: number, n: number, cx: number, cy: number, photo: boolean | undefined) {
   const tiled = here?.tile && !photo && (n * 7919 + (cx | 0)) % 100 < here.tile * 100,
-    c = tiled ? rgb(TILES[(n * 31 + (cy | 0)) % TILES.length]) : rgb(roofRgb),
+    tiles = here?.dry ? SANDY : TILES,
+    c = tiled ? rgb(tiles[(n * 31 + (cy | 0)) % tiles.length]) : rgb(roofRgb),
     grey = (c.r + c.g + c.b) / 3;
-  if (here?.tile && isTile(c)) c.lerp(GREY, 0.22);
+  if (here?.dry) c.lerp(GREY, tiled ? 0.1 : 0.25);
+  else if (here?.tile && isTile(c)) c.lerp(GREY, 0.22);
   else c.lerp(rgb('#4c4a48').setRGB(grey, grey, grey), 0.45).lerp(GREY, 0.38);
   return c;
 }
@@ -223,7 +229,8 @@ function wallPaints(r: () => number, built: string) {
     look = LOOK[built] ?? (here ? wallsFrom(here, v) : v),
     pale = look > 0.78 && look < 0.88,
     brick: Paint = [pick(r, pale ? PALE : BRICK), K.BRICK],
-    cloth: Paint = look > 0.88 ? [pick(r, STUCCO), K.STUCCO] : [pick(r, BOARD), r() < 0.12 ? K.BATTEN : K.SIDING],
+    cloth: Paint =
+      look > 0.88 ? [pick(r, here?.dry ? SAND : STUCCO), K.STUCCO] : [pick(r, BOARD), r() < 0.12 ? K.BATTEN : K.SIDING],
     front = look < 0.62 || pale ? brick : cloth;
   return {
     front,
@@ -234,9 +241,11 @@ function wallPaints(r: () => number, built: string) {
 }
 // style: of the windows.
 function materials(r: () => number, built: string) {
+  const paints = wallPaints(r, built),
+    light = r() < 0.75 ? WHITE : CREAM;
   return {
-    ...wallPaints(r, built),
-    trim: r() < 0.75 ? WHITE : CREAM,
+    ...paints,
+    trim: here?.dry ? paints.front[0].clone().lerp(CREAM, 0.45) : light,
     shut: r() < (here?.shutters ?? 0.62) ? pick(r, SHUTTER) : null,
     style: r() < 0.55 ? 1 : 0,
   };
@@ -479,7 +488,8 @@ function longPorch({ f, x }: Door, garage: Garage | null) {
 }
 // Porch: a small gabled portico, a long porch, or just steps.
 function porchKind({ S, r }: Draft, door: Door, garage: Garage | null): Pick<Porch, 'type' | 'x0' | 'x1' | 'd'> {
-  const kind = S.shed ? 0 : r();
+  // A long porch with posts is an eastern thing: in the desert the door is under a small roof.
+  const kind = (S.shed ? 0 : r()) * (here?.dry ? 0.45 : 1);
   if (kind > 0.62) {
     const long = longPorch(door, garage);
     if (long.x1 - long.x0 >= 3.4) return long;
@@ -505,7 +515,7 @@ function addPorch(D: Draft, door: Door, garage: Garage | null) {
 }
 // A chimney on an outside end wall.
 function addChimney({ S, r, A, main }: Draft, garage: Garage | null) {
-  if (S.shed || A <= 90 || r() >= 0.6) return;
+  if (S.shed || A <= 90 || r() >= (here?.dry ? 0.12 : 0.6)) return;
   const c = S.F.filter((f) => onFlank(f) && f.r === main && len(f) > 4 && f !== garage?.f).at(0);
   if (!c) return;
   const s = c.s0 + len(c) * (0.4 + r() * 0.2);
@@ -518,14 +528,14 @@ function addShrubs({ S, r }: Draft, f: Stretch, door: Door | null, garage: Garag
   if (garage?.f === f) no.push([garage.s - garage.w / 2 - 0.3, garage.s + garage.w / 2 + 0.3]);
   if (door?.f === f && S.porch) no.push([S.porch.x0 - f.W.x - 0.2, S.porch.x1 - f.W.x + 0.2]);
   let s = f.s0 + 0.7;
-  const c = pick(r, SHRUB),
+  const c = pick(r, here?.dry ? SAGE : SHRUB),
     bloom = r() < 0.3 ? pick(r, BLOOM) : null,
     big = 0.5 + r() * 0.25;
   while (s < f.s1 - 0.5) {
     const w = big * (0.8 + r() * 0.5);
     if (!no.some(([a, b]) => s + w > a && s - w < b))
       S.shrubs.push([f.W.x + s, f.W.y - 0.95 - r() * 0.15, w, bloom && r() < 0.35 ? bloom : c]);
-    s += w * 1.7 + 0.15;
+    s += here?.dry ? w * 3 + 1.2 + r() * 2 : w * 1.7 + 0.15;
   }
 }
 // The drive leaves the garage straight, then bends to the street. The front path joins it.
@@ -628,6 +638,13 @@ export function plan(P: Point[], [ht, , roofRgb]: Building, n: number, tile: Hou
     reach: Math.hypot(b0.x1 - b0.x0, b0.y1 - b0.y0) / 2,
     seed,
   };
+  if (here?.dry && !shed)
+    S.yard = {
+      x0: Math.min(...R.map((q) => q.x0)),
+      x1: Math.max(...R.map((q) => q.x1)),
+      y0: Math.min(...R.map((q) => q.y0)),
+      y1: Math.max(...R.map((q) => q.y1)),
+    };
   furnish({ S, r, n, tile, st, world, A, floors, FLOOR: H / floors, main, fronts, mainFront, style });
   return S;
 }
@@ -678,7 +695,7 @@ function drawChimney(k: Kit, S: House, { f, s, top }: NonNullable<House['chimney
 function drawShrub(k: Kit, S: House, [x, y, w, c]: House['shrubs'][0]) {
   const g = S.ground(x, y);
   if (g < S.base) return;
-  k.ink(MULCH, K.MULCH);
+  k.ink(here?.dry ? GRAVEL : MULCH, K.MULCH);
   const a = x - w * 1.1,
     b = x + w * 1.1,
     f = y - 0.75,

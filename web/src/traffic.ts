@@ -1,6 +1,7 @@
 // Draws the simulated cars from traffic-model.ts. Six draw calls at night, five by day, no downloads.
 import * as T from '../vendor/three.module.min.js';
-import { hgt, S } from './tile-mesh.ts';
+import { road } from './deck.ts';
+import { S } from './tile-mesh.ts';
 import { Traffic, MAX, darkness, level } from './traffic-model.ts';
 import { LAMP, PAINT, RED, Shape, WHITE, lamps, sedan, suv } from './cars.ts';
 import type { Rider, Tile } from './types.ts';
@@ -127,10 +128,10 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
           y = c.y - t.j * S,
           sx = Math.sin(c.a) * 1.4,
           sy = Math.cos(c.a) * 1.4,
-          f = hgt(t, x + sx, y + sy),
-          b = hgt(t, x - sx, y - sy),
-          r = hgt(t, x + sy * 0.6, y - sx * 0.6),
-          l = hgt(t, x - sy * 0.6, y + sx * 0.6);
+          f = road(t, x + sx, y + sy),
+          b = road(t, x - sx, y - sy),
+          r = road(t, x + sy * 0.6, y - sx * 0.6),
+          l = road(t, x - sy * 0.6, y + sx * 0.6);
         M.compose(
           P.set(c.x, (f + b) / 2 + 0.17, -c.y),
           q.setFromEuler(E.set(Math.atan2(f - b, 2.8), -c.a, Math.atan2(r - l, 1.68))),

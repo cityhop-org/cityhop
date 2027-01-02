@@ -16,7 +16,11 @@ from . import tiles
 from .geo import smallest_rect
 
 # part: where in a square's entry the fingerprint is, and how many buildings the entry is about
-KINDS = {"roofs": (3, lambda e: e[0]), "photo": (3, lambda e: e[1] // 3)}
+KINDS = {"roofs": (3, lambda e: e[0]), "photo": (3, lambda e: e[1] // 3), "origins": (2, lambda e: len(e[0]))}
+MEASURED = (
+    "roofs",
+    "photo",
+)  # these stay when a county is built again. What the others say comes from the map, so it is made again
 
 
 def print_of(buildings):
@@ -35,8 +39,8 @@ def read(path):
         return json.load(f)
 
 
-def buildings(folder, code, keys, index=None, end="pack"):
-    """(square, its buildings) for these squares of a finished county, None for a square that is not in it."""
+def contents(folder, code, keys, index=None, end="pack"):
+    """(square, what is in it) for these squares of a finished county, None for a square that is not in it."""
     index = index or read(f"{folder}/{code}.json.gz")["squares"]
     with open(f"{folder}/{code}.{end}", "rb") as pack:
         for key in keys:
@@ -44,7 +48,13 @@ def buildings(folder, code, keys, index=None, end="pack"):
                 yield key, None
                 continue
             pack.seek(index[key][0])
-            yield key, json.loads(gzip.decompress(pack.read(index[key][1])))["b"]
+            yield key, json.loads(gzip.decompress(pack.read(index[key][1])))
+
+
+def buildings(folder, code, keys, index=None, end="pack"):
+    """(square, its buildings), in the same way."""
+    for key, square in contents(folder, code, keys, index, end):
+        yield key, square and square["b"]
 
 
 def corners(b):
@@ -87,7 +97,8 @@ def carried(folder, code, index):
     buildings by their place. {part: new content} for the files that change. A square whose buildings are still the same ones
     in the same order gets the new fingerprint. Any other goes, as its values would land on the wrong roofs."""
     out = {}
-    for part, (at, _) in KINDS.items():
+    for part in MEASURED:
+        at = KINDS[part][0]
         try:
             data = read(f"{folder}/{code}.{part}.json.gz")
             before = buildings(folder, code, data["squares"])
@@ -113,7 +124,8 @@ def unfit(folder, code, part):
 def stamp(folder, code):
     """Add the missing fingerprints. Returns {part: squares stamped}."""
     done = {}
-    for part, (at, _) in KINDS.items():
+    for part in MEASURED:
+        at = KINDS[part][0]
         path = f"{folder}/{code}.{part}.json.gz"
         if not os.path.exists(path):
             continue

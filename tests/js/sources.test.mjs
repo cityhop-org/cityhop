@@ -68,6 +68,7 @@ test('bytes go to the source they came for', () => {
     ['us/trees/13089/a.trees.json.gz', 'scan'],
     ['us/trees/13089/a.trees.pack', 'scan'],
     ['us/gates/13089/a.gates.json.gz', 'gates'],
+    ['us/parts/11001/a.parts.json.gz', 'parts'],
     ['us/find/06073/a.find.json.gz', 'more'],
     ['us/points/13089/a.points.json.gz', 'more'],
     ['us/points/13089/a.points.pack', 'more'],

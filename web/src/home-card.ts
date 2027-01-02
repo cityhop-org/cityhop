@@ -43,6 +43,7 @@ import {
   withFlat,
 } from './homes.ts';
 import type { Piece } from './lit-flats.ts';
+import { closer } from './panel.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
@@ -109,15 +110,8 @@ export function homeCard(
     box = el(
       'aside',
       { id: 'home', className: 'p', hidden: true },
-      el('button', {
-        type: 'button',
-        className: 'x',
-        textContent: '\u00d7',
-        title: 'Close',
-        ariaLabel: 'Close this card',
-        onclick: () => {
-          close();
-        },
+      closer('this card', () => {
+        close();
       }),
       body,
     );
