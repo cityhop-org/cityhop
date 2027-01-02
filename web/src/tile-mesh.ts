@@ -4,6 +4,8 @@ import type { Packed, Shape } from './tile-shape.ts';
 import type { Ground, Item, Place, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
+import { county } from './town.ts';
+import { isDry } from './buildings/region.ts';
 import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
@@ -96,6 +98,10 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
+const dryIn = (o: Square) => {
+  if (!isDry(o.county ?? county)) return 0;
+  return o.photo ? 2 : 1;
+};
 // d: the square's shape when a worker has made it. tex: the picture of the ground.
 export function build(
   t: Tile,
@@ -118,7 +124,7 @@ export function build(
   t.H = H;
   t.sea = d.sea;
   t.wet = coarse(wet);
-  add(d.ground, ground(tex, wet?.texture), -2); // ground first, then roads, then everything else
+  add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
   const items: Item[] = (t.items = []);
   for (let i = 0, a = d.items; i < a.length; i += 6)
@@ -133,6 +139,7 @@ export function build(
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
   t.moved = d.moved;
   t.entries = o.b;
+  t.looks = o.c;
   if (o.s) soldFloors(t, o, outlines, height);
   t.doors = d.doors;
   t.taxed = o.v || [];

@@ -3,7 +3,7 @@ import type { Kit } from './kit.ts';
 import type { Point, Vec3 } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K } from '../materials.ts';
-import { DOME, FLAT, GLASS, HIPPED, MANSARD, ONION, PYRAMID, ROUND, SKILLION } from '../parts-file.ts';
+import { DOME, FLAT, HIPPED, MANSARD, ONION, PYRAMID, ROUND, SKILLION } from '../parts-file.ts';
 import { officeBays } from './bays.ts';
 import { box } from './footprint.ts';
 // In metres, the line counterclockwise and the heights above the building's own ground.
@@ -16,7 +16,8 @@ export interface Part {
   turn: number;
   wall: T.Color;
   roof: T.Color;
-  look: number;
+  windows: boolean;
+  style: number; // of its windows, see finish.ts
   foot: number; // where its walls really begin: what stands on a slope goes down to the lowest ground
   seed: number;
 }
@@ -86,12 +87,11 @@ function lid(k: Kit, P: Point[], h: (p: Point) => number, up = true) {
   }
 }
 function walls(k: Kit, q: Part, edges: Edge[]) {
-  const look = q.look & 3,
-    from = look ? Math.max(q.low, 0) : q.foot,
+  const from = q.windows ? Math.max(q.low, 0) : q.foot,
     rows = Math.max(1, Math.round((q.high - from) / FLOOR));
   edges.forEach(([a, b], i) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-      cols = look ? officeBays(l) : 0,
+      cols = q.windows ? officeBays(l) : 0,
       wall = (h0: number, h1: number, u: number, v0: number, v1: number) => {
         if (h1 - h0 > 0.01) k.quad([...a, h0], [...b, h0], [...b, h1], [...a, h1], 0, v0, u, v1);
       };
@@ -101,7 +101,7 @@ function walls(k: Kit, q: Part, edges: Edge[]) {
       return;
     }
     wall(q.foot, from, l, q.foot, from);
-    k.ink(q.wall, K.OFFICE, (q.seed + i * 53) & 255, 0, look === GLASS ? 1 : 0);
+    k.ink(q.wall, K.OFFICE, (q.seed + i * 53) & 255, 0, q.style);
     wall(from, q.high, cols, 0, rows);
   });
 }

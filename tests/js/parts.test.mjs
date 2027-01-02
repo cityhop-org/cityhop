@@ -37,7 +37,19 @@ const one = (more) => ({
     [20, 10],
     [0, 10],
   ],
-  ...{ low: 0, high: 10, top: 10, shape: 0, turn: 0, wall: white, roof: white, look: 0, foot: -0.5, seed: 1 },
+  ...{
+    low: 0,
+    high: 10,
+    top: 10,
+    shape: 0,
+    turn: 0,
+    wall: white,
+    roof: white,
+    windows: false,
+    style: 0,
+    foot: -0.5,
+    seed: 1,
+  },
   ...more,
 });
 const drawn = (q) => {

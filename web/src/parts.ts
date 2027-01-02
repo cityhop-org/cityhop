@@ -17,10 +17,12 @@ import { mBuild } from './materials.ts';
 import { isSame, put, shiftOf } from './shift.ts';
 import { hide } from './buildings/detail.ts';
 import { counterclockwise, footing } from './buildings/footprint.ts';
+import { finishOf } from './buildings/finish.ts';
+import type { Facts } from './buildings/finish.ts';
 import { Kit, rgb } from './buildings/kit.ts';
 import { drawPart, solidOf } from './buildings/part-shapes.ts';
 import type { Part } from './buildings/part-shapes.ts';
-import { GUESSED, isPartsFile } from './parts-file.ts';
+import { GLASS, GUESSED, isPartsFile } from './parts-file.ts';
 import { me } from './rider.ts';
 // A building of the file, on this page. to: from metres in its own square to metres in the square of this page with that corner.
 interface Group {
@@ -34,9 +36,8 @@ const SAME = 0.35, // metres between a corner in this file and in the map, which
   CLOSE = 900, // within this the old block sinks away, beyond it is just gone
   SINK = 0.9, // seconds
   TAR = rgb('#4c4a48'),
-  PLAIN = [0xd2ccc0, 0xc6c1b8, 0xdad5ca].map(rgb), // where the map has no colour
-  WALLS = [0xb9b2a6, 0xcfcac0, 0xa39a8c, 0xc2b8a6].map(rgb),
-  PANES = [0x8fa3ad, 0x7f9a9a, 0x98a2ab].map(rgb);
+  TOWER = 240, // dm
+  STONE = rgb('#d2ccc0'); // where the map has no colour
 const key = (i: number, j: number) => `${i}_${j}`;
 // The groups of a county by the square of this page they may be in.
 export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>()) {
@@ -72,10 +73,28 @@ export function find(b: Building[], x: number, y: number, corners: number) {
       kind !== 2 && line.length === corners * 2 && Math.hypot(line[0] / 10 - x, line[1] / 10 - y) < SAME,
   );
 }
-const pick = (list: T.Color[], n: number) => list[n % list.length];
-function partOf(r: PartRecord, P: Point[], foot: number, n: number, over: T.Color): Part {
+const around = (P: Point[]) =>
+  P.reduce((l, [x, y], i) => l + Math.hypot(P[(i + 1) % P.length][0] - x, P[(i + 1) % P.length][1] - y), 0);
+type Whole = Omit<Facts, 'height'>;
+// What its parts have in common, so that they match: what the map says of the building, or else the colour most of its walls have.
+function wholeOf(t: Tile, n: number, records: PartRecord[]): Whole {
+  const size = new Map<number, number>(),
+    [, colour = -1, glass = 0] = t.looks?.find(([b]) => b === n) ?? [];
+  for (const [low, high, , , , wall, , , line] of records)
+    if (wall >= 0) size.set(wall, (size.get(wall) ?? 0) + (high - low) * around(un(line)));
+  const [most] = [...size].sort((a, b) => b[1] - a[1]).at(0) ?? [];
+  return { seed: ((n + 1) * 0.618) % 1, colour: colour < 0 ? most : colour, glass: glass > 0 || undefined };
+}
+// What the map says of a part itself comes first. A low one of which it says nothing is no tower of glass.
+function partOf(r: PartRecord, P: Point[], foot: number, facts: Whole, over: T.Color): Part {
   const [low, high, top, shape, turn, wall, roof, look] = r,
-    usual = [PLAIN, WALLS, PANES][look & 3] ?? PLAIN;
+    own = wall < 0 ? facts.colour : wall,
+    windows = (look & 3) > 0,
+    glass = facts.glass ?? (look & 3) === GLASS,
+    f =
+      windows && (own !== undefined || glass || high > TOWER)
+        ? finishOf({ ...facts, height: high / 10, colour: own, glass })
+        : null;
   return {
     P: counterclockwise(P),
     low: low / 10,
@@ -83,11 +102,12 @@ function partOf(r: PartRecord, P: Point[], foot: number, n: number, over: T.Colo
     top: top / 10,
     shape,
     turn,
-    wall: wall < 0 ? pick(usual, n) : rgb(wall),
+    wall: f?.wall ?? (own === undefined ? STONE : rgb(own)),
     roof: roof < 0 ? over : rgb(roof),
-    look,
+    windows,
+    style: f?.style ?? 0,
     foot: low > 5 ? low / 10 : foot,
-    seed: n * 37,
+    seed: Math.floor(facts.seed * 255),
   };
 }
 // Everything drawn for one square.
@@ -114,13 +134,14 @@ export function design(t: Tile, groups: Group[], ground: Ground) {
       { lo, hi } = footing(own, ground),
       z = (lo + hi) / 2,
       over = corners ? rgb(b[n][2]).lerp(TAR, 0.1) : null,
+      whole = wholeOf(t, n, records),
       walls: Wall[] = [];
     k.frame(0, 0, z, 1, 0);
     records.forEach((r, i) => {
-      const q = partOf(r, lines[i], lo - z - 0.5, n + 1, over ?? rgb(Math.max(0, r[5]))),
+      const q = partOf(r, lines[i], lo - z - 0.5, whole, over ?? rgb(Math.max(0, r[5]))),
         from = k.n;
       drawPart(k, q);
-      if (q.look & GUESSED) guess.push([from, k.n]);
+      if (r[7] & GUESSED) guess.push([from, k.n]);
       for (const s of solidOf(q)) {
         const P = s.P.map(([x, y]): Point => [x + X, y + Y]),
           xs = P.map((p) => p[0]),

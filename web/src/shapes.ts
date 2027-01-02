@@ -18,6 +18,7 @@ const part = (o: Square) => ({
   h: o.h,
   b: o.b,
   w: o.w,
+  c: o.c,
   roofs: o.roofs,
   r: o.r,
   names: o.names,

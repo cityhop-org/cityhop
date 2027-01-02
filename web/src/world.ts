@@ -9,6 +9,7 @@ import { soldHomes } from './sold-homes.ts';
 import { build, hgt, S } from './tile-mesh.ts';
 import { shapes } from './shapes.ts';
 import { mask } from './water.ts';
+import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
 import { timed } from './frames.ts';
 import * as T from '../vendor/three.module.min.js';
@@ -300,6 +301,7 @@ function load(k: string, t: Tile, d: number, old?: Tile) {
   if (old) redo++;
   (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
+      await need(o.county);
       const wet = o.water ? mask(o.water) : null,
         shaped = shapes.shape(o, wet?.spots, d, !t.near);
       help();

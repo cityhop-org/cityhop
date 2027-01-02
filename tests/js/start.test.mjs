@@ -37,6 +37,8 @@ const LATER = [
     'parts.ts',
     'parts-file.ts',
     'part-shapes.ts',
+    'desert.ts',
+    'finish.ts',
     'about.ts',
   ],
   ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'debug-panel.ts', 'xray.ts', 'origins.ts', 'testride.ts'],

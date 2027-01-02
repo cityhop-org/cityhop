@@ -239,10 +239,16 @@ class Seam {
         fresh.push(here);
         if (!asIs) now = moved(b, Math.round(dx * 10), Math.round(dy * 10));
       }
+      this.look(o, n);
       this.o.b.push(now);
       this.walls += o.w?.[n] ?? '0';
       this.tops.push(o.roofs?.[n] ?? 0);
     });
+  }
+  // What the map says about the looks of building n goes with it to its new place.
+  look(o: Square, n: number) {
+    const c = o.c?.find((q) => q[0] === n);
+    if (c) (this.o.c ??= []).push([this.o.b.length, c[1], c[2], c[3]]);
   }
   // What only a town of its own knows. Its buildings came first, so they kept their places in the list.
   keep(o: Square) {

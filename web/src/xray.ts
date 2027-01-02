@@ -407,7 +407,7 @@ export function xray(scene: T.Scene, me: Rider) {
         const facts = factsOf(kind, type);
         return { title: facts[0].what, facts };
       };
-      look(o, null, say, /^(bloom|pine)/.test(type));
+      look(o, null, say, /^(bloom|pine|palm)/.test(type));
     });
     return best;
   }
@@ -418,6 +418,7 @@ export function xray(scene: T.Scene, me: Rider) {
         wall: Number(h.t.walls?.[h.n] ?? 0),
         feet: ui.units === 'mph',
         parts: h.t.parts?.of.get(h.n),
+        looks: h.t.looks?.find(([n]) => n === h.n),
       });
     return { title: typeName(b), facts };
   }
