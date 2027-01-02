@@ -1,0 +1,200 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cityhop-org/cityhop/blob/main/schemas/world/building.schema.json",
+  "title": "Building",
+  "description": "Our best answer for one building, with the source of each value. A field that is missing means nobody knows. See docs/world.md.",
+  "type": "object",
+  "required": ["schema", "id", "outline", "kind", "wall_height_m"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "building/1", "description": "What this is, and the version of this description." },
+    "id": {
+      "type": "string",
+      "pattern": "^osm:(w[1-9][0-9]*|r[1-9][0-9]*(/([2-9]|[1-9][0-9]+))?)$",
+      "description": "OpenStreetMap's own: osm:w123 for a simple outline, osm:r123 for a relation, osm:r123/2 for its second part, by size."
+    },
+    "outline": {
+      "description": "The corners as [longitude, latitude], with the map's own digits. The first is not repeated. A courtyard is reached by a cut from the outer wall, as pipeline/relations.py makes it.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "array", "minItems": 3, "items": { "$ref": "#/definitions/corner" } },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "name": {
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "kind": {
+      "description": "The same five as in docs/tile-format.md.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "enum": ["office", "house", "townhouses", "shop", "place"] },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "place": {
+      "description": "Which place, when kind is place, and only then. The types of docs/tile-format.md.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "enum": [
+            "canopy",
+            "store",
+            "roof",
+            "brick_office",
+            "church",
+            "worship",
+            "parking",
+            "fast_food",
+            "bank",
+            "market",
+            "school",
+            "fire_station",
+            "hotel",
+            "tower",
+            "flats"
+          ]
+        },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "wall_height_m": {
+      "description": "Metres from the middle of the slope the building stands on to the top of its walls. Not to the top of the roof.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "roof_shape": {
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "enum": ["flat", "gable", "hip"] },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "roof_rise_m": {
+      "description": "Metres from the top of the walls to the ridge.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number", "minimum": 0, "maximum": 100 },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "ridge_deg": {
+      "description": "Direction of the ridge in degrees from east, counter-clockwise. A ridge has no front, so it stays below 180.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number", "minimum": 0, "exclusiveMaximum": 180 },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "roof_colour": {
+      "description": "Only from a photo. A made-up colour is not a fact and stays out.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "wall": {
+      "description": "What the outside is made of. The same seven as w in docs/tile-format.md.",
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "enum": ["siding", "brick", "brick_and_siding", "block", "stucco", "vinyl", "stone"] },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    },
+    "year_built": {
+      "type": "object",
+      "required": ["value", "source", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "integer", "minimum": 1000, "maximum": 2100 },
+        "source": { "$ref": "#/definitions/source" },
+        "date": { "$ref": "#/definitions/when" },
+        "sure": { "$ref": "#/definitions/sure" }
+      }
+    }
+  },
+  "if": { "required": ["place"] },
+  "then": {
+    "properties": { "kind": { "type": "object", "properties": { "value": { "const": "place" } } } }
+  },
+  "else": {
+    "not": {
+      "required": ["kind"],
+      "properties": { "kind": { "type": "object", "required": ["value"], "properties": { "value": { "const": "place" } } } }
+    }
+  },
+  "definitions": {
+    "corner": {
+      "type": "array",
+      "items": [
+        { "type": "number", "minimum": -180, "maximum": 180 },
+        { "type": "number", "minimum": -90, "maximum": 90 }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Who says it, such as osm or usgs-laser. rule: our own guess."
+    },
+    "when": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+      "description": "The day, month or year the value was true, not when we downloaded it. Left out when the source does not say."
+    },
+    "sure": {
+      "enum": ["measured", "recorded", "mapped", "seen", "estimated"],
+      "description": "recorded: an official record. mapped: a person drew it. seen: read from a street photo."
+    }
+  }
+}
