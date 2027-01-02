@@ -1,6 +1,8 @@
 import pytest
 import math
 
+from made_up_town import projection
+
 from pipeline import buildings, county, tiles
 from pipeline.buildings import HOUSE, OFFICE, SHOP, TOWNHOUSES, add_place, classify, join_rows, read_building
 from pipeline.tiles import Road, encode_building
@@ -227,3 +229,21 @@ def test_a_full_square_of_houses_is_no_downtown():
     assert not county.is_dense(alone)
     assert county.is_dense(rows) and county.is_dense(halls)
     assert not county.is_dense(rows[:50])
+
+
+def test_streets_for_feet_are_there_and_a_long_covered_one_has_a_roof():
+    def street(n, y, length, **tags):
+        points = [projection.to_latlon(10, y), projection.to_latlon(10 + length, y)]
+        tags = {"highway": "pedestrian", "name": f"Made-up Walk {n}", **tags}
+        return {"type": "way", "id": n, "geometry": [{"lat": a, "lon": b} for a, b in points], "tags": tags}
+
+    ways = [
+        street(1, 50, 200, covered="yes"),
+        street(2, 90, 200),
+        street(3, 130, 20, covered="yes"),
+        street(4, 170, 200, area="yes"),
+    ]
+    found, *_ = tiles.sort_into_tiles(ways, projection)
+    square = tiles.encode_tile(found[0, 0], 0, 0, lambda x, y: 0, [])
+    assert [r[:1] + r[2:3] for r in square["r"]] == [[60, 1]] * 3, "for feet, and a square is no street"
+    assert square["a"] == [[100, 500, 2000, 0]]
