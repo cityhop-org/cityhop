@@ -223,7 +223,7 @@ test('the debug panel', async (t) => {
     assert.doesNotMatch(share, /100%|[2-9]\d% unknown/, share);
     await page.mouse.click(740, 250);
     await page.waitForFunction(() => /Flatiron Building/.test(document.getElementById('debug').textContent));
-    assert.match(await page.innerText('#debug'), /Height: 300 ft\s+Map, photo or record\. OpenStreetMap/);
+    assert.match(await page.innerText('#debug'), /Height: 300 ft\s+Measured\. The city’s list of buildings/);
     assert.deepEqual(errors, []);
     await page.close();
   });

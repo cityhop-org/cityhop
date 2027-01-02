@@ -1,9 +1,9 @@
 // Where each thing in the city comes from, as far as the map files say. Only rules and words, no drawing: xray.ts colours by it and
 // debug-panel.ts shows it. What a file does not record is unknown here too. It is never worked out from how a value looks.
 import type { Building, Measured, Shot } from './formats.ts';
+import { printOf } from './square.ts';
 import type { Origins } from './origins-file.ts';
 import { HEIGHT, TYPE, heightIn, typeIn } from './origins-file.ts';
-import { printOf } from './square.ts';
 // The places of these in KINDS are the numbers that the drawing works with.
 export const MEASURED = 0,
   SEEN = 1,
@@ -123,6 +123,12 @@ const HEIGHTS: Record<number, Pick<Fact, 'by' | 'row'> | undefined> = {
   [HEIGHT.floors]: { by: 'The floors on the map, times what is usual for one' },
   [HEIGHT.rule]: { by: `${RULE}, from its size and type` },
 };
+const OF_TYPES: Pick<Fact, 'by' | 'row'>[] = [
+  { by: 'Tags on the map or our rules. The file does not say which' },
+  { by: MAP, row: 'map' },
+  { by: `${RULE}, from its size and what stands around it` },
+  { by: RULE },
+];
 function heightFact(b: Building, n: number, k: Known, feet: boolean): Fact {
   const kind = heightOf(b, n, k),
     fact = { what: 'Height', value: length(b[0] / 10, feet), kind },
@@ -161,12 +167,6 @@ const ROOFS: Record<Known['roofs'], Omit<Fact, 'what'>> = {
 };
 const WALLS = ['', 'Siding', 'Brick', 'Brick and siding', 'Block', 'Stucco', 'Vinyl', 'Stone'],
   TYPES: Record<number, string | undefined> = { [HOUSE]: 'House', [ROW]: 'Row of townhouses', [SHOP]: 'Shop' };
-const OF_TYPES: Pick<Fact, 'by' | 'row'>[] = [
-  { by: 'Tags on the map or our rules. The file does not say which' },
-  { by: MAP, row: 'map' },
-  { by: `${RULE}, from its size and what stands around it` },
-  { by: RULE },
-];
 export const typeName = (b: Building) =>
   b[1] === PLACE
     ? b[4].charAt(0).toUpperCase() + b[4].slice(1).replaceAll('_', ' ')
