@@ -1,0 +1,36 @@
+{
+  "about": "In the form OpenAddresses uses. terms is the publisher's own page, which names the licence.",
+  "coverage": {
+    "country": "us",
+    "state": "dc"
+  },
+  "layers": {
+    "addresses": [
+      {
+        "name": "state",
+        "protocol": "ESRI",
+        "data": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Location_WebMercator/FeatureServer/0",
+        "website": "https://opendata.dc.gov/datasets/DCGIS::address-points/about",
+        "terms": "https://www.arcgis.com/sharing/rest/content/items/aa514416aaf74fdc94748f1e56e7cc8a?f=json",
+        "edited": "2026-12-31",
+        "license": {
+          "text": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "attribution name": "DC GIS"
+        },
+        "conform": {
+          "number": [
+            "ADDRESS_NUMBER",
+            "ADDRESS_NUMBER_SUFFIX"
+          ],
+          "street": [
+            "STREET_NAME",
+            "STREET_TYPE",
+            "QUADRANT"
+          ],
+          "postcode": "ZIPCODE"
+        }
+      }
+    ]
+  }
+}
