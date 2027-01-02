@@ -141,6 +141,12 @@ def test_a_monument_without_parts_loses_its_windows():
     assert point[:4] == [0, 1521, 1690, parts.SHAPE.index("pyramid")]
 
 
+def test_a_tower_of_hotel_rooms_keeps_its_windows():
+    hotel = {"man_made": "tower", "building": "tower", "building:levels": "38"}
+    assert not parts.kinds_of(hotel) and parts.kinds_of({**hotel, "tourism": "attraction"}) & parts.BLIND
+    assert parts.kinds_of({"man_made": "tower"}) & parts.ALONE and not parts.kinds_of({"building": "tower"})
+
+
 def test_a_tower_in_the_water_goes_to_the_closest_county():
     class Counties:
         rings = {"a": [np.array([(0, 0), (1, 0), (1, 1)], float)], "b": [np.array([(1.03, 0), (2, 0), (2, 1)], float)]}

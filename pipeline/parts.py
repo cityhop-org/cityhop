@@ -236,9 +236,18 @@ def facing(text):
 
 
 def kinds_of(tags):
-    """What the map calls it. building=tower says little: most of those are full of flats or offices."""
-    keys = ["building", "man_made", "historic", "tourism", "amenity", "bridge:support", "memorial", "building:shape"]
-    return {tags.get(k) for k in keys if (k, tags.get(k)) != ("building", "tower")} - {None}
+    """What the map calls it. A "tower" with many floors is full of flats, offices or hotel rooms, unless people come to see the tower."""
+    keys = ["man_made", "historic", "tourism", "amenity", "bridge:support", "memorial", "building:shape", "building"]
+    found = {k: tags.get(k) for k in keys}
+    if found["building"] == "tower":
+        found["building"] = None
+    if (
+        found["man_made"] == "tower"
+        and number(tags.get("building:levels"), 200) > 8
+        and found["tourism"] != "attraction"
+    ):
+        found["man_made"] = None
+    return set(found.values()) - {None}
 
 
 def levels(tags, key):

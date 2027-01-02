@@ -46,7 +46,7 @@ test('the Chrysler Building has its spire', async (t) => {
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/${AT}`);
-  // The highest building in parts that is here: its square, its place in the list, and where its spire is.
+  // The one of more than 300 m and many parts: its square, its place in the list, and where its spire is.
   const tallest = () =>
     page.waitForFunction(
       () => {
@@ -54,7 +54,7 @@ test('the Chrysler Building has its spire', async (t) => {
         for (const t of window.ride?.tiles.values() ?? [])
           for (const [n, { walls }] of t.parts?.of ?? [])
             for (const { top, P } of walls)
-              if (Math.abs(t.i * 512 - ride.me.x) < 1000 && (!best || top > best.top))
+              if (walls.length > 30 && top > 300 && (!best || top > best.top))
                 best = { top, n, i: t.i, j: t.j, x: P[0][0], y: P[0][1], parts: walls.length };
         return best;
       },
@@ -62,7 +62,8 @@ test('the Chrysler Building has its spire', async (t) => {
       { timeout: 60000 },
     );
   const spire = await (await tallest()).jsonValue();
-  assert.ok(spire.top > 300 && spire.parts > 20, JSON.stringify(spire));
+  // 319 m, and the street lies some 15 m above the sea
+  assert.ok(Math.abs(spire.top - 334) < 15, JSON.stringify(spire));
 
   await t.test('the block it was is gone, and nothing sinks for ever', async () => {
     const left = await page.evaluate(({ i, j, n }) => {
