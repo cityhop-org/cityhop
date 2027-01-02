@@ -15,7 +15,23 @@ export interface View {
 }
 const SIZE = 12; // pixels of one piece of a pattern
 const DRAW: Record<Pattern, (g: CanvasRenderingContext2D) => void> = {
-  solid: () => {},
+  bars: (g) => {
+    g.lineWidth = 4.5;
+    for (const x of [-SIZE, 0, SIZE]) {
+      g.moveTo(x - 2, -2);
+      g.lineTo(x + SIZE + 2, SIZE + 2);
+    }
+  },
+  blots: (g) => {
+    for (const [x, y] of [
+      [3, 3],
+      [9, 9],
+    ]) {
+      g.moveTo(x, y);
+      g.arc(x, y, 3.6, 0, 7);
+    }
+    g.fill();
+  },
   waves: (g) => {
     g.lineWidth = 2;
     for (const y of [3, 9]) {
@@ -204,7 +220,7 @@ export function drawFire(g: CanvasRenderingContext2D, v: View, d: FireMap) {
   }
   g.restore();
 }
-const CSS = `.risk-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:6px 12px;border-top:1px solid var(--line);font:12px/16px var(--ui);color:var(--text)}.risk-key[hidden]{display:none}.risk-key b{flex-basis:100%;font-weight:600}.risk-key span{display:flex;align-items:center;gap:6px}.risk-key i{flex:none;width:24px;height:14px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key small{flex-basis:100%;font-size:12px;color:var(--muted)}`;
+const CSS = `.risk-key{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;padding:6px 12px 8px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key b{flex-basis:100%;font-weight:600}.risk-key div{display:flex;align-items:center;gap:6px}.risk-key i{flex:none;width:24px;height:13px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{flex-basis:100%;margin:0;color:var(--muted)}`;
 let worn = false;
 // What the patterns mean. which: the layers that are on.
 export function legend(which: { flood: boolean; fire: boolean }) {
@@ -213,12 +229,12 @@ export function legend(which: { flood: boolean; fire: boolean }) {
   const row = (look: Look) => {
       const i = el('i');
       i.style.backgroundImage = `url(${tile(look).toDataURL()})`;
-      return el('span', {}, i, look.name);
+      return el('div', {}, i, look.name);
     },
     parts = (title: string, looks: Look[], empty: string) => [
       el('b', { textContent: title }),
       ...looks.map(row),
-      el('small', { textContent: empty }),
+      el('p', { textContent: empty }),
     ];
   return el(
     'div',

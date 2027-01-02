@@ -44,18 +44,18 @@ export const COMPARED: readonly string[] = [
   'Between the 70th and the 90th percentile of the country.',
   'Among the highest 10% of the country.',
 ];
-export type Pattern = 'solid' | 'waves' | 'lines' | 'dots' | 'grid' | 'cross';
+export type Pattern = 'bars' | 'blots' | 'waves' | 'lines' | 'dots' | 'grid' | 'cross';
 export interface Look {
   name: string;
   ink: string;
   fill: number; // how strong the colour under the pattern is
   pattern: Pattern;
 }
-// Light to dark goes with the risk, in both. What is not known is grey, with crosses: never empty.
+// Light to dark goes with the risk, in both. Nothing is filled: solid blue on a street looks like water, and nobody is to be frightened. What is not known is grey, with crosses: never empty.
 export const FLOOD_LOOK: Record<Exclude<FloodHere, 'minimal' | 'water'>, Look> = {
-  coast: { name: 'High, with waves', ink: '#08306b', fill: 0.62, pattern: 'waves' },
-  high: { name: 'High', ink: '#08519c', fill: 0.55, pattern: 'solid' },
-  floodway: { name: 'High', ink: '#08519c', fill: 0.55, pattern: 'solid' },
+  coast: { name: 'High, with waves', ink: '#08306b', fill: 0.5, pattern: 'waves' },
+  high: { name: 'High', ink: '#08519c', fill: 0.3, pattern: 'bars' },
+  floodway: { name: 'High', ink: '#08519c', fill: 0.3, pattern: 'bars' },
   moderate: { name: 'Moderate', ink: '#6baed6', fill: 0.25, pattern: 'lines' },
   levee: { name: 'Behind a levee', ink: '#6baed6', fill: 0.1, pattern: 'grid' },
   unknown: { name: 'Not known or not mapped', ink: '#8a8f98', fill: 0.12, pattern: 'cross' },
@@ -67,6 +67,6 @@ export const FIRE_LOOK: (Look | null)[] = [
   null,
   { name: 'Medium', ink: '#fdae61', fill: 0.16, pattern: 'dots' },
   { name: 'High', ink: '#e8590c', fill: 0.3, pattern: 'grid' },
-  { name: 'Very high', ink: '#8b0000', fill: 0.55, pattern: 'solid' },
+  { name: 'Very high', ink: '#8b0000', fill: 0.35, pattern: 'blots' },
 ];
 export const NO_FIRE: Look = { name: 'Not known', ink: '#8a8f98', fill: 0.12, pattern: 'cross' };

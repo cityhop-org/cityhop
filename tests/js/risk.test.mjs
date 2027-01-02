@@ -48,6 +48,20 @@ test('no word for what is not known says that there is no risk', () => {
     assert.match(MEANS[k][1], /nothing about the risk|flooding is possible|not the same as no risk/, k);
   }
 });
+test('every line about a zone fits on the card', () => {
+  for (const [k, zones] of [
+    ['coast', ['VE', 'V']],
+    ['high', ['AE', 'A99']],
+    ['floodway', ['AE']],
+    ['moderate', ['X']],
+    ['levee', ['X']],
+    ['minimal', ['X']],
+    ['unknown', ['D']],
+    ['elsewhere', ['']],
+  ])
+    for (const z of zones) assert.ok(`Flood zone ${z}: ${MEANS[k][0]}`.length <= 33, k);
+  assert.ok(Math.max(...FIRE.map((w) => `Wildfire: ${w} to very high`.length)) <= 33);
+});
 test('a file with a line missing, a zone nobody knows or no date is refused as a whole', () => {
   for (const bad of [
     { ...file, lines: file.lines.slice(0, 2) },

@@ -250,10 +250,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(await page.textContent('#home .quick'), /Groceries~\d+ min/);
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
   });
-  await t.test('flood and wildfire are one line, with no word cut off', async () => {
-    const says = page.locator('#homerisk .says');
-    assert.match(await says.textContent(), /^Flood.*(no digital map|not mapped)\. Wildfire: medium to very high$/);
-    assert.ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight <= 20));
+  await t.test('flood and wildfire are two lines, with no word cut off', async () => {
+    const lines = page.locator('#homerisk .says > span');
+    assert.deepEqual(await lines.allTextContents(), ['Flood zone: no digital map', 'Wildfire: medium to very high']);
+    assert.ok(await lines.evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth)));
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);

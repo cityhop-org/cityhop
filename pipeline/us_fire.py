@@ -145,8 +145,8 @@ def of(x, y, rows):
     return {
         "source": "USDA Forest Service, Wildfire Risk to Communities",
         "url": "https://wildfirerisk.org",
-        "licence": "CC BY",
-        "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "licence": "CC0",
+        "licence_url": "https://www.arcgis.com/home/item.html?id=b67f6b56887f4bd595bc48ca59b4dd68",
         "made": "2024",
         "land": "2022",
         "cell": CELL,

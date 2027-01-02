@@ -56,7 +56,7 @@ The copy of Massachusetts leaves out zone X with minimal hazard. In a county who
 | | |
 |---|---|
 | Which map | Risk to Potential Structures: "What would be the relative risk to a house if one existed here?" |
-| Terms | The Forest Service on [this very layer](https://www.arcgis.com/home/item.html?id=b67f6b56887f4bd595bc48ca59b4dd68): "These data were collected using funding from the U.S. Government and can be used without additional permissions or fees", with a citation. The data.gov catalogue lists it as CC BY 4.0. The page of terms in its [data archive](https://doi.org/10.2737/RDS-2020-0016-2) refuses our network |
+| Terms | The Forest Service on [this very layer](https://www.arcgis.com/home/item.html?id=b67f6b56887f4bd595bc48ca59b4dd68): "These data were collected using funding from the U.S. Government and can be used without additional permissions or fees", with a citation. And: "the U.S. Forest Service waives copyright and related rights in the work worldwide through the CC0". The data.gov catalogue lists it as CC BY 4.0, so we give the credit either way. The page of terms in its [data archive](https://doi.org/10.2737/RDS-2020-0016-2) refuses our network |
 | Credit | "USDA Forest Service. Wildfire Risk to Communities. https://wildfirerisk.org" |
 | How old | second edition, 2024, for the land at the end of 2022, and for how likely a fire is at the end of 2020. "An update to the wildfire risk data is planned for 2026" |
 | How fine | squares of 30 m, but how likely a fire is comes from a model with squares of 270 m |
@@ -88,7 +88,7 @@ Both keep what they download and go on where they stopped.
 | Wildfire, one county | 1 to 25 KB | 0.1 to 13 MB | 4 to 50 seconds |
 | Wildfire, lower 48 states and Hawaii, estimated from 24 counties | 21 MB | 7 GB | 7 hours |
 
-On the page `risk-part.ts` writes the line on the card, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange.
+On the page `risk-part.ts` writes the line on the card, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange. High risk is striped and not filled, for a blue street looks like one under water.
 
 The simpler lines were checked against the source's own shapes at 12,000 spots in four counties, half of them close to a line: 309 came out in another zone, all but 3 of them within 15 m of a line.
 

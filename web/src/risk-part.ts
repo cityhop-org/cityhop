@@ -1,5 +1,6 @@
-// The line about floods and wildfire on the card of a home, and below it, after a click, what it means, which map says so and how old that is.
-// As high before the answer as after it, so nothing on the card moves. Words follow FEMA and the Forest Service: see docs/flood-and-fire.md.
+// Two short lines about floods and wildfire on the card of a home, and below them, after a click, what they mean, which map says so and how
+// old that is. As high before the answer as after it, so nothing on the card moves. Words follow FEMA and the Forest Service: see
+// docs/flood-and-fire.md.
 import type { Point } from './types.ts';
 import type { FireMap, FloodMap, Got } from './risk-files.ts';
 import { countyAt } from './county.ts';
@@ -7,7 +8,7 @@ import { toLatLon } from './geo.ts';
 import { away, el, opener } from './home-parts.ts';
 import { fire, fireAt, flood, floodAt } from './risk-files.ts';
 import { COMPARED, FIRE, MEANS, isHigh } from './risk-kinds.ts';
-const CSS = `#home #homerisk{padding:0}#homerisk>button{display:flex;align-items:flex-start;width:100%;min-height:34px;padding:7px 18px;border:0;border-radius:0;background:none;color:var(--text);font:14px/20px var(--ui);letter-spacing:0;text-align:left;text-transform:none}#homerisk>button:hover,#homerisk>[aria-expanded=true]{background:color-mix(in srgb,var(--text) 8%,transparent)}#homerisk>button:focus-visible{outline-offset:-2px}#homerisk .says{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#homerisk .turn{flex:none;margin:5px 2px 0 8px}#home #homerisk [aria-expanded=true] .turn{margin:9px 2px 0 8px}#home .more-risk{padding:8px 18px 10px;font-size:13px;color:var(--muted)}#home .more-risk p+p{margin-top:4px}#home .more-risk b{color:var(--text);font-weight:600}`;
+const CSS = `#home #homerisk{padding:0}#homerisk>button{display:flex;align-items:flex-start;width:100%;min-height:54px;padding:7px 18px;border:0;border-radius:0;background:none;color:var(--text);font:14px/20px var(--ui);letter-spacing:0;text-align:left;text-transform:none}#homerisk>button:hover,#homerisk>[aria-expanded=true]{background:color-mix(in srgb,var(--text) 8%,transparent)}#homerisk>button:focus-visible{outline-offset:-2px}#homerisk .says{flex:1;min-width:0}#homerisk .says>span{display:block;min-height:20px;white-space:nowrap}#homerisk .turn{flex:none;margin:5px 2px 0 8px}#home #homerisk [aria-expanded=true] .turn{margin:9px 2px 0 8px}#home .more-risk{padding:8px 18px 10px;font-size:13px;color:var(--muted)}#home .more-risk p+p{margin-top:4px}#home .more-risk b{color:var(--text);font-weight:600}`;
 let worn = false,
   count = 0;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -23,18 +24,18 @@ const official = ([lat, lon]: Point) =>
     `https://msc.fema.gov/portal/search?AddressQuery=${lat.toFixed(5)}%2C${lon.toFixed(5)}`,
   );
 export interface Told {
-  lines: string[]; // the same thing, the long way first: the card takes the first that has room
+  line: string; // at most 33 letters, or it does not fit
   more: (Node | string)[][];
 }
 export function aboutFlood(got: Got<FloodMap>, at: Point, link: Node): Told {
   if (got === 'none')
     return {
-      lines: ['Flood zone: no data yet', 'Flood: no data yet'],
+      line: 'Flood zone: no data yet',
       more: [['We have no flood map of this county yet. That says nothing about the risk. Look at ', link, '.']],
     };
   if (got === 'lost')
     return {
-      lines: ['Flood zone: did not load', 'Flood: ?'],
+      line: 'Flood zone: did not load',
       more: [['The flood map did not come. Look at ', link, '.']],
     };
   const { map } = got,
@@ -42,18 +43,13 @@ export function aboutFlood(got: Got<FloodMap>, at: Point, link: Node): Told {
     [short, long] = MEANS[q.kind],
     none = map.mapped === 'none';
   const other = q.near && q.near.name !== q.name && (isHigh(q.near.kind) || !isHigh(q.kind)) ? q.near : null,
-    says = other && isHigh(other.kind) && !isHigh(q.kind) ? `, near ${other.name}` : `: ${short}`,
-    brief = says.replace(/ (risk|hazard)$/, ''),
-    named = [`Flood zone ${q.name}${says}`, `Flood zone ${q.name}${brief}`, `Flood ${q.name}${brief}`],
-    unnamed = none
-      ? ['Flood zone: no digital map', 'Flood: no digital map', 'Flood: not mapped']
-      : [`Flood zone: ${short}`, `Flood: ${short}`];
+    says = other && isHigh(other.kind) && !isHigh(q.kind) ? `, near ${other.name}` : `: ${short}`;
   return {
-    lines: q.name ? named : unnamed,
+    line: q.name ? `Flood zone ${q.name}${says}` : `Flood zone: ${none ? 'no digital map' : short}`,
     more: [
       [
         none
-          ? 'FEMA has no digital flood map of this county, only older ones on paper. That says nothing about the risk.'
+          ? 'FEMA has no digital flood map of this county, at most one on paper. That says nothing about the risk.'
           : long,
       ],
       ...(other
@@ -78,25 +74,25 @@ export function aboutFire(got: Got<FireMap>, at: Point): Told {
   const link = away('wildfirerisk.org', 'https://wildfirerisk.org/explore/');
   if (got === 'none')
     return {
-      lines: ['Wildfire: no data yet'],
+      line: 'Wildfire: no data yet',
       more: [['We have no wildfire map of this county yet. That says nothing about the risk. Look at ', link, '.']],
     };
   if (got === 'lost')
     return {
-      lines: ['Wildfire: did not load', 'Wildfire: ?'],
+      line: 'Wildfire: did not load',
       more: [['The wildfire map did not come. Look at ', link, '.']],
     };
   const { map } = got,
     q = fireAt(map, at);
   if (!q)
     return {
-      lines: ['Wildfire: no data here'],
+      line: 'Wildfire: no data here',
       more: [['The map has no number for this spot. That says nothing about the risk. Look at ', link, '.']],
     };
   const word = FIRE[q.level],
     worse = FIRE[q.worst];
   return {
-    lines: [`Wildfire: ${word}${worse === word ? '' : ` to ${worse}`}`],
+    line: `Wildfire: ${word}${worse === word ? '' : ` to ${worse}`}`,
     more: [
       [COMPARED[q.level], ...(worse === word ? [] : [` Within half a mile it is ${worse}.`])],
       [
@@ -115,9 +111,15 @@ export function aboutFire(got: Got<FireMap>, at: Point): Told {
 export function riskPart(at: Point) {
   if (!worn) document.head.append(el('style', { textContent: CSS }));
   worn = true;
-  const says = el('span', { className: 'says', textContent: 'Flood and wildfire risk\u2026' }),
+  const flooded = el('span', { textContent: 'Flood and wildfire risk\u2026' }),
+    burned = el('span'),
     more = el('div', { className: 'more-risk', id: `risk-of${++count}` }),
-    button = el('button', { type: 'button', disabled: true }, says, el('span', { className: 'turn' })),
+    button = el(
+      'button',
+      { type: 'button', disabled: true },
+      el('span', { className: 'says' }, flooded, burned),
+      el('span', { className: 'turn' }),
+    ),
     root = el('section', { className: 'near', id: 'homerisk', ariaLabel: 'Flood and wildfire risk' }, button, more);
   opener(button, more, (open) => {
     if (!open) return;
@@ -133,11 +135,8 @@ export function riskPart(at: Point) {
     }
     const a = aboutFlood(water, at, official(toLatLon(...at))),
       b = aboutFire(flames, at);
-    says.title = `${a.lines[0]}. ${b.lines[0]}`;
-    for (const l of a.lines) {
-      says.textContent = `${l}. ${b.lines[0]}`;
-      if (says.scrollWidth <= says.clientWidth) break;
-    }
+    flooded.textContent = a.line;
+    burned.textContent = b.line;
     more.append(
       ...[a, b].flatMap((t, i) => [
         p(el('b', { textContent: i ? 'Wildfire' : 'Flood' })),

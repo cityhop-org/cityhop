@@ -472,7 +472,7 @@ test('school zones: the card names the schools, warns near a border, and the lin
   assert.deepEqual(errors, []);
   await page.close();
 });
-test('flood and wildfire: one line on the card, what it means behind it, and two layers with a legend', async (t) => {
+test('flood and wildfire: two short lines on the card, what it means behind it, and two layers with a legend', async (t) => {
   // Made-up zones in the metres of Denver's file: AE from 15 m east of a house on, and west of that 100 m of zone X with moderate risk.
   // The squares of the fire map are medium, and very high from 700 m east of the county line on.
   const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
@@ -545,16 +545,15 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
   await opened(/^Flood and wildfire risk/);
   await page.waitForTimeout(1500);
   const before = await layoutOf(page, 'homerisk');
-  assert.ok(before[0] < 40, `one line, not ${before[0]}`);
+  assert.ok(before[0] < 60, `two lines, not ${before[0]}`);
   go();
-  await opened(/^Flood zone AE: high/);
+  await opened(/^Flood zone AE: high risk/);
   assert.match(await says(), /Wildfire: medium to very high$/);
   assert.deepEqual(await layoutOf(page, 'homerisk'), before, 'nothing moved');
-  const cut = await page.evaluate(() => {
-    const e = document.querySelector('#homerisk .says');
-    return e.scrollWidth - e.clientWidth;
-  });
-  assert.ok(cut <= 0, 'no word is cut off');
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll('#homerisk .says>span')].some((e) => e.scrollWidth > e.clientWidth),
+  );
+  assert.ok(!cut, 'no word is cut off');
   await page.unroute('**/*flood.json.gz');
   const button = page.locator('#homerisk button'),
     more = page.locator('#homerisk .more-risk');
@@ -572,10 +571,10 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
   await button.press('Enter');
   // Just outside AE, and then in a county without a digital map: neither may read as safe.
   await openHome(page, line, 160);
-  await opened(/^Flood (zone )?X, near AE/);
+  await opened(/^Flood zone X, near AE/);
   await both(page, line, 'seen from Denver');
   await openHome(page, line, -300);
-  await opened(/^Flood( zone)?: no(t mapped| digital map)\. Wildfire: no data yet$/);
+  await opened(/^Flood zone: no digital mapWildfire: no data yet$/);
   await button.press('Enter');
   assert.match(await more.innerText(), /says nothing about the risk/);
   await page.keyboard.press('Escape');
