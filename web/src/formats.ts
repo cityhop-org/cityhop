@@ -125,6 +125,10 @@ export interface SaleRecord {
   price?: number | null;
   month?: string | null;
   home?: number | null;
+  // What the tax office says of the home, once home-lens.ts has asked.
+  year?: number | null;
+  size?: number | null;
+  beds?: number | null;
 }
 export interface FlatRecord {
   unit: string;
