@@ -246,17 +246,20 @@ export function brief(d: Numbers, code: string): string[] {
     first = [...some('own', (t) => `${t} own`), ...some('age', (t) => `median age ${t}`)],
     since = some('moved', (t) => (/^\d+$/.test(t) ? `half here since ${t}` : '')).filter(Boolean);
   if (!first.length && !since.length) return [UNSURE];
-  return first.length ? [[...first, ...since].join(', '), first.join(', ')] : [since.join()];
+  const two = first.join(', ');
+  return first.length ? [[...first, ...since].join(', '), two, two.replace('median ', '')] : [since.join()];
 }
 const roughly = (n: number) => (n < 1000 ? n : Math.round(n / 100) * 100).toLocaleString('en-US');
-// How many people live in the area and how large it is.
+// What stands over the table, short enough to be read.
+export function intro(d: People, t: Tract) {
+  const people = at(d.values, 'people', spots(d, t.name)[0]);
+  return `About an area${people === null ? '' : ` of ${roughly(people)} people`}, not about this home. \u00b1 is the margin of error.`;
+}
+// Which area it is and how large, for below the table.
 export function about(d: People, t: Tract, metric = ui.units !== 'mph') {
-  const [i] = spots(d, t.name),
-    people = at(d.values, 'people', i),
-    land = metric ? t.land / 100 : t.land / 259,
-    size = `${land < 10 ? Math.max(0.1, land).toFixed(1) : Math.round(land).toLocaleString('en-US')} ${metric ? 'km\u00b2' : 'square miles'}`,
-    who = people === null ? 'Number of people not known' : `About ${roughly(people)} people`;
-  return `${tractName(t.name)}, ${d.counties.get(t.name.slice(0, 5)) ?? ''}. ${who} on ${size}.`;
+  const land = metric ? t.land / 100 : t.land / 259,
+    size = `${land < 10 ? Math.max(0.1, land).toFixed(1) : Math.round(land).toLocaleString('en-US')} ${metric ? 'km\u00b2' : 'square miles'}`;
+  return `The area is ${tractName(t.name)}, ${d.counties.get(t.name.slice(0, 5)) ?? ''}, ${size}.`;
 }
 
 const fileOf = async (code: string, kind: string) => {

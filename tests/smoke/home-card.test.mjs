@@ -659,6 +659,38 @@ test('a click on a house shows a label over it and a card', async (t) => {
           ],
         }),
       };
+      // The X of the card stays in the corner while the card is scrolled. Wherever that puts this line, the two share no pixel, and each answers
+      // where it is drawn.
+      const apart = async (page, how) => {
+        const wrong = await page.evaluate(() => {
+          const box = document.getElementById('home'),
+            x = box.querySelector('.closer button'),
+            line = document.querySelector('#homepeople > button'),
+            tall = document.createElement('div'),
+            bad = [];
+          tall.style.height = '900px'; // so that there is something to scroll, whatever else is on the card
+          box.querySelector('.in').append(tall);
+          box.scrollTop = 0;
+          const top = line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+          for (const to of [0, top - 30, top - 10, top, top + 10]) {
+            box.scrollTop = to;
+            const a = x.getBoundingClientRect();
+            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line')]) {
+              const b = e.getBoundingClientRect();
+              if (a.left < b.right - 0.5 && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                bad.push(`${e.className || 'button'} under the X at ${Math.round(to)}`);
+            }
+            const hit = ({ left, top, width, height }) => document.elementFromPoint(left + width / 2, top + height / 2);
+            if (!x.contains(hit(a))) bad.push(`the X does not answer at ${Math.round(to)}`);
+            if (to > 0 && to <= top && !line.contains(hit(line.querySelector('.turn').getBoundingClientRect())))
+              bad.push(`the arrow does not answer at ${Math.round(to)}`);
+          }
+          tall.remove();
+          box.scrollTop = 0;
+          return bad;
+        });
+        assert.deepEqual(wrong, [], how);
+      };
       const requests = (kind) => asked.filter((p) => p.includes(`.${kind}.`)).length;
       let arrive;
       hold = { path: '.people.', until: new Promise((ok) => (arrive = ok)) };
@@ -689,6 +721,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       });
       assert.ok(line <= 28, `one line, not ${line} pixels`);
       assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
+      await apart(home, 'closed');
       // By keyboard. What it opens is a table with headers, for a screen reader.
       const button = home.locator('#homepeople > button'),
         more = home.locator('#homepeople .more-people');
@@ -696,8 +729,9 @@ test('a click on a house shows a label over it and a card', async (t) => {
       assert.equal(await button.getAttribute('aria-expanded'), 'true');
       assert.match(
         await more.innerText(),
-        /Census tract 83\.05, Maple County\. About 4,100 people on .*not about this home.*Not known: the Census.*2020 to 2024/s,
+        /^About an area of 4,100 people, not about this home\. .*Own their home.*Census tract 83\.05, Maple County, .*Not known: the Census.*2020 to 2024/s,
       );
+      await apart(home, 'open');
       const row = home.getByRole('row', { name: /Own their home/ });
       assert.equal(await row.getByRole('rowheader').textContent(), 'Own their home');
       assert.deepEqual(await row.getByRole('cell').allTextContents(), ['62% \u00b18', '55%']);
@@ -728,6 +762,15 @@ test('a click on a house shows a label over it and a card', async (t) => {
       assert.doesNotMatch(await more.innerText(), /Hispanic/);
       assert.match(await home.evaluate(() => JSON.stringify(localStorage)), /ethnicity[^a-z]*false/);
       await home.close();
+      const phone = await visit(true);
+      await phone.touchscreen.tap(...(await stand(phone)));
+      await phone.waitForFunction(() =>
+        /62% own/.test(document.querySelector('#homepeople button')?.textContent ?? ''),
+      );
+      await apart(phone, 'closed, on a phone');
+      await phone.evaluate(() => document.querySelector('#homepeople > button').click());
+      await apart(phone, 'open, on a phone');
+      await phone.close();
       delete made.people;
       delete made.ethnicity;
     },

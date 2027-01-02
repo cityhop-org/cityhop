@@ -63,16 +63,19 @@ const square = (x0, y0, x1, y1) => [x0, y0, x1 - x0, 0, 0, y1 - y0, x0 - x1, 0, 
       .find((l) => l.label === label);
 
 test('the line on the closed card is about the area, and leaves out what is not known', () => {
-  assert.deepEqual(P.brief(d, A), ['62% own, median age 38, half here since 2012', '62% own, median age 38']);
+  assert.deepEqual(P.brief(d, A), [
+    '62% own, median age 38, half here since 2012',
+    '62% own, median age 38',
+    '62% own, age 38',
+  ]);
   assert.deepEqual(P.brief(d, B), ['not known']);
-  assert.match(
-    P.about(d, d.tracts[0], false),
-    /^Census tract 1, Maple County\. About 4,100 people on 0\.6 square miles\.$/,
-  );
   assert.equal(
-    P.about(d, d.tracts[1], true),
-    'Census tract 83.05, Maple County. Number of people not known on 518 km\u00b2.',
+    P.intro(d, d.tracts[0]),
+    'About an area of 4,100 people, not about this home. \u00b1 is the margin of error.',
   );
+  assert.match(P.intro(d, d.tracts[1]), /^About an area, not about this home\./);
+  assert.equal(P.about(d, d.tracts[0], false), 'The area is Census tract 1, Maple County, 0.6 square miles.');
+  assert.equal(P.about(d, d.tracts[1], true), 'The area is Census tract 83.05, Maple County, 518 km\u00b2.');
 });
 test('every number has its margin, and the county beside it', () => {
   assert.deepEqual(line(A, 'Own their home'), {
