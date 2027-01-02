@@ -91,6 +91,17 @@ outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
 #include <opaque_fragment>`,
     );
 };
+// A picture drawn here is needed once more, to go to the graphics chip. After that its canvas is a second copy, as large as the first one: up to
+// 33 MB for the signs of a square. So it is emptied. When the chip loses its pictures, renew() in world.ts has them drawn again.
+// emptied: how many pixels each of them had, for the "Data" tab.
+export const emptied = new WeakMap<object, number>();
+export function once(t: T.Texture, c: HTMLCanvasElement) {
+  t.onUpdate = () => {
+    if (!c.width) return;
+    emptied.set(c, c.width * c.height);
+    c.width = c.height = 0;
+  };
+}
 // Shop signs: one picture per tile holds all its signs, so the material is made per tile.
 const signs = new Set<T.MeshLambertMaterial>();
 export function mSign(map: T.Texture) {
@@ -180,6 +191,11 @@ export function ground(map: T.Texture, wet: T.Texture = none, dry: 0 | 1 | 2 = 0
   const m = new T.MeshLambertMaterial({ map }),
     trust = { value: 1 };
   trusts.set(m, trust); // how much grass to paint over the photo: less once the sharp photo is in
+  // The picture of the water is this square's own, and only this material knows it. The one for dry land is everybody's.
+  if (wet !== none)
+    m.addEventListener('dispose', () => {
+      wet.dispose();
+    });
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = trust;
     s.uniforms.uC = paved;

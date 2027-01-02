@@ -153,6 +153,8 @@ perf: node_modules      ## how heavy the game is, against the limits in tools/pe
 	node tools/perf.mjs
 bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1 for the real site, AGAINST=<another checkout> to compare
 	node tools/bench.mjs $(if $(LIVE),--live) $(if $(AGAINST),--against=$(AGAINST))
+long-ride: node_modules ## minutes of fast riding through New York, Las Vegas, Chicago and over a county line: does memory stay the same, is it smooth? PHONE=1 as on a phone, ONLY=Chicago, MINUTES=5, DATA=<folders with counties>
+	node tools/long-ride.mjs $(if $(PHONE),--phone) $(if $(ONLY),--only="$(ONLY)") $(if $(MINUTES),--minutes=$(MINUTES)) $(if $(DATA),--data=$(DATA))
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
 

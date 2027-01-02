@@ -139,6 +139,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/three.mjs        makes our copy of three.js, with only the parts the code uses: make three
     tools/bundle.mjs       packs the code for the website: three files for the start, one for second.ts, and one for each part that comes on demand; pipeline/site.py runs it. tools/published.mjs serves the result to measure it
+    tools/long-ride.mjs    rides away and back for minutes, fast, and says whether memory grows and how smooth it is: make long-ride, PHONE=1 as on a phone, with the limits in tools/phone-limits.json. tools/gpu-count.mjs counts what is on the graphics chip
     tools/bench.mjs        times opening a place and flying through it: make bench
     web/src/prices.ts      typical home values and rents by area
     web/src/searchbox.ts   the search box and its list (search.ts does the matching)
