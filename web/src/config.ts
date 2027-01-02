@@ -97,7 +97,7 @@ export const FALLBACK: Config = {
   layers: [],
   over: ['sold'],
   filter: {},
-  off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
+  off: ['districts', 'zones', 'cities', 'zips', 'flood', 'fire'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
   real: true,
@@ -175,8 +175,15 @@ export function merge(base: Config, extra: unknown): Config {
 // Whether a time or a weather was picked by hand, from before there was a real one.
 const picked = ({ hour, weather }: Record<string, unknown>) =>
   (hour !== undefined && hour !== 13) || (weather !== undefined && weather !== 'clear');
+// What was not there yet when someone chose, and is off at first.
+const since = (v: number) => [
+  ...(v < 4 ? ['cities', 'zips'] : []),
+  ...(v < 5 ? ['districts'] : []),
+  ...(v < 6 ? ['zones'] : []),
+  ...(v < 7 ? ['flood', 'fire'] : []),
+];
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
-// districts, and since 6 of school zones, most of them off at first.
+// districts, since 6 of school zones, and since 7 flood zones and wildfire, most of them off at first.
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
 // gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
 const saved = (): unknown => {
@@ -191,9 +198,7 @@ const saved = (): unknown => {
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
   if (s.real === undefined && picked(s)) s.real = false;
-  const v = isNumber(s.v) ? s.v : 0;
-  if (Array.isArray(s.off))
-    s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []), ...(v < 6 ? ['zones'] : []));
+  if (Array.isArray(s.off)) s.off.push(...since(isNumber(s.v) ? s.v : 0));
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
@@ -216,7 +221,7 @@ export async function loadConfig() {
 export function setConfig(change: Partial<Config>) {
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 6 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 7 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }
