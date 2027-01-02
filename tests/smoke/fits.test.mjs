@@ -1,4 +1,4 @@
-// Words that have to fit: the hint in the search box ends after a whole word at every width.
+// Words that have to fit: the hint in the search box ends after a whole word at every width, and no choice in the Customize window is cut off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -80,3 +80,31 @@ for (const theme of ['terminal', 'simple'])
     assert.equal(await page.isVisible('#hint'), true);
     await page.close();
   });
+test('every choice in the Customize window can be read whole', async () => {
+  const page = await visit();
+  await page.evaluate(() => document.getElementById('cust').click());
+  await page.waitForSelector('#custom[open] select');
+  for (const size of ['0.9', '1', '1.4'])
+    for (const width of [390, 700, 960, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((v) => {
+        const s = [...document.querySelectorAll('#custom label')].find((l) => l.textContent.startsWith('Text size'));
+        const box = s.querySelector('select');
+        box.value = v;
+        box.dispatchEvent(new Event('change'));
+      }, size);
+      const cut = await page.evaluate(() => {
+        const g = document.createElement('canvas').getContext('2d');
+        return [...document.querySelectorAll('#custom select')].flatMap((s) => {
+          const c = getComputedStyle(s),
+            room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+          g.font = c.font;
+          return [...s.options]
+            .filter((o) => g.measureText(o.text).width > room + 1)
+            .map((o) => `${s.parentElement.firstChild.textContent}: ${o.text}`);
+        });
+      });
+      assert.deepEqual(cut, [], `${width} px wide, text size ${size}`);
+    }
+  await page.close();
+});
