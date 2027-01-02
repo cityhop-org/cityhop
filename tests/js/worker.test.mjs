@@ -91,6 +91,20 @@ test('homes sold are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('facts about homes go out, a pack only in pieces, and no neighbours', async () => {
+  const env = { MAPS: { get: async () => ({ body: 'x', size: 99 }) } },
+    code = async (p, headers = {}) =>
+      (await worker.fetch(new Request('https://x.test/us/' + p, { headers }), env)).status;
+  assert.equal(await code('facts/24031/0123456789.facts.json.gz'), 200);
+  assert.equal(await code('facts/24031/0123456789.facts.pack', { range: 'bytes=0-9' }), 206);
+  assert.equal(await code('facts/24031/0123456789.facts.pack'), 416);
+  for (const p of [
+    'facts/24031/0123456789.facts.json',
+    'facts/24031/done.json',
+    'facts/24031/0123456789.owners.json.gz',
+  ])
+    assert.equal(await code(p), 404);
+});
 test('pieces of the street list can be asked for, and nothing beside them', async () => {
   const key = 'streets/0123456789/cam.json.gz',
     env = { MAPS: { get: async () => ({ body: 'x' }) } },

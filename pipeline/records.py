@@ -62,6 +62,10 @@ JOBS = {
     "roofs": about("Measured heights", None, ["us/?????.roofs.json.gz"], how="pipeline.laser"),
     "trees": about("Measured trees", None, ["us/?????.trees.pack", "us/?????.trees.json.gz"], how="pipeline.trees"),
     "ways": about("Streets as a network", None, ["us/?????.ways.pack", "us/?????.ways.json.gz"], 200, "make ways"),
+    "facts": about(
+        "Size, rooms and year built", None, ["facts/?????.facts.pack", "facts/?????.facts.json.gz"], 1100, "make facts"
+    ),
+    "facts-upload": about("Size, rooms and year built, upload", how="pipeline.facts upload"),
     "layers": about("Map layers of towns", None, ["layers/*/*.json"], how="make sources"),
 }
 

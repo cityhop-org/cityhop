@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from pipeline import facts, tiles
+from pipeline import coverage, facts, sync, tiles
 from pipeline.geo import Projection, signed_area
 
 PROJECTION = Projection(40, -100)
@@ -110,7 +110,7 @@ def test_rows_that_are_no_home_or_say_nothing_are_counted():
         {**row(0, 0), "X": None},
         row(5, 5, USE="DUPLEX"),
     ]
-    homes, left = facts.records(rows, SETTINGS, PROJECTION)
+    homes, left = facts.homes_in(rows, SETTINGS, PROJECTION)
     assert [(h.kind, h.homes, h.address) for h in homes] == [("house", 1, "12 Oak St"), ("house", 2, "12 Oak St")]
     assert homes[0].spot == pytest.approx((1, 2), abs=0.01)
     assert dict(left) == {"not a home": 1, "neither year nor size": 1, "no position": 1}
@@ -218,7 +218,7 @@ def test_a_county_from_start_to_finish(tmp_path, monkeypatch, capsys):
     facts.county(SETTINGS, "test", "00001", (str(us), str(tmp_path / "raw"), str(out)))
     about = json.loads(gzip.decompress((out / "00001.facts.json.gz").read_bytes()))
     assert about["count"] == 1 and about["known"] == {"year": 1, "area": 1, "beds": 1}
-    assert about["source"]["date"] == "2026-01-02" and about["sure"] == "recorded"
+    assert about["source"]["date"] == "2026-01-02" and about["sure"] == "recorded" and about["match"] == "point"
     at, length, homes = about["squares"]["0_0"]
     piece = json.loads(gzip.decompress((out / "00001.facts.pack").read_bytes()[at : at + length]))
     assert homes == 1 and piece == {
@@ -273,7 +273,7 @@ def test_homes_on_the_same_outline_are_flats():
 
 def test_flats_can_be_told_by_a_word_in_the_type():
     s = {**SETTINGS, "types": None, "flats": "condo"}
-    homes, _ = facts.records([row(0, 0, USE="Condo NL"), row(0, 0, USE="Single"), row(0, 0, USE=None)], s, PROJECTION)
+    homes, _ = facts.homes_in([row(0, 0, USE="Condo NL"), row(0, 0, USE="Single"), row(0, 0, USE=None)], s, PROJECTION)
     assert [h.kind for h in homes] == ["flat", "house", "house"]
 
 
@@ -285,7 +285,7 @@ def test_a_number_of_homes_is_not_about_people():
 
 def test_without_a_word_for_the_type_every_record_is_a_house():
     columns = {k: v for k, v in SETTINGS["columns"].items() if k != "type"}
-    homes, _ = facts.records([row(0, 0)], {**SETTINGS, "types": None, "columns": columns}, PROJECTION)
+    homes, _ = facts.homes_in([row(0, 0)], {**SETTINGS, "types": None, "columns": columns}, PROJECTION)
     assert homes[0].kind == "house"
 
 
@@ -293,3 +293,61 @@ def test_whole_numbers_are_written_without_a_point():
     assert json.dumps(facts.read({"BUILT": "1950", "FULL": "2.0", "STYLE": "2 Story"}, SETTINGS)) == (
         '{"year": 1950, "baths": 2, "storeys": 2}'
     )
+
+
+def settings(tmp_path, monkeypatch, **more):
+    """Two made-up sources: county 01001, and 01003 with these settings."""
+    (tmp_path / "sources/homes").mkdir(parents=True)
+    for code, s in (("01001", SETTINGS), ("01003", {**SETTINGS, **more})):
+        text = json.dumps({**s, "counties": {code: SETTINGS["counties"]["00001"]}})
+        (tmp_path / f"sources/homes/{code}.json").write_text(text)
+    monkeypatch.chdir(tmp_path)
+
+
+def put(folder, code, **source):
+    folder.mkdir(exist_ok=True)
+    (folder / f"{code}.facts.pack").write_bytes(b"x")
+    credit = {k: SETTINGS[k] for k in ("name", "url", "licence", "licence_url")}
+    tiles.write_json(folder / f"{code}.facts.json.gz", {"count": 1, "source": {**credit, **source}})
+
+
+def test_a_source_that_waits_for_a_yes_stays_here(tmp_path, monkeypatch):
+    settings(tmp_path, monkeypatch, upload=False)
+    for code in ("01001", "01003", "01005"):  # the last is of no source we know
+        put(tmp_path / "facts", code)
+    assert facts.ready("facts") == {"01": ["01001"]}
+    store = Store({"versions/01.json": b'{"01001":{"map":"aaaaaaaaaa"}}'})
+    assert facts.upload(store)[0] == 2
+    live = json.loads(store["versions/01.json"])["01001"]
+    assert live["map"] == "aaaaaaaaaa" and f"facts/01001/{live['facts']}.facts.pack" in store
+    assert not any(k.startswith("facts/") and "01001" not in k for k in store)
+
+
+def test_a_file_without_its_source_or_terms_does_not_go_online(tmp_path, monkeypatch):
+    settings(tmp_path, monkeypatch)
+    put(tmp_path / "facts", "01001")
+    put(tmp_path / "facts", "01003", licence_url="")
+    with pytest.raises(ValueError, match="01003.*under which terms"):
+        facts.upload(Store())
+
+
+class Store(dict):
+    size = lambda self: 0
+
+    def put(self, key, body, cache):
+        self[key] = body
+
+
+def test_portland_gets_its_whole_credit_line(request):
+    with open(request.config.rootpath / "sources/homes/portland.json") as f:
+        credit = json.load(f)["credit"]
+    assert credit.startswith("Regional Land Information System data are a product of Metro and made publicly available")
+    assert credit in (request.config.rootpath / "DATA.md").read_text()
+
+
+def test_the_window_about_sources_counts_them(tmp_path):
+    paths = [str(tmp_path / f"24031.{e}") for e in facts.PART["facts"]]
+    (tmp_path / "24031.facts.pack").write_bytes(b"x")
+    tiles.write_json(paths[1], {"count": 7, "source": {"date": "2026-12-04"}})
+    live = {"24031": {"facts": sync.fingerprint(paths, {})}}
+    assert coverage.counties(live, {"facts": str(tmp_path)}, {}, {})["24031"]["facts"][:2] == [7, "2026-12-04"]

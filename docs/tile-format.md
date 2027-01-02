@@ -242,14 +242,15 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
-Not read by the page yet. Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py`. Load them when somebody opens a home, not before.
+Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py` and read by `web/src/home-facts.ts`. The page asks for them when somebody opens a home, not before: the index once, and the one square with that home.
 
 `facts.json.gz` is the index:
 
 | Key | Value |
 |---|---|
-| `source` | `name`, `url`, `licence`, `licence_url`, `date` (when the publisher last changed the table, or the year of the tax roll) and `fetched`. Show the name and the date beside the facts |
+| `source` | `name`, `credit` (the exact words it asks for, mostly missing), `url`, `licence`, `licence_url`, `date` (when the publisher last changed the table, or the year of the tax roll) and `fetched`. Show the name and the date beside the facts |
 | `sure` | `recorded`, one of the five words in [world.md](world.md#3-buildings-first) |
+| `match` | how a record was given to a building: `land` by the outline of its land, or `point` because a point lies in the building. By a point it is sometimes the neighbour's, so its address is then only shown when it agrees with the one we had |
 | `count`, `known` | buildings in the file, and how many of them have each value: `{"year": 900, "beds": 850}` |
 | `squares` | `{"i_j": [first byte, bytes, buildings]}` in the pack |
 

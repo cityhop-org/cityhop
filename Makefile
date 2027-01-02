@@ -47,8 +47,8 @@ layers:         ## pack layers/<town>/*.json for the viewer
 us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes hours; safe to stop and start again
 	uv run python -m pipeline.cut && uv run python -m pipeline.us
 
-coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files
-	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD))
+coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files, FACTS=<folder> for those of make facts
+	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD)) $(if $(FACTS),--facts $(FACTS))
 
 dates:          ## how old each kind of data is, asked from the sources
 	uv run python -m pipeline.dates

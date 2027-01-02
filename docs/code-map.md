@@ -34,6 +34,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
     web/src/districts.ts   school districts: the file of a county, and which serve a home
     web/src/district-part.ts  what the home card says about them
     web/src/border-looks.ts  solid, dashed or dotted, and the colours

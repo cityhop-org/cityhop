@@ -14,8 +14,6 @@ flowchart LR
     make facts SOURCE=connecticut COUNTY=09110     # one county
     make facts SOURCE=connecticut                  # all of them
 
-Nothing is uploaded, and the page does not read the files yet.
-
 **No people.** The same tables hold owners and their mailing addresses. A settings file names every column it wants, and `pipeline/facts.py` refuses one that looks like a person. Where a source only offers whole files with names in them, we do not take it.
 
 **A match must be certain.** A wrong number of bedrooms is worse than none.
@@ -82,29 +80,33 @@ Good to know:
 - **Walls** come from Maryland and Allegheny County only. Utah has a column with codes such as `So` and `Br`, but no key to them, so it is not used.
 - **Maryland and Allegheny give only points,** in the middle of the land. With deep gardens that is seldom in the house.
 
-## How the card would show it
+## How the card shows it
 
-Nothing of this is in the page yet. The card (`web/src/home-card.ts`) has a line of short facts, and already says "Built 1956" and "3 bed" when a tax record in the square has them. With these files the line can read:
+`web/src/home-facts.ts` finds the record and `web/src/home-words.ts` makes the line:
 
-> Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 2 storeys
+> House · Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 2 stories
 
 | In the file | On the card |
 |---|---|
 | a value is 0, or its list is missing | nothing. No "0 bed", no "unknown" |
-| `homes` is 1 or missing | as above |
-| `homes` is 2 or more, with an address | "3 homes · Built 1924 · 7 bed in all · 3,200 sq ft in all" |
-| `homes` is 2 or more, without an address | "120 homes in the records · Built 2005". Size and rooms of a flat are not known |
-| `address` | the title, without "About": the record is of this very building |
-| `source` | under Sources: "Year built, bedrooms, size: State of Connecticut, 12 November 2026". Portland needs its whole credit line |
+| `homes` is 2 or more, with an address | "Building with 3 homes · Built 1924 · 7 bed in all · 3,200 sq ft in all" |
+| `homes` is 2 or more, without an address | "Building with 120 homes · Built 2005". Size and rooms of a flat are not known |
+| `address` | the title. Where records are matched by a point only, it is used when its number is the one we had, and else "About" and our own estimate stay |
+| `source` | under Sources: the office, the date of the data and the terms |
+| two records in one building | nothing: nobody knows which one is meant |
 
-What the page has to do:
+Nothing is asked for before a card opens. Then it is the index of the county, up to 150 KB and kept after that, and the piece of one square, mostly under 4 KB. Where a county has such a file, the line of facts has room for two lines from the start, so the card does not grow when the words come. Saved homes keep the facts too, and compare them.
 
-1. When a card opens, load `<county>.facts.json.gz` once, up to 150 KB, and the piece of the one square, mostly under 4 KB. Counties without the file have none of this, as with exact house numbers.
-2. Find the entry whose point lies inside the clicked building. In a row of townhouses, inside the clicked home. No entry: show what the card shows today.
-3. `factsOf` in `home-words.ts` gives baths, size and storeys their place after the bedrooms. No mark for an estimate: they are on record.
-4. A check in `formats.ts`, and the files on the lists of the uploader, the Worker and the window about sources.
+Walls and stories can later also make the drawn house look right ([#98](https://github.com/cityhop-org/cityhop/issues/98)). That is another step, since those are needed before anybody clicks.
 
-Walls and storeys can later also make the drawn house look right ([#98](https://github.com/cityhop-org/cityhop/issues/98)). That is another step, since those are needed before anybody clicks.
+## Putting them online
+
+    uv run python -m pipeline.facts upload     # needs the key, see storage.md
+    make coverage FACTS=facts SOLD=<folder>    # then the window about sources
+
+It only adds `facts` to the list of each county and never touches the maps. A source with `"upload": false` in its settings stays on this computer. A file that does not say whose data it is and under which terms is refused.
+
+The four sources with terms of their own, Los Angeles County, Florida, New Jersey and Portland, may be used: the owner agreed on 2 January 2027, always with full credit. Their exact credit lines are in [DATA.md](../DATA.md). Metro's data for Portland may only be passed on under its own licence, so each county of it is a file of its own that names that licence.
 
 ## Clear licence, not read yet
 
@@ -167,4 +169,6 @@ Copy the file in `sources/homes/` that is most like it. `kind` is `socrata`, `ar
 | `places` | a second table with the position of each parcel, joined by `key` |
 | `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point |
 | `types` | which words in `type` are a home: `house`, `flat`, or a number for a building with that many homes. Others are left out. `flats` is a pattern for sources with too many words to list |
+| `credit` | the exact words a source asks for, when its name is not enough. Shown on the card under Sources |
+| `upload` | `false`: not online before the owner has agreed to the terms |
 | `walls` | the source's words for walls, in ours. Only with a key from the source |

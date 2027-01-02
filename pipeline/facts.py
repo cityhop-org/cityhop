@@ -1,14 +1,16 @@
 """Size, rooms, year built and walls of homes, from public tax records: python -m pipeline.facts <source> [county code ...]
+Then: python -m pipeline.facts upload
 
 sources/homes/<name>.json says where an assessor publishes them. Only the columns named there are asked for, and never one about people:
 no owner, no mailing address. A source without a clear licence is refused, and each run asks the source whether its licence is the same.
 
-Writes <out>/<code>.facts.pack and <out>/<code>.facts.json.gz, see docs/tile-format.md. Nothing is uploaded. Downloads stay in
+Writes <out>/<code>.facts.pack and <out>/<code>.facts.json.gz, see docs/tile-format.md. Downloads stay in
 raw/us/homes/, so a stopped run goes on. --us, --raw and --out name other folders. See docs/home-facts.md."""
 
 import argparse
 import collections
 import datetime
+import glob
 import gzip
 import html
 import itertools
@@ -22,7 +24,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
-from . import match, tiles
+from . import match, records, sync, tiles
 from .fetch import PEOPLE
 from .geo import TILE, Projection, signed_area
 from .measured import inside
@@ -30,6 +32,7 @@ from .openaddresses import AGENT, ask, terms, title
 from .sources import download
 
 RAW, US, OUT = "raw/us/homes", "us", "facts"
+PART = {"facts": ("facts.pack", "facts.json.gz")}  # what goes up together
 PAUSE = 0.5  # seconds between two requests
 LICENCES = ("CC0", "PDDL", "Public domain", "CC BY", "Own terms")  # own terms: when they say that anyone may share it
 NEED = {"name", "url", "licence", "licence_url", "says", "kind", "counties", "columns", "added_by"}
@@ -50,6 +53,13 @@ WALLS = (
     "vinyl",
     "stone",
 )  # the numbers of `w` in a square
+CREDIT = (
+    "name",
+    "credit",
+    "url",
+    "licence",
+    "licence_url",
+)  # goes with every file. credit: the exact words a source asks for
 VALUES = ("year", "area", "beds", "baths", "storeys", "wall")
 FOOT = 0.3048**2  # square metres in a square foot
 ROW = 2  # the kind of a row of townhouses in a square
@@ -301,7 +311,7 @@ def address(row, s):
     return title(re.sub(r"^0+(?=\d)", "", text))
 
 
-def records(rows, s, projection, places=None):
+def homes_in(rows, s, projection, places=None):
     """(the homes among the rows, {why: rows left out})."""
     out, left = [], collections.Counter()
     c, types = s["columns"], s.get("types")
@@ -563,7 +573,7 @@ def county(s, name, code, folders):
     at, s = {**s.get("table", {}), **s["counties"][code]}, of(s, code)
     places = spots(s, f"{raw}/{name}/places", projection) if "places" in s else None
     folder = f"{raw}/{name}/{code}"
-    homes, left = records(table(s, at, wanted(s["columns"]), folder), s, projection, places)
+    homes, left = homes_in(table(s, at, wanted(s["columns"]), folder), s, projection, places)
     found = buildings(us, code)
     given, why = by_land(homes, found) if homes and homes[0].rings else by_point(homes, found)
     matched, more = certain(given, found)
@@ -572,7 +582,7 @@ def county(s, name, code, folders):
     data, index = pack(matched, found)
     with open(f"{folder}/done.json") as f:
         run = json.load(f)
-    source = {k: s[k] for k in ("name", "url", "licence", "licence_url")} | {
+    source = {k: s[k] for k in CREDIT if k in s} | {
         "date": s.get("date") or run["changed"],
         "fetched": run["fetched"],
     }
@@ -580,6 +590,7 @@ def county(s, name, code, folders):
     about = {
         "source": source,
         "sure": "recorded",
+        "match": "land" if homes and homes[0].rings else "point",  # how a record was given to a building
         "count": len(matched),
         "known": {k: n for k, n in known.items() if n},
         "squares": index,
@@ -597,6 +608,30 @@ def county(s, name, code, folders):
     )
 
 
+def ready(folder):
+    """{state: [county codes]} that may go online. A source with "upload": false waits for the owner's yes to its terms. A file that does
+    not say whom to credit, and under which terms, stops all of it."""
+    may = set()
+    for path in glob.glob("sources/homes/*.json"):
+        with open(path) as f:
+            s = json.load(f)
+        check(s, path)
+        if s.get("upload", True):
+            may |= set(s["counties"])
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".facts.json.gz") and name[:5] in may:
+            source = match.read(f"{folder}/{name}").get("source", {})
+            if not all(source.get(k) for k in CREDIT if k != "credit"):
+                raise ValueError(f"{name} does not say whose data it is, or under which terms")
+            out.setdefault(name[:2], []).append(name[:5])
+    return out
+
+
+def upload(store, folder=OUT, touched=None):
+    return sync.sync(store, folder, parts=PART, ready=ready, touched=touched)
+
+
 def main(given=None):
     parser = argparse.ArgumentParser(prog="python -m pipeline.facts")
     parser.add_argument("source")
@@ -608,9 +643,17 @@ def main(given=None):
     with open(path) as f:
         s = json.load(f)
     check(s, path)
-    for code in a.codes or s["counties"]:
-        county(s, a.source, code, (a.us, a.raw, a.out))
+    with records.job("facts", lambda files: records.inside(files, lambda d: d["source"]["date"]), real=a.out == OUT):
+        for code in a.codes or s["counties"]:
+            county(s, a.source, code, (a.us, a.raw, a.out))
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["upload"]:
+        store = sync.R2()
+        with sync.recorded(store, "facts-upload") as done:
+            sent = upload(store, touched=(changed := set()))
+            done.changed(len(changed), *sent)
+            print(f"{sent[0]} files, {sent[1]} bytes sent")
+    else:
+        main()
