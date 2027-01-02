@@ -180,6 +180,11 @@ export function ground(map: T.Texture, wet: T.Texture = none, dry: 0 | 1 | 2 = 0
   const m = new T.MeshLambertMaterial({ map }),
     trust = { value: 1 };
   trusts.set(m, trust); // how much grass to paint over the photo: less once the sharp photo is in
+  // The picture of the water is this square's own, and only this material knows it. The one for dry land is everybody's.
+  if (wet !== none)
+    m.addEventListener('dispose', () => {
+      wet.dispose();
+    });
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = trust;
     s.uniforms.uC = paved;

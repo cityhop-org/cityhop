@@ -39,6 +39,7 @@ const ENDS = {
   near: 'near.json.gz',
   gates: 'gates.json.gz',
   origins: 'origins.json.gz',
+  parts: 'parts.json.gz',
   trees: 'trees.json.gz',
   schools: 'schools.json.gz',
   ways: 'ways.json.gz',
@@ -77,18 +78,27 @@ export const TRUST =
     .update(createPublicKey(KEYS.cert).export({ type: 'spki', format: 'der' }))
     .digest('base64');
 
-// root is a checkout. Returns {url, sent: {bytes, code, requests}, close}.
+// root is a checkout. us: the folder with the counties, or several: the first one that has a file counts. Returns {url, sent: {bytes, code, requests}, close}.
 export async function publish(root, { us, wait = 0 } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'cityhop-')),
     dist = join(home, 'dist'),
     zipped = new Map(),
     sent = { bytes: 0, code: 0, requests: 0 };
   execFileSync('python3', ['-m', 'pipeline.site', '--out', dist], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
-  const counties = us
-    ? readdirSync(us)
-        .filter((n) => /^\d{5}\.pack$/.test(n))
-        .map((n) => n.slice(0, 5))
-    : [];
+  const folders = us ? [us].flat() : [],
+    counties = [
+      ...new Set(
+        folders.flatMap((f) =>
+          readdirSync(f)
+            .filter((n) => /^\d{5}\.pack$/.test(n))
+            .map((n) => n.slice(0, 5)),
+        ),
+      ),
+    ],
+    inUs = (name) => {
+      const f = folders.find((f) => existsSync(join(f, name)));
+      return f && join(f, name);
+    };
   const live = (state) =>
     JSON.stringify(
       Object.fromEntries(
@@ -98,7 +108,7 @@ export async function publish(root, { us, wait = 0 } = {}) {
             c,
             Object.fromEntries(
               Object.keys(ENDS)
-                .filter((k) => existsSync(join(us, `${c}.${ENDS[k]}`)))
+                .filter((k) => inUs(`${c}.${ENDS[k]}`))
                 .map((k) => [k, '0000000000']),
             ),
           ]),
@@ -113,8 +123,8 @@ export async function publish(root, { us, wait = 0 } = {}) {
       res.writeHead(code, headers).end(body);
     };
     if (list && counties.length) return done(200, { 'content-type': 'application/json' }, live(list[1]));
-    const file = county && us ? join(us, `${county[1]}.${county[2]}`) : join(dist, path === '/' ? 'index.html' : path);
-    if (!existsSync(file) || !statSync(file).isFile()) return done(404, {}, '');
+    const file = county ? inUs(`${county[1]}.${county[2]}`) : join(dist, path === '/' ? 'index.html' : path);
+    if (!file || !existsSync(file) || !statSync(file).isFile()) return done(404, {}, '');
     const type = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' };
     if (/\.(html|js|css|json|svg)$/.test(file)) {
       if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)));

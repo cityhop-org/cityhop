@@ -145,6 +145,8 @@ export function horizon(scene: T.Scene, tiles: Map<string, Tile>) {
       if (at % ALONG < ALONG - 1 && at % CORNERS < CORNERS - ALONG) cells[water[at] & water[at + ALONG + 1]].push(at);
     for (const at of cells.flat()) for (const c of CORNER) index.push(at + c);
     owners = cells.flat().map((at) => Math.floor(at / CORNERS));
+    // Off the graphics chip with the old numbers first: those that are replaced below would stay there.
+    geometry.dispose();
     geometry.clearGroups();
     cells.forEach((list, m) => {
       if (list.length) geometry.addGroup(m ? cells[0].length * 6 : 0, list.length * 6, m);

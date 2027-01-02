@@ -95,6 +95,10 @@ function each<D>(load: (code: string) => Promise<D>) {
     return made;
   };
 }
+// For what other files keep of a county: f is called when it goes.
+export const onRelease = (f: (code: string) => void) => {
+  drops.push(f);
+};
 // Forgets a county: it is far away now, or its files did not come and are to be asked for again.
 export const release = (code: string) => {
   for (const drop of drops) drop(code);

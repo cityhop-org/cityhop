@@ -1,6 +1,6 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { fileOf, photos, roofs, scans, water } from './files.ts';
+import { fileOf, onRelease, photos, roofs, scans, water } from './files.ts';
 import { isSquare, isTreeLists } from './formats.ts';
 import type { Building, Measured, Scan, Shot, Square, TreeLists, Where } from './formats.ts';
 import { besides } from './level.ts';
@@ -21,6 +21,10 @@ const keep = (id: string) => {
   return s;
 };
 export const forget = (k: string, code = county ?? '') => kept.delete(`${code} ${k}`);
+// A county that is far away takes all of its squares along, also those that only said how high the ground beside a line is: see lines.ts.
+onRelease((code) => {
+  for (const id of kept.keys()) if (id.startsWith(`${code} `)) kept.delete(id);
+});
 // The sources that come inside the squares, as far as this one has them.
 const within = (o: Square) => [
   ...(o.t.length ? ['trees'] : []),
