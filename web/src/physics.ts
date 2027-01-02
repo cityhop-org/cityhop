@@ -84,6 +84,9 @@ export function fall(
   }
   return s;
 }
+// The ground under a rider can be another one from one frame to the next, see rise() in rider.ts. slip is how much higher than it they are
+// kept: it goes away in about a second, and never holds them below the ground. z: their height above it.
+export const ease = (slip: number, dt: number, z: number) => Math.max(slip * Math.exp(-dt * 3), -z);
 // The height a ride follows is smoothed, so a fast one would run into a hill. This is how much to raise it so that no part is under the
 // ground: y is its height, tilt how far its front points up, ground(d) the height of the ground d metres ahead, null where unknown.
 const ENDS = [-1, 0, 1],

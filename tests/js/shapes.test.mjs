@@ -75,8 +75,8 @@ test('the desk sends only what is needed, closest first, two at a time, and give
   const w = fake(),
     d = desk(() => w),
     answer = (n, v) => w.onmessage({ data: { id: w.sent[n].id, d: v } });
-  assert.equal(await d.shape(o, null, 0, false), null, 'not ready, and not worth the wait');
-  const got = [900, 300, 100, 500].map((far) => d.shape({ ...o, base: far }, null, far));
+  assert.equal(await d.shape(o, null, () => 0, false), null, 'not ready, and not worth the wait');
+  const got = [900, 300, 100, 500].map((far) => d.shape({ ...o, base: far }, null, () => far));
   assert.equal(w.sent.length, 0);
   w.onmessage({ data: { ready: true } });
   assert.ok(d.ready);
@@ -91,7 +91,7 @@ test('the desk sends only what is needed, closest first, two at a time, and give
     [100, 300],
   );
   assert.ok(!('p' in w.sent[0].o) && !('homes' in w.sent[0].o));
-  const close = d.shape({ ...o, base: 5 }, null, 5, false);
+  const close = d.shape({ ...o, base: 5 }, null, () => 5, false);
   answer(1, 'b');
   assert.equal(w.sent[2].o.base, 5, 'a close one goes before those that waited longer');
   answer(0, 'a');
@@ -109,9 +109,9 @@ test('until the first picture the game takes squares from the line that the pict
   const w = fake(),
     d = desk(() => w);
   w.onmessage({ data: { ready: true } });
-  const first = d.shape({ ...o, base: 1 }, null, 0, false),
-    far = d.shape({ ...o, base: 2 }, null, 900),
-    second = d.shape({ ...o, base: 3 }, null, 100, false);
+  const first = d.shape({ ...o, base: 1 }, null, () => 0, false),
+    far = d.shape({ ...o, base: 2 }, null, () => 900),
+    second = d.shape({ ...o, base: 3 }, null, () => 100, false);
   assert.equal(d.help(), true);
   assert.equal(await second, null, 'no shape: the game makes it when it builds the square');
   assert.equal(d.help(), false, 'the far one can wait for the worker');
