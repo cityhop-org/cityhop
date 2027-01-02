@@ -99,7 +99,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     const thing = furnish?.hit(ray);
     if (thing && told) {
       say(
-        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few metres off.`,
+        `${told.wordFor(thing.type)}. Mapillary found it in street photos that people took here. It can be a few meters off.`,
         told.photosAt(toLatLon(thing.x, thing.y)),
         'See the real photos',
       );
@@ -538,7 +538,7 @@ const thanked = new Set<string>(),
       out(s.url, s.name),
       ' (',
       out(s.licence_url, s.licence),
-      '), rounded to whole metres.',
+      '), rounded to whole meters.',
     );
   };
 // Optional private start point: data/spawn.json = {"x":..,"y":..,"a":..} in metres and radians. Git ignores web/data.
@@ -808,6 +808,10 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  // Those of gates.ts near the rider.
+  get gates() {
+    return rest?.gates() ?? [];
   },
   // What is at a spot: a square that stands, the plain land beyond, or nothing.
   ground: (x: number, y: number) => {

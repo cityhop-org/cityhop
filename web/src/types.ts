@@ -206,6 +206,7 @@ export interface Tile {
   plan?: Path2D[]; // those lines on the small map, wide ones first
   roads?: [name: string, path: Point[]][];
   trees?: Trees;
+  flown?: string; // the year of the laser scan that its measured trees are from
   planted?: Planted; // what garden.ts draws close by
   places?: Place[];
   gates?: { group: T.Group; leaves: [leaf: T.Group, side: number][] }[];

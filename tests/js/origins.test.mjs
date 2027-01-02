@@ -10,6 +10,7 @@ import {
   SEEN,
   UNKNOWN,
   buildingFacts,
+  gateFacts,
   groundFacts,
   groundOf,
   groupOf,
@@ -17,6 +18,7 @@ import {
   heightOf,
   knownOf,
   named,
+  scanTreeFacts,
   seenFacts,
   shares,
   stripOf,
@@ -27,6 +29,7 @@ import { printOf } from '../../web/src/square.ts';
 import { isRoofsFile } from '../../web/src/formats.ts';
 import { past } from '../../web/src/xray.ts';
 import { dated } from '../../web/src/debug-panel.ts';
+import { grow, trees } from '../../web/src/buildings/trees.ts';
 import { model as plant } from '../../web/src/garden.ts';
 const box = [0, 0, 100, 0, 0, 100, -100, 0],
   house = [56, 1, 0x888888, box],
@@ -92,6 +95,44 @@ test('the trees of New York are from a list or a photo, those of a county unknow
   assert.equal(treesOf(knownOf(found())), UNKNOWN);
   assert.equal(treeFacts(knownOf(found()))[1].kind, GUESS, 'their size is always ours');
   assert.match(say(buildingFacts(house, 0, nyc), 'Height').by, /the city’s own list/);
+});
+test('a tree of a laser scan is measured, with the year of the scan, and its kind is still a guess', () => {
+  assert.deepEqual(named('measured tree'), { kind: MEASURED, type: 'tree' });
+  const facts = scanTreeFacts('2019');
+  for (const what of ['Where it stands', 'Height and width']) {
+    assert.equal(say(facts, what).kind, MEASURED);
+    assert.match(say(facts, what).by, /laser scan/);
+    assert.equal(dated(say(facts, what), new Map()), 'Scanned in 2019');
+  }
+  assert.equal(say(facts, 'Kind of tree').kind, GUESS);
+  assert.equal(dated(scanTreeFacts()[0], new Map()), 'Date not known', 'two scans of different years');
+});
+test('measured trees and guessed ones are told apart in one square', () => {
+  const grown = grow(
+      [10, 10, 50, 50, 90, 20],
+      () => 0,
+      () => false,
+      [100, 100, 12, 12, 200, 200, 30, 8],
+    ),
+    { group, update } = trees(grown);
+  update(100, 100); // those close by are drawn with leaves, and are the same trees
+  const count = (name) => group.children.filter((o) => o.name === name).reduce((n, o) => n + o.count, 0);
+  assert.equal(count('measured tree'), 2);
+  assert.equal(count(''), 3);
+});
+test('gates and bollards are from the map, and their looks are ours', () => {
+  for (const [type, what] of [
+    ['gate', 'Gate'],
+    ['bollard', 'Bollard'],
+  ]) {
+    assert.deepEqual(named(`mapped ${type}`), { kind: SEEN, type });
+    const facts = gateFacts(type);
+    assert.equal(say(facts, what).kind, SEEN);
+    assert.equal(say(facts, what).by, 'OpenStreetMap');
+    assert.equal(say(facts, 'Width').kind, UNKNOWN);
+    assert.equal(say(facts, 'Shape').kind, GUESS);
+    assert.equal(groupOf(type), null, 'its parts are not counted one by one');
+  }
 });
 test('records and names show where the files have them', () => {
   const k = knownOf(found()),

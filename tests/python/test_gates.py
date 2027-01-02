@@ -45,6 +45,12 @@ def test_the_kinds():
     assert gates.type_of("gate", "footway") == gates.type_of("kissing_gate", "service") == "foot"
 
 
+def test_bollards_only_where_they_are_part_of_the_way():
+    path = way({1: (0, 0), 2: (10, 0), 3: (20, 0)}, "footway")
+    found, lost = place({2: gate(10, 0, "bollard"), 7: gate(15, 1, "bollard")}, [path])
+    assert found == [("bollard", 10, 0, 90, 1.8)] and lost == {"a bollard beside a way": 1}
+
+
 def test_a_width_that_is_mapped_wins():
     road = way({1: (0, 0), 2: (10, 0), 3: (20, 0)}, width="6 m")
     assert place({2: gate(10, 0)}, [road])[0][0][4] == 6

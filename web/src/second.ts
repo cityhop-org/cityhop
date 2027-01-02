@@ -5,10 +5,13 @@ import type * as T from '../vendor/three.module.min.js';
 import type { borderLines } from './border-lines.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
+import type { gateways } from './gates.ts';
 import type { Found } from './search.ts';
 import type { Spot } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
+import { now, onEnter, onJoin } from './county.ts';
+import { gates, scans } from './files.ts';
 import { LINES, on, onSource } from './sources.ts';
 import { index, tiles, world } from './world.ts';
 import { me } from './rider.ts';
@@ -163,6 +166,44 @@ function search({ arrive, exactFrom }: Hands) {
   if (document.activeElement === q) q.dispatchEvent(new Event('focus'));
   if (sent) form.requestSubmit();
 }
+// Gates, see gates.ts. Most places have a few of them, New York has none, and there the code is never fetched.
+function gated(scene: T.Scene) {
+  const all: { now: ReturnType<typeof gateways> | null } = { now: null },
+    make = (m: { gateways: typeof gateways }) => {
+      if (all.now) return; // asked twice at once
+      all.now = m.gateways(scene);
+      $('credit').append(' Gates: OpenStreetMap. What they look like is mostly a guess.');
+    },
+    bring = async () => {
+      const d = await gates();
+      if (d && !all.now) make(await import('./gates.ts'));
+      all.now?.show(d);
+    },
+    again = () => {
+      bring().catch((e: unknown) => {
+        console.warn('The gates did not come', e);
+      });
+    };
+  again();
+  onSource('gates', again);
+  onJoin(again);
+  return all;
+}
+// What the trees of a laser scan are, where there are any.
+function scanCredit() {
+  let told = false;
+  const look = () =>
+    void scans(now.county ?? '').then((d) => {
+      if (!d || told) return;
+      told = true;
+      $('credit').append(
+        ` Real trees: ${d.source} laser scan of ${d.flown}, in a test area. Their place, height and width are measured, their kind is a guess.`,
+      );
+    });
+  look();
+  onSource('scan', look);
+  onEnter(look);
+}
 export function second(hands: Hands) {
   const { scene, cam, gl, card, hour } = hands,
     before = scene.children.length,
@@ -177,6 +218,7 @@ export function second(hands: Hands) {
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
+    doors = gated(scene),
     clock = (h: number) => {
       $('tr').textContent = cars.setHour(h);
     };
@@ -207,6 +249,7 @@ export function second(hands: Hands) {
   });
   search(hands);
   layerList();
+  scanCredit();
   const listed = loadListings(scene).then(
     (n) => {
       homes = n;
@@ -238,10 +281,12 @@ export function second(hands: Hands) {
     chip,
     clock,
     borders: () => borders.get()?.count(), // for the tests
+    gates: () => doors.now?.all ?? [],
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       walkers.step(dt, me, hour(), ui.pedestrians);
+      doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
     // And what lies over the picture. tick: which frame it is.
     over(tick: number) {
@@ -260,6 +305,7 @@ export function second(hands: Hands) {
       });
       walkers.sync(me);
       pull.look();
+      doors.now?.look(me);
       showListings(me, ui.listings);
       places.pick(me, ui, prices3d.pick(me, ui), isListed);
       showQuality(ui.photos);

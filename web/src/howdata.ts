@@ -66,7 +66,7 @@ const STEPS = [
   [
     'Streets and buildings',
     'One OpenStreetMap file of the whole US, about 12 GB',
-    'Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimetres inside its square',
+    'Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimeters inside its square',
   ],
   [
     'Hills',
@@ -164,7 +164,7 @@ export function conversion() {
     ),
     part(
       'One house, before and after',
-      'The same house as it arrives and as it is stored: height, kind, roof color, then the first corner and the step to each next one, in decimetres. Zipped with its neighbours it gets smaller still.',
+      'The same house as it arrives and as it is stored: height, kind, roof color, then the first corner and the step to each next one, in decimeters. Zipped with its neighbors it gets smaller still.',
       el('div', { className: 'half' }, code('As it arrives', RAW), code('As we store it', SMALL)),
     ),
     part(
