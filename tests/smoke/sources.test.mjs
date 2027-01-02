@@ -6,8 +6,9 @@ import { createServer } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
-import { SOURCES, sourceOf } from '../../web/src/sources.ts';
+import { LINES, SOURCES, sourceOf } from '../../web/src/sources.ts';
 
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -42,7 +43,7 @@ test('a source that is off is never asked for', async (t) => {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -62,13 +63,16 @@ test('a source that is off is never asked for', async (t) => {
     const open = async (off) => {
       const page = await browser.newPage({ viewport: { width: 1000, height: 800 } }),
         asked = [],
+        code = [],
         errors = [];
       page.on('request', (r) => {
         if (/\/data\//.test(r.url())) asked.push(sourceOf(new URL(r.url()).pathname));
+        if (/\/border-lines\.ts/.test(r.url())) code.push(r.url());
       });
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript((o) => {
-        if (!localStorage.getItem('city-ride-ui')) localStorage.setItem('city-ride-ui', JSON.stringify({ off: o }));
+        if (!localStorage.getItem('city-ride-ui'))
+          localStorage.setItem('city-ride-ui', JSON.stringify({ off: o, v: 5 }));
       }, off);
       await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
       await page.waitForFunction(
@@ -77,7 +81,7 @@ test('a source that is off is never asked for', async (t) => {
         { timeout: 60000 },
       );
       await page.waitForTimeout(4500); // the last ones come three seconds after the start
-      return { page, asked, errors };
+      return { page, asked, code, errors };
     };
     const everything = await open([]),
       bones = await open(ids);
@@ -88,12 +92,27 @@ test('a source that is off is never asked for', async (t) => {
     assert.deepEqual(everything.errors, []);
     await everything.page.close();
     // Switched on while riding, each asks for its own file and for no other source's.
-    const { page, asked, errors } = bones,
+    const { page, asked, code, errors } = bones,
       settled = () =>
         page.waitForFunction(() => [...ride.tiles.values()].every((q) => q.g && !q.stale), null, { timeout: 60000 });
     await page.evaluate(() => document.querySelector('#cover').click());
     await page.waitForSelector('.sources');
     const low = await page.evaluate(() => ride.stats());
+    // The lines mostly come from files that are there anyway. What they do not ask for while off is their code.
+    assert.equal(everything.code.length, 1, `${name}: the lines are on and did not come`);
+    assert.deepEqual(code, [], `${name}: the lines are off and their code was asked for`);
+    for (const id of LINES.filter((l) => !filed.includes(l))) {
+      const before = asked.length;
+      await page.click(`#src-${id}`);
+      for (let i = 0; i < 80 && !code.length; i++) await page.waitForTimeout(100);
+      assert.equal(code.length, 1, `${name}: ${id} was switched on and did not come`);
+      await page.click(`#src-${id}`);
+      assert.deepEqual(
+        asked.slice(before).filter((i) => filed.includes(i)),
+        [],
+        `${name}: switching ${id} on asked for another source`,
+      );
+    }
     for (const id of filed) {
       const before = asked.length;
       await page.click(`#src-${id}`);

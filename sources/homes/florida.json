@@ -1,0 +1,231 @@
+{
+ "name": "Florida Department of Revenue and the county property appraisers, tax roll",
+ "url": "https://www.arcgis.com/home/item.html?id=efa909d6b1c841d298b0a649e7f71cf2",
+ "licence": "Own terms",
+ "licence_url": "https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx",
+ "terms_at": "https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx",
+ "says": "There are no restrictions on the use of tax rolls or public records",
+ "kind": "arcgis",
+ "date": "2026",
+ "table": {
+  "address": "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0",
+  "item": "efa909d6b1c841d298b0a649e7f71cf2"
+ },
+ "counties": {
+  "12001": {
+   "where": "CO_NO=11"
+  },
+  "12003": {
+   "where": "CO_NO=12"
+  },
+  "12005": {
+   "where": "CO_NO=13"
+  },
+  "12007": {
+   "where": "CO_NO=14"
+  },
+  "12009": {
+   "where": "CO_NO=15"
+  },
+  "12011": {
+   "where": "CO_NO=16"
+  },
+  "12013": {
+   "where": "CO_NO=17"
+  },
+  "12015": {
+   "where": "CO_NO=18"
+  },
+  "12017": {
+   "where": "CO_NO=19"
+  },
+  "12019": {
+   "where": "CO_NO=20"
+  },
+  "12021": {
+   "where": "CO_NO=21"
+  },
+  "12023": {
+   "where": "CO_NO=22"
+  },
+  "12027": {
+   "where": "CO_NO=24"
+  },
+  "12029": {
+   "where": "CO_NO=25"
+  },
+  "12031": {
+   "where": "CO_NO=26"
+  },
+  "12033": {
+   "where": "CO_NO=27"
+  },
+  "12035": {
+   "where": "CO_NO=28"
+  },
+  "12037": {
+   "where": "CO_NO=29"
+  },
+  "12039": {
+   "where": "CO_NO=30"
+  },
+  "12041": {
+   "where": "CO_NO=31"
+  },
+  "12043": {
+   "where": "CO_NO=32"
+  },
+  "12045": {
+   "where": "CO_NO=33"
+  },
+  "12047": {
+   "where": "CO_NO=34"
+  },
+  "12049": {
+   "where": "CO_NO=35"
+  },
+  "12051": {
+   "where": "CO_NO=36"
+  },
+  "12053": {
+   "where": "CO_NO=37"
+  },
+  "12055": {
+   "where": "CO_NO=38"
+  },
+  "12057": {
+   "where": "CO_NO=39"
+  },
+  "12059": {
+   "where": "CO_NO=40"
+  },
+  "12061": {
+   "where": "CO_NO=41"
+  },
+  "12063": {
+   "where": "CO_NO=42"
+  },
+  "12065": {
+   "where": "CO_NO=43"
+  },
+  "12067": {
+   "where": "CO_NO=44"
+  },
+  "12069": {
+   "where": "CO_NO=45"
+  },
+  "12071": {
+   "where": "CO_NO=46"
+  },
+  "12073": {
+   "where": "CO_NO=47"
+  },
+  "12075": {
+   "where": "CO_NO=48"
+  },
+  "12077": {
+   "where": "CO_NO=49"
+  },
+  "12079": {
+   "where": "CO_NO=50"
+  },
+  "12081": {
+   "where": "CO_NO=51"
+  },
+  "12083": {
+   "where": "CO_NO=52"
+  },
+  "12085": {
+   "where": "CO_NO=53"
+  },
+  "12086": {
+   "where": "CO_NO=23"
+  },
+  "12087": {
+   "where": "CO_NO=54"
+  },
+  "12089": {
+   "where": "CO_NO=55"
+  },
+  "12091": {
+   "where": "CO_NO=56"
+  },
+  "12093": {
+   "where": "CO_NO=57"
+  },
+  "12095": {
+   "where": "CO_NO=58"
+  },
+  "12097": {
+   "where": "CO_NO=59"
+  },
+  "12099": {
+   "where": "CO_NO=60"
+  },
+  "12101": {
+   "where": "CO_NO=61"
+  },
+  "12103": {
+   "where": "CO_NO=62"
+  },
+  "12105": {
+   "where": "CO_NO=63"
+  },
+  "12107": {
+   "where": "CO_NO=64"
+  },
+  "12109": {
+   "where": "CO_NO=65"
+  },
+  "12111": {
+   "where": "CO_NO=66"
+  },
+  "12113": {
+   "where": "CO_NO=67"
+  },
+  "12115": {
+   "where": "CO_NO=68"
+  },
+  "12117": {
+   "where": "CO_NO=69"
+  },
+  "12119": {
+   "where": "CO_NO=70"
+  },
+  "12121": {
+   "where": "CO_NO=71"
+  },
+  "12123": {
+   "where": "CO_NO=72"
+  },
+  "12125": {
+   "where": "CO_NO=73"
+  },
+  "12127": {
+   "where": "CO_NO=74"
+  },
+  "12129": {
+   "where": "CO_NO=75"
+  },
+  "12131": {
+   "where": "CO_NO=76"
+  },
+  "12133": {
+   "where": "CO_NO=77"
+  }
+ },
+ "columns": {
+  "address": "PHY_ADDR1",
+  "type": "DOR_UC",
+  "year": "ACT_YR_BLT",
+  "area": "TOT_LVG_AR",
+  "units": "NO_RES_UNT"
+ },
+ "types": {
+  "001": "house",
+  "002": "house",
+  "004": "flat",
+  "008": "house"
+ },
+ "added_by": "zackasaurus"
+}

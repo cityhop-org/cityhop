@@ -13,16 +13,20 @@ addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone t
 points/13089/d5e6....points.pack      exact house numbers, for counties that publish them, and points.json.gz saying where each street is
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
+districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
-gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
-trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
+origins/06073/c8d9....origins.json.gz  where each height, type and tree is from, for the X-ray view
+parts/11001/c8d9....parts.json.gz     buildings in parts, such as domes and towers, from OpenStreetMap
+gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
+trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
-ways/36029/c9d0....ways.json.gz      streets and paths as a network, to work out how long a trip takes. Not used on screen yet
+ways/36029/c9d0....ways.pack         streets and paths as a network, in squares, for walking times, and ways.json.gz saying where each square is
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 status/jobs.json                     the last ten runs of each job, see below
+status/storage.json                  how many files of each kind, and how large
 ```
 
 06073 is the Census code of San Diego County, California: 06 is the state, 073 the county. The long names come from the file's content, so a changed file has a new name and nothing is ever overwritten.
@@ -32,6 +36,8 @@ status/jobs.json                     the last ten runs of each job, see below
 `roofs/` and `photo/` say something about each building of a square, in the order of the buildings. After a county is built again that order can be another, and heights would land on the wrong house. So each square in these files carries a fingerprint of the buildings it was made for (`pipeline/match.py`). The page leaves out a square that does not fit, and keeps the estimate. The uploader leaves out the whole file and says so: make it again with `pipeline.laser` or `pipeline.photos`.
 
 Most squares hold the same buildings in the same order after a county is built again. Their heights and colours are kept and get the new fingerprint. A square where a building came, went or moved loses them until laser heights go by the building's id ([world.md](world.md), step 4). For this both files must be in `us/`, beside the old map, **before** you build. Is one online and not in `us/`? Then the uploader does not send the new map of that county and says so.
+
+`origins/` goes by a building's place too, and is never carried over: a height can change while the building stays. The builder makes it again with each county. For one that was built before, run `python -m pipeline.origins <county>`. It reads the map file and the finished squares, takes about a third of a build, and changes neither.
 
 Files from before January 2027 have no fingerprint. There only the number of buildings is compared. `python -m pipeline.match stamp <county>` adds them to a file that is newer than the map beside it; upload it afterwards.
 
@@ -51,6 +57,10 @@ Every job that fetches or uploads data writes a small record when it ends, also 
 
 **What is in them.** Only numbers, dates and sentences from a list in `pipeline/records.py`, such as "a source did not answer". Never the text of an error, because that can hold a folder, a name or an address with a key. What the error said is in the log.
 
+**How much is stored.** With the records, the uploader writes `status/storage.json`: files and bytes of each kind, earlier versions included. The names of the kinds are in `KINDS` in `pipeline/sync.py`. Files of a kind that is not there count as "Other".
+
+The window "Live numbers" in the game shows both, from the menu or from "What covers this place". A job by hand that failed is marked there too, but opens no issue: whoever ran it saw it. Counting people is a plan: [live numbers](live-numbers.md).
+
 **When something is wrong.** After each scheduled run, `python -m pipeline.records tell` looks at all jobs. It opens one issue, "Data job needs a look: ...", when
 
 - a scheduled job failed, or is more than three days late
@@ -60,7 +70,7 @@ It opens no second one while the first is open, and closes it when all is well. 
 
 ## What covers what
 
-The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
+The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files> FACTS=<folder with those of make facts>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
 
 - **Whether** a county has a source comes from the live lists above. The game also looks at the live list of the county you are in, so a part that was uploaded since shows at once, as "not counted yet".
 - **How much** is counted in our own files, and only in those with the same fingerprint as the live ones. Otherwise it says so and gives no number.
@@ -69,4 +79,4 @@ The window "What covers this place" in the game reads `web/coverage.json.gz`, wh
 
 A new source is one entry in `SOURCES` in `pipeline/coverage.py`: its name, its part in the live list, how to count it and where its date is. Until a place has it, it shows as planned. The layers of a town show by themselves.
 
-Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md).
+Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md). So are the facts about homes, `facts/<county>/<mark>.facts.pack` and `.facts.json.gz`: see [home facts](home-facts.md).

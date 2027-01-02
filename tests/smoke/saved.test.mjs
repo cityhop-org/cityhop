@@ -7,6 +7,7 @@ import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -42,7 +43,7 @@ test('homes in two counties are saved, compared, visited, and removed by mistake
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -97,11 +98,14 @@ test('homes in two counties are saved, compared, visited, and removed by mistake
   const count = () => page.textContent('#saves b'),
     there = () => page.textContent('#homet');
   await open(SAN_DIEGO);
+  assert.ok(!(await page.isVisible('#saves')), 'no heart before there is a saved home');
   assert.ok(!asked.some((u) => u.includes('/saved')), 'nothing for saved homes is fetched at the start');
   await save(SAN_DIEGO, '12 Maple St', 412);
+  assert.ok(await page.isVisible('#saves'), 'the heart is there with the first one');
   assert.equal(await count(), '1');
   await save(DENVER, '7 Oak Ln', 655);
   await open(DENVER);
+  assert.ok(await page.isVisible('#saves'), 'and right away on the next visit');
   await page.waitForFunction(() => document.querySelector('#saves b').textContent === '2', null, { timeout: 20000 });
 
   await t.test('both are in the list after the page was loaded again, and say where they are kept', async () => {

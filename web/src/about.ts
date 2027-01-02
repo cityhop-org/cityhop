@@ -6,6 +6,8 @@ import { buildStreet } from './stack.ts';
 import { goal } from './goal.ts';
 import type { Stats } from './system.ts';
 import type { Scene } from '../vendor/three.module.min.js';
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
 // The "How it works" window: a street that builds itself from its sources, how the parts connect, and what is real and what is guessed.
 const facts: [title: string, list: string[]][] = [
   [
@@ -17,7 +19,7 @@ const facts: [title: string, list: string[]][] = [
       'Typical values and rents by zip code (Zillow Research, US Census)',
       'Sea, lakes and rivers (US Census), beaches (OpenStreetMap)',
       'Hills (AWS terrain tiles)',
-      'Roof and ground colours (USGS aerials)',
+      'Roof and ground colors (USGS aerials)',
       'Shop names (OpenStreetMap)',
       'House numbers marked \u201cexact\u201d, in the few counties that publish them. The search names which county',
       'Street lights, signals and bins around Madison Square in New York (Mapillary)',
@@ -30,7 +32,7 @@ const facts: [title: string, list: string[]][] = [
       'Windows, doors and walls. They follow what is usual in each part of the country',
       'Building types, from shape and roof',
       'Tree positions, from green spots in the aerials',
-      'Hedges, flowering trees, tall pines, car park islands, parked cars, lamp posts, worn brick and asphalt, and street lights and stop signs where street photos show none. Rules place them close to you, always in the same spot. P switches them off',
+      'Hedges, flowering trees, tall pines, car park islands, parked cars, lamp posts, worn brick and asphalt, and street lights and stop signs where street photos show none. Where a laser scan found the real trees, none is made up. In deserts palms and the walls around yards are made up in the same way, and hotels light their edges. Rules place them close to you, always in the same spot. P switches them off',
       'Pedestrians on mapped paths. Simulated counts with busy hours based on the 2017 National Household Travel Survey for walking and cycling.',
     ],
   ],
@@ -42,19 +44,7 @@ const facts: [title: string, list: string[]][] = [
     ],
   ],
 ];
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
 export function about(button: HTMLElement, stats: () => Stats, squares: () => number, scene: Scene) {
-  const d = el('dialog', { id: 'about' }),
-    h = el('h2', { id: 'at', textContent: 'How it works', tabIndex: -1 });
-  d.setAttribute('aria-labelledby', 'at');
   let poll = 0;
   const b = (textContent: string, f: () => void) => el('button', { type: 'button', textContent, onclick: f });
   const street = buildStreet(),
@@ -118,19 +108,7 @@ export function about(button: HTMLElement, stats: () => Stats, squares: () => nu
   }
   list.setAttribute('role', 'tablist');
   list.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-  d.append(
-    el(
-      'header',
-      {},
-      h,
-      list,
-      b('Back to the ride', () => {
-        d.close();
-      }),
-    ),
-    ...tabs.map((t) => t[1]),
-  );
-  document.body.append(d);
+  const { d, show } = dialog({ id: 'about', title: 'How it works' }, [list], ...tabs.map((t) => t[1]));
   d.onclose = () => {
     street.stop();
     clearInterval(poll);
@@ -141,13 +119,8 @@ export function about(button: HTMLElement, stats: () => Stats, squares: () => nu
       d.close();
     }
   };
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
   const showTab = (i: number) => {
-    d.showModal();
-    h.focus();
-    d.scrollTop = 0;
+    show();
     open(i);
     poll = setInterval(tickle, 500);
   };

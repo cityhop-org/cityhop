@@ -1,4 +1,4 @@
-// Starts at four corners of New York and in four other places and checks that the ride begins with only the squares close by. Counts decide, because they are
+// Starts at four corners of New York and in five other places and checks that the ride begins with only the squares close by. Counts decide, because they are
 // the same on every machine; the time limit is loose and only catches something badly wrong. make bench has the real times.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +7,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { gunzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -18,7 +19,7 @@ const ROOT = join(import.meta.dirname, '../..'),
     '.css': 'text/css',
   },
   SLOWEST = 6000;
-test('the ride begins with the squares close by, in New York and in four other places', async (t) => {
+test('the ride begins with the squares close by, in New York and in five other places', async (t) => {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       file =
@@ -43,7 +44,7 @@ test('the ride begins with the squares close by, in New York and in four other p
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -97,7 +98,9 @@ test('the ride begins with the squares close by, in New York and in four other p
       );
     const began = await page.evaluate(() => window.began),
       here = await page.evaluate(() => [ride.me.x, ride.me.y]);
-    assert.ok(Math.hypot(here[0] - x, here[1] - y) < 150, `${name}: started somewhere else`);
+    // A street is known by one spot in its middle, so the closest one can be some way off. That is how the start in Hollywood moves while
+    // squares come in, and once it waited for ever for one that stood in line behind a square no longer close.
+    assert.ok(Math.hypot(here[0] - x, here[1] - y) < 300, `${name}: started somewhere else`);
     assert.ok(began.near >= 1 && began.near <= 4, `${name}: waited for ${began.near} squares`);
     assert.ok(began.ms < SLOWEST, `${name}: took ${began.ms} ms`);
     // The rest follows. In open country that can be at the same moment.

@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { hgt, S } from './tile-mesh.ts';
+import { road } from './deck.ts';
+import { S } from './tile-mesh.ts';
 import type { Point, Rider, Tile, Vec3 } from './types.ts';
 // A walk as straight pieces. dx and dy are a step of one metre, start and end how far along the walk it lies.
 interface Piece {
@@ -107,6 +108,7 @@ export function pedestrians(scene: T.Scene, tiles: Map<string, Tile>) {
   const mesh = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), limit * 11);
   mesh.frustumCulled = false;
   mesh.count = 0;
+  mesh.name = 'estimated people'; // for the X-ray view, see origins.ts. Snow does not stay on it, see weather.ts
   scene.add(mesh);
   const part = new T.Object3D(),
     base = new T.Object3D(),
@@ -153,7 +155,7 @@ export function pedestrians(scene: T.Scene, tiles: Map<string, Tile>) {
         X = t.i * S + x,
         Y = t.j * S + y,
         r = Math.hypot(X - me.x, Y - me.y);
-      if (r < 300) visible.push({ p, X, Y, a, r, travel, height: hgt(t, x, y) + 0.11 });
+      if (r < 300) visible.push({ p, X, Y, a, r, travel, height: road(t, x, y) + 0.11 });
     }
     visible.sort((a, b) => a.r - b.r);
     for (const { p, X, Y, a, travel, height } of visible.slice(0, limit)) {

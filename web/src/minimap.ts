@@ -4,9 +4,10 @@ import type { Border, MapFile, SaleRecord } from './formats.ts';
 import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
+import type { borderMap } from './border-map.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
-import { homes, smallMap } from './files.ts';
-import { now, onEnter, unpack } from './county.ts';
+import { homes, schools, smallMap } from './files.ts';
+import { counties, countyAt, now, onEnter, unpack } from './county.ts';
 import { world, tiles } from './world.ts';
 import { TYPES, typeOf, isSchool } from './place-types.ts';
 import { S } from './tile-mesh.ts';
@@ -14,6 +15,7 @@ import { me } from './rider.ts';
 import { prices, loadPrices, dollars } from './prices.ts';
 import { on as source, onSource } from './sources.ts';
 import { mapLabels } from './map-labels.ts';
+import type * as SchoolDots from './map-schools.ts';
 import { AGES, passes, colourOf, record, records, version } from './filter.ts';
 // Colours for home values, low to high.
 const HUES = ['#2b4a6b', '#2f7f8f', '#4fae7b', '#c9b84a', '#e07b39'];
@@ -118,6 +120,34 @@ interface View {
 export function fit([x0, y0, x1, y1]: Box, w: number, h: number, pad = 14): View {
   return { k: Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0)), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
+// The same box, made larger when a spot lies outside it. So whoever rides off the map stays on it.
+export function holding(b: Box, x: number, y: number): Box {
+  const room = 0.04 * Math.max(b[2] - b[0], b[3] - b[1]);
+  if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return b;
+  return [Math.min(b[0], x - room), Math.min(b[1], y - room), Math.max(b[2], x + room), Math.max(b[3], y + room)];
+}
+// The City view of a county. Its streets are only known around the rider, so where there is no town, or one much larger than that, it shows
+// that part instead of a small patch in an empty map.
+const AROUND = 2600, // metres, about as far as the squares around a rider reach
+  KEEP = 400; // squares whose streets stay on the map
+export function townView(home: Box | undefined, x: number, y: number, w: number, h: number): View {
+  const r = AROUND / 2,
+    near = fit([x - r, y - r, x + r, y + r], w, h, 0),
+    all = home && fit(holding(home, x, y), w, h, 10);
+  return all && all.k * 2 >= near.k ? all : near;
+}
+// The squares that lines run through.
+export function squaresOf(lines: Point[][]) {
+  const out = new Set<string>();
+  for (const l of lines)
+    l.forEach(([x, y], i) => {
+      const [a, b] = l[i - 1] ?? [x, y],
+        n = Math.ceil(Math.hypot(x - a, y - b) / 100) || 1;
+      for (let s = 0; s <= n; s++)
+        out.add(`${Math.floor((a + ((x - a) * s) / n) / S)}_${Math.floor((b + ((y - b) * s) / n) / S)}`);
+    });
+  return out;
+}
 export const toMetres = (v: View, px: number, py: number, w: number, h: number): Point => [
   v.x + (px - w / 2) / v.k,
   v.y - (py - h / 2) / v.k,
@@ -152,7 +182,12 @@ export const onMap = {
   homes: (): Point[] => [],
   draw: (_g: CanvasRenderingContext2D, _at: Point[], _ink: (name: string) => string) => {},
 };
-export async function minimap(root: HTMLElement, sales: { x: number; y: number; text?: string }[] = []) {
+// borders: draws them over the streets, once they are here. See border-map.ts.
+export async function minimap(
+  root: HTMLElement,
+  sales: { x: number; y: number; text?: string }[] = [],
+  borders: () => Pick<ReturnType<typeof borderMap>, 'draw'> | undefined = () => undefined,
+) {
   const c = root.querySelector('canvas'),
     seg = root.querySelector('.seg'),
     name = root.querySelector('span'),
@@ -174,6 +209,9 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   let view = 1,
     v: View = { k: 0, x: 0, y: 0 }; // no paint yet: a click then leads nowhere
   let paint = () => {}; // until the map is here
+  // The list of schools, loaded once they are to be shown.
+  let taught: typeof SchoolDots | null = null,
+    coming: Promise<void> | null = null;
   const colors: Record<string, string | undefined> = {};
   const buttons = VIEWS.map((t, i) => {
     const b = document.createElement('button');
@@ -240,7 +278,8 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     const counties = data.counties.map(shape),
       cities = data.cities.map(shape),
       town = data.whole ? undefined : cities.find((q) => q.n === data.town),
-      mapped = box([...data.main, ...data.side].map(unpack));
+      streets = [...data.main, ...data.side].map(unpack),
+      mapped = box(streets);
     return {
       counties,
       cities,
@@ -252,6 +291,7 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       scale,
       town: data.town,
       mapped,
+      squares: squaresOf(streets), // that have their streets in the file
       part: town && !data.whole && area({ b: mapped }) < 0.4 * area(town), // only a piece of this city is built: show that piece
       big: cities.filter((q) => q !== town).sort((a, b) => area(b) - area(a)),
     };
@@ -356,7 +396,10 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
   };
   const viewNow = () => {
     if (view === 0) return { k: w / (w > 300 ? 2200 : 1500), x: me.x, y: me.y };
-    return view === 1 && m.home ? fit(m.part ? m.mapped : m.home.b, w, h, 10) : fit(m.counties[0].b, w, h);
+    if (view === 1 && m.whole) return townView(m.home?.b, me.x, me.y, w, h);
+    return view === 1 && m.home
+      ? fit(holding(m.part ? m.mapped : m.home.b, me.x, me.y), w, h, 10)
+      : fit(holding(m.counties[0].b, me.x, me.y), w, h);
   };
   const ink = (k: string) => colors[k] ?? '';
   const areas = (clip: Path2D | null) => {
@@ -415,13 +458,35 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       g.fill(p);
       g.globalAlpha = 1;
     };
+  // Whether the borders of cities come from there, with their dashes.
+  const drawn = () => source('cities') && !!borders();
+  // A county's streets come with its squares. Those you have been near stay on the map. The same for squares that the map of a town lacks.
+  const kept = new Map<string, Path2D[]>();
+  const shown = (k: string) => {
+    const [i, j] = k.split('_').map(Number),
+      far = S / 2 + w / 2 / v.k,
+      high = S / 2 + h / 2 / v.k;
+    return Math.abs((i + 0.5) * S - v.x) < far && Math.abs((j + 0.5) * S - v.y) < high;
+  };
+  const drawStreets = (small = true) => {
+    for (const [k, t] of tiles) if (t.lines && !m.squares.has(k)) kept.set(k, lines(t));
+    for (const k of kept.keys()) if (kept.size > KEEP) kept.delete(k);
+    for (const [k, [wide, thin]] of kept) {
+      if (m.squares.has(k) || !shown(k)) continue;
+      if (small) stroke(thin, ink('muted'), view ? 0.6 : 1.6, view ? 0.4 : 0.55);
+      stroke(wide, ink('text'), view ? 1.3 : 3, view ? 0.8 : 0.95);
+    }
+  };
   const drawCounty = () => {
     for (const q of m.counties.slice(1)) stroke(q.p, ink('line-strong'), 1);
     fill_(m.counties[0].p, ink('line-strong'), 0.3);
-    for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.55);
+    if (!drawn()) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.55);
     stroke(m.counties[0].p, ink('muted'), 1.2);
-    if (on('prices')) areas(m.counties[0].p);
-    else if (m.home) fill_(m.home.p, ink('brand'), m.whole ? 0.35 : 0.75);
+    const prices = on('prices');
+    if (prices) areas(m.counties[0].p);
+    else if (m.home) fill_(m.home.p, ink(m.whole ? 'brand' : 'text'), m.whole ? 0.35 : 0.07);
+    stroke(m.main, ink(prices ? 'panel' : 'text'), 0.8, prices ? 0.45 : 0.6);
+    if (!m.whole) drawStreets(false);
   };
   // The streets of the town you are in, and its border.
   const drawTown = (home: Town) => {
@@ -438,17 +503,9 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       stroke(m.side, ink('muted'), 1.8, 0.6);
       stroke(m.main, ink('text'), 3.2, 0.95);
     }
+    if (drawn()) return;
     if (town) stroke(home.p, ink('text'), 1.4, 0.8);
     else if (m.whole) stroke(home.p, ink('text'), 1, 0.45);
-  };
-  // A county's streets come with its squares, so the town shows those around you.
-  const drawStreets = () => {
-    for (const t of tiles.values()) {
-      if (!t.lines) continue;
-      const [wide, thin] = lines(t);
-      stroke(thin, ink('muted'), view ? 0.6 : 1.6, view ? 0.4 : 0.55);
-      stroke(wide, ink('text'), view ? 1.3 : 3, view ? 0.8 : 0.95);
-    }
   };
   const drawSold = () => {
     const all = soldNow();
@@ -474,19 +531,33 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
         }
       }
   };
+  const drawPlace = (k: string, x: number, y: number) => {
+    const [a, b] = px(x, y);
+    if (a < 0 || b < 0 || a > w || b > h) return;
+    g.beginPath();
+    g.arc(a, b, 3.6, 0, 7);
+    g.fillStyle = tone(k);
+    g.strokeStyle = ink('panel');
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.fill();
+  };
+  const drawSchools = () => {
+    if (taught) {
+      taught.askSchools(paint, { schools, counties, countyAt });
+      for (const q of taught.mapSchools()) drawPlace('civic', q.x, q.y);
+      return;
+    }
+    coming ??= import('./map-schools.ts').then((m) => {
+      taught = m;
+      paint();
+    });
+  };
   const drawPlaces = (t: Tile) => {
     for (const p of t.places ?? []) {
       const k = p.cat && typeOf(p.cat);
-      if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && !isSchool(p.cat))) continue;
-      const [a, b] = px(p.x, p.y);
-      if (a < 0 || b < 0 || a > w || b > h) continue;
-      g.beginPath();
-      g.arc(a, b, 3.6, 0, 7);
-      g.fillStyle = tone(k);
-      g.strokeStyle = ink('panel');
-      g.lineWidth = 1.5;
-      g.stroke();
-      g.fill();
+      if (!k || !CLOSE.includes(k) || !on(k) || (k === 'civic' && (!isSchool(p.cat) || taught?.inList(p)))) continue;
+      drawPlace(k, p.x, p.y);
     }
   };
   // Homes for sale. X, Y: where the rider is on the map.
@@ -592,16 +663,17 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
       return;
     }
     if (!view && on('prices')) areas(null);
-    if (view && m.whole) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
+    if (view && m.whole && !drawn()) for (const q of m.cities) if (q !== m.home) stroke(q.p, ink('muted'), 0.7, 0.4);
     if (m.home) drawTown(m.home);
     // No town is known here, or there is none: then the county has to do.
     else if (view) stroke(m.counties[0].p, ink('text'), 1.4, 0.8);
-    if (m.whole) drawStreets();
+    drawStreets();
   };
   // In pixels: dots and words.
   const drawDots = (X: number, Y: number) => {
     if (on('sold')) drawSold();
     if (!view) for (const t of tiles.values()) drawPlaces(t);
+    if (!view && on('civic')) drawSchools();
     if (ui.listings && view <= 1) drawHomes(X, Y);
     if (view === 2 || (m.whole && view === 1)) drawNames(X, Y);
   };
@@ -617,10 +689,12 @@ export async function minimap(root: HTMLElement, sales: { x: number; y: number; 
     g.clearRect(0, 0, w, h);
     drawGround();
     flat();
+    borders()?.draw(g, { w, h, r, v });
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);
     const homesAt = onMap.homes().map((q) => px(...q));
     words.draw(g, {
+      taught,
       busy: homesAt.map(([x, y]): Box => [x - 7, y - 8, x + 7, y + 8]),
       view,
       w,

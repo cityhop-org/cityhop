@@ -96,6 +96,9 @@ jobs:
         with: {persist-credentials: false, ref: "${{ github.event.pull_request.base.sha }}", path: before}
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: {cache: true, require-lockfile: true}
+      # The old code is packed with the tools of its own time.
+      - run: pnpm install --frozen-lockfile
+        working-directory: before
       - run: node tools/bench.mjs --open --goal=0 --runs=3 --against=before
   publish:
     # Only after every test, only from main, and only when the key is there (forks never get it).

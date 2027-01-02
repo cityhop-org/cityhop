@@ -1,5 +1,6 @@
 // "How a street is built": every data source drops onto the same piece of land, one after another, then the pile is
 // pulled apart to show what came from where. An illustration, not the real map.
+import { el } from './element.ts';
 export const LAYERS = [
   {
     name: 'Hills',
@@ -11,7 +12,7 @@ export const LAYERS = [
     name: 'Photo from a plane',
     from: 'USGS',
     url: 'https://www.usgs.gov/programs/national-geospatial-program/national-map',
-    text: 'The US government photographs the country from planes and gives the pictures away. They colour the ground and roofs. Big cities use them first. Other places get colours painted from the map.',
+    text: 'The US government photographs the country from planes and gives the pictures away. They color the ground and roofs. Big cities use them first. Other places get colours painted from the map.',
   },
   {
     name: 'Streets and outlines',
@@ -374,15 +375,6 @@ export function draw(c: HTMLCanvasElement, k: number, t: number, ink: (name: str
   };
   if (k === LAST && open > 0.5) for (let n = 0; n < LAST; n++) label(n, (open - 0.5) * 2);
 }
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
 // The panel: picture, the list of sources, and play controls. start() plays from the top, stop() freezes it.
 export function buildStreet() {
   const c = el('canvas', { width: 1400, height: 880 }),

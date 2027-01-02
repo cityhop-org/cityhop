@@ -1,17 +1,10 @@
 // The "Customize" window: what to show on screen. Every change applies at once and is remembered in this browser.
 import type { Config } from './config.ts';
-import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.ts';
-import { TYPES } from './markers.ts';
+import { ui, setConfig, resetConfig, onConfig } from './config.ts';
+import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
 // The settings that hold this kind of value.
 type Having<V> = { [K in keyof Config]: Config[K] extends V ? K : never }[keyof Config];
 const put = <K extends keyof Config>(k: K, v: Config[K]) => {
@@ -20,11 +13,76 @@ const put = <K extends keyof Config>(k: K, v: Config[K]) => {
   setConfig(change);
 };
 
-export function settings(button: HTMLElement) {
-  const d = el('dialog', { id: 'custom' }),
-    sync: (() => void)[] = [],
-    h = el('h2', { textContent: 'Customize', tabIndex: -1, id: 'ct' });
-  d.setAttribute('aria-labelledby', 'ct');
+const PRESETS: Record<string, Partial<Config>> = {
+  Everything: {
+    hud: 'full',
+    markers: 'names',
+    distance: 400,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: true,
+      bank: true,
+      health: true,
+      civic: true,
+      home: true,
+      building: true,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    minimap: true,
+    compass: true,
+    position: true,
+    speed: true,
+    data: true,
+  },
+  'House hunting': {
+    hud: 'full',
+    prices: true,
+    minimap: true,
+    compass: true,
+    markers: 'near',
+    distance: 250,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: false,
+      bank: false,
+      health: true,
+      civic: true,
+      home: true,
+      building: false,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    position: true,
+    speed: false,
+    data: false,
+  },
+  'Just ride': {
+    hud: 'off',
+    minimap: false,
+    compass: false,
+    markers: 'off',
+    listings: false,
+    links: false,
+    traffic: true,
+    pedestrians: true,
+    position: false,
+    speed: true,
+    data: false,
+  },
+};
+
+// Makes the window and gives back how to open it. main.ts does both with the first click on its button.
+export function settings() {
+  const sync: (() => void)[] = [];
   const check = (text: string, get: () => boolean, set: (on: boolean) => void) => {
     const i: HTMLInputElement = el('input', {
       type: 'checkbox',
@@ -61,19 +119,9 @@ export function settings(button: HTMLElement) {
     return el('label', {}, el('span', { textContent: text }), s);
   };
   const group = (t: string, ...k: Node[]) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
-  d.append(
-    el(
-      'header',
-      {},
-      h,
-      el('button', {
-        type: 'button',
-        textContent: 'Back to the ride',
-        onclick: () => {
-          d.close();
-        },
-      }),
-    ),
+  const { show } = dialog(
+    { id: 'custom', title: 'Customize' },
+    [],
     el(
       'div',
       { className: 'row' },
@@ -152,7 +200,7 @@ export function settings(button: HTMLElement) {
           [1, 'Normal'],
           [1.5, 'Quick'],
         ]),
-        choose('gravity', 'Gravity', [
+        choose('gravity', 'Strength of gravity', [
           [0.17, 'Moon'],
           [1, 'Real'],
           [2.5, 'Strong'],
@@ -162,8 +210,8 @@ export function settings(button: HTMLElement) {
         choose('air', 'Air speed', FLIGHT.air[1]),
         flag('hover', 'Rocket hovers when you let go'),
         choose('fast', 'Bunny top speed', BUNNY.fast[1]),
-        flag('float', 'Bunny ignores gravity and walls'),
-        flag('walls', 'Solid buildings'),
+        flag('float', 'Bunny flies without gravity'),
+        flag('walls', 'Solid buildings, for every ride'),
       ),
       group(
         'Status panel',
@@ -184,16 +232,8 @@ export function settings(button: HTMLElement) {
     ),
     el('p', { textContent: 'Press H while riding to hide or show everything on screen.' }),
   );
-  document.body.append(d);
   onConfig(() => {
     for (const f of sync) f();
   });
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
-  button.onclick = () => {
-    button.blur();
-    d.showModal();
-    h.focus();
-  };
+  return show;
 }

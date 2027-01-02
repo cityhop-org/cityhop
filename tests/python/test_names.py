@@ -300,6 +300,7 @@ def test_only_the_lists_can_be_sent(tmp_path, monkeypatch, capsys):
     assert sorted(store) == [
         "names/0123456789/abc.json.gz",
         "status/jobs.json",
+        "status/storage.json",
         "streets/0123456789/abc.json.gz",
     ], "and no county"
     assert "1 files of the list of names sent" in capsys.readouterr().out

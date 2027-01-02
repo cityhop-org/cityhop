@@ -52,10 +52,6 @@ export const none = new T.DataTexture(new Uint8Array(4), 1, 1);
 none.needsUpdate = true;
 export const time = { value: 0 };
 export const hasSea = (shapes?: Water[]) => !!shapes?.some((s) => s[0] === SEA);
-// Heights in the sea files go down to the sea floor. The water is at zero.
-export const seaLevel = (H: Float32Array | number[]) => {
-  for (let i = 0; i < H.length; i++) if (H[i] < 0) H[i] = 0;
-};
 let sheet: T.Mesh | null = null;
 export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: number) {
   time.value = (now / 1000) % 1000;
@@ -73,6 +69,7 @@ export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: nu
     );
     sheet.position.y = -1.5;
     sheet.renderOrder = -3;
+    sheet.name = 'dry'; // no snow stays on it, see weather.ts
     scene.add(sheet);
   }
   sheet.visible = any;

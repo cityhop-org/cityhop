@@ -2,7 +2,7 @@
 // from the county it was opened with. When another one comes near, its lists are fetched, and the squares of this page that it reaches into
 // are made from both (seam.ts). Everything else, from the walls to the traffic, sees ordinary squares and knows nothing of counties.
 // Loaded by border.ts when a line comes near. A county that is far away again is forgotten.
-import type { AroundFile, Square, Where } from './formats.ts';
+import type { AroundFile, Square, Water, Where } from './formats.ts';
 import type { Box, Part, Side } from './seam.ts';
 import type { Shift } from './shift.ts';
 import type { Point, Rider } from './types.ts';
@@ -10,13 +10,14 @@ import type { Mover } from './county.ts';
 import type * as T from '../vendor/three.module.min.js';
 import { gz } from './net.ts';
 import { TOWNS, town } from './town.ts';
-import { around, homes, listOf, release, smallMap } from './files.ts';
+import { around, homes, listOf, release, smallMap, water } from './files.ts';
 import { awayFrom, enter, join, now, unpack } from './county.ts';
 import { AGAIN, index, reachOf, tiles } from './world.ts';
 import { forget as forgetPacked, square as load } from './square.ts';
 import { SOURCES, on, onSource } from './sources.ts';
 import { isBeside } from './formats.ts';
-import { ground, merge, reaches } from './seam.ts';
+import { REACH, reachesIn, seaNear } from './level.ts';
+import { ground, merge, reaches, waterAt } from './seam.ts';
 import { S } from './tile-shape.ts';
 import {
   back,
@@ -27,6 +28,7 @@ import {
   putHouses,
   putNear,
   putObjects,
+  putSchools,
   putSold,
   putSpot,
   shiftOf,
@@ -66,6 +68,18 @@ export function over(by: Shift, i: number, j: number): Point[] {
     for (let b = Math.floor((y0 + 1) / S); b <= Math.floor((y1 - 1) / S); b++) out.push([a, b]);
   return out;
 }
+// The sea in and around a square of this page, of every county that is here. Each says so of its own side only, and New York calls water sea
+// that the counties around it do not. Two squares side by side have to know the same of it, or their shores would not meet: see level.ts.
+export const seas = (
+  lands: { by: Shift; squares: Record<string, unknown>; water: Record<string, Water[] | undefined> }[],
+  i: number,
+  j: number,
+) =>
+  lands.flatMap(({ by, squares, water }) =>
+    under(by, squares, i, j, REACH).flatMap(([a, b]) =>
+      waterAt(seaNear(water[key(a, b)]), by, a, b, i * S, j * S).filter(reachesIn),
+    ),
+  );
 // The squares of a county that lie in a square of this page. Of its own county that is the one with the same name. wide: also those that lie
 // so many metres beside it.
 export function under(by: Shift, squares: Record<string, unknown>, i: number, j: number, wide = 0): Point[] {
@@ -135,6 +149,7 @@ export async function lines({ say, learnAround }: Tools) {
     find: (c, d) => putFind(shift(c), d),
     houses: (c, d) => putHouses(shift(c), d),
     near: (c, d) => putNear(shift(c), d),
+    schools: (c, d) => putSchools(shift(c), d),
     around: (c, d) => putAround(shift(c), d),
     sold: (c, d) => putSold(shift(c), d),
     objects: (c, d) => putObjects(shift(c), d),
@@ -212,6 +227,12 @@ export async function lines({ say, learnAround }: Tools) {
     );
   };
   async function square(k: string): Promise<[Square, T.Texture]> {
+    const [o, x] = await assemble(k),
+      [i, j] = k.split('_').map(Number);
+    o.beside = seas(await Promise.all(lands.map(async (l) => ({ ...l, water: await water(l.code) }))), i, j);
+    return [o, x];
+  }
+  async function assemble(k: string): Promise<[Square, T.Texture]> {
     const [i, j] = k.split('_').map(Number),
       sides = sidesOf(i, j);
     let broken: unknown = Error(`Square ${k} is in no county that is here`);
@@ -377,7 +398,15 @@ export async function lines({ say, learnAround }: Tools) {
     told = true;
     return false;
   }
-  now.beyond = { move, codes: () => lands.map((l) => l.code), at, square, forget, end };
+  now.beyond = {
+    move,
+    codes: () => lands.map((l) => l.code),
+    at,
+    of: (k) => made.get(k) ?? first,
+    square,
+    forget,
+    end,
+  };
   let looked = false;
   // Called about twice a second.
   return (me: Rider) => {

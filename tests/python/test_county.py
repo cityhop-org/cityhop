@@ -213,7 +213,7 @@ def test_another_id_changes_the_colour_of_a_roof_and_nothing_else(usa):
 
 
 def test_a_part_of_a_relation_is_not_the_outline_with_the_same_number():
-    roof = lambda n, kind=0: county.made_up(type("B", (), {"id": n, "kind": kind}))
+    roof = lambda n, kind=0: county.made_up(type("B", (), {"id": n, "kind": kind, "top": None}))
     assert roof("r123") == roof(123) and roof("r123/2") == roof(124), "the colours they had before"
     assert {roof(n, 1) for n in range(50)} == set(county.ROOFS)
 
@@ -478,14 +478,14 @@ def test_a_tidal_river_can_be_drawn_as_sea(tmp_path, monkeypatch):
     w = shapefile.Writer(**parts)
     for name in ("MTFCC", "FULLNAME"):
         w.field(name, "C", 40)
-    for name in ("East Riv", "The Pond"):
+    for kind, name in (("H2051", "Upper New York Bay"), ("H3010", ""), ("H2030", "The Pond")):
         w.poly([[(0, 0), (0, 1), (1, 1), (0, 0)]])
-        w.record("H3010", name)
+        w.record(kind, name)
     w.close()
     (tmp_path / "water").mkdir()
     with zipfile.ZipFile(tmp_path / "water/00001.zip", "w") as z:
         for k, f in parts.items():
             z.writestr(f"a.{k}", f.getvalue())
     monkeypatch.setattr(water, "RAW", str(tmp_path))
-    assert [sea for sea, _ in water.areas("00001", {"East Riv"})] == [True, False]
-    assert [sea for sea, _ in water.areas("00001")] == [False, False]
+    assert [sea for sea, _ in water.areas("00001", water.TIDAL)] == [True, True, False]
+    assert [sea for sea, _ in water.areas("00001")] == [False] * 3, "elsewhere a stream may run down a hill"

@@ -28,7 +28,7 @@ A map tells you a place is ten minutes away. It doesn't show you the hill, the s
 | ![South Beach in Miami, with sand and sea](docs/images/beach.jpg) | **Get a feel for the streets.** Run, cycle, drive, or take a rocket bike over the rooftops. Shops, schools, parks and trees are where they really are. |
 
 - Search any street, shop, address or zip code, in any city we have
-- Set the time of day and watch the traffic change
+- Set the time of day and the weather, and watch the light and the traffic change
 - Switch extra data on and off, such as school results
 
 **Where:** any US county that has been built, which is most of them. Midtown Manhattan has the most detail. Type a town or zip code in the search box.

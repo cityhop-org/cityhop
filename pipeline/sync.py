@@ -37,12 +37,42 @@ PARTS = {
     "points": ("points.pack", "points.json.gz"),
     "objects": ("objects.json.gz",),
     "roofs": ("roofs.json.gz",),
+    "origins": ("origins.json.gz",),
     "near": ("near.json.gz",),
     "schools": ("schools.json.gz",),
+    "districts": ("districts.json.gz",),
     "gates": ("gates.json.gz",),
+    "parts": ("parts.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
-    "ways": ("ways.json.gz",),
+    "ways": ("ways.pack", "ways.json.gz"),
 }  # what goes up together
+KINDS = {
+    "map": "Streets and buildings",
+    "find": "Search inside a county",
+    "around": "Prices, zip codes, small map",
+    "photo": "Aerial photos",
+    "water": "Water and beaches",
+    "addr": "House numbers",
+    "points": "Exact house numbers",
+    "objects": "Street lights, signs and bins",
+    "roofs": "Measured heights",
+    "origins": "Where heights and trees are from",
+    "near": "What's nearby",
+    "schools": "Schools",
+    "districts": "School districts",
+    "gates": "Gates",
+    "parts": "Buildings in parts",
+    "trees": "Measured trees",
+    "ways": "Streets as a network",
+    "sold": "Homes sold",
+    "facts": "Size, rooms and year built",
+    "streets": "Search list of streets",
+    "names": "Search list of places",
+    "versions": "Lists of what is live",
+    "history": "Earlier lists of what was live",
+    "status": "Live numbers",
+}  # the first folder of a file's name, in words for the page with live numbers
+STORED = "status/storage.json"
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 MOST_GB = 40  # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
@@ -117,9 +147,13 @@ class R2:
             ContentType="application/json" if key.endswith(".json") else "application/octet-stream",
         )
 
-    def size(self):
+    def listed(self):
+        """(name, size) of every file."""
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
-        return sum(o["Size"] for page in pages for o in page.get("Contents", []))
+        return ((o["Key"], o["Size"]) for page in pages for o in page.get("Contents", []))
+
+    def size(self):
+        return sum(size for _, size in self.listed())
 
     def names(self, prefix):
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
@@ -156,7 +190,9 @@ def missing(folder, code, live, parts, known):
     carried its values over to that map, see match.carried."""
     if "map" not in parts or "map" not in live:
         return None
-    gone = [p for p in match.KINDS if p in live and not all(os.path.exists(f"{folder}/{code}.{e}") for e in parts[p])]
+    gone = [
+        p for p in match.MEASURED if p in live and not all(os.path.exists(f"{folder}/{code}.{e}") for e in parts[p])
+    ]
     changed = gone and fingerprint([f"{folder}/{code}.{e}" for e in parts["map"]], known) != live["map"]
     return " and ".join(gone) if changed else None
 
@@ -269,6 +305,19 @@ def back(store, state, when, now=None):
     return choices[-1]
 
 
+def count(store, now=None):
+    """Writes status/storage.json: how many files of each kind there are and how large, earlier versions included. The name of a kind
+    that is not in KINDS is not given away."""
+    found = {}
+    for key, size in store.listed():
+        name = KINDS.get(key.split("/")[0], "Other")
+        files, total = found.get(name, (0, 0))
+        found[name] = files + 1, total + size
+    kinds = [{"name": k, "files": n, "bytes": size} for k, (n, size) in sorted(found.items())]
+    made = records.stamp(now or records.now())
+    store.put(STORED, json.dumps({"made": made, "kinds": kinds}, separators=(",", ":")).encode(), SHORT)
+
+
 @contextlib.contextmanager
 def recorded(store, name):
     """Around an upload: its record goes up with those of the jobs before it. When only that fails, the upload still counts."""
@@ -277,9 +326,10 @@ def recorded(store, name):
             yield done
     finally:
         try:
-            records.send(store)
+            if records.send(store):  # so not after a round of `watch` that found nothing: counting lists every file
+                count(store)
         except Exception as error:
-            print(f"The records were not sent, they go with the next upload ({error})", flush=True)
+            print(f"The records or the count were not sent, they go with the next upload ({error})", flush=True)
 
 
 def main(args):

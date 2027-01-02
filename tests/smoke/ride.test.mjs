@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 
 const ROOT = join(import.meta.dirname, '../..'),
@@ -26,7 +27,7 @@ const OPTIONAL =
 let browser;
 before(async () => {
   browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -192,7 +193,7 @@ async function ride(t, data) {
       'N opens the nearest home and moves the focus there',
     );
     await page.keyboard.down(' ');
-    await page.waitForFunction(() => ride.me.z > 1, null, { timeout: 5000 }); // Space still flies while the card's title has the focus
+    await page.waitForFunction(() => ride.me.z > 1, null, { timeout: 5000 }); // Space still jumps while the card's title has the focus
     await page.keyboard.up(' ');
     const up = await page.evaluate(() => {
       document.querySelector('#home .x').focus();
@@ -281,7 +282,7 @@ test(
     const up = await visit(ground.slice(server.url.length) + ',120');
     await up.waitForTimeout(700);
     assert.ok(Math.abs((await me(up)).z - 120) < 2, 'fell at once');
-    await up.keyboard.press('6'); // the rocket falls, the bunny would not
+    await up.keyboard.press('6'); // the rocket falls, unless it was told to hover
     await up.keyboard.press('ArrowUp', { delay: 300 });
     await up.waitForFunction(() => ride.me.z < 110, null, { timeout: 10000 });
     // A refused clipboard leaves the link on screen.

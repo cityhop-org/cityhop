@@ -33,6 +33,8 @@ Homes for sale or rent right now are not public records. They belong to listing 
 
 Copy `sources/sold/ct.json`, fill it in and run `make sold ONLY=<name>`. Only Socrata tables with a map position in each row work so far, which covers many US states and cities. `counties` are Census codes, `months` counts back from the newest sale, and `types` turns the source's words into `house`, `condo` or `multi`. A type that is not listed is left out.
 
+Size, rooms and year built come from another kind of record, with an importer and a list of sources of its own: [home-facts.md](home-facts.md).
+
 ## Being a polite guest
 
 One request at a time, a second apart, up to 50,000 rows each: Connecticut takes three. When a server says it is busy, we wait as long as it asks. Runs are monthly.
@@ -57,6 +59,19 @@ The button beside the search box opens one panel that decides which homes show, 
 - **Choosing recolours, it never rebuilds.** Squares get new colours a few at a time, 2 ms a frame.
 
 Homes for sale and for rent are not in yet, and the panel says so.
+
+## Where a flat lights up in New York
+
+A sale names the flat, such as 12C. That gives the floor and the line, not the side of the building. No public record says that, so the place is a guess and the card says so.
+
+- **The name** (`flat-rules.ts`): `12C` and `1203` are a line on floor 12. `12CD` and `12C/D` are flats made into one, next to each other. `4/5B` is one flat on two floors. `PHB` is B on the top floor. In a building with room for few flats, `F` and `R` are the front and the rear, and `N`, `E`, `S`, `W` the sides.
+- **The wall** (`flat-walls.ts`): an outer wall with windows, not one that a neighbour of at least a third of the height touches, and never a courtyard. A flat starts and ends between two windows and may go round a corner.
+- **How many on a floor:** one for each 90 m² of the outline, with at least two windows each. Measured: in buildings whose sales show six lines or more it is 99 m² in the middle. If the letters that sold go further than that, they decide the width. The number of homes in a building is not in our New York files.
+- **The same place, always:** it follows from the building and the letter alone. A is at the street and the others follow around the building. A letter beyond the expected number takes the far part of someone's place, so a new month of sales can make a flat narrower but moves none.
+- **The wall that is drawn:** where a building stands 40 cm behind its outline (`buildings/overlap.ts`), its flats do too.
+- **When it is not clear,** or the walls are drawn without windows, a thin line marks the floor. So does the second of two names that lead to the same place, such as `9B` and `902`. Without a floor nothing lights up.
+
+Buildings with such sales are drawn with the city's number of floors, so that a lit flat covers a row of windows.
 
 ## Uploading by itself
 

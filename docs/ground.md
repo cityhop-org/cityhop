@@ -31,7 +31,7 @@ Step 1 of [issue 173](https://github.com/cityhop-org/cityhop/issues/173). Measur
 
 Three places of 2 x 2 km, 16 squares each. Metres off the 1 m model, **middle / worst 5% more than**:
 
-| Ground | San Francisco | Solana Beach | DeKalb |
+| Ground | San Francisco | San Diego coast | DeKalb |
 |---|---|---|---|
 | **today, 16 m** | **0.94 / 3.68** | **0.61 / 2.84** | **0.45 / 1.71** |
 | 16 m from the 10 m model | 0.36 / 1.68 | 0.26 / 1.65 | 0.18 / 0.80 |
@@ -75,7 +75,7 @@ San Francisco, middle / worst 5%. Slopes in percent points, so 10 means a street
 
 Each step is kept as the difference to the coarser one, in steps of 2 cm, zipped. KB for a square of 512 m:
 
-| Step | San Francisco | Solana Beach | DeKalb | US, 41 random squares* |
+| Step | San Francisco | San Diego coast | DeKalb | US, 41 random squares* |
 |---|---|---|---|---|
 | 8 m | 5 | 5 | 5 | 4 |
 | 4 m | 12 | 12 | 11 | 9 |
@@ -103,7 +103,7 @@ So a walk with 8, 4 and 2 m costs about 200 KB in 60 patches. A limit of 300 KB 
 
 | | What we saw | What to do |
 |---|---|---|
-| **Bridges, overpasses** | They are taken out, so a street drops to what is below: 8 to 9 m at five survey marks on bridges in DeKalb. In Solana Beach a raised lane, probably of a parking deck, drops 9 m. On today's soft ground it hardly shows | A bridge needs its own height, from end to end. The squares do not say what is a bridge yet, so the builder has to |
+| **Bridges, overpasses** | They are taken out, so a street drops to what is below: 8 to 9 m at five survey marks on bridges in DeKalb. In San Diego coast a raised lane, probably of a parking deck, drops 9 m. On today's soft ground it hardly shows | A bridge needs its own height, from end to end. The squares do not say what is a bridge yet, so the builder has to |
 | **Houses** | Ground at a corner of a house is off by more than 0.5 m today for 94%, 84% and 74% of houses. If only the ground changed, they would float or sink | Set houses and everything else on the finest ground of the place, before it is drawn |
 | **Steep lots** | In San Francisco the ground falls 2.6 m under the middle house, 7.8 m under the steepest 5% | Walls must reach down to the lowest corner |
 | **Under buildings** | The model fills in a smooth guess. Bumps remain in narrow gaps between houses | Nobody sees it, but yards between close houses are less sure |

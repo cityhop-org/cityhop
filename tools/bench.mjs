@@ -9,6 +9,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { TRUST, publish } from './published.mjs';
 
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=')[1],
@@ -49,7 +50,7 @@ const PLACES = {
 async function launch(tries = 3) {
   try {
     return await chromium.launch({
-      channel: 'chrome',
+      channel: CHANNEL,
       headless: true,
       timeout: 45000,
       args: [TRUST, ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])],
@@ -66,6 +67,10 @@ async function measure(site, place) {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }),
       t0 = Date.now();
+    // It flies low over the city and through it, as the bunny did when this was first measured.
+    await page.addInitScript(() => {
+      localStorage.setItem('city-ride-ui', JSON.stringify({ v: 3, float: true, walls: false }));
+    });
     await page.goto(`${site}?town=${place}`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     const first = Date.now() - t0;

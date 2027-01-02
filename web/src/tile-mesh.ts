@@ -4,6 +4,8 @@ import type { Packed, Shape } from './tile-shape.ts';
 import type { Ground, Item, Place, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
+import { county } from './town.ts';
+import { isDry } from './buildings/region.ts';
 import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
@@ -96,6 +98,10 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
+const dryIn = (o: Square) => {
+  if (!isDry(o.county ?? county)) return 0;
+  return o.photo ? 2 : 1;
+};
 // d: the square's shape when a worker has made it. tex: the picture of the ground.
 export function build(
   t: Tile,
@@ -107,10 +113,11 @@ export function build(
   const d = made ?? shape(o, wet?.spots),
     H = d.H;
   const g = (t.g = new T.Group()),
-    add = (p: Packed | null, m: T.Material, order = 0) => {
+    add = (p: Packed | null, m: T.Material, order = 0, name = '') => {
       if (!p) return null;
       const q = new T.Mesh(unpack(p), m);
       q.renderOrder = order;
+      q.name = name;
       g.add(q);
       return q;
     },
@@ -118,8 +125,9 @@ export function build(
   t.H = H;
   t.sea = d.sea;
   t.wet = coarse(wet);
-  add(d.ground, ground(tex, wet?.texture), -2); // ground first, then roads, then everything else
+  add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
+  add(d.cover, mBuild, 0, 'mapped cover');
   const items: Item[] = (t.items = []);
   for (let i = 0, a = d.items; i < a.length; i += 6)
     items.push({ n: a[i], x: a[i + 1], y: a[i + 2], reach: a[i + 3], start: a[i + 4], count: a[i + 5], mesh: null });
@@ -130,14 +138,16 @@ export function build(
   if (sign) g.add(sign);
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
-  if (o.s) {
-    const lit = soldFloors(t, o, outlines, height);
-    if (lit) g.add(lit);
-  }
+  t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
+  t.moved = d.moved;
   t.entries = o.b;
+  t.looks = o.c;
+  if (o.s) soldFloors(t, o, outlines, height);
   t.doors = d.doors;
   t.taxed = o.v || [];
   t.years = o.y;
+  t.walls = o.w;
+  t.cells = o.t;
   if (o.homes) {
     const lit = soldHomes(t, o.homes, o.b, outlines, height);
     if (lit) g.add(lit);
@@ -145,11 +155,11 @@ export function build(
   // Existing tiles encode OSM footway and path at 1.8 and 1.5 m, cycleway at 2.5 m.
   t.walks = o.r.filter(([w, , kind]) => kind === 1 && (w === 18 || w === 15)).map((r) => un(r[3]));
   t.lines = o.r.filter((r) => r[2] === 0).map(([w, , , d]): [Point[], boolean] => [un(d), w >= 100]);
-  t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
   add(d.stalls, mLine);
   add(d.road, mRoad, -1);
   t.planted = d.planted;
   t.trees = trees(d.trees);
+  t.flown = o.scan?.flown;
   g.add(t.trees.group);
   t.places = placesOf(t, o, d.signs, height);
   t.gates = gatesOf(o, height);

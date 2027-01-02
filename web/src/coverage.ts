@@ -9,16 +9,9 @@ import { placeOf } from './files.ts';
 import { age } from './howdata.ts';
 import { LINKS } from './project.ts';
 import { switches } from './sourcepanel.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string | null)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
-    e.append(...k.filter((k) => k !== null));
-    return e;
-  },
-  count = (n: number) => n.toLocaleString('en-US'),
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
+const count = (n: number) => n.toLocaleString('en-US'),
   many = (n: number, unit: string) => `${count(n)} ${n === 1 ? unit.replace(/s\b/, '') : unit}`,
   COUNTY = /^\d{5}$/;
 export const SUGGEST = LINKS.source + '/issues/new?template=source.md';
@@ -78,7 +71,7 @@ export function totals(data: CoverageFile) {
   });
 }
 // In how many counties a source is, in words.
-function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
+export function reached({ counties, of, towns, planned }: ReturnType<typeof totals>[0]) {
   if (counties) return `${count(counties)} of ${count(of)}`;
   if (towns.length) return 'Only ' + towns.join(', ');
   return planned ? 'Planned' : 'None yet';
@@ -305,35 +298,12 @@ export async function coverage(
     location.href = linkTo(code);
   },
 ) {
-  const d = el('dialog', { id: 'covers' }),
-    title = el('h2', { textContent: 'What covers this place', tabIndex: -1, id: 'cot' }),
-    body = el('div', { className: 'in' }, el('p', { textContent: 'Loading' }));
-  d.setAttribute('aria-labelledby', 'cot');
-  d.append(
-    el(
-      'header',
-      {},
-      title,
-      el('button', {
-        type: 'button',
-        textContent: 'Back to the ride',
-        onclick: () => {
-          d.close();
-        },
-      }),
-    ),
-    body,
-  );
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
-  document.body.append(d);
+  const body = el('div', { className: 'in' }, el('p', { textContent: 'Loading' })),
+    { d, show } = dialog({ id: 'covers', title: 'What covers this place' }, [], body);
   let map: ReturnType<typeof usMap> | null = null,
     panel: Awaited<ReturnType<typeof switches>> | null = null;
   const open = () => {
-    if (!d.open) d.showModal();
-    title.focus();
-    d.scrollTop = 0;
+    show();
     map?.paint();
     panel?.update();
   };
@@ -438,7 +408,7 @@ export async function coverage(
         el('h3', { textContent: 'The whole US' }),
         el('p', {
           textContent:
-            'The stronger the colour, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.',
+            'The stronger the color, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.',
         }),
         el('div', { className: 'pick' }, button(-1, 'All sources')),
         whole.root,
@@ -446,6 +416,21 @@ export async function coverage(
         us,
         el('p', { className: 'per', textContent: `Counted on ${date(data.made)} from the files that are online.` }),
         el('p', {}, away('Know a source? Tell us', SUGGEST)),
+        el('button', {
+          type: 'button',
+          className: 'live',
+          textContent: 'Live numbers: jobs, storage, version',
+          onclick: () => {
+            void import('./numbers.ts')
+              .then((m) => {
+                d.close();
+                return m.numbers();
+              })
+              .catch((e: unknown) => {
+                console.error(e);
+              });
+          },
+        }),
       ),
     );
     pick(-1);

@@ -2,6 +2,8 @@
 // No score and no winner. What is not known says so, because next to another home a gap matters. What is known of none of them has no row.
 import type { SavedFacts, SavedHome } from './saved.ts';
 import { QUICK, timeTo } from './nearby.ts';
+import { wayOf } from './walks.ts';
+import type { Walk } from './walks.ts';
 export const UNKNOWN = 'Unknown',
   SALE = 'Last sale';
 // best: the lowest price or the closest of its row. unsure: an estimate or a best match, see the card of that home.
@@ -38,6 +40,12 @@ const sale = ({ sale: s }: SavedFacts) => {
   return s.price ? cell(s.price, when, s.doubt) : cell('Not clear', `sold ${when}`, true);
 };
 const NEAR: [kind: string, label: string][] = [...QUICK, ['train', 'Train']];
+// As the card said it: metres in a straight line, and the walk when it was known. null: there is none on the map.
+function wayTo({ near, walks }: SavedFacts, kind: string): [far: number, walk?: Walk | null] | null {
+  if (!near || !Object.hasOwn(near, kind)) return null;
+  const w = walks && Object.hasOwn(walks, kind) ? walks[kind] : undefined;
+  return [near[kind], w && { seconds: w[0], metres: w[1] }];
+}
 // The same rows in the same order for every home. Each group is a line of its own, and its first row that is left begins it.
 export function compare(homes: readonly SavedHome[]): Line[] {
   const row = (label: string, of: (f: SavedFacts) => Cell): Line => ({
@@ -58,9 +66,16 @@ export function compare(homes: readonly SavedHome[]): Line[] {
       };
     },
     near = ([kind, label]: [string, string]): Line => {
-      const far = homes.map(({ facts: { near: n } }) => (n && Object.hasOwn(n, kind) ? n[kind] : null));
-      const cells = far.map((m) => cell(m === null ? '' : timeTo(m)));
-      return { label, best: 'closest', first: false, cells: mark(cells, far) };
+      const ways = homes.map(({ facts }) => wayTo(facts, kind));
+      return {
+        label,
+        best: 'closest',
+        first: false,
+        cells: mark(
+          ways.map((w) => cell(w ? timeTo(...w) : '')),
+          ways.map((w) => w && wayOf(...w)),
+        ),
+      };
     };
   const groups: Line[][] = [
     [price(SALE, sale), price('Zip typical', (f) => cell(f.typical)), price('Zip rent', (f) => cell(f.rent))],
@@ -69,6 +84,7 @@ export function compare(homes: readonly SavedHome[]): Line[] {
       row('Built', (f) => cell(f.built)),
       row('Size', (f) => cell(f.size)),
       row('Bedrooms', (f) => cell(f.beds)),
+      row('Bathrooms', (f) => cell(f.baths)),
     ],
     NEAR.map(near),
     [
@@ -106,5 +122,5 @@ export function asText(homes: readonly SavedHome[]) {
         ...(h.note ? [`Note: ${h.note}`] : []),
         `Facts from ${day(h.seen)}`,
       ].join('\n');
-  return `Saved homes, from Cityhop. Times are estimates.\n\n${homes.map(one).join('\n\n')}\n`;
+  return `Saved homes, from Cityhop. A time with ~ is a guess.\n\n${homes.map(one).join('\n\n')}\n`;
 }

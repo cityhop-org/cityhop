@@ -23,6 +23,7 @@ const facts = (o = {}) => ({ ...BLANK, title: '12 Maple St', kind: 'House', ...o
   sale = (price, o = {}) => ({ price, month: 'Sep 2025', unit: '', doubt: false, ...o }),
   home = (n = 0, o = {}) => ({
     at: [40 + n / 1000, -100],
+    flat: '',
     stand: null,
     town: '20135',
     county: 'Ness County, KS',
@@ -84,6 +85,9 @@ test('damaged storage: what is good stays', () => {
   assert.deepEqual(read(good), [good]);
   assert.deepEqual(read(null, 3, {}, { ...good, at: [400, 0] }, { ...good, id: '<b>' }, { ...good, town: '../x' }), []);
   assert.equal(read(good, good).length, 1, 'the same one twice');
+  const { flat, ...before } = { ...good, flat: '12 1 C' };
+  assert.equal(read({ ...before, flat })[0].flat, '12 1 C');
+  assert.equal(read(before)[0].flat, '', 'a list from before flats had a place of their own');
   const [mended] = read({
     ...good,
     note: 'n'.repeat(900),
@@ -170,12 +174,30 @@ test('side by side: the lowest and the closest are marked, a gap says so', () =>
   assert.deepEqual(best(r['Zip typical']), [false, true, false]);
   assert.deepEqual(best(r['Zip rent']), [false, false, false], 'the only one known is not the lowest');
   assert.deepEqual(best(r.Groceries), [false, true, false]);
-  assert.deepEqual(best(r.Park), [false, false, false], 'both read 2 min walk');
+  assert.deepEqual(best(r.Park), [false, false, false], 'both read ~2 min walk');
   assert.deepEqual(
     r.Built.map((c) => c.text),
     ['', '1987', ''],
   );
   assert.deepEqual([r.Type[2].text, r.Park[2].text], ['House', '']);
+});
+test('side by side: a walk is told as on the card, and a guess has its ~', () => {
+  const near = { grocery: 300, park: 500, cafe: 200 };
+  const r = side({ near, walks: { grocery: [840, 1100], park: null } }, { near });
+  const said = (row) => r[row].map((c) => c.text);
+  assert.deepEqual(said('Groceries'), ['14 min walk', '~5 min walk']);
+  assert.deepEqual(best(r.Groceries), [false, true], 'the shorter way, and not the same straight line');
+  assert.deepEqual(said('Park'), ['~1 min drive', '~8 min walk'], 'no way on foot');
+  assert.deepEqual(said('Coffee'), ['~3 min walk', '~3 min walk']);
+});
+test('a list from before there were walks keeps all it has', () => {
+  add(home(0, { near: { park: 100 } }), JAN);
+  const old = JSON.parse(localStorage.getItem(KEY));
+  delete old.homes[0].facts.walks;
+  localStorage.setItem(KEY, JSON.stringify(old));
+  saved.reread();
+  const { facts: f } = saved.savedHomes()[0];
+  assert.deepEqual([f.near, f.walks, f.title], [{ park: 100 }, null, '12 Maple St']);
 });
 test('side by side: what is known of none of them has no row, what is known of one has', () => {
   const labels = (...list) => Object.keys(side(...list));

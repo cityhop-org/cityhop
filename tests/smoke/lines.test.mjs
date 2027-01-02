@@ -7,6 +7,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { extname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -45,7 +46,7 @@ const server = createServer((req, res) => {
     res.writeHead(part ? 206 : 200, type).end(body);
   }),
   browser = await chromium.launch({
-    channel: 'chrome',
+    channel: CHANNEL,
     headless: true,
     args:
       process.platform === 'darwin'
@@ -138,7 +139,8 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await until(page, () => document.getElementById('ll').textContent.includes('zip'));
   await settled(page);
   // The line is Sheridan Boulevard.
-  const line = (await page.evaluate(() => ride.me.x)) - 275;
+  const line = (await page.evaluate(() => ride.me.x)) - 275,
+    row = await page.evaluate(() => ride.me.y);
   await until(page, () =>
     [...ride.tiles.values()].some((t) => t.i * 512 + 512 < ride.me.x - 500 && t.outlines?.length),
   );
@@ -159,11 +161,13 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await until(page, () => window.copied);
   assert.match(await page.evaluate(() => window.copied), /\?town=08059&spot=39\.75/);
   // A place of this county is a ride, not another page.
-  const { x } = await page.evaluate(() => ({ x: ride.me.x }));
+  const from = await page.evaluate(() => ({ x: ride.me.x, y: ride.me.y }));
   await page.fill('#q', 'Wheat Ridge Library');
   await until(page, () => /Library/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
   await page.keyboard.press('Enter');
-  await until(page, (x) => Math.abs(ride.me.x - x) > 1, x);
+  // The library is some 500 m away. The rider is still rolling to a stop, so a metre says nothing: this went on too early, and then the search
+  // put the rider at the library after all, facing away from Denver.
+  await until(page, ({ x, y }) => Math.hypot(ride.me.x - x, ride.me.y - y) > 100, from);
   assert.ok(
     (await page.evaluate(() => Math.hypot(ride.me.x, ride.me.y))) < 20000,
     'it lies here, in the metres of this page',
@@ -172,11 +176,202 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
     (await page.title()).includes('Jefferson'),
     `${await page.title()} ${await text(page, 'll')} ${await page.evaluate((l) => ride.me.x - l, line)}`,
   );
+  // Back from near the line. From the library it is so far that a slow machine, which rides less in each second, would not get there in time.
+  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y }), [line - 250, row]);
+  await settled(page);
   await turn(page, 90, 25);
   await titled(page, 'Denver');
   await turn(page, 90, 0);
   assert.equal(await page.evaluate(() => window.log.stops), 0);
   await solid(page);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('the county line is drawn, says once that it was crossed, and has a switch', async () => {
+  // The pieces of the counties come without their towns, so this is a made-up one around the start.
+  const near = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.around.json.gz')))),
+    { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
+    [x, y] = start.map(Math.round);
+  near.map.cities = [['Acorn', [x, y], [[x - 200, y - 300, 600, 0, 0, 600, -600, 0, 0, -600]]]];
+  made['/data/us/08031.around.json.gz'] = near;
+  const page = await visit(DENVER),
+    lines = () => page.evaluate(() => ride.borders?.() ?? null),
+    sign = () => page.evaluate(() => [...document.querySelectorAll('#marks .end')].map((e) => e.textContent).join());
+  await until(page, () => ride.borders?.()?.counties > 0);
+  assert.deepEqual(Object.keys(await lines()), ['counties'], 'only that one is on at the start');
+  // Up to the line: both names hang there.
+  await page.evaluate(() => Object.assign(ride.me, { x: ride.me.x - 200, v: 0, h: null }));
+  await until(page, () => /Jefferson County.*Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
+  await page.evaluate(() => {
+    window.heard = [];
+    new MutationObserver(() => {
+      const t = document.getElementById('said').textContent;
+      if (t) window.heard.push(t);
+    }).observe(document.getElementById('said'), { childList: true });
+  });
+  await turn(page, 270, 25);
+  await until(page, () => window.heard.length > 0);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => window.heard), ['Now in Jefferson County']);
+  // Off: nothing is left of it, and the choice is kept.
+  await page.click('#lay');
+  await page.click('#lay-counties');
+  await until(page, () => !Object.keys(ride.borders()).length);
+  assert.equal(await sign(), '');
+  const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'zips']);
+  for (const id of ['districts', 'cities', 'zips']) {
+    await page.click(`#lay-${id}`);
+    await until(page, (id) => Object.keys(ride.borders()).join() === id, id);
+    await page.click(`#lay-${id}`);
+    await until(page, () => !Object.keys(ride.borders()).length);
+  }
+  delete made['/data/us/08031.around.json.gz'];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('a click on a line or its sign shows both sides, each with its own facts', async () => {
+  // Homes sold and a school for each county, in its own metres. West of the line they cost 800, east of it 400.
+  const price = { '08031': 400, '08059': 800 };
+  for (const code of Object.keys(price)) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`)))),
+      // The start of each file is the same spot on the line.
+      x = Math.round(start[0]) + (code === '08031' ? 120 : -120),
+      y = Math.round(start[1]),
+      at = [Math.floor(x / 512), Math.floor(y / 512)],
+      sale = (k) => [x - at[0] * 512, y - at[1] * 512, k, '2026-05', 0, '1 Made Up Street'];
+    made[`/data/us/${code}.sold.json.gz`] = {
+      source: `Records of ${code}`,
+      newest: '2026-06-30',
+      squares: { [at.join('_')]: [sale(price[code]), sale(price[code] + 20), sale(price[code] - 20)] },
+    };
+    made[`/data/us/${code}.schools.json.gz`] = {
+      source: 'A list',
+      url: 'https://example.org/',
+      licence: 'none',
+      years: { public: '2025-26', private: '2023-24' },
+      levels: ['', 'elementary'],
+      districts: [[code === '08031' ? '0803360' : '0804800', `District of ${code}`]],
+      schools: [[x, y, `School of ${code}`, 1, 'K-5', 300, 15, '', 0, '1']],
+    };
+  }
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  await settled(page);
+  await until(page, () => ride.borders?.()?.counties > 0);
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 60);
+  await until(page, () => /Jefferson County/.test(document.querySelector('.end')?.textContent ?? ''));
+  assert.ok(!asked.some((p) => /sides/.test(p)), 'nothing of it is fetched before the click');
+  await page.click('.end');
+  const cells = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('#sides tr')]
+        .filter((r) => r.cells.length === 2)
+        .map((r) => [...r.cells].map((c) => c.textContent)),
+    );
+  await until(page, () => document.querySelectorAll('#sides tbody tr').length > 4);
+  let all = await cells();
+  const first = all[0];
+  assert.match(first[0], /Across the line.*Jefferson County/s);
+  assert.match(first[1], /This side.*Denver County/s);
+  const sold = all.find(([a]) => /middle of/.test(a));
+  assert.match(sold[0], /\$800K.*middle of 3 homes.*Jul 2025 to Jun 2026/);
+  assert.match(sold[1], /\$400K.*middle of 3 homes/);
+  assert.ok(
+    all.some(([a, b]) => /Jefferson County School District/.test(a) && /Denver County School District 1/.test(b)),
+  );
+  assert.ok(all.some(([a]) => /15 per teacher/.test(a)));
+  const said = await text(page, 'sides');
+  assert.match(said, /Zillow Research, \w+ 20\d\d/, 'with its date');
+  assert.match(said, /Records of 08059.*Records of 08031/s);
+  assert.match(said, /School districts: NCES, 2025-26/, 'a school year is no month');
+  // Escape closes it. Then the line itself, where the street meets it.
+  await page.keyboard.press('Escape');
+  assert.ok(await page.evaluate(() => document.getElementById('sides').hidden));
+  const spot = await page.evaluate((line) => {
+    for (let y = innerHeight - 10; y > 0; y--) {
+      const { from, way } = ride.sight(innerWidth / 2, y),
+        t = (ride.me.h + 0.3 - from[2]) / way[2];
+      if (t > 0 && from[0] + way[0] * t <= line) return [innerWidth / 2, y];
+    }
+    return null;
+  }, line);
+  await page.mouse.click(...spot);
+  await until(
+    page,
+    () => !document.getElementById('sides').hidden && document.querySelectorAll('#sides tbody tr').length > 4,
+  );
+  // From the other side the two change places.
+  await page.click('#sides .shut');
+  await page.evaluate((x) => Object.assign(ride.me, { x, a: Math.PI / 2, v: 0, h: null }), line - 60);
+  await until(page, () => /^Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
+  await page.click('.end');
+  await until(page, () => /Across the line\s*Denver County/.test(document.getElementById('sides').textContent));
+  all = await cells();
+  assert.match(all.find(([a]) => /middle of/.test(a))[0], /\$400K/);
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('school districts: their line, and what the card of a home near it says', async () => {
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  await settled(page);
+  assert.ok(!asked.some((p) => p.includes('districts')), 'nothing is asked for before someone wants it');
+  const card = (far) =>
+    page.evaluate(
+      async ([x, far]) => {
+        const { buildings } = await import('/src/homes.ts'),
+          all = [...ride.tiles.values()].flatMap((t) => buildings(t)).filter((q) => q.kind === 1),
+          off = (q) => Math.hypot(q.at[0] - x - far, q.at[1] - ride.me.y);
+        await (await ride.homes()).openAt(...all.sort((a, b) => off(a) - off(b))[0].at);
+      },
+      [line, far],
+    );
+  // The answer comes late, and nothing on the card moves for it.
+  const places = () =>
+    page.evaluate(() => [
+      document.getElementById('homedistrict').offsetHeight,
+      ...[...document.getElementById('homedistrict').parentElement.children].map((e) => e.offsetTop),
+    ]);
+  let go;
+  await page.route('**/*districts.json.gz', async (route) => {
+    await new Promise((ok) => (go = ok));
+    await route.continue();
+  });
+  await card(60);
+  await until(page, () => /Looking/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  await page.waitForTimeout(1500); // the rest of the card is here by then
+  const before = await places();
+  go();
+  await until(page, () => /ask the district/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.deepEqual(await places(), before, 'nothing moved');
+  await page.unroute('**/*districts.json.gz');
+  assert.match(await text(page, 'homedistrict'), /Another \d+ ft (north|south)?west/);
+  await page.click('#homedistrict .beside');
+  assert.match(
+    await page.textContent('#homedistrict .more-district'),
+    /Denver County School District 1 here.*west: Jefferson County School District/,
+  );
+  await card(500);
+  await until(page, () => /School District 1/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  assert.doesNotMatch(await text(page, 'homedistrict'), /Another/);
+  await page.keyboard.press('Escape');
+  await page.click('#lay');
+  await page.click('#lay-districts');
+  await page.click('#layered .x');
+  await until(page, () => ride.borders?.()?.counties > 0);
+  // The county line is theirs too, and says so.
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 60);
+  await until(page, () => {
+    const t = document.querySelector('.end')?.textContent ?? '';
+    return (
+      /Jefferson County\nJefferson County School District/.test(t) &&
+      /Denver County\nDenver County School District 1/.test(t)
+    );
+  });
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -188,6 +383,14 @@ test('the card of a home, its label and what is nearby are those of the county i
     made[`/data/us/${code}.near.json.gz`] = {
       updated: '2026-01-01',
       kinds: { grocery: [[x, y + 100, `Store of ${code}`]] },
+    };
+    made[`/data/us/${code}.schools.json.gz`] = {
+      source: 'Made-up Center',
+      url: 'https://example.org/',
+      years: { public: '2025-26', private: '2023-24' },
+      levels: ['', 'elementary'],
+      districts: [[`${code}00`, `District of ${code}`]],
+      schools: [[Math.round(x), Math.round(y) + 100, `School of ${code}`, 1, 'K-5', 300, 15, '', 0, '00001']],
     };
     made[`/data/us/${code}.addr.json.gz`] = [
       [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
@@ -219,9 +422,11 @@ test('the card of a home, its label and what is nearby are those of the county i
   // Standing in Denver: a house here, and one over there.
   let c = await card(1);
   assert.match(c.text, /Store of 08031/);
+  assert.match(c.text, /School of 08031.*Run by District of 08031/);
   assert.match(c.label, /Street of 08031/);
   c = await card(-1);
   assert.match(c.text, /Store of 08059/);
+  assert.match(c.text, /School of 08059.*Run by District of 08059/);
   assert.match(c.label, /Street of 08059/);
   // An address over there is a ride, and no other page.
   await page.keyboard.press('Escape');
@@ -390,7 +595,7 @@ test('far from a line nothing is asked for', async () => {
   const page = await visit('');
   await page.waitForTimeout(3000);
   assert.deepEqual(
-    asked.filter((p) => /beside|lines\.ts|seam\.ts|\/us\//.test(p)),
+    asked.filter((p) => /beside|\/lines\.ts|seam\.ts|\/us\//.test(p)),
     [],
   );
   await page.close();

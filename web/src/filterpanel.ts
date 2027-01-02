@@ -1,6 +1,5 @@
 // The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
 // filter.ts, so a new filter needs no code here.
-import { rideOn } from './keys.ts';
 import type { SaleRecord } from './formats.ts';
 import type { Choice, Range as Span } from './filter.ts';
 import { ui, setConfig, onConfig } from './config.ts';
@@ -12,15 +11,8 @@ import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
 import { AGES, active, choose, colourOf, newestSale, offered, onFilter, passes, records } from './filter.ts';
 import { when } from './sold.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
+import { panel } from './panel.ts';
 // Every sale known here. A county's come in one file; New York's come with the squares around the rider.
 let all: SaleRecord[] | null = null;
 let tell = () => {
@@ -81,8 +73,7 @@ export function filterPanel(button: HTMLElement) {
       onclick: () => {
         setConfig({ filter: {} });
       },
-    }),
-    title = el('h2', { id: 'filtert', textContent: 'Filter homes', tabIndex: -1 });
+    });
   const sold: HTMLInputElement = el('input', {
       type: 'checkbox',
       onchange: () => {
@@ -101,20 +92,20 @@ export function filterPanel(button: HTMLElement) {
         });
         return [k, i, el('label', {}, i, name)];
       });
-  const box = el(
-    'aside',
-    { id: 'filter', className: 'p', hidden: true },
-    el('button', {
-      type: 'button',
-      className: 'x',
-      textContent: '\u00d7',
-      title: 'Close',
-      ariaLabel: 'Close the filters',
-      onclick: () => {
-        toggle(false);
+  let poll = 0;
+  const { box, toggle } = panel(
+    {
+      id: 'filter',
+      title: 'Filter homes',
+      what: 'the filters',
+      button,
+      changed(open) {
+        clearInterval(poll);
+        if (!open) return;
+        draw();
+        poll = setInterval(draw, 1000);
       },
-    }),
-    title,
+    },
     el(
       'div',
       { className: 'in' },
@@ -138,18 +129,8 @@ export function filterPanel(button: HTMLElement) {
     ),
     el('footer', {}, reset),
   );
-  box.setAttribute('aria-labelledby', 'filtert');
   count.setAttribute('aria-live', 'polite');
-  scale.setAttribute('aria-label', 'Colour by when it sold');
-  document.getElementById('go')?.after(box);
-  rideOn(box);
-  box.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      toggle(false);
-      button.focus();
-      e.stopPropagation();
-    }
-  };
+  scale.setAttribute('aria-label', 'Color by when it sold');
   let shape = '',
     controls: (() => void)[] = [];
   const choice = (f: Choice) => {
@@ -239,17 +220,6 @@ export function filterPanel(button: HTMLElement) {
           return el('li', {}, i, t);
         }),
       );
-    }
-  }
-  let poll = 0;
-  function toggle(open = box.hidden) {
-    box.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    clearInterval(poll);
-    if (open) {
-      draw();
-      title.focus({ preventScroll: true });
-      poll = setInterval(draw, 1000);
     }
   }
   tell = draw;

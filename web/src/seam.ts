@@ -2,7 +2,8 @@
 // everything that touches the county, so what lies on the line is in both, and what lies beyond it is only in the other one. Hence the rules:
 //   the ground   each point is as high, and looks as, the county it lies in says
 //   buildings    of all, and one that is in two files counts once. So do streets and places
-//   trees        each county plants its own side, or woods on the line would be twice as dense
+//   trees        each county plants its own side, or woods on the line would be twice as dense. But where one has a laser scan of a spot, on
+//                either side, its real trees stand there and no others
 //   water        of all: the Census cuts it at the line
 // Nothing here touches the page or the network but ground(), which paints. lines.ts decides which counties a square needs.
 import * as T from '../vendor/three.module.min.js';
@@ -12,6 +13,7 @@ import type { Shift } from './shift.ts';
 import { inside } from './buildings/footprint.ts';
 import { row } from './buildings/townhouse.ts';
 import { back, isSame, pairs, put } from './shift.ts';
+import { looked } from './real-trees.ts';
 import { S, heights, hgt, un } from './tile-shape.ts';
 // A square of a county as it came, and where that county keeps it.
 export interface Part {
@@ -157,6 +159,11 @@ const onLine = (P: Point[], x: number, y: number) =>
       f = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(a + dx * f - x, b + dy * f - y) < OFF;
   });
+// Water of a county's square i_j, in metres from X, Y on this page.
+export function waterAt(water: Water[], by: Shift, i: number, j: number, X: number, Y: number) {
+  const m: Shift = { s: by.s, x: by.x + by.s * i * S - X, y: by.y + by.s * j * S - Y };
+  return water.map(([kind, ...rings]): Water => [kind, ...rings.map((r) => pairs(m, r))]);
+}
 // Fills the lists of a square from one side after another. The first one is taken as it is.
 class Seam {
   declare X: number;
@@ -192,14 +199,17 @@ class Seam {
     };
   }
   add(side: Side, n: number, alone: boolean) {
-    const fresh: { seen: Seen[]; roads: [string, Point[]][] } = { seen: [], roads: [] };
+    const fresh: { seen: Seen[]; roads: [string, Point[]][] } = { seen: [], roads: [] },
+      before = this.o.scan && { ...this.o.scan, boxes: [...this.o.scan.boxes] };
     for (const part of side.parts) {
       const at = this.from(side, part),
         { o } = part;
       this.buildings(o, at, isSame(side.by), fresh.seen);
       this.streets(o, at, fresh.roads);
+      this.covers(o, at);
       this.places(o, at);
       this.trees(o, at, alone ? null : n);
+      this.scan(o, at, before);
       this.water(o, side.by, part);
       for (const u of o.used?.split(',') ?? []) if (u) this.used.add(u);
       if (o.photo) this.o.photo = true;
@@ -230,10 +240,24 @@ class Seam {
         fresh.push(here);
         if (!asIs) now = moved(b, Math.round(dx * 10), Math.round(dy * 10));
       }
+      this.look(o, n);
       this.o.b.push(now);
       this.walls += o.w?.[n] ?? '0';
       this.tops.push(o.roofs?.[n] ?? 0);
     });
+  }
+  // A covered street that crosses the line is whole in both files, so the second one is left out.
+  covers(o: Square, at: (x: number, y: number) => Point) {
+    for (const line of o.a ?? [])
+      for (const Q of runs(un(line).map(([x, y]) => at(x, y)))) {
+        const same = (this.o.a ?? []).some((l) => Q.every(([x, y]) => onLine(un(l), x, y)));
+        if (!same) (this.o.a ??= []).push(toLine(Q));
+      }
+  }
+  // What the map says about the looks of building n goes with it to its new place.
+  look(o: Square, n: number) {
+    const c = o.c?.find((q) => q[0] === n);
+    if (c) (this.o.c ??= []).push([this.o.b.length, c[1], c[2], c[3]]);
   }
   // What only a town of its own knows. Its buildings came first, so they kept their places in the list.
   keep(o: Square) {
@@ -288,13 +312,24 @@ class Seam {
       this.o.t.push(x >> 1, y >> 1);
     }
   }
+  // before: what the counties added earlier had looked at. Of two scans of one spot the first counts.
+  scan({ scan }: Square, at: (x: number, y: number) => Point, before: Square['scan']) {
+    if (!scan) return;
+    const all = (this.o.scan ??= { boxes: [], trees: [], flown: scan.flown });
+    if (all.flown !== scan.flown) all.flown = undefined;
+    for (const [x0, y0, x1, y1] of scan.boxes) all.boxes.push([...at(x0, y0), ...at(x1, y1)]);
+    for (let n = 0; n + 3 < scan.trees.length; n += 4) {
+      const [x, y] = at(scan.trees[n], scan.trees[n + 1]);
+      if (this.holds(x + this.X, y + this.Y) && !looked(before, x, y))
+        all.trees.push(x, y, scan.trees[n + 2], scan.trees[n + 3]);
+    }
+  }
   water(o: Square, by: Shift, { i, j }: Part) {
-    if (!o.water) return;
-    const m: Shift = { s: by.s, x: by.x + by.s * i * S - this.X, y: by.y + by.s * j * S - this.Y };
-    (this.o.water ??= []).push(...o.water.map(([kind, ...rings]): Water => [kind, ...rings.map((r) => pairs(m, r))]));
+    if (o.water) (this.o.water ??= []).push(...waterAt(o.water, by, i, j, this.X, this.Y));
   }
   done(): Square {
     const { o, walls, tops } = this;
+    if (o.scan) o.t = o.t.filter((_, n) => !looked(o.scan, o.t[n & ~1] * 2 + 1, o.t[n | 1] * 2 + 1));
     if (/[^0]/.test(walls)) o.w = walls;
     if (this.years.length) o.y = o.b.map((_, n) => this.years[n] ?? 0);
     if (tops.some((t) => t !== 0)) o.roofs = tops;

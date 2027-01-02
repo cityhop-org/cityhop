@@ -9,6 +9,7 @@ import {
   isCounty,
   isExactPiece,
   isFind,
+  isGates,
   isHouses,
   isIndex,
   isMap,
@@ -19,6 +20,8 @@ import {
   isPlaces,
   isPointsFile,
   isRoofsFile,
+  isScanFile,
+  isSchools,
   isSoldFile,
   isStreetPiece,
   isVersions,
@@ -37,7 +40,10 @@ import type {
   ObjectsFile,
   PointsFile,
   PointsSource,
+  RoofsFile,
   Sale,
+  ScanFile,
+  SchoolsFile,
   Shot,
   SoldFile,
   StreetPiece,
@@ -147,12 +153,24 @@ export const sales = (k: string): { sales: Sale[]; newest: string } | null => {
 // {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
 const tops = each((code) =>
   find(code, 'roofs', 'roofs.json.gz')
-    .then((u) => (u ? gz(u, isRoofsFile) : { squares: undefined }))
-    .then((r): Record<string, Measured | undefined> => r.squares ?? {})
-    .catch(() => ({})),
+    .then((u): Promise<RoofsFile> | RoofsFile => (u ? gz(u, isRoofsFile) : {}))
+    .catch((): RoofsFile => ({})),
 );
 export const roofs = (code = county ?? ''): Promise<Record<string, Measured | undefined>> =>
-  on('roofs') ? tops(code) : Promise.resolve({});
+  on('roofs') ? tops(code).then((r) => r.squares ?? {}) : Promise.resolve({});
+// The year that scan was made. Only asked where the heights are in use.
+export const scanYear = async (code = county ?? '') => {
+  const { flown } = await tops(code);
+  return typeof flown === 'string' && /^\d{4}$/.test(flown) ? flown : undefined;
+};
+// Where the real trees of each square are, for the few places with a laser scan that was looked through for them. null elsewhere.
+const scan = each((code) =>
+  find(code, 'trees', 'trees.json.gz')
+    .then((u) => (u ? gz(u, isScanFile) : null))
+    .catch(() => null),
+);
+export const scans = (code = county ?? ''): Promise<ScanFile | null> =>
+  on('scan') ? scan(code) : Promise.resolve(null);
 // {square: [where, colours, picture]} for the squares of a county that have an aerial photo.
 const shot = each((code) =>
   find(code, 'photo', 'photo.json.gz')
@@ -164,10 +182,12 @@ export const photos = (code = county ?? ''): Promise<Record<string, Shot | undef
   on('photo') ? shot(code) : Promise.resolve({});
 // A county's own list of squares, in its own metres.
 export const listOf = each((code) => fileOf('map', 'json.gz', code).then((u) => gz(u, isCounty)));
+let size = 0; // squares of a town of its own
 export async function openIndex(): Promise<Index> {
   const sets = (tiles: string[], sharp: string[] = []) => ({ set: new Set(tiles), sharpSet: new Set(sharp) });
   if (!county) {
     const i = await gz(DATA + 'index.json.gz', isIndex);
+    size = i.tiles.length;
     return { ...i, ...sets(i.tiles, i.sharp) };
   }
   const [i, shots] = await Promise.all([listOf(county), photos()]);
@@ -289,13 +309,21 @@ const found = each((code) =>
     .catch(() => null),
 );
 // Those of every county that is here, as one.
-export const objects = async (): Promise<ObjectsFile | null> => {
-  if (!on('objects')) return null;
+const ofEvery = async (get: typeof found): Promise<ObjectsFile | null> => {
   const codes = counties();
-  if (codes.length < 2) return found(codes.at(0));
-  const all = (await Promise.all(codes.map((c) => found(c)))).filter((d) => d !== null);
+  if (codes.length < 2) return get(codes.at(0));
+  const all = (await Promise.all(codes.map((c) => get(c)))).filter((d) => d !== null);
   return all.length ? joinedObjects(all) : null;
 };
+export const objects = (): Promise<ObjectsFile | null> => (on('objects') ? ofEvery(found) : Promise.resolve(null));
+// Gates and bollards, see gates.ts, in the same way.
+const gated = each((code) =>
+  find(code, 'gates', 'gates.json.gz')
+    .then((u) => (u ? gz(u, isGates) : null))
+    .then((d) => d && ours(code, d, (m) => m.objects))
+    .catch(() => null),
+);
+export const gates = (): Promise<ObjectsFile | null> => (on('gates') ? ofEvery(gated) : Promise.resolve(null));
 // Everyday places for "What's nearby", see nearby.ts: {updated, kinds}. null where nobody made the file. Asked again after a failure.
 const everyday = each((code) =>
   find(code, 'near', 'near.json.gz', town === 'local' ? null : DATA + 'near.json.gz')
@@ -303,6 +331,13 @@ const everyday = each((code) =>
     .then((d) => d && ours(code, d, (m) => m.near)),
 );
 export const nearby = (code = now.county ?? ''): Promise<NearFile | null> => everyday(code).catch(() => null);
+// Public and private schools, see schools.ts. Asked for when a card opens or the small map shows schools. null where there is no such file.
+const taught = each((code) =>
+  find(code, 'schools', 'schools.json.gz', town === 'local' ? null : DATA + 'schools.json.gz')
+    .then((u) => (u ? gz(u, isSchools) : null))
+    .then((d) => d && ours(code, d, (m) => m.schools)),
+);
+export const schools = (code = now.county ?? ''): Promise<SchoolsFile | null> => taught(code).catch(() => null);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 export const around = each((code) =>
   find(code, 'around', 'around.json.gz')
@@ -310,9 +345,10 @@ export const around = each((code) =>
     .then((d) => ours(code, d, (m) => m.around))
     .catch((): AroundFile => ({})),
 );
-// The small map of a county or of a town of its own. null when there is none.
+// The small map of a county or of a town of its own. null when there is none. Browsers keep files for a day. With the number of squares in its
+// address, a town that grew never comes with the small map from before.
 export const smallMap = each(async (code): Promise<MapFile | null> =>
-  code ? ((await around(code)).map ?? null) : gz(DATA + 'minimap.json.gz', isMap).catch(() => null),
+  code ? ((await around(code)).map ?? null) : gz(`${DATA}minimap.json.gz?${size}`, isMap).catch(() => null),
 );
 // Several counties' things on the street as one list. Each file has its own list of types.
 export function joinedObjects(all: ObjectsFile[]): ObjectsFile {

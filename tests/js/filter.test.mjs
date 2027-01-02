@@ -17,7 +17,8 @@ import {
 } from '../../web/src/filter.ts';
 import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.ts';
 import { legend, tally } from '../../web/src/filterpanel.ts';
-import { soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
+import { lightWith, soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
+import { lamps, lightFlats } from '../../web/src/flat-mesh.ts';
 import { soldHomes } from '../../web/src/sold-homes.ts';
 import { tiles } from '../../web/src/world.ts';
 mock.method(performance, 'now', () => 0); // squares get their colours for at most 2 ms at a time, and a busy computer would stop too early
@@ -29,6 +30,7 @@ const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home
     [x + s, y + s],
     [x, y + s],
   ];
+lightWith(lamps);
 test('age counts back from the newest record, and each age has its colour', () => {
   forgetNewest();
   learn('2025-06');
@@ -133,25 +135,26 @@ test('lit floors: a choice clears what it leaves out, and the pin counts only th
   forgetNewest();
   set({});
   tiles.clear();
-  const t = { i: 0, j: 0 },
-    m = soldFloors(
-      t,
-      {
-        b: [[600]],
-        s: [
+  const t = { i: 0, j: 0, entries: [[600, 0]] };
+  soldFloors(
+    t,
+    {
+      b: [[600, 0]],
+      s: [
+        [
+          0,
+          20,
           [
-            0,
-            20,
-            [
-              ['15A', 15, 1500, '2026-07'],
-              ['4C', 4, 800, '2026-01'],
-            ],
+            ['15A', 15, 1500, '2026-07'],
+            ['4C', 4, 800, '2026-01'],
           ],
         ],
-      },
-      [square(100, 100, 20)],
-      () => 5,
-    );
+      ],
+    },
+    [square(100, 100, 20)],
+    () => 5,
+  );
+  const m = lightFlats(t);
   tiles.set('0_0', t);
   const me = { x: 110, y: 180, h: 5, z: 0 };
   assert.deepEqual([alpha(m, 0), alpha(m, 1)], [1, 1]);

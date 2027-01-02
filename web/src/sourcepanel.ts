@@ -1,6 +1,5 @@
 // One switch for each source this place has, and what it really downloaded. In "What covers this place", and in the small panel that stays open while riding.
 import type { ObjectsFile } from './formats.ts';
-import { rideOn } from './keys.ts';
 import { net } from './net.ts';
 import { objects, sourcesHere, sourcesMissing } from './files.ts';
 import { me } from './rider.ts';
@@ -8,15 +7,10 @@ import { onConfig } from './config.ts';
 import { on, turn, bones, everything } from './sources.ts';
 import type { Source } from './sources.ts';
 import { onJoin } from './county.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { KINDS } from './areas.ts';
+import { sample } from './border-looks.ts';
+import { el } from './element.ts';
+import { panel } from './panel.ts';
 export function size(n: number | undefined) {
   if (!n) return '';
   return n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;
@@ -43,7 +37,9 @@ export async function switches(open: () => boolean, name = 'src-') {
             turn(s.id, i.checked);
           },
         }),
-        n = el('output');
+        n = el('output'),
+        kind = KINDS.find((k) => k === s.id);
+      if (kind) n.append(sample(kind)); // how that line looks
       return {
         s,
         i,
@@ -60,7 +56,14 @@ export async function switches(open: () => boolean, name = 'src-') {
       };
     };
   let rows = (await sourcesHere()).map(rowOf);
-  const all = el('ul', { className: 'sources' }, ...rows.map((r) => r.li));
+  // The lines have a part of their own, first: they are about the whole picture.
+  const all = el('ul', { className: 'sources' }),
+    lines = el('ul', { className: 'sources' });
+  const fill = () => {
+    all.replaceChildren(...rows.filter((r) => !r.s.line).map((r) => r.li));
+    lines.replaceChildren(...rows.filter((r) => r.s.line).map((r) => r.li));
+  };
+  fill();
   let street: ObjectsFile | null = null,
     asked = false;
   const update = () => {
@@ -72,7 +75,7 @@ export async function switches(open: () => boolean, name = 'src-') {
     note.textContent = `${own.filter((r) => on(r.s.id)).length} of ${own.length} on. What is off is not downloaded. P switches all small street details at once.`;
     for (const r of rows) {
       r.i.checked = on(r.s.id);
-      r.n.textContent = size(net.by[r.s.id]);
+      if (!r.s.line) r.n.textContent = size(net.by[r.s.id]);
       if (r.s.id === 'objects' && on('objects') && street) {
         const by = r.li.querySelector('small');
         if (by) by.textContent = r.s.by + whereabouts(closest(street, me.x, me.y));
@@ -84,7 +87,7 @@ export async function switches(open: () => boolean, name = 'src-') {
   onJoin(() => {
     void sourcesHere().then((list) => {
       rows = list.map(rowOf);
-      all.replaceChildren(...rows.map((r) => r.li));
+      fill();
       asked = false;
       update();
     });
@@ -105,6 +108,9 @@ export async function switches(open: () => boolean, name = 'src-') {
         el('button', { type: 'button', textContent: 'Only the bones', onclick: bones }),
         el('button', { type: 'button', textContent: 'Everything', onclick: everything }),
       ),
+      el('h3', { textContent: 'Lines where areas end' }),
+      lines,
+      el('h3', { textContent: 'What the city is made of' }),
       all,
     ),
   };
@@ -114,9 +120,8 @@ export async function layerPanel(button: HTMLElement) {
   // switches() asks this at once, before there is a box.
   let visible = false;
   const shown = await switches(() => visible, 'lay-'),
-    title = el('h2', { id: 'layert', textContent: 'Map layers', tabIndex: -1 }),
     absent = el('div');
-  shown.root.querySelector('h3')?.replaceWith(title);
+  shown.root.querySelector('h3')?.remove(); // the panel has a title of its own
   shown.root.append(absent);
   const list = async () => {
     const missing = await sourcesMissing();
@@ -134,40 +139,19 @@ export async function layerPanel(button: HTMLElement) {
   };
   await list();
   onJoin(() => void list());
-  const box = el(
-    'aside',
-    { id: 'layered', className: 'p side', hidden: true },
-    el('button', {
-      type: 'button',
-      className: 'x',
-      textContent: '\u00d7',
-      title: 'Close',
-      ariaLabel: 'Close the map layers',
-      onclick: () => {
-        toggle(false);
+  return panel(
+    {
+      id: 'layered',
+      title: 'Map layers',
+      what: 'the map layers',
+      button,
+      className: 'side',
+      letter: 'l',
+      changed(open) {
+        visible = open;
+        if (open) shown.update();
       },
-    }),
+    },
     shown.root,
   );
-  box.setAttribute('aria-labelledby', 'layert');
-  document.getElementById('go')?.after(box);
-  rideOn(box);
-  // Escape closes it, and L closes what L opened.
-  box.onkeydown = (e) => {
-    if (e.key === 'Escape' || e.key.toLowerCase() === 'l') {
-      toggle(false);
-      button.focus();
-      e.stopPropagation();
-    }
-  };
-  function toggle(open = !visible) {
-    visible = open;
-    box.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    if (open) {
-      shown.update();
-      title.focus({ preventScroll: true });
-    }
-  }
-  return { toggle };
 }

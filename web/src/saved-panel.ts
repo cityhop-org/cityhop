@@ -7,13 +7,13 @@ import { asText, compare, day, glance, nameOf, SALE, UNKNOWN } from './saved-wor
 import { isHere, linkTo, openSaved, showSaved, standAt } from './saved-home.ts';
 import { el } from './home-parts.ts';
 import { hopTo } from './hop.ts';
-import { rideOn } from './keys.ts';
 import { say } from './share.ts';
+import { panel } from './panel.ts';
 const FEW = 2,
   MANY = 4;
 interface Game {
   go: Go; // moves the rider
-  card: () => Promise<{ openAt: (x: number, y: number) => Promise<boolean> }>;
+  card: () => Promise<{ openAt: (x: number, y: number, flat?: string) => Promise<boolean> }>;
 }
 // A small ~ or dot after a value. What it means is read aloud, and said once below the table.
 const sign = (kind: string, text: string, meaning: string) =>
@@ -26,8 +26,7 @@ const sign = (kind: string, text: string, meaning: string) =>
 export function savedPanel(button: HTMLElement, { go, card }: Game) {
   let chosen: string[] | null = null, // ids, null: nobody has chosen yet, so the first few
     side = false; // side by side
-  const title = el('h2', { id: 'savedt', tabIndex: -1 }),
-    undo = el('div', { className: 'undo', hidden: true }),
+  const undo = el('div', { className: 'undo', hidden: true }),
     body = el('div', { className: 'in' }),
     both = el('button', { type: 'button', className: 'main' }),
     copy = el('button', { type: 'button' }),
@@ -44,40 +43,31 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
       el('i', { className: 'best' }),
       'lowest or closest ',
       el('i', { className: 'est', textContent: '~' }),
-      'not certain. Times are estimates.',
+      'not certain.',
     ),
-    box = el(
-      'aside',
-      { id: 'saved', className: 'p', hidden: true },
-      el('button', {
-        type: 'button',
-        className: 'x',
-        textContent: '\u00d7',
-        title: 'Close',
-        ariaLabel: 'Close saved homes',
-        onclick: () => {
-          toggle(false);
+    { box, title, toggle } = panel(
+      {
+        id: 'saved',
+        title: 'Saved homes',
+        what: 'saved homes',
+        button,
+        // First out of a note, then out of the panel.
+        escape(on) {
+          if (!(on instanceof HTMLTextAreaElement)) return false;
+          title.focus();
+          return true;
         },
-      }),
-      title,
+        changed(open) {
+          undo.hidden = true;
+          if (open) draw();
+        },
+      },
       where,
       undo,
       body,
       el('footer', {}, el('div', { className: 'do' }, both, copy), legend, text),
     );
-  box.setAttribute('aria-labelledby', 'savedt');
   undo.setAttribute('role', 'status');
-  document.getElementById('go')?.after(box);
-  rideOn(box);
-  box.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    e.stopPropagation();
-    if (e.target instanceof HTMLTextAreaElement) title.focus();
-    else {
-      toggle(false);
-      button.focus();
-    }
-  });
   const picked = () => {
     const all = savedHomes(),
       ids = chosen ?? all.slice(0, MANY).map((h) => h.id);
@@ -302,14 +292,5 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
   addEventListener('hashchange', () => {
     if (location.hash.startsWith('#saved=')) location.reload();
   });
-  function toggle(open = box.hidden) {
-    if (open === !box.hidden) return;
-    box.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    undo.hidden = true;
-    if (!open) return;
-    draw();
-    title.focus({ preventScroll: true });
-  }
   return { toggle };
 }

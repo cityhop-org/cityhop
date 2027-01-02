@@ -9,7 +9,7 @@ import { ui, onConfig } from './config.ts';
 import { fall, lift, onHill } from './physics.ts';
 import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
-import { ownCar } from './traffic.ts';
+import { ownCar } from './cars.ts';
 import { typing } from './keys.ts';
 import { press as presses } from './tap.ts';
 interface Base {
@@ -41,6 +41,7 @@ export const RIDES: Ride[] = [
 ];
 export const DEFAULT = RIDES.findIndex((r) => r.kind === 'bunny');
 let ride = RIDES[DEFAULT];
+export const kind = () => ride.kind;
 // z is height above the ground, vz the true vertical speed. See physics.ts.
 // floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
@@ -389,13 +390,14 @@ function steer(dt: number) {
   me.a += tr * grip * dt * (2.8 - 1.2 * Math.min(1, Math.abs(me.v) / 50)); // radians per second: quick when slow, steadier when fast
   return tr;
 }
+// Whether buildings stop the rider. Not someone who opened a link to a spot in the air, and not before the ground is known.
+export const solid = () => ui.walls && !me.held && me.h !== null;
 // Moves the rider over the ground. Returns the buildings close by, none when nothing is solid.
 function advance(dt: number) {
   let nx = me.x + Math.sin(me.a) * me.v * dt,
     ny = me.y + Math.cos(me.a) * me.v * dt;
-  // Buildings are solid, except for the bunny while nothing pulls on it. A wall takes the speed that went into it.
-  const solid = ui.walls && !me.held && !(ride.kind === 'bunny' && ui.float) && me.h !== null,
-    list = solid ? around(tiles, me.x, me.y, nx, ny) : [];
+  // A wall takes the speed that went into it.
+  const list = solid() ? around(tiles, me.x, me.y, nx, ny) : [];
   if (list.length && me.h !== null) {
     const want = Math.hypot(nx - me.x, ny - me.y);
     [nx, ny] = slide([me.x, me.y], [nx, ny], list, me.h + me.z);
@@ -416,7 +418,8 @@ function rise(dt: number, list: ReturnType<typeof around>) {
   const H = me.h ?? 300,
     up = old === null || h === null || !dt ? 0 : Math.min(30, Math.max(-30, (H - old) / dt));
   slope += ((Math.abs(me.v) > 0.5 ? up / me.v : 0) - slope) * Math.min(1, dt * 4);
-  const roof = list.length ? roofUnder(me.x, me.y, list, H + me.z) : null;
+  // At high speed over a hill the ground can fall away by more than a step in one frame, and the roof must still hold.
+  const roof = list.length ? roofUnder(me.x, me.y, list, Math.max(H, old ?? H) + me.z) : null;
   me.floor = roof === null ? 0 : Math.max(0, roof - H);
   fall(me, dt, {
     rise: up,

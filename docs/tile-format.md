@@ -30,6 +30,8 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
+| `a` | streets for feet with a roof over them, such as Fremont Street in Las Vegas: a line each, like those in `r`, which has them too. Left out when there is none |
+| `c` | what the map says about the looks of some buildings, `[[building, colour, glass, hotel], ...]`: its place in `b`, the walls as `0xRRGGBB` or -1, 1 for walls of glass or mirrors, 1 for a hotel or casino. Left out when nothing is known |
 | `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
 | `y` | New York only, the year each building in `b` was built, 0 when not known |
 | `s` | New York only, flats sold in the last year: `[building number, floors, [[unit, floor or 0, price in $1000, "2026-07"], ...]]`, newest first |
@@ -72,22 +74,75 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
 
-## `gates.json.gz`, gates across streets, driveways and paths
+## `origins.json.gz`, where heights, types and trees are from
 
-Not drawn yet. One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
+One per county (`us/<code>.origins.json.gz`) and one for New York, made by `pipeline/origins.py`. A square has one number for a height, whoever said it. This file says who. Only the X-ray view fetches it, when it is switched on. A page that does not know it, or a county without it, loses nothing: then it is unknown.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | as for gates |
+| `trees` | `[the first, the rest]`: what the trees at the start of a square's list are from, and those after them. `["map", "rule"]` in a county, `["city", "photo"]` in New York |
+| `squares` | `{"i_j": [letters, trees, fingerprint]}` |
+
+`letters` has one letter for each building, in the order of the square: `A` plus four times where its height is from, plus where its type is from. `trees` is how many trees at the start of `t` are the first kind. The fingerprint is as in the roofs file (`pipeline/match.py`): a square that was built again since does not fit, and counts as unknown.
+
+| Height | Where it is from |
+|---|---|
+| 0 | unknown: the building is not in the map file it was built from |
+| 1 | a height on OpenStreetMap |
+| 2 | the city's own list, measured from the air (New York) |
+| 3 | a laser scan, when it also decided what the building is |
+| 4 | the number of floors on the map, times what is usual for one |
+| 5 | our rules, from its size and type |
+
+| Type | |
+|---|---|
+| 0 | unknown, such as a part of a tower |
+| 1 | its tags on the map, or those of the business in it, say so |
+| 2 | worked out from its size and what stands around it |
+| 3 | the whole building is ours: the roof over the pumps of a petrol station that the map does not have |
+
+**It claims only what the square shows.** The height in the square is compared with what the map and the city say. Is it the same number? Then it is from there. Does the map say another one, because a rule of ours had the last word? Then it is ours. The heights of `roofs.json.gz` come on top: where that file has one, it is from the scan.
+
+## `gates.json.gz`, gates and bollards across streets, driveways and paths
+
+One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from OpenStreetMap.
 
 | Key | Value |
 |---|---|
 | `source`, `url`, `licence` | whom to credit |
 | `updated` | date of the OpenStreetMap file |
-| `types` | `["gate", "swing", "sliding", "lift", "foot"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path |
+| `types` | `["gate", "swing", "sliding", "lift", "foot", "bollard"]`. `gate` when the map does not say which kind, which is nearly always. `foot` is a gate on a path. `bollard` is one or a row of them across a way, only where it is a point of the way itself |
 | `squares` | `{"i_j": [[type, x, y, heading, width], ...]}`: position in `types`, x and y in dm from the corner of the square, the direction of the way through the gate in whole degrees clockwise from north, and the opening in dm |
 
 A gate has no front, so the heading is 0 to 179. The gate itself stands across it. The width is the one on the map, else that of the street as the squares have it. Only gates on ways that are in the squares are in the file, or within 5 m of one.
 
+## `parts.json.gz`, buildings in parts
+
+One per county with such buildings (`us/<code>.parts.json.gz`), and one for New York, made by `pipeline/parts.py` from the outlines that OpenStreetMap calls `building:part`. The game fetches it after the first picture and draws these buildings in place of their block. A page that does not know it loses nothing.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | as for gates |
+| `shapes` | the names of the roof shapes, by their number |
+| `squares` | `{"i_j": [[x, y, corners, also, parts], ...]}` |
+
+A building is named by what the square itself says of it: `x` and `y` are the first two numbers of its line, `corners` is how many points that line has. So nothing here depends on the order of the list, and a building that changed on the map keeps its block. `also` lists other buildings of the square, in the same way, that are in this one and are not drawn either. `[0, 0, 0, [], parts]` is no building, such as the tower of a bridge. `[0, 0, 0, [[z]], parts]` is the deck of a bridge (`pipeline/decks.py`): its heights count from `z` dm above the sea and not from the land below, each part is one piece of street with its right side first, and the page draws lines on it and takes the street below away.
+
+Each of the `parts` is `[low, high, top, shape, turn, wall, roof, look, line]`:
+
+- `low`, `high` and `top` in dm above the middle of the slope the building stands on: where its walls begin and end, and the top of its roof. A roof that is flat has `top` the same as `high`.
+- `shape`: 0 flat, 1 pyramid or cone, 2 dome, 3 onion, 4 gabled, 5 hipped, 6 skillion, 7 round, 8 mansard. New ones go at the end, and a page draws one it does not know as gabled.
+- `turn` in degrees: for a skillion the way it runs down, clockwise from north, else the ridge, counterclockwise from east.
+- `wall` and `roof`: colours as numbers, from the colour or the material on the map. -1 when it has neither.
+- `look`: 0 plain, 1 with windows, 2 glass. Monuments, churches, towers, tanks and what carries a dome are plain. 4 more when the roof is a rule of ours: the point of an obelisk is a tenth of its height.
+- `line` in dm from the corner of the square, counterclockwise, as for buildings.
+
+What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw.
+
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
-Not drawn yet. Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
+Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
 
 | Key in `trees.json.gz` | Value |
 |---|---|
@@ -124,25 +179,36 @@ To read a step:
 2. Put a point between each two: their sum halved. In the middle of four: their sum divided by 4. Both rounded down, also below zero.
 3. Add the patch. It is raw deflate, and holds first the low bytes and then the high bytes of signed 16-bit numbers, row by row from the south-west. The 8 m patch has all 4225 points. Finer ones leave out the 33 x 33 points that the coarser step has already, so they have 3136. A size of 0 means nothing to add.
 
-## `ways.json.gz`, streets as a network
+## `ways.pack` and `ways.json.gz`, streets as a network
 
-One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. Nothing on screen uses it yet. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
+Two per county (`us/<code>.ways.pack`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. The home card uses them for walks, and only once it is open. The squares for drawing cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
 
-| Key | Value |
+The pack is the streets in squares of 1024 m glued together, each gzipped on its own. A browser asks for those around a home only: at most about 300 KB with the index, in Los Angeles too. New York uses the files of its county, 36061.
+
+| Key in `ways.json.gz` | Value |
 |---|---|
 | `source`, `url`, `licence`, `updated` | whom to credit, and the date of the OpenStreetMap file |
 | `origin` | `[lat, lon]`, the same as in the county's index |
-| `x`, `y` | crossings and bends in whole metres from the origin, each measured from the one before |
+| `roads` | `[kind, limit]`: a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
+| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `size` | the side of a square in metres |
+| `i`, `j`, `bytes` | the squares in the order of the pack: column and row, each measured from the square before, and how many bytes. They come in blocks, so that neighbours lie close together and need few requests |
+
+| Key in a square | Value |
+|---|---|
+| `x`, `y` | crossings and bends in whole metres from the south-west corner, each measured from the one before |
 | `from`, `to` | the two ends of each piece of street, as positions in `x` and `y`. `from` is measured from the piece before, `to` from `from` |
 | `more` | how many metres a piece is longer than the straight line between its ends |
-| `road`, `roads` | for each piece a position in `roads`: `[kind, limit]`, a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
-| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `road` | for each piece a position in `roads` |
 | `use` | who may use a piece, added up: 1 cars from the first end to the second, 2 cars back, 4 and 8 the same for bicycles, 16 feet, 32 cars only to get there and not to drive through, 64 the same for feet and bicycles |
+| `seam` | `[positions, numbers]` of crossings that are in another square of the county too. Both are measured from the one before. A crossing has the same number in all of them |
 | `edge` | `[position, lat, lon]` of places where the next county goes on, in degrees times ten million |
 
-- **Joining two counties.** A street that crosses the border is whole in both files. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
+- **Joining squares.** A piece of street is in the square of its first end, and brings its other end along when that lies in the next one. Equal numbers in `seam` are one crossing.
+- **Joining two counties.** A street that crosses the county line is whole in both. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
 - A piece ends at each crossing, and where a street bends more than 15 m off the straight line.
-- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries. Counties end at the shore, so a piece of a bridge that is a way of its own, all of it over water, would be missing too. We know of none: the Golden Gate and the Bay Bridge are whole.
+- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries.
+- **Bridges over water.** Counties end at the shore, so a bridge, causeway or tunnel with no point on land is in no county's map file: the Seven Mile Bridge, for one. `pipeline/ways.py water` finds those in the map of the whole US, and each county that one of them starts from gets it.
 - A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
 - `limit` leaves out what cannot be. Somebody typed 302 mph.
 
@@ -190,9 +256,26 @@ An eleventh value is the code of the county the school is in, when that is anoth
 
 - **The nearest school is not the assigned one.** Nothing here says which school serves an address. `district` is the district that runs the school, not the one that a home next to it is in.
 - The position of an online school (`v`) is an office. Do not offer it as a school nearby.
-- Private schools are those that answered a survey, about three in four, so the list has gaps. Left out: schools in somebody's home, and day care that ends at kindergarten.
+- Private schools are those that answered a survey, about three in four, so the list has gaps. The small map shows this list in place of the schools of OpenStreetMap, so a private school that did not answer is not on it. Left out: schools in somebody's home, and day care that ends at kindergarten.
 - Names written all in capitals are put in normal writing, which can go wrong for an abbreviation.
 - **No results, and no score.** Every state has its own test and its own pass mark, so the share of pupils who pass says nothing across a state line. Within one state it follows family income closely: it tells who goes to a school more than how well it teaches. The share who finish high school in four years has one definition for all states, but the newest copy of it per school that we found open to programs is of 2019-20.
+
+## `districts.json.gz`, school districts
+
+One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pipeline/us_districts.py`. Fetched when the lines of school districts are switched on, or a home card opens. Half of the counties are under 18 KB, the largest, on the coast of Louisiana, has 520 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `year` | `"2025-26"`, the school year. Show it beside the name |
+| `error` | 5, how many metres a border may be off from the one in the source, because it was made simpler |
+| `districts` | `[[code, name, lowest grade, highest grade, [ring, ...]], ...]`. The code is the seven-digit one of NCES, as in `schools.json.gz`. Grades are `PK`, `K`, `1` to `12`, or `""`. A ring is a first point and steps, in whole metres from the county's origin. A spot is inside when it is inside an odd number of rings |
+
+- **Two districts can serve one address**: one for elementary and middle school, one for high school. The grades tell which. One with grades from `PK` or `K` to `12` does it all.
+- Whole districts are in the file, also what lies in the next county, and so are those within about 300 m of the county. So a home at a county line can be told about the district over there.
+- Neighbours share their border point for point, give or take the rounding.
+- Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
+- **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
 
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
@@ -229,6 +312,43 @@ One for the whole site, in storage only, made by `pipeline/records.py`. Plain JS
 
 A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
 
+## status/storage.json
+
+`{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
+
+## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
+
+Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py` and read by `web/src/home-facts.ts`. The page asks for them when somebody opens a home, not before: the index once, and the one square with that home.
+
+`facts.json.gz` is the index:
+
+| Key | Value |
+|---|---|
+| `source` | `name`, `credit` (the exact words it asks for, mostly missing), `url`, `licence`, `licence_url`, `date` (when the publisher last changed the table, or the year of the tax roll) and `fetched`. Show the name and the date beside the facts |
+| `sure` | `recorded`, one of the five words in [world.md](world.md#3-buildings-first) |
+| `match` | how a record was given to a building: `land` by the outline of its land, or `point` because a point lies in the building. By a point it is sometimes the neighbour's, so its address is then only shown when it agrees with the one we had |
+| `count`, `known` | buildings in the file, and how many of them have each value: `{"year": 900, "beds": 850}` |
+| `squares` | `{"i_j": [first byte, bytes, buildings]}` in the pack |
+
+A square in the pack is gzipped on its own. It is one object of lists that are equally long, one entry for each building:
+
+| Key | Value |
+|---|---|
+| `x`, `y` | a point inside the building, in dm from the corner of the square |
+| `year` | year built |
+| `area` | size in square feet, as the tax office counts it. Some count a finished cellar, some do not |
+| `beds`, `baths` | bedrooms and bathrooms. Half a bathroom counts 0.5 |
+| `storeys` | may be a half, such as 1.5 |
+| `wall` | outside wall, with the numbers of `w` in a square |
+| `homes` | homes in the building, when a square has any with more than one. Left out means 1 for all |
+| `address` | number and street, or `""` |
+
+- **0 means not known.** A list that would be all 0 is left out. Say nothing then. Never show 0 bedrooms.
+- **The point says which building it is.** It lies inside the outline the facts were matched to, so there is no fingerprint (`pipeline/match.py`). When the map is built again and the building is gone, the point is in no building and the facts are not shown. In a row of townhouses it lies in the right home.
+- **More than one home:** with an address, size and rooms are those of the whole building. Without one, the records are of single flats, and only what is the same for all of them is given.
+- A building that is not in the file had no record, or the match was not certain.
+- No names, owners or mailing addresses are in it, and none were asked for.
+
 ## What the viewer checks
 
 `web/src/formats.ts` looks at every file before it is used. Each rule is there because of code that reads the value. Real files pass: `tests/js/formats.test.mjs` holds the checks against all of New York and the pieces of counties in `tests/fixtures/`. Before you make a rule stricter, try it on many counties, because a square that is refused is a hole in the city.
@@ -253,6 +373,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | county list: `squares` | a name such as `12_-3`, and whole numbers from 0 | net.ts asks for these bytes | the square goes |
 | town list: `tiles`, `sharp`, `streets`, `zips` | the same names, a point, rings | world.ts, geo.ts | the record goes |
 | both: `origin` | latitude within 89, longitude within 180 | geo.ts | refused |
+| origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
 | water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
@@ -262,9 +383,15 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
 | exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
+| parts | as above, lines of 3 to 2000 points | `design` in parts.ts | the building keeps its block |
+| gates | a type that is in `types`, and a width from 1 to 300 dm | `pose` in gates.ts puts a post or bar for each metre | the gate goes |
+| trees: list | bytes from 1 to 1,000,000 | `scanned` in square.ts asks for them | the square goes, and keeps its estimates |
+| trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
+| schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
-| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | the search for a way, next in issue 21 | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | the square is refused, and then the card keeps its guess. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
+| jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |

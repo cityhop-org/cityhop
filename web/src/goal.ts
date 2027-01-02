@@ -1,5 +1,6 @@
 // "What's next": one made-up building that gets closer to the real one, step by step, beside the few numbers that describe it.
 // The plan in full is docs/detail.md. An illustration, not the real map. `now` marks what the game already does.
+import { el } from './element.ts';
 export const STEPS: { name: string; from: string; now?: boolean; add: string; text: string }[] = [
   {
     name: 'Today',
@@ -15,7 +16,7 @@ export const STEPS: { name: string; from: string; now?: boolean; add: string; te
     text: 'Planes measured the country with lasers. The points on top of a building say how tall it is and what shape its roof has.',
   },
   {
-    name: 'Real roof colour',
+    name: 'Real roof color',
     from: 'USGS aerial photos',
     now: true,
     add: 'roof 0x8a4b3a',
@@ -323,7 +324,7 @@ const BOX: [id: string, x: number, y: number, title: string, sub: string, now?: 
   ['things', 10, 280, 'Objects in photos', 'Mapillary'],
   ['people', 10, 360, 'People', 'models, one by one'],
   ['measure', 300, 40, 'Measure', 'height, roof shape'],
-  ['colour', 300, 120, 'Pick colours', 'roof, ground', 1],
+  ['colour', 300, 120, 'Pick colors', 'roof, ground', 1],
   ['ai', 300, 200, 'AI picks materials', 'from a fixed list'],
   ['place', 300, 280, 'Place on the map', 'type, spot, direction'],
   ['homes', 590, 120, 'Facts per building', 'comes with its square'],
@@ -345,15 +346,6 @@ const ARROW: [from: string, to: string, now?: number][] = [
   ['near', 'draw'],
   ['own', 'draw'],
 ];
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
 const COLUMNS: [x: number, title: string][] = [
   [10, 'Sources'],
   [300, 'We keep only facts'],

@@ -25,8 +25,11 @@ SHARED = (
     "dates.json.gz",
     "water.json.gz",
     "objects.json.gz",
+    "origins.json.gz",
     "near.json.gz",
+    "parts.json.gz",
     "schools.json.gz",
+    "districts.json.gz",
 )
 PRIVATE_KEYS = ("v", "vp", "w")  # full home records, their public copy, wall types
 CODE = (

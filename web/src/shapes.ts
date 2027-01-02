@@ -1,28 +1,34 @@
 // Hands squares to the worker and back. Without a worker, or while it is still starting, the answer is null and the game does the work
 // itself when it builds the square.
 import { paved } from './materials.ts';
-import type { Square } from './formats.ts';
+import type { FlatSales, Square } from './formats.ts';
 import type { Shape } from './tile-shape.ts';
 
 interface Job {
   o: Square;
   wet: Uint8Array | null | undefined;
   far: number;
+  first: boolean; // the first picture waits for it
   done: (d: Shape | null) => void;
   slow?: ReturnType<typeof setTimeout>;
 }
-// What the worker needs of a square. Sales, records and places stay here.
+// What the worker needs of a square. Sales, records and places stay here, and of the sales only how many floors the building has.
 const part = (o: Square) => ({
   base: o.base,
   h: o.h,
   b: o.b,
   w: o.w,
+  c: o.c,
+  a: o.a,
   roofs: o.roofs,
   r: o.r,
   names: o.names,
   t: o.t,
+  scan: o.scan,
   photo: o.photo,
   water: o.water,
+  s: o.s?.map(([n, floors]): FlatSales => [n, floors, []]),
+  beside: o.beside,
   county: o.county,
 });
 // What the worker is asked. wet: where water is, city: 1 when it is paved between the buildings.
@@ -34,10 +40,11 @@ export interface Question {
 }
 // What the worker says: that it is there, or the shape it made.
 export type Answer = { ready: true } | { ready?: undefined; id: number; d: Shape | null };
-// Two squares at a time lie with the worker, one it works on and one so that it never waits. The rest stay here, and the closest goes next.
+// Two squares at a time lie with the worker, one it works on and one so that it never waits. At the start it is one: the game helps, see help(). The rest stay here, and the closest goes next.
 export function desk(make: () => Worker, patience = 8000) {
   let w: Worker | null = null,
     ready = false,
+    most = 1,
     next = 0,
     late: ReturnType<typeof setTimeout> | undefined;
   const line: Job[] = [],
@@ -54,7 +61,7 @@ export function desk(make: () => Worker, patience = 8000) {
     out.clear();
   };
   const send = () => {
-    while (w && ready && out.size < 2 && line.length) {
+    while (w && ready && out.size < most && line.length) {
       const q = line.splice(
           line.reduce((b, q, i) => (q.far < line[b].far ? i : b), 0),
           1,
@@ -90,12 +97,25 @@ export function desk(make: () => Worker, patience = 8000) {
     get ready() {
       return ready;
     },
+    // Until the first picture stands the page has nothing else to do, so it takes the next of the squares that picture waits for and makes it
+    // itself. Whether there was one.
+    help() {
+      const n = line.findIndex((q) => q.first);
+      if (n < 0) return false;
+      line.splice(n, 1)[0].done(null);
+      return true;
+    },
+    // From now on the page draws, and the worker does it all.
+    alone() {
+      most = 2;
+      send();
+    },
     // far: how far away the square is. wait: whether it is worth waiting for a worker that is still starting.
     shape(o: Square, wet: Uint8Array | null | undefined, far = 0, wait = true): Promise<Shape | null> {
       return !w || (!ready && !wait)
         ? Promise.resolve(null)
         : new Promise((done) => {
-            line.push({ o, wet, far, done });
+            line.push({ o, wet, far, first: !wait, done });
             send();
           });
     },

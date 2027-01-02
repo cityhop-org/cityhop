@@ -1,0 +1,49 @@
+{
+ "name": "City and County of San Francisco, Assessor-Recorder",
+ "url": "https://data.sfgov.org/d/wv5m-vpq2",
+ "licence": "PDDL",
+ "licence_url": "https://opendatacommons.org/licenses/pddl/1-0/",
+ "says": "Public Domain Dedication and License",
+ "kind": "socrata",
+ "date": "2025",
+ "counties": {
+  "06075": {
+   "address": "https://data.sfgov.org/resource/wv5m-vpq2.json",
+   "where": "closed_roll_year='2025' AND year_property_built IS NOT NULL"
+  }
+ },
+ "places": {
+  "address": "https://data.sfgov.org/resource/acdm-wktn.json",
+  "where": "active=true",
+  "columns": {
+   "key": "blklot",
+   "shape": "shape"
+  }
+ },
+ "columns": {
+  "key": "parcel_number",
+  "address": "property_location",
+  "type": "property_class_code_definition",
+  "year": "year_property_built",
+  "area": "property_area",
+  "beds": "number_of_bedrooms",
+  "baths": "number_of_bathrooms",
+  "storeys": "number_of_stories",
+  "units": "number_of_units"
+ },
+ "address": "^\\d{4} 0*([1-9]\\d*)[A-Z]? +(.*?) *([A-Z]{2})[\\dA-Z]{4}$",
+ "types": {
+  "Dwelling": "house",
+  "Town House": "house",
+  "PUD (Planned Unit Development)": "house",
+  "Flats & Duplex": "house",
+  "Apartment 4 units or less": "house",
+  "Apartment 5 to 14 Units": "house",
+  "Apartment 15 Units or more": "house",
+  "TIC Bldg 4 units or less": "house",
+  "Condominium": "flat",
+  "Condominium BMR": "flat",
+  "Live/Work Condominium": "flat"
+ },
+ "added_by": "zackasaurus"
+}

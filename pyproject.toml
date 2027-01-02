@@ -10,10 +10,12 @@ dependencies = [
     "osmium>=4.4.0",
     "pillow",
     "pyshp>=3.2.1",
+    "urllib3>=2.8.1",
 ]
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "pytest",
     "pytest-cov>=7.1.0",
     "ruff==0.17.8",

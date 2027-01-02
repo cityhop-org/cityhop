@@ -16,11 +16,11 @@ export const G = 9.8,
   CEILING = 300,
   JUMP: Partial<Record<Kind, number>> = { feet: 3.6, wheels: 2.6, car: 0, bunny: 13 };
 type Body = Pick<Rider, 'z' | 'vz'>;
-// With gravity off the bunny goes where it is told and stays there. With it on, it hops over houses.
-function floatAbout(s: Body, dt: number, way: number, climb: number) {
+// With gravity off the bunny goes where it is told and stays there, and a roof holds it. With it on, it hops over houses.
+function floatAbout(s: Body, dt: number, way: number, climb: number, floor: number) {
   s.vz += (way * climb * 3 - s.vz) * Math.min(1, dt * 6);
-  s.z = Math.min(CEILING, Math.max(0, s.z + s.vz * dt));
-  if (s.z === 0 || s.z === CEILING) s.vz = 0;
+  s.z = Math.min(CEILING, Math.max(floor, s.z + s.vz * dt));
+  if (s.z === floor || s.z === CEILING) s.vz = 0;
   return s;
 }
 // Wings: up by flapping, down in a dive, and with neither a glide that loses little height.
@@ -70,7 +70,7 @@ export function fall(
   dt: number,
   { rise = 0, up = false, down = false, kind = 'wheels', climb = 25, hover = false, pull = 1, floor = 0 }: Push,
 ) {
-  if (kind === 'bunny' && hover) return floatAbout(s, dt, way(up, down), climb);
+  if (kind === 'bunny' && hover) return floatAbout(s, dt, way(up, down), climb, floor);
   if (kind === 'bird') return glide(s, dt, up, down, floor);
   const aim = kind === 'rocket' ? thrust(s, up, down, climb, hover, floor) : null;
   if (aim === null) drop(s, dt, kind, up, rise, pull, floor);

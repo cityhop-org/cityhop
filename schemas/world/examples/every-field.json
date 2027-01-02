@@ -1,0 +1,15 @@
+{
+  "schema": "building/1",
+  "id": "osm:r123/2",
+  "outline": {"value": [[-100.0001, 40.0001], [-99.9999, 40.0001], [-99.9999, 40.0002], [-100.0001, 40.0002]], "source": "osm", "date": "2026-05", "sure": "mapped"},
+  "name": {"value": "Made-up Church", "source": "osm", "sure": "mapped"},
+  "kind": {"value": "place", "source": "osm", "sure": "mapped"},
+  "place": {"value": "church", "source": "osm", "sure": "mapped"},
+  "wall_height_m": {"value": 7, "source": "county", "date": "2019-04-30", "sure": "recorded"},
+  "roof_shape": {"value": "gable", "source": "usgs-laser", "date": "2014", "sure": "measured"},
+  "roof_rise_m": {"value": 3.2, "source": "usgs-laser", "date": "2014", "sure": "measured"},
+  "ridge_deg": {"value": 22.5, "source": "usgs-laser", "date": "2014", "sure": "measured"},
+  "roof_colour": {"value": "#a0522d", "source": "usgs-aerial", "sure": "measured"},
+  "wall": {"value": "brick", "source": "street-photo", "date": "2023", "sure": "seen"},
+  "year_built": {"value": 1954, "source": "county", "sure": "recorded"}
+}

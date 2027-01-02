@@ -5,6 +5,7 @@ import { layers, credit } from './layers.ts';
 import { world } from './world.ts';
 import { gz } from './net.ts';
 import { DATA, county } from './town.ts';
+import { el } from './element.ts';
 const NS = 'http://www.w3.org/2000/svg',
   S = <K extends keyof SVGElementTagNameMap>(
     t: K,
@@ -13,15 +14,6 @@ const NS = 'http://www.w3.org/2000/svg',
   ): SVGElementTagNameMap[K] => {
     const e = document.createElementNS(NS, t);
     for (const n in a) e.setAttribute(n, String(a[n]));
-    e.append(...k);
-    return e;
-  },
-  el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
     e.append(...k);
     return e;
   };
@@ -66,17 +58,17 @@ const STEPS = [
   [
     'Streets and buildings',
     'One OpenStreetMap file of the whole US, about 12 GB',
-    'Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimetres inside its square',
+    'Cut by state, by county and then into 512 m squares. Each corner goes from latitude and longitude to decimeters inside its square',
   ],
   [
     'Hills',
-    'Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The colour of a pixel is a height',
+    'Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The color of a pixel is a height',
     'Read at 33 by 33 points a square, one every 16 m',
   ],
   [
     'Plane photos',
     'USGS map pictures, about 2 m per pixel',
-    'Glued together, cut to the square, shrunk to 256 pixels. The colour in the middle of each building becomes its roof',
+    'Glued together, cut to the square, shrunk to 256 pixels. The color in the middle of each building becomes its roof',
   ],
   [
     'Heights',
@@ -164,7 +156,7 @@ export function conversion() {
     ),
     part(
       'One house, before and after',
-      'The same house as it arrives and as it is stored: height, kind, roof colour, then the first corner and the step to each next one, in decimetres. Zipped with its neighbours it gets smaller still.',
+      'The same house as it arrives and as it is stored: height, kind, roof color, then the first corner and the step to each next one, in decimeters. Zipped with its neighbors it gets smaller still.',
       el('div', { className: 'half' }, code('As it arrives', RAW), code('As we store it', SMALL)),
     ),
     part(
@@ -400,7 +392,7 @@ const TABLES: Sheet[] = [
     [
       ['height', '10 cm steps'],
       ['kind', 'house, shop, tower'],
-      ['colour', 'of the roof'],
+      ['color', 'of the roof'],
       ['shape', 'outline'],
     ],
   ],

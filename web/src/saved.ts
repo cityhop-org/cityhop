@@ -42,9 +42,12 @@ const SALE = fields({ price: isText, month: isText, unit: isText, doubt: isBoole
     rent: isText,
     built: isText,
     beds: isText,
+    baths: isText,
     size: isText,
     zip: isText,
     near: orNull(table(between(0, 1e6))),
+    // The walk to each of those along the streets, [seconds, metres], and null where there is none. A kind that is not in it is a guess.
+    walks: orNull(table(orNull(tuple(between(0, 1e5), between(0, 1e6))))),
   };
 const isSavedFacts = fields(PARTS);
 export type SavedFacts = Of<typeof isSavedFacts>;
@@ -58,9 +61,11 @@ export const BLANK: SavedFacts = {
   rent: '',
   built: '',
   beds: '',
+  baths: '',
   size: '',
   zip: '',
   near: null,
+  walks: null,
 };
 // One bad fact becomes one that is not known. The home and its note stay.
 const good = (x: unknown) =>
@@ -73,6 +78,7 @@ const isHome = mending(
   fields({
     id: isId,
     at: tuple(isLat, isLon),
+    flat: isText, // which one of its building, '' for the building itself. See Piece in lit-flats.ts
     stand: orNull(tuple(isLat, isLon, between(-360, 360))), // on the street in front of it, and the way to look in degrees
     town: isTown,
     county: isText,
@@ -82,6 +88,7 @@ const isHome = mending(
     facts: isSavedFacts,
   }),
   mendFields({
+    flat: (x) => (isText(x) ? x : ''), // not there in lists from before
     stand: () => null,
     county: (x) => (isText(x) ? x : ''),
     saved: (x) => (isTime(x) ? x : 0),
@@ -164,6 +171,7 @@ export const poorer = (now: SavedFacts, before: SavedFacts) =>
   (!!before.sale && !now.sale) ||
   (!!before.typical && !now.typical) ||
   (!!before.rent && !now.rent) ||
+  (!!before.size && !now.size) ||
   (!!before.near && !now.near);
 export function refresh(id: string, facts: SavedFacts, now = Date.now()) {
   const old = savedHomes().find((h) => h.id === id);

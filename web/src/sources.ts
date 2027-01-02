@@ -7,6 +7,7 @@
 //   without what to take out of a square's numbers when it is off, where it comes inside them.
 //   extra   P switches these together.
 //   needs   it only makes sense where this other one is.
+//   line    a border, see border-lines.ts. Has a part of its own among the switches.
 import { ui, setConfig, onConfig } from './config.ts';
 import type { Square } from './formats.ts';
 import type { Address } from './files.ts';
@@ -23,6 +24,7 @@ export interface Source {
   extra?: boolean;
   needs?: string;
   own?: boolean;
+  line?: boolean;
 }
 export const SOURCES: Source[] = [
   { id: 'osm', name: 'Streets and buildings', by: 'OpenStreetMap', base: true },
@@ -33,6 +35,13 @@ export const SOURCES: Source[] = [
     file: ['roofs', 'roofs.json.gz'],
     first: true,
     square: true,
+  },
+  {
+    id: 'parts',
+    name: 'Domes, towers and spires',
+    by: 'OpenStreetMap, for buildings that someone drew in parts',
+    file: ['parts', 'parts.json.gz'],
+    town: 'parts.json.gz',
   },
   {
     id: 'photo',
@@ -60,6 +69,14 @@ export const SOURCES: Source[] = [
     without: (o) => {
       o.t = [];
     },
+  },
+  {
+    id: 'scan',
+    name: 'Measured trees',
+    by: 'USGS laser scans, in a few test areas. Place, height and width are measured, the kind is a guess',
+    file: ['trees', 'trees.json.gz'],
+    first: true,
+    square: true,
   },
   {
     id: 'places',
@@ -90,11 +107,30 @@ export const SOURCES: Source[] = [
     town: 'objects.json.gz',
     extra: true,
   },
+  {
+    id: 'gates',
+    name: 'Gates and bollards',
+    by: 'OpenStreetMap. Where they are is real, what they look like is mostly a guess',
+    file: ['gates', 'gates.json.gz'],
+    extra: true,
+  },
   { id: 'wires', name: 'Wires between poles', by: 'Estimated', extra: true, needs: 'objects' },
   { id: 'plants', name: 'Hedges, trees, parked cars, lights', by: 'Estimated', extra: true },
   { id: 'surfaces', name: 'Worn brick and asphalt', by: 'Estimated', extra: true },
   { id: 'layers', name: 'Schools and restrooms', by: 'NYC Open Data', town: 'layers.json.gz', own: true },
+  { id: 'counties', name: 'County lines', by: 'US Census', line: true },
+  {
+    id: 'districts', // off, a home card still asks for the county's file when it opens: it is about that home
+    name: 'School district lines',
+    by: 'National Center for Education Statistics',
+    file: ['districts', 'districts.json.gz'],
+    town: 'districts.json.gz',
+    line: true,
+  },
+  { id: 'cities', name: 'City and town lines', by: 'US Census', line: true },
+  { id: 'zips', name: 'Zip code lines', by: 'US Census', line: true },
 ];
+export const LINES = SOURCES.filter((s) => s.line).map((s) => s.id);
 const switched = SOURCES.filter((s) => !s.base);
 export const on = (id: string) => !ui.off.includes(id);
 export const turn = (id: string, yes: boolean) => {
@@ -129,11 +165,15 @@ const KIND: [id: string, file: RegExp][] = [
   ['photo', /photo|\.webp$/],
   ['water', /water\.json/],
   ['sold', /sold\.json/],
+  ['parts', /parts\.json/],
   ['roofs', /roofs\.json/],
+  ['scan', /trees\.(json|pack)|\/trees\//],
+  ['gates', /gates\.json/],
   ['objects', /objects\.json/],
   ['layers', /layers\.json/],
+  ['districts', /districts\.json/],
   ['prices', /prices\.json/],
-  ['more', /find|addr|points|around|beside|streets\/|places|destinations|minimap|coverage|dates/],
+  ['more', /find|addr|ways|points|facts|schools|around|beside|streets\/|places|destinations|minimap|coverage|dates/],
 ];
 export const sourceOf = (u: string) => KIND.find(([, r]) => r.test(u))?.[0] ?? 'osm';
 // The sources this place has, in order. file(kind, ending) is null for a file that is not there.
