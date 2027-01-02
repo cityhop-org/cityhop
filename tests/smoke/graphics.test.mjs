@@ -322,3 +322,20 @@ test('painted homes look right on High, whichever comes first, and with rain and
     drops = (4200 + 5200) * (48 + 64 + 24); // of the rain and the flakes, which weather.ts keeps
   assert.ok(Math.abs(more - drops) < 3e5, `${more} bytes more on the chip, of colors and shadows that nobody sees`);
 });
+test('High that is opened at night draws the city', async (t) => {
+  const { page, at } = await start(t),
+    wrong = [];
+  page.on('console', (m) => {
+    if (/THREE|WebGL|GL_/i.test(m.text())) wrong.push(m.text().slice(0, 300));
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'city-ride-ui',
+      JSON.stringify({ v: 6, real: false, hour: 22, graphics: 'high', traffic: false, pedestrians: false }),
+    );
+  });
+  await page.goto(at);
+  await page.waitForFunction(() => window.ride?.picture?.ready(), null, { timeout: 60000 });
+  await settle(page);
+  assert.deepEqual(wrong, []);
+});

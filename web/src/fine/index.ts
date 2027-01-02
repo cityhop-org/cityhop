@@ -105,7 +105,8 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     sun();
     const lit = light.sun.intensity > 0.02;
     v.uShade.value = lit ? 1 : 0;
-    if (lit) dark?.draw(R, n, cam, v.uSun.value, things.all);
+    // Once at night too: the shaders name the maps, and the chip draws nothing with one that was never made.
+    if (lit || n === 1) dark?.draw(R, n, cam, v.uSun.value, things.all);
     if (dim) {
       R.getDrawingBufferSize(size);
       dim.size(size.x, size.y);
