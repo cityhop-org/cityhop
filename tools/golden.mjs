@@ -160,7 +160,7 @@ async function take(name) {
     localStorage.setItem(
       'city-ride-ui',
       JSON.stringify({
-        v: 3,
+        v: 7,
         theme: 'terminal',
         traffic: false,
         pedestrians: false,

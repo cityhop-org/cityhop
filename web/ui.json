@@ -29,7 +29,7 @@
  "minimap": true,
  "compass": true,
  "gravity": 2.5,
- "hud": "full",
- "bigMap": true,
+ "hud": "compact",
+ "bigMap": false,
  "prices": true
 }

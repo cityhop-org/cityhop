@@ -44,12 +44,13 @@ test('the page is laid out for the default setup before the code arrives', () =>
     ui = JSON.parse(readFileSync(new URL('../../web/ui.json', import.meta.url), 'utf8'));
   for (const said of [
     `is('theme','${ui.theme}')`,
-    `innerWidth<=700?'compact':'${ui.hud}'`,
+    `is('hud','${ui.hud}')`,
+    `is('bigMap',${ui.bigMap})`,
     `is('scale',${ui.scale})`,
     `<em id="vu">${ui.units}</em>`,
   ])
     assert.ok(html.includes(said), `index.html does not say ${said}`);
-  for (const k of ['bigMap', 'minimap', 'position', 'speed', 'data', 'prices', 'compass'])
+  for (const k of ['minimap', 'position', 'speed', 'data', 'prices', 'compass'])
     assert.equal(ui[k], true, `index.html takes ${k} as on`);
 });
 // People in the US read this. Names in the code may be spelled as they like, so only what has a space in it counts as text.

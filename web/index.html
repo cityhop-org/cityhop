@@ -6,8 +6,8 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
 <script>
 // How large the panels are going to be, from what this person chose and how large the window is, before anything is painted: so nothing jumps
 // when the code arrives. The page can come in pieces, so nothing shows until still() has run. loadConfig() in config.ts goes by the same rules, and HTML has what ui.json says. See tests/smoke/still.test.mjs.
-{let u={};try{u=JSON.parse(localStorage.getItem('city-ride-ui'))||{}}catch{}const r=document.documentElement,is=(k,or)=>typeof u[k]===typeof or?u[k]:or;r.dataset.theme=is('theme','terminal');r.dataset.hud=u.v>=3?is('hud',innerWidth<=700?'compact':'full'):innerWidth<=700?'compact':'full';r.style.setProperty('--k',is('scale',1));
- window.still=()=>{const $=i=>document.getElementById(i);$('map').classList.toggle('big',is('bigMap',innerWidth>=800&&innerHeight>=780));$('mapx').textContent=$('map').classList.contains('big')?'\u2013':'+';$('hudx').textContent=r.dataset.hud==='full'?'\u2013':'+';
+{let u={};try{u=JSON.parse(localStorage.getItem('city-ride-ui'))||{}}catch{}const r=document.documentElement,is=(k,or)=>typeof u[k]===typeof or?u[k]:or;r.dataset.theme=is('theme','terminal');if(!(u.v>=3)||!(u.v>=7)&&u.hud==='full'&&innerWidth>700)delete u.hud;if(!(u.v>=7)&&u.bigMap===true&&innerWidth>=800&&innerHeight>=780)delete u.bigMap;r.dataset.hud=is('hud','compact');r.style.setProperty('--k',is('scale',1));
+ window.still=()=>{const $=i=>document.getElementById(i);$('map').classList.toggle('big',is('bigMap',false));$('mapx').textContent=$('map').classList.contains('big')?'\u2013':'+';$('hudx').textContent=r.dataset.hud==='full'?'\u2013':'+';
   for(const[i,k]of[['map','minimap'],['ll','position'],['sp','speed'],['data','data'],['cost','prices'],['compass','compass']])$(i).hidden=!is(k,true);let m='';try{m=localStorage.getItem('cityhop-homes')||''}catch{}$('saves').hidden=!m.includes('"at":');r.dataset.still=''}}</script>
 <style>html:not([data-still]) body{visibility:hidden}</style>
 <script>

@@ -635,9 +635,11 @@ function gauges() {
       $(id + 'u').textContent = u;
     },
     deg = ((((me.a * 180) / Math.PI) % 360) + 360) % 360;
-  set('v', Math.round(Math.abs(me.v) * (mi ? 2.237 : 3.6)), (me.v < -0.3 ? 'reverse ' : '') + ui.units);
+  set('v', Math.round(Math.abs(me.v) * (mi ? 2.237 : 3.6)), ui.units);
+  $('sp').dataset.back = me.v < -0.3 ? 'yes' : 'no'; // a minus or a word, see style.css
   set('alt', Math.round(me.z * (mi ? 3.281 : 1)), mi ? 'ft' : 'm');
-  set('trip', (me.dist / (mi ? 1609 : 1000)).toFixed(2), mi ? 'mi' : 'km');
+  const far = me.dist / (mi ? 1609 : 1000);
+  set('trip', far.toFixed(far < 1000 ? 2 : 0), mi ? 'mi' : 'km');
   set('dir', POINTS[Math.round(deg / 45) % 8], `${Math.round(deg) % 360}\u00b0`);
   bar.style.transform = `scaleX(${Math.min(1, Math.abs(me.v) / topSpeed())})`;
 }
@@ -746,18 +748,22 @@ function count(now: number) {
   fr = 0;
   ft = now;
 }
+// A number as wide as the largest it can be, so that the one beside it stays where it is.
+const wide = (n: number, letters: number, digits = 0) => n.toFixed(digits).padStart(letters);
 // What only needs doing a few times a second: squares to load, labels and pins, and the readout.
 function lookAround() {
   stream(me);
   border(me);
   settle(me);
-  $('st').textContent = where(me) || 'Unnamed road or path';
+  // A long name is cut off in the readout, so that it keeps its size, and whole in the tooltip.
+  const street = where(me) || 'Unnamed road or path';
+  if ($('st').textContent !== street) $('st').textContent = $('st').title = street;
   const [la, lo] = toLatLon(me.x, me.y),
     z = zipAt(me.x, me.y);
   rest?.look(z);
   $('ll').textContent = `${la.toFixed(5)}, ${lo.toFixed(5)}${z ? `  zip ${z}` : ''}`;
   gauges();
-  $('net').textContent = `${(net.bytes / 1e6).toFixed(2)} MB  ${latency() ?? 0} ms  ${fps} fps`;
+  $('net').textContent = `${wide(net.bytes / 1e6, 5, 1)} MB${wide(latency() ?? 0, 5)} ms${wide(fps, 4)} fps`;
 }
 // What came after the start, as far as it is here. Each has a frame of its own.
 function extras() {

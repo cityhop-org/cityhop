@@ -236,7 +236,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
   });
   await t.test('the readout shows less', async () => {
-    assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
+    assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before);
     assert.ok(await page.isVisible('#st'));
     assert.ok(!(await page.isVisible('#v')));
   });

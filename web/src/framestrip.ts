@@ -47,20 +47,24 @@ export function summary(f = frames) {
     files: sum([...f.files]),
   };
 }
-// One line under the graph: what went wrong in the last 4 seconds, or where the time goes when nothing did.
+// One line under the graph: what went wrong in the last 4 seconds, or where the time goes when nothing did. In pieces, the important one first: one
+// that has no room is left out whole, see .paced in style.css.
 export function words(
   s: Pick<ReturnType<typeof summary>, 'late' | 'worst' | 'work' | 'chip'>,
   cause: string,
   hasChip: boolean,
 ) {
-  if (s.late) return `${s.late} late, worst ${s.worst} ms: ${cause}`;
+  if (s.late) return [`${s.late} late`, `worst ${s.worst} ms`, cause];
   const unknown = hasChip ? '\u2026' : 'n/a';
-  return `0 late   code ${s.work.toFixed(1)} ms   chip ${s.chip == null ? unknown : s.chip.toFixed(1) + ' ms'}`;
+  return ['0 late', `code ${s.work.toFixed(1)} ms`, `chip ${s.chip == null ? unknown : s.chip.toFixed(1) + ' ms'}`];
 }
 export function frameStrip(root: HTMLElement, hasChip: boolean) {
   const c = document.createElement('canvas'),
     line = document.createElement('div'),
+    pieces = [0, 1, 2].map(() => document.createElement('span')),
     r = Math.min(2, devicePixelRatio || 1);
+  line.className = 'paced';
+  line.append(...pieces);
   root.append(c, line);
   c.setAttribute('role', 'img');
   c.setAttribute('aria-label', 'How long each of the last 240 frames took');
@@ -94,6 +98,6 @@ export function frameStrip(root: HTMLElement, hasChip: boolean) {
     g.globalAlpha = 0.6;
     g.fillRect(0, H - y(16.7), N, 0.5);
     g.globalAlpha = 1;
-    line.textContent = words(summary(), frames.cause, hasChip);
+    words(summary(), frames.cause, hasChip).forEach((w, i) => (pieces[i].textContent = w));
   };
 }

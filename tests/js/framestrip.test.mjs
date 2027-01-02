@@ -89,12 +89,13 @@ test('the chip is asked one question at a time, and the answer goes to the frame
 });
 test('one line says what went wrong, or where the time goes', () => {
   const s = { late: 0, worst: 17, work: 1.84, chip: 8.8 };
-  assert.equal(words(s, '', true), '0 late   code 1.8 ms   chip 8.8 ms');
-  assert.match(words({ ...s, chip: null }, '', false), /chip n\/a/);
-  assert.equal(
-    words({ ...s, late: 3, worst: 83 }, 'building a new square', true),
-    '3 late, worst 83 ms: building a new square',
-  );
+  assert.deepEqual(words(s, '', true), ['0 late', 'code 1.8 ms', 'chip 8.8 ms']);
+  assert.equal(words({ ...s, chip: null }, '', false)[2], 'chip n/a');
+  assert.deepEqual(words({ ...s, late: 3, worst: 83 }, 'building a new square', true), [
+    '3 late',
+    'worst 83 ms',
+    'building a new square',
+  ]);
 });
 test('the graph draws late frames in their own colour', () => {
   const used = new Set(),
@@ -109,17 +110,29 @@ test('the graph draws late frames in their own colour', () => {
         },
       },
     ),
-    made = [];
+    made = [],
+    said = () =>
+      made
+        .filter((e) => e.textContent)
+        .map((e) => e.textContent)
+        .join(', ');
   globalThis.devicePixelRatio = 1;
   globalThis.getComputedStyle = () => ({ getPropertyValue: (n) => n });
-  globalThis.document = { documentElement: {}, createElement: () => ({ setAttribute() {}, getContext: () => pen }) };
-  const draw = frameStrip({ append: (...e) => made.push(...e) }, false);
+  globalThis.document = {
+    documentElement: {},
+    createElement: () => {
+      const e = { setAttribute() {}, append() {}, getContext: () => pen };
+      made.push(e);
+      return e;
+    },
+  };
+  const draw = frameStrip({ append() {} }, false);
   run(300, 16.7, 3);
   draw();
   assert.ok(!used.has('--warn'));
-  assert.match(made[1].textContent, /^0 late/);
+  assert.match(said(), /^0 late/);
   run(1, 70, 3);
   draw();
   assert.ok(used.has('--warn'));
-  assert.match(made[1].textContent, /^1 late, worst 70 ms/);
+  assert.match(said(), /^1 late, worst 70 ms/);
 });

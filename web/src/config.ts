@@ -56,7 +56,7 @@ export interface Config {
 }
 export const FALLBACK: Config = {
   theme: 'simple',
-  hud: 'full',
+  hud: 'compact',
   prices: true,
   bigMap: false,
   graph: false,
@@ -176,9 +176,17 @@ export function merge(base: Config, extra: unknown): Config {
 const picked = ({ hour, weather }: Record<string, unknown>) =>
   (hour !== undefined && hour !== 13) || (weather !== undefined && weather !== 'clear');
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
-// districts, and since 6 of school zones, most of them off at first.
+// districts, and since 6 of school zones, most of them off at first. Since 7 the readout and the small map start small.
+// Everything is saved with the first choice, so before 7 a large one may just be what was usual then, and nobody can tell. It counts as a choice
+// only where the usual size was the small one: see unchosen().
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
 // gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
+// The size that the readout and the map had by themselves before 7, which was no choice. index.html goes by the same rule.
+const unchosen = (s: Record<string, unknown>, v: number) => {
+  if (v >= 7) return;
+  if (s.hud === 'full' && innerWidth > 700) delete s.hud;
+  if (s.bigMap === true && innerWidth >= 800 && innerHeight >= 780) delete s.bigMap;
+};
 const saved = (): unknown => {
   let text: string | null = null;
   try {
@@ -192,6 +200,7 @@ const saved = (): unknown => {
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
   if (s.real === undefined && picked(s)) s.real = false;
   const v = isNumber(s.v) ? s.v : 0;
+  unchosen(s, v);
   if (Array.isArray(s.off))
     s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []), ...(v < 6 ? ['zones'] : []));
   return s;
@@ -208,15 +217,13 @@ export async function loadConfig() {
     .then((r): unknown => (r.ok ? r.json() : null))
     .catch(() => null);
   defaults = merge(FALLBACK, isObject(file) ? { ...file, off: FALLBACK.off } : null);
-  if (innerWidth < 800 || innerHeight < 780) defaults.bigMap = false;
-  if (innerWidth <= 700) defaults.hud = 'compact'; // small screens start with small panels
   ui = merge(defaults, saved());
   tell();
 }
 export function setConfig(change: Partial<Config>) {
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 6 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 7 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }

@@ -74,7 +74,9 @@ const visit = async (t, query = '') => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   t.after(() => page.close());
   // Nothing laid over the map, so that what is green is the rider and what is white is a street.
-  await page.addInitScript(() => localStorage.setItem('city-ride-ui', JSON.stringify({ over: [], bigMap: true })));
+  await page.addInitScript(() =>
+    localStorage.setItem('city-ride-ui', JSON.stringify({ v: 7, over: [], bigMap: true })),
+  );
   await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
   await page.waitForFunction(
     () => window.ride?.stats?.().firstMs > 0 && document.querySelectorAll('#map .seg button').length,

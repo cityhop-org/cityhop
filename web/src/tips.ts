@@ -1,5 +1,4 @@
-// The name of a button, in a small box beside it: for the mouse after a moment, for the keyboard at once. Any button or link with a title
-// has one. The browser's own takes longer and never shows for the keyboard, so while ours is there the title is taken off.
+// The name of a button, in a small box beside it: for the mouse after a moment, for the keyboard at once. Everything with a title has one. The browser's own takes longer and never shows for the keyboard, so while ours is there the title is taken off.
 // tests/smoke/tips.test.mjs fails for a button that is only a symbol and has none.
 import { el } from './element.ts';
 const WAIT = 350, // ms
@@ -43,7 +42,7 @@ export function tips() {
     box.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   }
   function over(e: Event, wait: number) {
-    const b = e.target instanceof Element ? e.target.closest('button[title],a[title]') : null;
+    const b = e.target instanceof Element ? e.target.closest('[title]') : null;
     if (e.target instanceof Node && at?.contains(e.target)) return;
     hide();
     if (!(b instanceof HTMLElement)) return;
