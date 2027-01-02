@@ -19,10 +19,27 @@ import { away, el, estimate, opener } from './home-parts.ts';
 import { homeLabel } from './home-label.ts';
 import { outline } from './home-outline.ts';
 import { words } from './home-words.ts';
-import type { Said, Source } from './home-words.ts';
+import type { Said, Source, Words } from './home-words.ts';
+import { placeOf } from './home-place.ts';
+import { dress } from './home-look.ts';
+import { colourOf } from './filter.ts';
 import { rideOn } from './keys.ts';
+import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
-import { buildings, facts, hit, homeAt, homeOf, nearest, ahead, whatIs } from './homes.ts';
+import {
+  buildings,
+  facts,
+  hit,
+  homeAt,
+  homeOf,
+  nearest,
+  ahead,
+  flatNamed,
+  sameFlat,
+  whatIs,
+  withFlat,
+} from './homes.ts';
+import type { Piece } from './lit-flats.ts';
 // The address a home most likely has. New York's own files have no house numbers, so it asks the county map of Manhattan.
 const MANHATTAN = '36061';
 // It is read off the street the front door faces: at a corner the other street may be just as close.
@@ -39,14 +56,15 @@ async function numberOf({ t, n, at: middle }: Home) {
 function standing(q: Home): Home {
   const t = tiles.get(`${q.t.i}_${q.t.j}`),
     close = (b: Home) => b.kind === q.kind && Math.hypot(b.at[0] - q.at[0], b.at[1] - q.at[1]) < 1;
-  return (t && buildings(t).find(close)) ?? q;
+  const now = t && buildings(t).find(close);
+  return now ? sameFlat(now, q.flat) : q;
 }
 interface Ray {
   from: Vec3;
   way: Vec3;
 }
 // Something said, with a mark behind it when it is an estimate. The reason goes further down, where there is room for it.
-function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' | 'b' = 'span', id = '') {
+function said({ text, why }: Said, notes: Node[], name: 'span' | 'h2' = 'span', id = '') {
   const [mark, note] = estimate(text, why),
     e = el(name, { textContent: text, ...(id && { id, tabIndex: -1 }) });
   if (note) notes.push(note);
@@ -69,7 +87,9 @@ export function homeCard(
   before = () => {},
   go: Go = () => undefined,
 ) {
-  let around: Node | null = null,
+  let around: ReturnType<typeof nearbyPart> | null = null,
+    place = el('p', { className: 'where' }),
+    keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
@@ -91,7 +111,9 @@ export function homeCard(
       }),
       body,
     );
+  dress();
   box.setAttribute('aria-labelledby', 'homet');
+  showSaved();
   rideOn(box);
   document.getElementById('set')?.before(box);
   const label = homeLabel(document.getElementById('marks') ?? document.body, cam, box);
@@ -140,44 +162,104 @@ export function homeCard(
     if (on instanceof HTMLElement && box.contains(on)) on.blur();
     reveal(false);
   }
-  const heading = (title: Said) => {
+  // The top row: the name, and beside it the one thing to do. Below it where that is, once it is known.
+  const heading = (title: Said, button: Node | null = null, where: Node | null = null) => {
     const notes: Node[] = [];
-    return el('header', {}, ...said(title, notes, 'h2', 'homet'), ...notes);
+    return el(
+      'header',
+      {},
+      el('div', { className: 'row' }, el('div', {}, ...said(title, notes, 'h2', 'homet')), button),
+      where,
+      ...notes,
+    );
+  };
+  // One or two numbers of the same weight, each with what it is above it. That of a sale has the colour it has in the city.
+  const numbersOf = (w: Words) => {
+    const notes: Node[] = [],
+      wide = w.prices.some((p) => /\u00b7 Unit /.test(p.label));
+    return el(
+      'div',
+      { className: 'cost', hidden: !w.prices.length },
+      el(
+        'dl',
+        { className: wide ? 'wide' : '' },
+        ...w.prices.map((p) => {
+          const big = el('dd', { className: /^\$/.test(p.big) ? '' : 'word' }, p.big);
+          if (p.date) {
+            big.classList.add('own');
+            big.style.setProperty('--age', colourOf(p.date));
+          }
+          return el('div', {}, el('dt', {}, ...said({ text: p.label, why: p.why }, notes)), big);
+        }),
+      ),
+      w.note && el('p', { className: 'of', textContent: w.note }),
+      ...notes,
+    );
+  };
+  // "3 sold here" opens all of them.
+  const othersOf = (w: Words): [item: Node | null, list: Node | null] => {
+    if (!w.sales.length) return [null, null];
+    const list = el(
+        'ul',
+        { id: 'homesales', className: 'sales' },
+        ...w.sales.map((s) => {
+          const li = el(
+            'li',
+            {},
+            el('span', { textContent: s.name || 'Unit not known' }),
+            el('small', { textContent: s.month }),
+            s.price,
+          );
+          li.style.setProperty('--age', colourOf(s.date));
+          return li;
+        }),
+      ),
+      button = el('button', { type: 'button', textContent: `${w.sales.length} sold here` });
+    opener(button, list)(false);
+    return [el('li', {}, button), list];
   };
   function show(q: Home, f: ReturnType<typeof facts>) {
     const w = words(f),
       why: Node[] = [],
-      cost: Node[] = [],
       sources = sourceList(w.sources),
-      more = el('button', { type: 'button', textContent: 'Sources' });
-    opener(more, sources, (open) => {
-      if (open) sources.scrollIntoView({ block: 'nearest' });
+      open = el('button', { type: 'button', textContent: 'Sources' }),
+      [others, sales] = othersOf(w);
+    // The search for the address is one more way to look things up, and rarely the first.
+    sources.append(...f.links.slice(2).map((l) => el('li', {}, site(l))));
+    opener(open, sources, (is) => {
+      if (is) sources.scrollIntoView({ block: 'nearest' });
     })(false);
     const on = document.activeElement?.id;
     body.replaceChildren(
-      heading(w.title),
+      heading(w.title, keep?.button, place),
+      numbersOf(w),
       el(
-        'div',
-        { className: 'cost', hidden: !w.price && !w.also },
-        w.price && el('p', {}, ...said({ text: w.price.big, why: w.price.why }, cost, 'b')),
-        w.price && el('p', { textContent: w.price.what }),
-        w.also && el('p', { className: 'also', textContent: w.also }),
-        ...cost,
+        'ul',
+        { className: 'facts', hidden: !w.facts.length && !others },
+        ...w.facts.map((s) => el('li', {}, ...said(s, why))),
+        others,
       ),
-      el('ul', { className: 'facts', hidden: !w.facts.length }, ...w.facts.map((s) => el('li', {}, ...said(s, why)))),
       ...why,
-      ...(around ? [around] : []),
+      ...(sales ? [sales] : []),
+      ...(keep ? [keep.rest] : []),
+      ...(around ? [around.root] : []),
       el(
         'nav',
-        { ariaLabel: 'Listing sites and sources' },
+        { ariaLabel: 'More places, listing sites and sources' },
+        around?.more,
         ...f.links.slice(0, 2).map(site),
-        more,
-        ...f.links.slice(2).map(site),
+        open,
       ),
       sources,
     );
     if (on === 'homet') document.getElementById('homet')?.focus();
     label.say(q, w.label);
+  }
+  // All that is known, on the card and for the button that saves it.
+  function tell(q: Home, known: Parameters<typeof facts>[1]) {
+    const all = facts(q, known);
+    show(q, all);
+    keep?.know(all);
   }
   async function open(q: Home | null | undefined, focus?: boolean) {
     if (!q || whatIs(q).home === false) {
@@ -189,6 +271,13 @@ export function homeCard(
     known = null;
     dark();
     around = nearbyPart(q.at, { me, go });
+    keep = saveButton(q);
+    // Its line is there from the start, so nothing moves when the words come.
+    const line = (place = el('p', { className: 'where', textContent: '\u00a0' }));
+    void placeOf(q.at).then((text) => {
+      line.textContent = text;
+      line.hidden = !text;
+    });
     lit = outline(q);
     scene.add(lit.all);
     before();
@@ -210,7 +299,7 @@ export function homeCard(
     const same = standing(q);
     now = same;
     known = { ...about, sold, number };
-    show(same, facts(same, known));
+    tell(same, known);
     return true;
   }
   // Its square learned something after that: a sale on this home goes on the open card too.
@@ -219,7 +308,7 @@ export function homeCard(
     const same = standing(now),
       more = (same.sales?.length ?? 0) !== (now.sales?.length ?? 0);
     now = same;
-    if (more) show(same, facts(same, known));
+    if (more) tell(same, known);
   });
   const under = (ray: Ray) => {
     const q = hit(ray.from, ray.way, at);
@@ -231,7 +320,7 @@ export function homeCard(
     dark();
     before();
     now = { id: '' };
-    body.replaceChildren(heading({ text: 'Around this spot' }), nearbyPart([me.x, me.y], { me, go, whole: true }));
+    body.replaceChildren(heading({ text: 'Around this spot' }), nearbyPart([me.x, me.y], { me, go, whole: true }).root);
     reveal(true);
     document.getElementById('homet')?.focus();
   };
@@ -243,8 +332,15 @@ export function homeCard(
     shown: () => now,
     under,
     tap: (ray: Ray) => open(under(ray)),
-    openOutline: (P: Point[]) => open(homeOf(P)),
-    openAt: (x: number, y: number) => open(homeAt(x, y)),
+    openOutline: (P: Point[], flat?: Piece) => {
+      const q = homeOf(P);
+      return open(q && withFlat(q, flat));
+    },
+    // flat: the key of one in that building. Without it, or when its sale is no longer on record, the card is about the building.
+    openAt: (x: number, y: number, flat = '') => {
+      const q = homeAt(x, y);
+      return open(q && flatNamed(q, flat));
+    },
     // The closest home, for the keyboard. Asked again while a card is open, it goes on to the next one. A rider
     // who stands still turns to face it.
     nearest() {

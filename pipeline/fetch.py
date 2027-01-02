@@ -14,7 +14,7 @@ import re
 import sys
 import urllib.parse
 
-from . import layers
+from . import layers, records
 from .sources import download
 
 MOST = 20000  # places in one layer
@@ -160,4 +160,5 @@ def main(only):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    with records.job("layers"):
+        main(sys.argv[1:])

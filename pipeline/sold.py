@@ -15,7 +15,7 @@ import re
 import statistics
 import sys
 
-from . import sync, tables, tiles
+from . import records, sync, tables, tiles
 from .fetch import PEOPLE
 from .geo import TILE, Projection, tile_of
 from .sources import download
@@ -340,9 +340,14 @@ def chosen(only):
 
 def main(only):
     tables.tidy_up()
-    wrong = []
-    for path in chosen(only):
-        made = make(path)
+    wrong, silent, paths = [], [], list(chosen(only))
+    for path in paths:
+        try:
+            made = make(path)
+        except OSError as error:  # a server that does not answer today keeps last month's files, and the others go on
+            print(f"{path}: {error}", file=sys.stderr, flush=True)
+            silent.append(error)
+            continue
         odd = [line for code, new in made.items() for line in problems(code, before(code), new)]
         wrong += odd
         if odd:
@@ -350,9 +355,14 @@ def main(only):
         os.makedirs(OUT, exist_ok=True)
         for code, new in made.items():
             size = tiles.write_json(f"{OUT}/{code}.sold.json.gz", new)
-            print(f"{code}: {new['count']:,} sold, middle price ${new['middle']}K, {size / 1000:.0f} KB")
+            print(f"{code}: {new['count']:,} sold, middle price ${new['middle']}K, {size / 1000:.0f} KB", flush=True)
     if wrong:
-        sys.exit("This does not look right, so nothing of that source was written:\n" + "\n".join(wrong))
+        raise records.Refused(
+            records.LOOKS_WRONG,
+            "This does not look right, so nothing of that source was written:\n" + "\n".join(wrong),
+        )
+    if silent and len(silent) == len(paths):
+        raise silent[0]
 
 
 def ready(folder):
@@ -362,12 +372,17 @@ def ready(folder):
     return out
 
 
-def upload(store, folder=OUT):
-    return sync.sync(store, folder, parts={"sold": ("sold.json.gz",)}, ready=ready)
+def upload(store, folder=OUT, touched=None):
+    return sync.sync(store, folder, parts={"sold": ("sold.json.gz",)}, ready=ready, touched=touched)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["upload"]:
-        print("%d files, %d bytes sent" % upload(sync.R2()))
+        store = sync.R2()
+        with sync.recorded(store, "sold-upload") as done:
+            sent = upload(store, touched=(touched := set()))
+            done.changed(len(touched), *sent)
+            print("%d files, %d bytes sent" % sent)
     else:
-        main(sys.argv[1:])
+        with records.job("sold", newest=lambda files: records.inside(files, lambda d: d["newest"])):
+            main(sys.argv[1:])

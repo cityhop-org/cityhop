@@ -3,6 +3,7 @@ import type { PlaceBuilding } from '../formats.ts';
 import type { Point, Site, Vec3 } from '../types.ts';
 import * as T from '../../vendor/three.module.min.js';
 import { K } from '../materials.ts';
+import { roomBays } from '../buildings/bays.ts';
 import { area, box, counterclockwise, footing, nearest, rects } from '../buildings/footprint.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from '../buildings/kit.ts';
 import type { Kit, Opening, Plane } from '../buildings/kit.ts';
@@ -211,7 +212,7 @@ export function windows(S: Pick<Shell, 'seed' | 'H' | 'edges'>, floors: number, 
   const r = rng(S.seed),
     fh = S.H / floors;
   for (const e of S.edges) {
-    const cols = Math.floor((e.l - 0.8) / room);
+    const cols = roomBays(e.l, room);
     if (cols < 1) continue;
     const step = e.l / cols;
     for (let f = 0; f < floors; f++)

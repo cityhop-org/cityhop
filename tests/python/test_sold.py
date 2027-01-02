@@ -381,3 +381,20 @@ def test_a_busy_server_is_given_the_time_it_asks_for(monkeypatch):
     answers[:] = [404]
     with pytest.raises(urllib.error.HTTPError):
         sources.download("https://example.org")
+
+
+def test_a_silent_server_does_not_stop_the_other_sources(tmp_path, monkeypatch, capsys):
+    def make(path):
+        if path == "silent":
+            raise TimeoutError("no answer")
+        return {"09190": {"count": 1, "middle": 400, "squares": {}}}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sold, "make", make)
+    monkeypatch.setattr(sold, "before", lambda code: None)
+    monkeypatch.setattr(sold, "chosen", lambda only: ["silent", "good"])
+    sold.main([])
+    assert (tmp_path / "sold/09190.sold.json.gz").exists() and "silent: no answer" in capsys.readouterr().err
+    monkeypatch.setattr(sold, "chosen", lambda only: ["silent"])
+    with pytest.raises(TimeoutError):
+        sold.main([])

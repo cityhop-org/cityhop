@@ -15,7 +15,7 @@ import sys
 import time
 import urllib.parse
 
-from . import tiles
+from . import records, tiles
 from .openaddresses import REFUSED, load
 from .openaddresses import ask as arcgis
 from .sources import download
@@ -49,7 +49,7 @@ def terms(url):
     if "/sharing/rest/content/items/" in url:
         said = words(json.loads(text).get("licenseInfo") or "")
         if REFUSED.search(said):
-            raise RuntimeError(f"{url} does not allow sharing: {said[:200]}")
+            raise records.Trouble(records.LICENCE, f"{url} does not allow sharing: {said[:200]}")
         return said
     return words(text)
 
@@ -60,10 +60,12 @@ def confirm(t):
         about = json.loads(download(t["address"].replace("/resource/", "/api/views/")))
         said = (about.get("license") or {}).get("name")
         if said != t["license"] and not ("terms" in t and said is None):
-            raise RuntimeError(f"{t['source']}: the source now says its licence is {said!r}, not {t['license']!r}")
+            raise records.Trouble(
+                records.LICENCE, f"{t['source']}: the source now says its licence is {said!r}, not {t['license']!r}"
+            )
     for page in t.get("terms", []):
         if page["says"].lower() not in terms(page["url"]).lower():
-            raise RuntimeError(f"{t['source']}: {page['url']} no longer says {page['says']!r}")
+            raise records.Trouble(records.LICENCE, f"{t['source']}: {page['url']} no longer says {page['says']!r}")
 
 
 def kept(ask):

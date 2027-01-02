@@ -11,7 +11,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import relations
+from . import records, relations
 
 RAW, OUT = "raw/us", "us"
 BUDGET = 60e6  # bytes of map files open at once. Reading one takes roughly 60 times its size in memory.
@@ -34,6 +34,7 @@ def build(code):
     )
     with open(LOG, "a") as f:
         f.write(line + "\n")
+    return r.returncode == 0
 
 
 def ready():
@@ -54,17 +55,17 @@ def again(least=10, workers=5):
         and sum(1 for _ in open(path)) >= least
     ]
     print(len(late), "counties to build again", time.strftime("%H:%M"), flush=True)
-    main(workers, late)
+    return main(workers, late)
 
 
 def main(workers=5, codes=None):
     """Big and small counties side by side, so that the map files being read at once stay under BUDGET."""
     size = lambda c: min(BUDGET, os.path.getsize(f"{RAW}/counties/{c}.osm.pbf"))
-    tried, running = set(), {}
+    tried, running, failed = set(), {}, 0
     with ThreadPoolExecutor(workers) as pool:
         while True:
             for c in [c for c, job in running.items() if job.done()]:
-                running.pop(c).result()
+                failed += not running.pop(c).result()
             all_cut = len([f for f in os.listdir(f"{RAW}/states") if f.endswith(".done")]) >= 51
             waiting = sorted(
                 (
@@ -88,11 +89,15 @@ def main(workers=5, codes=None):
         "counties",
         time.strftime("%H:%M"),
     )
+    return failed
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    if sys.argv[1:2] == ["again"]:
-        again(*map(int, sys.argv[2:]))
-    else:
-        main(*map(int, sys.argv[1:]))
+    from .gates import date_of
+
+    with records.job("map", newest=lambda _: date_of("raw/bulk/osm/us.osm.pbf")) as done:
+        if sys.argv[1:2] == ["again"]:
+            done.missed(again(*map(int, sys.argv[2:])))
+        else:
+            done.missed(main(*map(int, sys.argv[1:])))

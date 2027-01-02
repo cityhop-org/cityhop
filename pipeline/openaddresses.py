@@ -30,7 +30,7 @@ import urllib.request
 
 import numpy as np
 
-from . import sources, tiles
+from . import records, sources, tiles
 from .geo import Projection
 
 RAW, US, OUT = "raw/us/openaddresses", "us", "us"
@@ -635,4 +635,6 @@ def main(args):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    fetching = sys.argv[1:2] not in ([], ["--out"], ["survey"], ["measure"])
+    with records.job("points", real=fetching):
+        main(sys.argv[1:])
