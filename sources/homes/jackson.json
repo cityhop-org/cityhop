@@ -1,0 +1,30 @@
+{
+ "name": "Jackson County, Oregon, GIS",
+ "url": "https://www.arcgis.com/home/item.html?id=58ae5e6d9699445bad7ad78528785690",
+ "licence": "CC BY",
+ "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+ "says": "https://creativecommons.org/licenses/by/4.0/",
+ "kind": "arcgis",
+ "date": "2026",
+ "counties": {
+  "41029": {
+   "address": "https://spatial.jacksoncountyor.gov/arcgis/rest/services/OpenData/ReferenceData/MapServer/3",
+   "item": "58ae5e6d9699445bad7ad78528785690",
+   "where": "YEARBLT > 1600"
+  }
+ },
+ "columns": {
+  "address": "SITEADD",
+  "type": "PROPCLASS",
+  "year": "YEARBLT"
+ },
+ "types": {
+  "101": "house",
+  "401": "house",
+  "109": "house",
+  "121": "house",
+  "191": "house",
+  "102": "flat"
+ },
+ "added_by": "zackasaurus"
+}

@@ -9,37 +9,108 @@
   "where": "BUILT_YR > 1600 AND PROP_CLASS LIKE 'Residential%'"
  },
  "counties": {
-  "49035": {
-   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_SaltLake_LIR/FeatureServer/0",
-   "item": "6f900727e16d4ce1a83f2a1ec1d82e60"
+  "49001": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Beaver_LIR/FeatureServer/0",
+   "item": "fcd55deadaed4fa4bf0cb119b8631b12"
   },
-  "49049": {
-   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Utah_LIR/FeatureServer/0",
-   "item": "69477c1143924bc9990cdb930b033fb5"
+  "49003": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_BoxElder_LIR/FeatureServer/0",
+   "item": "bfda12ed550a4586916faf0db3e2a8a0"
+  },
+  "49005": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Cache_LIR/FeatureServer/0",
+   "item": "c3f1604c134043348437d8cd04b9afb2"
+  },
+  "49007": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Carbon_LIR/FeatureServer/0",
+   "item": "d0e2d87667a246b397e35ac038a01eeb"
+  },
+  "49009": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Daggett_LIR/FeatureServer/0",
+   "item": "a1e2f3dc1619413f9ba98283940413a9"
   },
   "49011": {
    "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Davis_LIR/FeatureServer/0",
    "item": "a6e9c713822249129e060c4a26e1fb85"
   },
-  "49057": {
-   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Weber_LIR/FeatureServer/0",
-   "item": "9d7e4ec3b1a64f6d8b5e7ad76339e703"
+  "49013": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Duchesne_LIR/FeatureServer/0",
+   "item": "581761d051924e97afdd67715f917d83"
+  },
+  "49015": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Emery_LIR/FeatureServer/0",
+   "item": "f0bef21aad044f6f94f2a01559f64633"
+  },
+  "49017": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Garfield_LIR/FeatureServer/0",
+   "item": "0d2f76daf7d540edbefea6df6d7345d8"
+  },
+  "49021": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Iron_LIR/FeatureServer/0",
+   "item": "555d3282b06d44a1a1a2fb7571e200a1"
+  },
+  "49025": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Kane_LIR/FeatureServer/0",
+   "item": "957c4cf3469040a996a8dc34eca0a49a"
+  },
+  "49027": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Millard_LIR/FeatureServer/0",
+   "item": "ec382a8a177d4509867d8f920baa1237"
+  },
+  "49029": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Morgan_LIR/FeatureServer/0",
+   "item": "c42241c8c58b425a8a971b4772dbcf61"
+  },
+  "49031": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Piute_LIR/FeatureServer/0",
+   "item": "d75188a6edcc4af2a128001c89522b32"
+  },
+  "49033": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Rich_LIR/FeatureServer/0",
+   "item": "d4b01011ef674732a8787825a14c1a61"
+  },
+  "49035": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_SaltLake_LIR/FeatureServer/0",
+   "item": "6f900727e16d4ce1a83f2a1ec1d82e60"
+  },
+  "49037": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_SanJuan_LIR/FeatureServer/0",
+   "item": "2331a0f50ddc4162a0959ebf456d4f6a"
+  },
+  "49039": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Sanpete_LIR/FeatureServer/0",
+   "item": "33e4b5432ba641de92a9e9446ca72d18"
+  },
+  "49041": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Sevier_LIR/FeatureServer/0",
+   "item": "ed39f70f6c054ccf85a1e6947b52fec2"
+  },
+  "49047": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Uintah_LIR/FeatureServer/0",
+   "item": "8d60384263fc4335a955a042091f3d89"
+  },
+  "49049": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Utah_LIR/FeatureServer/0",
+   "item": "69477c1143924bc9990cdb930b033fb5"
+  },
+  "49051": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Wasatch_LIR/FeatureServer/0",
+   "item": "f6e1e6e25c304d31948b896d1ca8b980"
   },
   "49053": {
    "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Washington_LIR/FeatureServer/0",
    "item": "3685a5539be649079d6d4d3f229972c4"
   },
-  "49005": {
-   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Cache_LIR/FeatureServer/0",
-   "item": "c3f1604c134043348437d8cd04b9afb2"
+  "49055": {
+   "address": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Parcels_Wayne_LIR/FeatureServer/0",
+   "item": "260da57dd7694c70bd795a6f1457dc12"
   }
  },
  "columns": {
   "address": "PARCEL_ADD",
   "year": "BUILT_YR",
   "area": "BLDG_SQFT",
-  "storeys": "FLOORS_CNT",
-  "units": "HOUSE_CNT"
+  "storeys": "FLOORS_CNT"
  },
  "added_by": "zackasaurus"
 }

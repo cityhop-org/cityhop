@@ -1,0 +1,27 @@
+{
+ "name": "Bexar Appraisal District, through the City of San Antonio",
+ "url": "https://www.arcgis.com/home/item.html?id=72ec3aacab004c819e029669ff660c25",
+ "licence": "Own terms",
+ "licence_url": "https://www.arcgis.com/home/item.html?id=72ec3aacab004c819e029669ff660c25",
+ "says": "No restrictions on use or distribution",
+ "kind": "arcgis",
+ "counties": {
+  "48029": {
+   "address": "https://services.arcgis.com/g1fRTDLeMgspWrYp/arcgis/rest/services/BCAD_Parcels/FeatureServer/0",
+   "item": "72ec3aacab004c819e029669ff660c25",
+   "where": "GBA_Living > 0"
+  }
+ },
+ "columns": {
+  "address": "Situs",
+  "type": "state_cd",
+  "area": "GBA_Living"
+ },
+ "types": {
+  "A1": "house",
+  "A2": "house",
+  "E1": "house",
+  "B2": "2"
+ },
+ "added_by": "zackasaurus"
+}

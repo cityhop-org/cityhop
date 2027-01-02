@@ -34,7 +34,14 @@ from .sources import download
 RAW, US, OUT = "raw/us/homes", "us", "facts"
 PART = {"facts": ("facts.pack", "facts.json.gz")}  # what goes up together
 PAUSE = 0.5  # seconds between two requests
-LICENCES = ("CC0", "PDDL", "Public domain", "CC BY", "Own terms")  # own terms: when they say that anyone may share it
+LICENCES = (
+    "CC0",
+    "PDDL",
+    "Public domain",
+    "CC BY",
+    "ODbL",
+    "Own terms",
+)  # own terms: when they say that anyone may share it
 NEED = {"name", "url", "licence", "licence_url", "says", "kind", "counties", "columns", "added_by"}
 # One value of each, and the address in one or more columns. "key" joins the table to the one that says where each parcel is.
 COLUMNS = {"key", "address", "type", "year", "area", "beds", "baths", "half_baths", "storeys", "wall", "units", "lon", "lat", "point", "shape"}  # fmt: skip
@@ -64,6 +71,7 @@ VALUES = ("year", "area", "beds", "baths", "storeys", "wall")
 FOOT = 0.3048**2  # square metres in a square foot
 ROW = 2  # the kind of a row of townhouses in a square
 HOME = 7.5  # metres: how townhouse.ts splits a row into homes
+HOUSE = 400  # square feet: a smaller building in the records is a shed
 SMALL = 40  # square metres: less is a shed
 CELL = 64  # metres, for looking up what is near
 
@@ -127,8 +135,8 @@ def socrata_says(at):
     return (about.get("license") or {}).get("name") or "", day(about.get("rowsUpdatedAt"))
 
 
-def socrata(at, columns, size=50_000):
-    start = 0
+def socrata(at, columns, folder=None, done=0, size=50_000):
+    start = done * size
     while True:
         page = get(
             at["address"],
@@ -183,12 +191,19 @@ def numbers(at, about):
     return ids
 
 
-def arcgis(at, columns):
-    """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows."""
+def arcgis(at, columns, folder=None, done=0):
+    """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows. The numbers are kept beside
+    the pages, so a run that goes on later cuts the table at the same places."""
     about = ask(at["address"])
     size = min(about.get("maxRecordCount") or 1000, at.get("page", 2000))  # fewer at once for a server that is slow
-    ids = numbers(at, about)
-    for start in range(0, len(ids), size):
+    list_of = folder and f"{folder}/rows.json.gz"
+    if done and list_of and os.path.exists(list_of):
+        size, ids = match.read(list_of)
+    else:
+        done, ids = 0, numbers(at, about)
+        if list_of:
+            tiles.write_json(list_of, [size, ids])
+    for start in range(done * size, len(ids), size):
         time.sleep(PAUSE)
         some = ids[start : start + size]
         rows = ask(
@@ -211,8 +226,8 @@ def ckan_says(at):
     return about.get("license_id") or "", (changed or "")[:10]
 
 
-def ckan(at, columns, size=30_000):
-    start = 0
+def ckan(at, columns, folder=None, done=0, size=30_000):
+    start = done * size
     while True:
         page = get(
             at["address"], resource_id=at["table"], fields=",".join(columns), sort="_id", limit=size, offset=start
@@ -226,8 +241,23 @@ def ckan(at, columns, size=30_000):
 READERS = {"socrata": (socrata_says, socrata), "arcgis": (arcgis_says, arcgis), "ckan": (ckan_says, ckan)}
 
 
+def kept(folder, changed):
+    """How many pages are here from a run that was stopped. None when the table has changed since: its rows may be in other places."""
+    path = f"{folder}/going.json"
+    pages = glob.glob(f"{folder}/[0-9]*.json.gz")
+    if os.path.exists(path):
+        with open(path) as f:
+            if json.load(f) == changed:
+                return len(pages)
+    for page in pages:
+        os.remove(page)
+    with open(path, "w") as f:
+        json.dump(changed, f)
+    return 0
+
+
 def table(s, at, columns, folder):
-    """Every row of a table. Each page is kept once the whole table is there; a stopped run starts that table again."""
+    """Every row of a table. Each page is kept, so a stopped run goes on where it was, unless the table changed since."""
     says, read = READERS[s["kind"]]
     done = f"{folder}/done.json"
     if not os.path.exists(done):
@@ -239,14 +269,15 @@ def table(s, at, columns, folder):
             raise RuntimeError(
                 f"{s['name']}: the source no longer says {s['says']!r} about its licence but {said[:300]!r}"
             )
-        count = 0
-        for n, page in enumerate(read(at, columns)):
-            tiles.write_json(f"{folder}/{n:05}.json.gz", page)
-            count += len(page)
-            if n % 20 == 19:
-                print(f"{count} rows", file=sys.stderr, flush=True)
+        n = kept(folder, changed)
+        for page in read(at, columns, folder, n):
+            tiles.write_json(f"{folder}/part", page)
+            os.replace(f"{folder}/part", f"{folder}/{n:05}.json.gz")
+            n += 1
+            if n % 20 == 0:
+                print(f"{n} pages", file=sys.stderr, flush=True)
         with open(done, "w") as f:
-            json.dump({"rows": count, "pages": n + 1, "changed": changed, "fetched": day(time.time())}, f)
+            json.dump({"pages": n, "changed": changed, "fetched": day(time.time())}, f)
     with open(done) as f:
         about = json.load(f)
     for n in range(about["pages"]):
@@ -285,6 +316,11 @@ def storeys(text, pattern):
     return float(found[1]) + (0.5 if found.lastindex > 1 and found[2] else 0) if found else None
 
 
+def halves(n):
+    """2.1 and 1.8 are ways to write an attic. Nobody says that of a house: 2, or 2 and a half."""
+    return n and number(round(2 * n) / 2, 1, 110)
+
+
 def read(row, s):
     """{value: number} of a row. What is missing or cannot be true is left out."""
     c = s["columns"]
@@ -295,7 +331,7 @@ def read(row, s):
         "area": number(has("area"), 200, 40_000, True),
         "beds": number(has("beds"), 1, 30, True),
         "baths": number(full + half / 2, 0.5, 30) if full else None,  # 2, not 2.0
-        "storeys": number(storeys(has("storeys"), s.get("storeys")), 1, 110),
+        "storeys": halves(number(storeys(has("storeys"), s.get("storeys")), 1, 110)),
         "wall": WALLS.index(s["walls"][has("wall")]) if has("wall") in s.get("walls", {}) else None,
     }
     return {k: v for k, v in found.items() if v is not None}
@@ -326,7 +362,12 @@ def homes_in(rows, s, projection, places=None):
         if not values.keys() & {"year", "area"}:
             left["neither year nor size"] += 1
             continue
+        if kind != "flat" and number(row.get(c.get("area", "")), 1, HOUSE - 1):
+            left["smaller than a home"] += 1  # the record is of a shed or a garage, and so is its year
+            continue
         at = places.get(str(row[c["key"]])) if places is not None else place(row, c, projection)
+        if not at and kind == "flat":  # its land is often listed once for the whole building, so a point has to do
+            at = place(row, c, projection)
         if not at:
             left["no position"] += 1
             continue
@@ -450,6 +491,21 @@ ON = 0.8  # so many of these points must lie on the land
 SECOND = 0.6  # the next building on the same land must be smaller than this share of the first
 
 
+def one_home(group):
+    """The records of one piece of land, as what they are: flats, or one house. Some offices list each shed of a house, and some list the
+    same house twice. The house is the largest by far. Where none is, nobody knows which one it is."""
+    group = list({(*sorted(h.values.items()), h.address, h.homes): h for h in group}.values())
+    if len(group) == 1:
+        return group
+    if any(h.kind == "flat" for h in group) or len({h.address for h in group}) > 1:
+        for h in group:
+            h.kind = "flat"
+        return group
+    first, second, *_ = sorted(group, key=lambda h: -h.values.get("area", 0))
+    large = first.values.get("area", 0)
+    return [first] if large >= HOUSE and second.values.get("area", 0) <= SECOND * large else []
+
+
 def by_land(homes, found):
     """{number of a building: [records]} where the outline of the land is known, and {why: pieces of land left out}."""
     land = collections.defaultdict(list)
@@ -457,10 +513,13 @@ def by_land(homes, found):
         land[tuple((round(x, 1), round(y, 1)) for x, y in h.rings[0])].append(
             h
         )  # flats of one building often repeat the same outline
-    for group in land.values():
-        for h in group if len(group) > 1 else []:
-            h.kind = "flat"
-    land, left = list(land.values()), collections.Counter()
+    left = collections.Counter()
+    for key, group in list(land.items()):
+        land[key] = one_home(group)
+        if not land[key]:
+            del land[key]
+            left["several buildings in the records of one home"] += 1
+    land = list(land.values())
     cells = grid(land, lambda group: group[0].rings[0])
     on, strange = collections.defaultdict(list), set()
     for n, b in enumerate(found):
@@ -556,26 +615,45 @@ def pack(matched, found):
     return out, index
 
 
-def spots(s, folder, projection):
-    """{key: (rings, spot)} from the table that says where each parcel is, when that is another one."""
-    at = s["places"]
-    c = at["columns"]
-    out = {}
+def spots(s, at, folder, projection):
+    """{key: (rings, spot)} from the table that says where each parcel is, when that is another one. It may be of another publisher, with
+    terms of its own."""
+    c, out = at["columns"], {}
+    s = {k: v for k, v in s.items() if k != "terms_at"} | {k: at[k] for k in ("kind", "says", "terms_at") if k in at}
     for row in table(s, at, wanted(c), folder):
         if found := place(row, c, projection):
             out[str(row[c["key"]])] = found
     return out
 
 
+def give(homes, found):
+    """{number of a building: [records]}, and {why: left out}: by the outline of the land where we have it, and by a point for the rest."""
+    given, left = by_land([h for h in homes if h.rings], found)
+    more, why = by_point([h for h in homes if not h.rings], found)
+    for n, group in more.items():
+        if n not in given:
+            given[n] = group
+        elif all(h.kind == "flat" for h in (*group, *given[n])):  # one flat stands for the land of all
+            given[n] = [*given[n], *group]
+        else:
+            left["a point on land that has a record"] += len(group)
+    left.update(why)
+    return given, left
+
+
 def county(s, name, code, folders):
     us, raw, out = folders
     projection = Projection(*match.read(f"{us}/{code}.json.gz")["origin"])
     at, s = {**s.get("table", {}), **s["counties"][code]}, of(s, code)
-    places = spots(s, f"{raw}/{name}/places", projection) if "places" in s else None
+    places = None
+    if "places" in s:
+        where = {**s["places"], **s["counties"][code].get("places", {})}
+        own = f"{code}-places" if "places" in s["counties"][code] else "places"
+        places = spots(s, where, f"{raw}/{name}/{own}", projection)
     folder = f"{raw}/{name}/{code}"
     homes, left = homes_in(table(s, at, wanted(s["columns"]), folder), s, projection, places)
     found = buildings(us, code)
-    given, why = by_land(homes, found) if homes and homes[0].rings else by_point(homes, found)
+    given, why = give(homes, found)
     matched, more = certain(given, found)
     left.update(why)
     left.update(more)
@@ -590,7 +668,7 @@ def county(s, name, code, folders):
     about = {
         "source": source,
         "sure": "recorded",
-        "match": "land" if homes and homes[0].rings else "point",  # how a record was given to a building
+        "match": "land" if any(h.rings for h in homes) else "point",  # how a record was given to a building
         "count": len(matched),
         "known": {k: n for k, n in known.items() if n},
         "squares": index,
