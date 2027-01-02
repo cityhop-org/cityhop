@@ -1,4 +1,4 @@
-"""Small pieces of four counties for the tests, so GitHub can start in them too: uv run python tools/cut_places.py
+"""Small pieces of five counties for the tests, so GitHub can start in them too: uv run python tools/cut_places.py
 
 Takes the squares around each starting point from us/, which only a computer that builds the counties has, and writes them to
 tests/fixtures/counties/ in the same form. Run it again when the tile format changes. The places are also in tools/places.json.
