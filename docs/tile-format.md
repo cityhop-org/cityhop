@@ -48,7 +48,7 @@ Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kin
 |---|---|---|
 | 0 | office, apartments, school, other commercial | line around the footprint, counter-clockwise, first point not repeated |
 | 1 | house | same |
-| 2 | row of townhouses | `[x, y, length, depth, angle, side]`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right |
+| 2 | row of townhouses | `[x, y, length, depth, angle, side]`, or with a seventh number, `homes`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right. `homes` is how many there are, only when `overrides.json` says so; otherwise the viewer works it out from the length |
 | 3 | shop: anything with a storefront, such as a store, restaurant or bank, that is not one of the places below | same as 0 |
 | 4 | place: a type people recognise by its shape | same as 0 |
 
