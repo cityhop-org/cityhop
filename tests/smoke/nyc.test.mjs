@@ -114,7 +114,8 @@ for (const [name, spot] of Object.entries({
       };
       for (const [k, t] of ride.tiles) {
         const sea = (all[k] ?? []).filter((s) => s[0] === 2);
-        if (!sea.length) continue;
+        // One more square may have been asked for while the water came. It is not here yet.
+        if (!sea.length || !t.g) continue;
         const ground = t.g.children.find((m) => m.renderOrder === -2).geometry.attributes.position.array,
           h = (i, j) => ground[(j * 33 + i) * 3 + 1];
         // Each cell of the ground that has sea in it.

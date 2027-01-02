@@ -1,8 +1,8 @@
 // One square of the city: from packed bytes to the numbers the drawing code reads, with only the sources that are switched on.
 import * as T from '../vendor/three.module.min.js';
-import { fileOf, photos, roofs, scans, water } from './files.ts';
+import { fileOf, onRelease, photos, roofs, scans, water } from './files.ts';
 import { isSquare, isTreeLists } from './formats.ts';
-import type { Building, Measured, Scan, Shot, Square, TreeLists, Where } from './formats.ts';
+import type { Building, Line, Measured, Scan, Shot, Square, TreeLists, Where } from './formats.ts';
 import { besides } from './level.ts';
 import { part, raw, unzip, webp } from './net.ts';
 import { on, SOURCES } from './sources.ts';
@@ -21,6 +21,10 @@ const keep = (id: string) => {
   return s;
 };
 export const forget = (k: string, code = county ?? '') => kept.delete(`${code} ${k}`);
+// A county that is far away takes all of its squares along, also those that only said how high the ground beside a line is: see lines.ts.
+onRelease((code) => {
+  for (const id of kept.keys()) if (id.startsWith(`${code} `)) kept.delete(id);
+});
 // The sources that come inside the squares, as far as this one has them.
 const within = (o: Square) => [
   ...(o.t.length ? ['trees'] : []),
@@ -38,6 +42,7 @@ export async function square(k: string, where?: Where, code = county ?? ''): Pro
     ]),
     used = o.photo || (!code && on('photo')) ? ['photo'] : [];
   if (measured(o, tops[k])) used.push('roofs');
+  homesAbove(o.b);
   const sea = wet[k];
   if (sea) {
     o.water = sea;
@@ -181,6 +186,32 @@ export function measured(o: Square, list?: Measured) {
   });
   o.roofs = list[2];
   return true;
+}
+// A supermarket on the ground floor makes the map builder call the whole building one. Where that is higher than any store, people live or work
+// above it: an ordinary building then, with windows, and the name of the store in the street. Done before anything reads the buildings, so that
+// flats that sold in it, clicks and walls all agree. Its place in the list and its outline stay.
+const STORE = 150; // dm: the walls of large stores are up to some 14 m high
+export function homesAbove(buildings: Building[]) {
+  buildings.forEach((b, n) => {
+    if (b[1] !== 4 || b[4] !== 'market' || b[0] <= STORE) return;
+    const [height, , colour, shape, , name] = b,
+      signs = [...b[6]];
+    if (name && !signs.some((s) => s[2] === name)) signs.push([...middle(shape), name, 'shop']);
+    buildings[n] = [height, 0, colour, shape, signs];
+  });
+}
+// The average of an outline's corners, in metres.
+function middle(shape: Line): [x: number, y: number] {
+  let x = 0,
+    y = 0,
+    a = 0,
+    b = 0;
+  for (let i = 0; i < shape.length; i += 2) {
+    x += a += shape[i];
+    y += b += shape[i + 1];
+  }
+  const n = (shape.length / 2) * 10;
+  return [x / n, y / n];
 }
 // The same number as print_of in pipeline/match.py: it changes when a building is added, left out, moved or listed elsewhere.
 export function printOf(buildings: Building[]) {

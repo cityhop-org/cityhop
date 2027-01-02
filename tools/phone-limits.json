@@ -1,0 +1,8 @@
+{
+ "squares at most": 78,
+ "triangles at most, thousands": 3695,
+ "draw calls at most": 220,
+ "graphics memory at most, MB": 2094,
+ "page memory at most, MB": 1241,
+ "downloaded on the first lap, MB": 7
+}

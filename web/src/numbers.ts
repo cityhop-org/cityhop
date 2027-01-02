@@ -1,5 +1,6 @@
 // The "Live numbers" window: how Cityhop itself is doing. What each data job did last, how much is stored, how many counties have each kind of
-// data, and which version is online. Everything comes from files that are public anyway, so nobody is counted. Loaded when first opened.
+// data, and which version is online, from files that are public anyway. And roughly how many people are here and how much of Cloudflare we use,
+// from worker/people.ts: only totals, see docs/live-numbers.md. Loaded when first opened.
 // Each part stands on its own: one file that is missing or broken takes nothing else away.
 import { isCoverage } from './formats.ts';
 import type { CoverageFile } from './formats.ts';
@@ -15,6 +16,7 @@ import {
   orNull,
   saved,
   sift,
+  tuple,
 } from './read.ts';
 import type { Check, Of } from './read.ts';
 import { date, reached, totals } from './coverage.ts';
@@ -22,12 +24,34 @@ import { raw, unzip } from './net.ts';
 import { versionTag, LINKS, VERSION } from './project.ts';
 import { el } from './element.ts';
 import { dialog } from './panel.ts';
+import { STATES } from './states.ts';
 
 // A day, a month or a year that exists, or null. A moment: 2027-01-08T08:41:00Z.
 const isDate = (x: unknown): x is string =>
     isString(x) && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(x) && Number.isFinite(Date.parse(x)),
   isMoment = (x: unknown): x is string =>
     isString(x) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x) && Number.isFinite(Date.parse(x));
+const isInstant = (x: unknown): x is string => isString(x) && Number.isFinite(Date.parse(x));
+// From worker/people.ts. online: null while too many are here to ask. cloud: null when Cloudflare has not told us.
+export const isPeople = fields({
+  online: orNull(isCount),
+  today: isCount,
+  month: isCount,
+  since: isDate,
+  states: list(tuple(isString, isCount)),
+  connected: isBoolean,
+  cloud: orNull(
+    fields({
+      at: isInstant,
+      requests: orNull(isCount),
+      reads: orNull(isCount),
+      writes: orNull(isCount),
+      files: orNull(isCount),
+      bytes: orNull(isCount),
+    }),
+  ),
+});
+export type People = Of<typeof isPeople>;
 const isRun = fields({
   start: isMoment,
   seconds: isCount,
@@ -71,6 +95,11 @@ export function long(seconds: number) {
   const min = Math.round(seconds / 60);
   return min < 120 ? `${min} minutes` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
+export const ago = (ms: number) => {
+  const min = Math.max(0, Math.round(ms / 60e3));
+  if (min < 1) return 'just now';
+  return min < 90 ? `${many(min, 'minute', 'minutes')} ago` : `${Math.round(min / 60)} hours ago`;
+};
 // The moment after the last day that '2024', '2025-09' or '2025-09-30' can mean.
 function after(d: string) {
   const [y, m, day] = d.split('-').map(Number);
@@ -181,6 +210,88 @@ function jobRow(job: Job, last: Run) {
     cell('Next run', last.next ? date(last.next) : 'When someone starts it'),
   );
 }
+// A number with its name over it, and what there is to say about it under it.
+const fact = (name: string, value: string, more: string) =>
+    el(
+      'div',
+      {},
+      el('dt', { textContent: name }),
+      el('dd', {}, el('b', { textContent: value }), el('small', { textContent: more })),
+    ),
+  facts = (...all: HTMLElement[]) => el('dl', { className: 'facts' }, ...all),
+  known = (n: number | null, words = count) => (n === null ? 'Not known' : words(n)),
+  month = (moment: string) => new Date(moment).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+const COUNTED = LINKS.source + '/blob/main/docs/live-numbers.md',
+  // What Cloudflare gives away: developers.cloudflare.com/workers/platform/pricing and /r2/pricing
+  FREE = {
+    requests: '100,000 a day are free',
+    reads: '10 million a month are free',
+    writes: '1 million a month are free',
+  };
+function peoplePart(got: Got<People>) {
+  const title = 'People',
+    how = el('a', { textContent: 'What is counted', href: COUNTED, target: '_blank', rel: 'noopener noreferrer' });
+  if (typeof got === 'string')
+    return part(title, text('The counter does not answer at the moment. The game works the same without it.'));
+  // Older than this month, and the first day says nothing.
+  const from = got.since.slice(0, 7) === new Date().toISOString().slice(0, 7) && !got.since.endsWith('-01'),
+    named = got.states.flatMap(([code, n]) => (STATES[code] ? [`${STATES[code]} ${count(n)}`] : []));
+  return part(
+    title,
+    facts(
+      fact(
+        'Online now',
+        got.online === null ? 'Paused' : `About ${count(got.online)}`,
+        got.online === null
+          ? 'So many today that we stopped asking. It goes on at midnight UTC'
+          : 'In the last minutes',
+      ),
+      fact('Visits today', `About ${count(got.today)}`, 'Since midnight UTC'),
+      fact(
+        'Visits this month',
+        `About ${count(got.month)}`,
+        from ? `Counted since ${date(got.since)}` : 'Since the 1st',
+      ),
+    ),
+    ...(named.length ? [text(`Visits this month that came to a state, from ten up: ${named.join(', ')}.`)] : []),
+    el(
+      'p',
+      { className: 'note' },
+      'Approximate. An open page says that it is here, and we add it up. No cookies, no names, and no addresses are saved. Opening the page again counts again. ',
+      how,
+      '.',
+    ),
+  );
+}
+function cloudPart(got: Got<People>) {
+  const title = 'Map storage and requests';
+  if (typeof got === 'string') return part(title, text('These numbers do not load at the moment.'));
+  const c = got.cloud;
+  if (!got.connected)
+    return part(
+      title,
+      text('Not connected yet. Reads, writes and requests will show here once they are. Nothing is wrong.'),
+    );
+  if (!c) return part(title, text('Cloudflare, where the map is stored, has not told us yet. Look again in a while.'));
+  const m = month(c.at);
+  return part(
+    title,
+    facts(
+      fact('Requests today', known(c.requests), `For map files and check-ins. ${FREE.requests}`),
+      fact(`Reads in ${m}`, known(c.reads), FREE.reads),
+      fact(`Writes in ${m}`, known(c.writes), FREE.writes),
+      fact(
+        'Stored',
+        known(c.bytes, size),
+        c.files === null ? 'Number of files not known' : many(c.files, 'file', 'files'),
+      ),
+    ),
+    el('p', {
+      className: 'note',
+      textContent: `Counted by Cloudflare, asked ${ago(Date.now() - Date.parse(c.at))}. Days and months are in UTC.`,
+    }),
+  );
+}
 function jobsPart(got: Got<Of<typeof isJobs>>) {
   const title = 'Data jobs';
   if (got === 'none')
@@ -202,7 +313,7 @@ function jobsPart(got: Got<Of<typeof isJobs>>) {
   );
 }
 function storedPart(got: Got<Of<typeof isStored>>) {
-  const title = 'Storage';
+  const title = 'What is stored';
   if (got === 'none') return part(title, text('Nobody has counted it yet. The next upload does.'));
   if (got === 'broken') return part(title, text('The list of what is stored did not load. Close this and try again.'));
   const all = got.kinds.reduce((n, k) => ({ files: n.files + k.files, bytes: n.bytes + k.bytes }), {
@@ -284,6 +395,12 @@ const CSS = `
 #numbers .bad .state{color:var(--warn)}
 #numbers .cover.us tbody th{width:30%}
 #numbers summary{min-height:28px;padding:4px 0;cursor:pointer;font-size:13px;color:var(--muted)}
+#numbers .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 20px;margin:12px 0}
+#numbers .facts dt{font-size:13px;color:var(--muted)}
+#numbers .facts dd{margin:2px 0 0}
+#numbers .facts b{display:block;font:600 22px/1.3 var(--data);font-variant-numeric:tabular-nums}
+#numbers .facts small{display:block;font-size:12.5px;line-height:1.45;color:var(--muted)}
+#numbers .note{font-size:13px;color:var(--muted)}
 #numbers ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
 `;
 // Opens the window with numbers fetched at this moment.
@@ -293,14 +410,17 @@ export async function numbers() {
     { d, show } = dialog({ id: 'numbers', title: 'Live numbers' }, [], body);
   d.prepend(el('style', { textContent: CSS }));
   show();
-  const [jobs, stored, counties, versions] = await Promise.all([
+  const [people, jobs, stored, counties, versions] = await Promise.all([
+    get('us/status/live.json', isPeople),
     get('us/status/jobs.json', isJobs),
     get('us/status/storage.json', isStored),
     get('coverage.json.gz', isCoverage),
     get('versions.json', isVersions),
   ]);
   body.replaceChildren(
-    el('p', { textContent: 'How Cityhop itself is doing. We do not count or follow the people who play.' }),
+    el('p', { textContent: 'How Cityhop itself is doing. We count visits and follow nobody.' }),
+    peoplePart(people),
+    cloudPart(people),
     jobsPart(jobs),
     storedPart(stored),
     countiesPart(counties),

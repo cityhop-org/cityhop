@@ -7,7 +7,7 @@ import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toLocal } from '../../web/src/geo.ts';
 import { awayFrom, unpack } from '../../web/src/county.ts';
-import { over, seas, sortOut, under } from '../../web/src/lines.ts';
+import { over, planOf, seas, sortOut, under } from '../../web/src/lines.ts';
 import { inBox, merge, reaches } from '../../web/src/seam.ts';
 import {
   back,
@@ -209,6 +209,66 @@ test('the ground of squares side by side meets, also where the county changes', 
     H.forEach((h, n) => close(h, own[n], 3, `${k} at ${n}`));
   }
   assert.ok(met >= 33);
+});
+// Where three counties meet by the Delaware. Burlington's ground there is up to 5 m from that of Camden, and not every square has both in it.
+test('the ground meets where three counties do, whichever of them came last', () => {
+  const codes = ['42101', '34005', '34007'],
+    lists = codes.map((c) => read(`${c}.json.gz`)),
+    map = read('42101.around.json.gz').map.counties,
+    all = codes.map((code, n) => ({
+      code,
+      by: shiftOf(lists[n].origin, lists[0].origin),
+      rings: map.find((c) => c[0] === lists[n].name.replace(' County', ''))[2].map(unpack),
+      squares: lists[n].squares,
+    })),
+    kept = new Map(),
+    part = (l, [i, j]) => {
+      const k = `${l.code} ${i}_${j}`;
+      if (!kept.has(k)) kept.set(k, { i, j, o: square(l.code, l.squares[`${i}_${j}`]) });
+      return kept.get(k);
+    },
+    whole = (used) => used.map(({ l, own }) => ({ by: l.by, border: l.rings, parts: own.map((p) => part(l, p)) })),
+    // The heights of every square, as the game makes them while these counties are here.
+    made = (lands) => {
+      const out = new Map(),
+        names = new Set(
+          lands
+            .flatMap((l) => Object.keys(l.squares).flatMap((k) => over(l.by, ...k.split('_').map(Number))))
+            .map(String),
+        );
+      for (const at of names) {
+        const [i, j] = at.split(',').map(Number),
+          { sides, asItCame, from, name } = planOf(lands, i, j);
+        out.set(`${i}_${j}`, {
+          name,
+          H: heights(asItCame ? part(sides[0].l, [i, j]).o : merge(i, j, whole(sides), whole(from))),
+        });
+      }
+      return out;
+    },
+    now = made(all);
+  let met = 0,
+    stayed = 0;
+  const meets = (squares, what) => {
+    for (const [k, { H }] of squares) {
+      const [i, j] = k.split('_').map(Number),
+        right = squares.get(`${i + 1}_${j}`)?.H,
+        up = squares.get(`${i}_${j + 1}`)?.H;
+      for (let n = 0; n < 33; n++) {
+        if (right) close(H[n * 33 + 32], right[n * 33], 0.11, `${what}, ${k} and the one on its right at ${n}`);
+        if (up) close(H[32 * 33 + n], up[n], 0.11, `${what}, ${k} and the one above it at ${n}`);
+        met += Number(!!right) + Number(!!up);
+      }
+    }
+  };
+  meets(now, 'all here');
+  // A square from before a county came stays as it is when its name is still right. Then it has to meet those that were made later.
+  for (const late of codes.slice(1)) {
+    const before = made(all.filter((l) => l.code !== late)),
+      mixed = new Map([...now].map(([k, t]) => [k, before.get(k)?.name === t.name ? (stayed++, before.get(k)) : t]));
+    meets(mixed, `${late} came last`);
+  }
+  assert.ok(met > 1500 && stayed > 5, `${met} spots, ${stayed} squares stayed`);
 });
 test('New York calls the East River sea and Brooklyn does not, yet the water and the shore meet', () => {
   const NYC = new URL('../../public-data/nyc/', import.meta.url),

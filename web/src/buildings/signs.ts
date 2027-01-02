@@ -1,7 +1,7 @@
 // All shop signs of one tile, on one shared picture, so a tile's signs cost one draw call. Two kinds: a dark board with an icon
 // and light letters, like the labels over the view, for ordinary shops; and plain bold letters for places with a look of their own.
 import * as T from '../../vendor/three.module.min.js';
-import { mSign } from '../materials.ts';
+import { mSign, once } from '../materials.ts';
 import { TYPES } from '../place-types.ts';
 import { at } from './kit.ts';
 import type { Plane } from './kit.ts';
@@ -118,6 +118,7 @@ export function signs(list: SignBoard[]) {
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 8;
+  once(t, c);
   const b = new T.BufferGeometry();
   b.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   b.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
