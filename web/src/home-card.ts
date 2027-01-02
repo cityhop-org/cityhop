@@ -18,6 +18,7 @@ import { districtPart } from './district-part.ts';
 import { zonePart } from './zone-part.ts';
 import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
+import { ownTrips } from './own-trips.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
 import { farAway } from './home-far.ts';
 import { homeLabel } from './home-label.ts';
@@ -107,7 +108,8 @@ export function homeCard(
     known: Parameters<typeof facts>[1] | null = null, // what the open card was made from, once all of it is here
     taxed = false, // there are tax records for this county, which need two lines
     turn = 0;
-  const body = el('div', { className: 'in' }),
+  const trips = ownTrips(),
+    body = el('div', { className: 'in' }),
     box = el(
       'aside',
       { id: 'home', className: 'p', hidden: true },
@@ -261,7 +263,7 @@ export function homeCard(
       ...(sales ? [sales] : []),
       ...(keep ? [keep.rest] : []),
       ...school,
-      ...(around ? [around.root] : []),
+      ...(around ? [around.root, trips.root] : []),
       el(
         'nav',
         { ariaLabel: 'More places, listing sites and sources' },
@@ -271,6 +273,7 @@ export function homeCard(
       ),
       sources,
     );
+    trips.place(around?.root);
     if (on === 'homet') document.getElementById('homet')?.focus();
     onRoof = w.label;
     if (!far.folded()) label.say(q, onRoof);
@@ -294,6 +297,7 @@ export function homeCard(
     school = [districtPart(q.at), zonePart(q.at)];
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
+    trips.about(q);
     // Its line is there from the start, so nothing moves when the words come.
     const line = (place = el('p', { className: 'where', textContent: '\u00a0' })),
       record = recordOf(q);

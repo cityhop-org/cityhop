@@ -9,6 +9,7 @@ import { soldHomes } from './sold-homes.ts';
 import { build, hgt, S } from './tile-mesh.ts';
 import { shapes } from './shapes.ts';
 import { mask } from './water.ts';
+import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
 import { timed } from './frames.ts';
 import * as T from '../vendor/three.module.min.js';
@@ -31,6 +32,8 @@ export const index = (): Index => {
 };
 // The ride begins once the squares this close to you are built, in metres. The rest arrive while you ride.
 export const START = 200;
+// What looks at a new square before anyone sees it.
+export const built: ((t: Tile) => void)[] = [];
 let scene: T.Scene | null = null,
   rider: Rider | null = null,
   busy = 0;
@@ -62,6 +65,7 @@ function buildOne(w: Waiting) {
       if (h) w.o.homes = h;
       w.t.used = w.o.used;
       const g = build(w.t, w.o, w.x, w.made, w.wet);
+      for (const f of built) f(w.t);
       tries.delete(w.k);
       if (w.old) swap(w.k, w.old, w.t);
       scene?.add(g);
@@ -74,10 +78,17 @@ function buildOne(w: Waiting) {
   }
 }
 // Building a square takes a while, so do one per frame once the ride has begun, nearest first. Before that, all at once.
+// Which finished square is put up next: the ones the first picture waits for, then the nearest. Where the ride begins can change after a square
+// was asked for, so its distance from back then does not say whether it is close now.
+interface Turn {
+  t: Pick<Tile, 'near'>;
+  d: number;
+}
+export const inTurn = (a: Turn, b: Turn) => Number(!!b.t.near) - Number(!!a.t.near) || a.d - b.d;
 function buildSome() {
   building = false;
   const t0 = performance.now();
-  waiting.sort((a, b) => a.d - b.d);
+  waiting.sort(inTurn);
   // At the start a far square that came in early waits: the ride begins when the close ones stand.
   if (!world.firstMs && !waiting[0]?.t.near && [...tiles.values()].some((t) => t.near && !t.g)) return;
   do {
@@ -297,6 +308,7 @@ function load(k: string, t: Tile, d: number, old?: Tile) {
   if (old) redo++;
   (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
+      await need(o.county, !!o.a);
       const wet = o.water ? mask(o.water) : null,
         shaped = shapes.shape(o, wet?.spots, d, !t.near);
       help();

@@ -21,7 +21,9 @@ export const K = {
   BATTEN: 14,
   SHOP: 15,
   GLOW: 16,
-}; // GLOW: a plain surface that is lit at night, as strongly as its first extra number says, times one plus the second
+  NEON: 17,
+}; // NEON: a tube of light, dull by day. Its extra numbers are those of GLOW.
+// GLOW: a plain surface that is lit at night, as strongly as its first extra number says, times one plus the second
 
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}`;
@@ -43,7 +45,7 @@ mBuild.onBeforeCompile = (s) => {
     .replace(
       '#include <common>',
       `#include <common>
-flat varying vec4 vS;varying vec2 vU;uniform float uNight,uRich;float gG,gL;vec2 gB;vec3 gE;${NOISE}
+flat varying vec4 vS;varying vec2 vU;uniform float uNight,uRich;float gG,gL;vec3 gT=vec3(1.);vec2 gB;vec3 gE;${NOISE}
 float bar(float x,float c,float w,float a){return 1.-smoothstep(w,w+a,abs(x-c));}
 vec2 bricks(vec2 p,vec2 z,vec2 w,out vec2 b){float r=floor(p.y/z.y);p.x+=mod(r,2.)*z.x*.5;vec2 i=floor(p/z),f=p-i*z,d=min(f,z-f),e=1.-smoothstep(vec2(.005),vec2(.005)+max(vec2(.004),w),d);b=-e*sign(f-z*.5);return vec2(h2(i+7.),max(e.x,e.y));}`,
     )
@@ -60,7 +62,7 @@ else if(k==4||k==9||k==15){vec2 n=vec2(2.),a=max(w,.004);float fr=vS.z>.5?.09:.0
  vec2 e=smoothstep(vec2(fr),vec2(fr)+a,u)*smoothstep(vec2(fr),vec2(fr)+a,1.-u);float g=e.x*e.y;if(k==9)g=vS.w>.5?e.x*mix(.55,1.,smoothstep(.2,.2+a.y,u.y))*(1.-smoothstep(.95,.95+a.y,u.y)):e.x*smoothstep(.2,.2+a.y,u.y)*(1.-smoothstep(.86,.86+a.y,u.y));
  if(k==4){vec2 m=abs(fract(u*n+.5)-.5)/n;g=min(g,min(smoothstep(.007,.007+a.x,m.x),smoothstep(.006,.006+a.y,m.y)));g=min(g,smoothstep(.018,.018+a.y,abs(u.y-.5)));if(vS.w>1.5)g=min(g,smoothstep(.03,.03+a.x,abs(u.x-.5)));}
  if(k==15){if(vS.w>.5)g=min(g,min(smoothstep(.03,.03+a.x,abs(u.x-.5)),smoothstep(.02,.02+a.y,u.y-.02)));g=min(g,smoothstep(.006,.006+a.y,abs(u.y-.78)));}
- float cur=h2(vec2(vS.y,5.));vec3 room=vec3(.02,.025,.03);
+ float cur=h2(vec2(vS.y,5.));vec3 room=vec3(.02,.025,.03);if(k==9&&vS.w>1.5){room=c*.5;gT=c*2.1;c*=.72;}
  if(k==4){float dr=smoothstep(.27,.2,min(u.x,1.-u.x)*(1.+.6*cur))*step(.35,cur)+step(1.-.35*cur,u.y)*step(cur,.6);room=mix(room,vec3(.2,.19,.165),min(1.,dr)*.7);}
  if(k==15)room=mix(vec3(.10,.09,.075),vec3(.03),smoothstep(.1,.6,u.y))*(.6+.8*ns(vec2(u.x*14.+vS.y,floor(u.y*5.))));
  c=mix(c,room*(smoothstep(1.,.82,u.y)*.6+.4),g);gG=g;gL=k==15?g*(.35+.5*ns(vec2(u.x*14.+vS.y,u.y*5.))):g*step(id,k==9?70.:115.)*(.55+.45*u.y)*(k==9?.55:1.);}
@@ -73,7 +75,7 @@ else if(k==8||k==10){c*=.88+.1*ns(u*1.1)+.1*ns(u*6.);c*=1.+(h2(floor(u*70.))-.5)
 else if(k==11){float n=.075,f=fract(u.y/n),near=1.-smoothstep(.02,.07,w.y);c*=1.-near*.5*(1.-smoothstep(0.,.45,f));gB=vec2(0.,.5*(f-.3))*near;}
 else if(k==14){float f=fract(u.x/.4),near=1.-smoothstep(.05,.2,w.x);c*=1.-near*.35*bar(f,.13,.015,.03);gB=vec2(near*(bar(f,.1,.01,.04)-bar(f,0.,.01,.04)),0.);}
 if(uRich>0.&&(k==1||k==2||k==8||k==10||k==14)){float y=vU.y+.5*ns(vec2(vU.x*.9,3.));c*=1.-uRich*(.34*(1.-smoothstep(-.1,1.1,y))+.1*smoothstep(.55,.9,ns(vec2(vU.x*1.7,vU.y*.16))));}
-if(k==16)gE=c*vS.y/255.*(1.+vS.z);
+if(k==16)gE=c*vS.y/255.*(1.+vS.z);if(k==17){gE=c*vS.y/255.*(1.4+vS.z);c=mix(c,vec3(.5),.72);}
 diffuseColor.rgb=c;}`,
     )
     .replace(
@@ -84,7 +86,7 @@ diffuseColor.rgb=c;}`,
     .replace(
       '#include <opaque_fragment>',
       `if(gG>0.){vec3 V=normalize(vViewPosition),r=reflect(-V,normal);float e=dot(r,(viewMatrix*vec4(0.,1.,0.,0.)).xyz),f=.16+.84*pow(1.-abs(dot(V,normal)),4.);
- outgoingLight+=mix(vec3(.045,.06,.035)*(1.-.8*uNight),fogColor,smoothstep(.02,.2,e+.09*ns(r.xy*9.+vS.y)))*f*gG*.85;}
+ outgoingLight+=mix(vec3(.045,.06,.035)*(1.-.8*uNight),fogColor,smoothstep(.02,.2,e+.09*ns(r.xy*9.+vS.y)))*(gT==vec3(1.)?f:max(f,.42))*gT*gG*.85;}
 outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
 #include <opaque_fragment>`,
     );
@@ -172,13 +174,16 @@ export const paved = { value: 0 };
 // How much of each ground is painted over.
 const trusts = new WeakMap<T.Material, { value: number }>();
 export const trustOf = (m: T.Material) => trusts.get(m);
-export function ground(map: T.Texture, wet: T.Texture = none) {
+// dry: in a desert gravel lies where elsewhere grass grows. What the picture shows as really green stays green. 1 over painted ground, 2 over an
+// aerial photo, which is mostly left as it is.
+export function ground(map: T.Texture, wet: T.Texture = none, dry: 0 | 1 | 2 = 0) {
   const m = new T.MeshLambertMaterial({ map }),
     trust = { value: 1 };
   trusts.set(m, trust); // how much grass to paint over the photo: less once the sharp photo is in
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = trust;
     s.uniforms.uC = paved;
+    s.uniforms.uD = { value: dry };
     s.uniforms.uW = { value: wet };
     s.uniforms.uTime = time;
     s.vertexShader = s.vertexShader
@@ -187,13 +192,14 @@ export function ground(map: T.Texture, wet: T.Texture = none) {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec2 vG;uniform float uT,uC,uTime;uniform sampler2D uW;${NOISE}`,
+        `#include <common>\nvarying vec2 vG;uniform float uT,uC,uTime,uD;uniform sampler2D uW;${NOISE}`,
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 {vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.6,.1)),g=smoothstep(-.01,.035,c.g-c.r),dist=length(vViewPosition),near=1.-smoothstep(25.,140.,dist),close=1.-smoothstep(8.,38.,dist);
 vec3 grass=mix(vec3(.05,.085,.02),vec3(.17,.25,.075),smoothstep(.0,.35,l));
+if(uD>0.){float lush=smoothstep(.084,.112,c.g-.5*(c.r+c.b));vec3 sand=mix(vec3(.27,.2,.135),vec3(.56,.46,.34),smoothstep(.02,.34,l))*(.9+.22*ns(vG*.21));grass=mix(sand*(1.+(ns(vG*3.1)-.5)*.1+(step(.72,ns(vG*17.))-.25)*.3*close),grass*1.15,lush);g=uD>1.5?-.3:1.;c*=uD>1.5?vec3(1.34,1.26,1.12):vec3(1.);}
 float green=mix(1.,smoothstep(.012,.04,c.g-max(c.r,c.b)),uC);vec2 q=abs(fract(vG/1.5)-.5);float joint=smoothstep(.485,.495,max(q.x,q.y))*close;
 vec3 slab=vec3(.40,.39,.37)*(.75+.5*smoothstep(0.,.4,l))*(1.-.25*joint)*(1.+(ns(vG*.6)-.5)*.16+(ns(vG*vec2(38.,31.))-.5)*.14*close);
 c=mix(c,grass,(.45+.5*g)*uT);
@@ -251,8 +257,23 @@ export const mLeaf = new T.MeshLambertMaterial({
   vertexColors: true,
   side: T.DoubleSide,
 });
+// A tree with a lamp at its foot has this place on the leaf picture, which is as plain as the one of all trunks: see palm() in desert.ts.
+export const LIT = 0.032;
+function litFromBelow(s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, unknown> }) {
+  s.uniforms.uNight = night;
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLit;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLit=vec2(step(abs(uv.x-${LIT}),.002),position.y);`);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLit;uniform float uNight;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nif(vLit.x>.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.52)*uNight*mix(1.9,.85,vLit.y);',
+    );
+}
 // Leaf cards keep the crown's rounded normals whichever way they face, so a tree is lit as one mass.
 mLeaf.onBeforeCompile = (s) => {
+  litFromBelow(s);
   s.fragmentShader = s.fragmentShader.replace(
     '#include <normal_fragment_begin>',
     'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
@@ -260,6 +281,7 @@ mLeaf.onBeforeCompile = (s) => {
 };
 export const mTree = new T.MeshLambertMaterial({ vertexColors: true });
 mTree.onBeforeCompile = (s) => {
+  litFromBelow(s);
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vG;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(instanceMatrix*vec4(position,1.)).xyz;');

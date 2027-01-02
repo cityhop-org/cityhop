@@ -33,10 +33,12 @@ import { showLinks } from './links.ts';
 import { isListed, loadListings, pins, saleMarkers, showListings } from './listings.ts';
 import { markers } from './markers.ts';
 import { minimap } from './minimap.ts';
+import { buildingParts } from './parts.ts';
 import { pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
+import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
 import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
@@ -235,6 +237,7 @@ export function second(hands: Hands) {
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
     doors = gated(scene),
+    domes = buildingParts(),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -251,6 +254,7 @@ export function second(hands: Hands) {
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
+  roofTrees();
   clock(shown().hour, shown().sun);
   lightWith(lamps);
   const forSale = () => {
@@ -298,12 +302,14 @@ export function second(hands: Hands) {
     clock,
     there: () => real,
     borders: () => borders.get()?.count(), // for the tests
+    parts: () => domes,
     tap: (ray: { from: Vec3; way: Vec3 }) => borders.get()?.tap(ray, me),
     gates: () => doors.now?.all ?? [],
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
+      domes.step(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },

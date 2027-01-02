@@ -62,6 +62,7 @@ JOBS = {
     "objects": about("Street lights, signs and bins", None, ["us/?????.objects.json.gz"], how="pipeline.mapillary"),
     "roofs": about("Measured heights", None, ["us/?????.roofs.json.gz"], how="pipeline.laser"),
     "trees": about("Measured trees", None, ["us/?????.trees.pack", "us/?????.trees.json.gz"], how="pipeline.trees"),
+    "roads": about("Main roads as a network", None, ["us/?????.roads.json.gz"], 200, "make roads"),
     "ways": about("Streets as a network", None, ["us/?????.ways.pack", "us/?????.ways.json.gz"], 200, "make ways"),
     "facts": about(
         "Size, rooms and year built", None, ["facts/?????.facts.pack", "facts/?????.facts.json.gz"], 1100, "make facts"

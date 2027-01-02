@@ -37,6 +37,13 @@ export const SOURCES: Source[] = [
     square: true,
   },
   {
+    id: 'parts',
+    name: 'Domes, towers and spires',
+    by: 'OpenStreetMap, for buildings that someone drew in parts',
+    file: ['parts', 'parts.json.gz'],
+    town: 'parts.json.gz',
+  },
+  {
     id: 'photo',
     name: 'Aerial photos',
     by: 'USGS',
@@ -166,6 +173,7 @@ const KIND: [id: string, file: RegExp][] = [
   ['photo', /photo|\.webp$/],
   ['water', /water\.json/],
   ['sold', /sold\.json/],
+  ['parts', /parts\.json/],
   ['roofs', /roofs\.json/],
   ['scan', /trees\.(json|pack)|\/trees\//],
   ['gates', /gates\.json/],

@@ -78,6 +78,9 @@ addresses: node ## house numbers for every finished county, from the Census
 points:         ## exact house numbers of one county from an OpenAddresses source: make points SOURCE=<its .json>. See docs/tile-format.md
 	uv run python -m pipeline.openaddresses $(SOURCE) $(COUNTY)
 
+origins:        ## where heights, types and trees are from, for counties built before this was kept: make origins COUNTY="06073 13089"
+	uv run python -m pipeline.origins $(COUNTY)
+
 ways:           ## streets and paths as a network, for how long a trip takes: every county and New York, one to two hours. Safe to stop and start. COUNTY="36029 36063" for some
 	mkdir -p raw/us/ways
 	@test -s raw/us/ways/over-water.json.gz || $(MAKE) --no-print-directory ways-water
@@ -88,11 +91,20 @@ ways-water:     ## the bridges, causeways and tunnels that are in no county's ma
 	  w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link
 	uv run python -m pipeline.ways water --out raw/us/ways
 
+roads:          ## the main roads of every county in one small file each, for trips by car. Made from what make ways wrote, in about ten minutes
+	uv run python -m pipeline.roads $(or $(COUNTY),all)
+
+commute:        ## where each county is, and the rush hour of 55 metro areas from sources/rush.csv, for the whole site
+	uv run python -m pipeline.commute
+
 ways-check: node ## do those files work in the game? Tries two trips in each
 	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 
 points-state:   ## the same for every county of a state: make points-state STATE=tx. One is in pipeline/points/. Hours for a large one
 	nice uv run python -m pipeline.whole_states pipeline/points/$(STATE).json
+
+parts:          ## domes, towers and spires, from raw/bulk/osm/us.osm.pbf: every finished county, or COUNTY="11001 29510", or COUNTY=nyc. About a minute for ten counties
+	uv run python -m pipeline.parts $(COUNTY)
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes

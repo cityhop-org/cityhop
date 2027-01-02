@@ -4,9 +4,9 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 
 | Source | Used for | Terms |
 |---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, some heights; names of places, neighbourhoods and landmarks for search; public buildings to test the search with; exact house numbers in Las Vegas | ODbL: credit, and share improved data under the same licence |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, the parts of well-known buildings, some heights; names of places, neighbourhoods and landmarks for search; public buildings to test the search with; exact house numbers in Las Vegas | ODbL: credit, and share improved data under the same licence |
 | USGS National Map aerials | Ground photos, roof colours, tree positions | US government, credit requested |
-| [USGS 3DEP laser scans](https://registry.opendata.aws/usgs-lidar/) | Wall heights, roof shapes and trees, in test areas | US government, public domain, credit requested |
+| [USGS 3DEP laser scans](https://registry.opendata.aws/usgs-lidar/) | Wall heights, roof shapes and trees, in test areas: San Diego County, DeKalb County and Las Vegas (flown in July 2022) | US government, public domain, credit requested |
 | AWS Terrain Tiles | Hills | Several open sources, credit required |
 | US Census (TIGER, ACS) | City, county and zip outlines; sea, lakes and rivers; house number ranges; home values by area | US government |
 | County address points: [DeKalb County, Georgia](https://dekalbinsights-dekalbgis.opendata.arcgis.com/datasets/DeKalbGIS::address-6/about); Hillsborough County, Florida; Sacramento County, California; Utah UGRC; DC GIS | Exact house numbers. Number, street and zip only, no names. Found through the [OpenAddresses](https://github.com/openaddresses/openaddresses) list of sources | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): credit to the publisher. Also, for the whole state: Texas Geographic Information Office and the 9-1-1 districts, Kentucky Division of Geographic Information (both CC0) and Connecticut Division of Statewide Emergency Telecommunications (public domain). And Rutherford County, Tennessee (CC0), Lackawanna County, Pennsylvania, by the City of Scranton GIS, and Napa County, California (both PDDL). Changed: one point for each number, whole metres |
@@ -20,6 +20,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 | Zillow Research | Typical home values and rents by zip | Free with credit |
 | [Mapillary](https://www.mapillary.com) | Street lights, poles, signals, bins, hydrants and some signs, found in street photos. Two test areas. No photos are kept | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): credit with their name and a link, share under the same licence. Kept in `objects.json.gz`, a file of its own |
 | [National Weather Service](https://www.weather.gov/documentation/services-web-api) | The weather there now: the newest report of an airport close by, else the hourly forecast. Asked by our own Worker for a grid of 0.1 degree, so they do not learn who looks where. Kept 15 minutes, and nowhere else | US government, public domain. Name them as the source, and never so that it looks as if they made or approve of our picture |
+| [Urban Congestion Report](https://ops.fhwa.dot.gov/perf_measurement/ucr/), Federal Highway Administration | How much longer a trip by car takes in the rush hour, for 55 metro areas. July to September 2026, two numbers each | US government |
 | Three.js | Drawing | MIT |
 
 Public tax records can include people's names. Never download, store or show them.
