@@ -87,6 +87,13 @@ def test_only_what_comes_out_of_another_part_is_drawn():
     assert [(p.low, p.top) for p in found] == [(0, 20), (20, 60)]
 
 
+def test_a_column_ends_where_something_larger_hides_it():
+    top, column = part(0, 0, 20, 20, height=60), part(5, 5, 8, 8, height=60)
+    top.low = 30
+    found = parts.seen([column, top])
+    assert [(p.low, p.top) for p in found] == [(30, 60), (0, 30)]
+
+
 def test_two_walls_never_lie_in_one_plane():
     wide, high = part(0, 0, 20, 20, height=20), part(10, 0, 20, 10, height=40)
     wide, high = parts.seen([wide, high])
@@ -171,3 +178,17 @@ def test_a_city_hall_without_a_colour_is_of_stone():
     wall = lambda tags: parts.encode(p, tags, set(), [], 0, 0)[5]
     assert wall({"amenity": "townhall"}) == parts.COLOURS["stone"] == wall({"heritage": "2"})
     assert wall({"amenity": "townhall", "building:colour": "red"}) == parts.NAMES["red"] and wall({}) == -1
+
+
+def test_a_county_with_thousands_of_low_ones_keeps_the_high_ones():
+    line = [0, 0, 300, 0, 0, 300, -300, 0]
+
+    def groups(tops):
+        return [[n, n * 7 % 91, 4, [], [[0, t, t, 0, 0, -1, -1, 1, line]]] for n, t in enumerate(tops)]
+
+    deck = [0, 0, 0, [[0]], [[5, 9, 9, 0, 0, -1, -1, 0, line]]]
+    chosen = {(0, 0): [*groups(range(50, 90)), deck], (0, 1): groups([700, 60]), (0, 2): groups([55])}
+    assert parts.light(chosen) is chosen, "a small file stays as it is"
+    less = parts.light(chosen, 190)
+    assert less[0, 1][0][4][0][2] == 700 and deck in less[0, 0], "the tower and the bridge stay"
+    assert (0, 2) not in less and len(less[0, 0]) < 41

@@ -134,7 +134,7 @@ export function build(
   t.close = 0;
   let drawing: ReturnType<typeof plans> | null = null;
   t.design = (n) => (drawing ??= plans({ H }, o)).plan(n);
-  const sign = signs(d.signs);
+  const sign = (t.signs = signs(d.signs));
   if (sign) g.add(sign);
   add(d.pool, mPool);
   const outlines = (t.outlines = o.b.map((b) => (b[1] === 2 ? null : un(b[3]))));
