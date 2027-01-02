@@ -1,0 +1,32 @@
+{
+ "name": "City of Cleveland, Property Insights, from Cuyahoga County records",
+ "url": "https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2",
+ "licence": "ODbL",
+ "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+ "says": "Open Data Commons Open Database License (ODbL)",
+ "kind": "arcgis",
+ "counties": {
+  "39035": {
+   "address": "https://services3.arcgis.com/dty2kHktVXHrqO8i/arcgis/rest/services/Parcel_Analytics_(PUBLIC_DRAFT_)/FeatureServer/0",
+   "item": "44bd466d14ce4d90bc0671c524bf16c2",
+   "where": "res_bldg_count = 1 AND max_age > 1600"
+  }
+ },
+ "columns": {
+  "address": "par_addr_all",
+  "type": "tax_luc_description",
+  "year": "max_age",
+  "area": "total_res_liv_area",
+  "storeys": "max_res_heights"
+ },
+ "address": "^(\\d+ [^,]+),",
+ "types": {
+  "1-FAMILY PLATTED LOT": "house",
+  "ONE FAMILY LIHTC": "house",
+  "2-FAMILY PLATTED LOT": "2",
+  "TWO FAMILY LIHTC": "2",
+  "3-FAMILY PLATTED LOT": "3",
+  "RESIDENTIAL CONDO": "flat"
+ },
+ "added_by": "zackasaurus"
+}
