@@ -1,5 +1,7 @@
 // Every texture and material. All drawn in code, so they cost no download.
 import * as T from '../vendor/three.module.min.js';
+import { HIGH, ROW, STEP, WIDE } from './buildings/sheet.ts';
+import type { Sheet } from './buildings/sheet.ts';
 import { none, time } from './water.ts';
 
 // What a building surface is. The shader draws bricks, boards, shingles and glass from this number.
@@ -91,30 +93,54 @@ outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
 #include <opaque_fragment>`,
     );
 };
-// A picture drawn here is needed once more, to go to the graphics chip. After that its canvas is a second copy, as large as the first one: up to
-// 33 MB for the signs of a square. So it is emptied. When the chip loses its pictures, renew() in world.ts has them drawn again.
-// emptied: how many pixels each of them had, for the "Data" tab.
-export const emptied = new WeakMap<object, number>();
-export function once(t: T.Texture, c: HTMLCanvasElement) {
-  t.onUpdate = () => {
-    if (!c.width) return;
-    emptied.set(c, c.width * c.height);
-    c.width = c.height = 0;
-  };
-}
-// Shop signs: one picture per tile holds all its signs, so the material is made per tile.
+// Shop signs. Each is two triangles, and the shader puts the board, its edge, the icon and the letters on them, in the pixels the sign is
+// thought to have: 72 high. which: the letters of all signs of a square, one after another, as places on the sheet.
+// aInk: the colour, and where the icon is or 0 for plain letters without a board. aLine: the first letter, how many, how wide each is here and on
+// the sheet. aSize: how wide the sign is, and where its letters begin.
 const signs = new Set<T.MeshLambertMaterial>();
-export function mSign(map: T.Texture) {
+const LETTERS = `uniform sampler2D uSheet,uWhich;varying vec2 vU;flat varying vec4 vInk,vLine;flat varying vec2 vSize;
+vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+float cover(float d,float f){return clamp(d/f+.5,0.,1.);}
+vec3 over(vec3 a,vec3 b,float k,float far){return mix(lin(mix(a,b,k)),mix(lin(a),lin(b),k),far);}`;
+const SIGN = `{const vec2 Z=vec2(${WIDE}.,${HIGH}.);vec2 p=vU,a=dFdx(p),b=dFdy(p),f=max(abs(a)+abs(b),vec2(1e-3));
+float u=length(a),v=length(b),foot=max(u,v),far=smoothstep(1.,3.,foot),blur=max(smoothstep(8.,14.,min(u,v)),smoothstep(22.,40.,foot)),k=0.,q=(p.x-vSize.y)/vLine.z,n=vInk.a<.5?0.:floor(q);
+// Letters from the sheet. Seen from so far that one would run into the next on the sheet, they are an even gray.
+if(vLine.y>0.&&n>=0.&&n<vLine.y){int i=int(vLine.x+n);vec2 at=floor(texelFetch(uWhich,ivec2(i%256,i/256),0).rg*255.+.5)*vec2(${STEP}.,${ROW}.),s=vec2(vLine.w/vLine.z,1.);
+k=mix(textureGrad(uSheet,(at+vec2((q-n)*vLine.w,p.y))/Z,a*s/Z,b*s/Z).r,.24*cover(15.-abs(p.y-37.),f.y),blur);}
+vec3 ink=vInk.rgb/255.;
+if(vInk.a<.5){diffuseColor=vec4(lin(ink),k);}
+else{vec3 dark=vec3(.0745,.0784,.0863),edge=vec3(.294,.306,.333);float m=vSize.y>0.?36.:vSize.x*.5;
+vec2 o=vec2(p.x-m,p.y-36.);float i=0.;if(max(abs(o.x),abs(o.y))<24.)i=mix(textureGrad(uSheet,(vec2(vInk.a*${STEP}.+24.,36.)+o)/Z,a/Z,b/Z).r,.2,blur);
+float rim=max(cover(3.-min(p.x,vSize.x-p.x),f.x),cover(3.-min(p.y,${ROW}.-p.y),f.y));if(vSize.y>0.)rim=max(rim,cover(1.-abs(p.x-72.),f.x)*min(1.,2./f.x));
+vec3 c=over(dark,vec3(.957,.957,.945),k,far);c=mix(c,lin(ink),i);c=mix(c,lin(edge),rim);diffuseColor=vec4(c,1.);}}`;
+export function mSign(sheet: Sheet, which: T.Texture) {
   const m = new T.MeshLambertMaterial({
-    map,
-    emissiveMap: map,
     emissive: '#fff',
     emissiveIntensity: 0.12 + 0.8 * night.value,
     transparent: true,
     alphaTest: 0.05,
   });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uSheet = { value: sheet.texture };
+    s.uniforms.uWhich = { value: which };
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec4 aInk,aLine;attribute vec2 aSize;varying vec2 vU;flat varying vec4 vInk,vLine;flat varying vec2 vSize;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=uv;vInk=aInk;vLine=aLine;vSize=aSize;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${LETTERS}`)
+      .replace('#include <map_fragment>', SIGN)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=diffuseColor.rgb;');
+  };
   signs.add(m);
-  m.addEventListener('dispose', () => signs.delete(m));
+  sheet.users++;
+  m.addEventListener('dispose', () => {
+    if (!signs.delete(m)) return;
+    which.dispose();
+    if (!--sheet.users) sheet.texture.dispose();
+  });
   return m;
 }
 // Stall lines in car parks: only near the rider, since they are thinner than a pixel further off.
