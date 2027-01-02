@@ -2,7 +2,8 @@
 // one short message when you cross. areas.ts works out where the lines are, border-map.ts draws them on the small map. Loaded some seconds
 // after the start, and not at all while every switch of it is off. All lines of the city are one shape, so they cost two draw calls.
 import type { Areas, Kind, Run } from './areas.ts';
-import type { Rider, Tile } from './types.ts';
+import type { Crossed } from './both-sides.ts';
+import type { Rider, Tile, Vec3 } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { smallMap } from './files.ts';
 import { counties, countyAt, now } from './county.ts';
@@ -13,9 +14,11 @@ import { ui } from './config.ts';
 import { KINDS, dividing, gather, joined, sides, switchOf } from './areas.ts';
 import { borderMap } from './border-map.ts';
 import { districts } from './districts.ts';
+import { zoneAreas, zones as schoolZones } from './school-zones.ts';
 import { crossing } from './crossing.ts';
 import { paints } from './border-paint.ts';
-import { signs } from './border-signs.ts';
+import { across, signs } from './border-signs.ts';
+import { reach, struck } from './border-tap.ts';
 const STEP = 8, // metres between two points of a line, so that it follows the ground
   MOST = 60, // squares looked at before the line is drawn again
   // A county whose land is this close is asked for its towns and zip codes too.
@@ -71,6 +74,7 @@ export function borderLines(
   cam: T.PerspectiveCamera,
   tiles: Map<string, Tile>,
   say: (text: string) => void,
+  open: (c: Crossed) => void, // shows what is known about both sides
 ) {
   const made = new Map<string, Made>(),
     paint = paints(),
@@ -82,7 +86,7 @@ export function borderLines(
       scene.add(mesh);
       return mesh;
     }),
-    sign = signs(document.getElementById('marks') ?? document.body, cam),
+    sign = signs(document.getElementById('marks') ?? document.body, cam, open),
     crossed = crossing(say),
     map = borderMap();
   let areas: Areas = {},
@@ -106,9 +110,10 @@ export function borderLines(
       key = [KINDS.filter(isOn), codes, isOn('zips') && Object.keys(zips).length].join(' ');
     if (key === known) return;
     known = key;
-    const [maps, schools] = await Promise.all([
+    const [maps, schools, zoned] = await Promise.all([
       Promise.all(codes.map((c) => smallMap(c))),
       Promise.all(isOn('districts') ? codes.map((c) => districts(c)) : []),
+      Promise.all(isOn('firsts') ? codes.map((c) => schoolZones(c)) : []),
     ]);
     if (key !== known) return;
     areas = codes.length
@@ -120,6 +125,7 @@ export function borderLines(
       : {};
     areas.districts = joined(schools.map((d) => d?.first ?? []));
     areas.highs = joined(schools.map((d) => d?.later ?? []));
+    Object.assign(areas, zoneAreas(zoned));
     made.clear();
     dirty = true;
     map.know(areas);
@@ -205,6 +211,16 @@ export function borderLines(
       sign.move();
     },
     map,
+    // Whether a click or a tap is on a line, which then opens the same as its sign.
+    tap(ray: { from: Vec3; way: Vec3 }, me: Rider) {
+      const all = [...made.values()].flatMap((q) => q.runs),
+        hit = struck(all, ray, reach(paint.pixel()), tiles);
+      if (!hit) return false;
+      const c = across(me, hit);
+      if (!sides(areas, c.there, c.here, isOn, c.kind)[0]) return false;
+      open(c);
+      return true;
+    },
     // For the tests: how many lines of each kind stand in the city now.
     count() {
       const n: Record<string, number> = {};

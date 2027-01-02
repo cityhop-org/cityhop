@@ -10,6 +10,7 @@ import { read } from './ts.mjs';
 const ROOT = join(import.meta.dirname, '..'),
   US = join(ROOT, 'us'),
   FACTS = join(ROOT, 'facts'), // from make facts, a folder of its own
+  SOLD = join(ROOT, 'sold'), // from make sold
   port = +process.argv[2] || 8933,
   open = process.argv.includes('--plain'),
   worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: need-node.mjs has to come first
@@ -26,10 +27,10 @@ const TYPES = {
 const MARK = '0'.repeat(10),
   local = (key) => {
     const m =
-      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|ways|gates|parts|trees|facts)\/(\d{5})\/\w+\.(.+)$/.exec(
+      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|zones|ways|roads|gates|origins|parts|trees|facts|sold)\/(\d{5})\/\w+\.(.+)$/.exec(
         key,
       );
-    return m && join(m[1] === 'facts' ? FACTS : US, `${m[2]}.${m[3]}`);
+    return m && join(m[1] === 'facts' ? FACTS : m[1] === 'sold' ? SOLD : US, `${m[2]}.${m[3]}`);
   };
 const MAPS = {
   async get(key, { range } = {}) {
@@ -47,6 +48,7 @@ const MAPS = {
                   find: MARK,
                   around: MARK,
                   ...(existsSync(join(US, f.replace('.pack', '.roofs.json.gz'))) && { roofs: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.origins.json.gz'))) && { origins: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.water.json.gz'))) && { water: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.addr.json.gz'))) && { addr: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.points.json.gz'))) && { points: MARK }),
@@ -58,8 +60,11 @@ const MAPS = {
                   ...(existsSync(join(US, f.replace('.pack', '.near.json.gz'))) && { near: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.schools.json.gz'))) && { schools: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.ways.json.gz'))) && { ways: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.roads.json.gz'))) && { roads: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.districts.json.gz'))) && { districts: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.zones.json.gz'))) && { zones: MARK }),
                   ...(existsSync(join(FACTS, f.replace('.pack', '.facts.json.gz'))) && { facts: MARK }),
+                  ...(existsSync(join(SOLD, f.replace('.pack', '.sold.json.gz'))) && { sold: MARK }),
                 },
               ]),
           ),

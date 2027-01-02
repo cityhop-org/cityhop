@@ -2,8 +2,9 @@
 import type { Point } from './types.ts';
 import { R, rad, sums } from './county.ts';
 import { index } from './world.ts';
-export function toLatLon(x: number, y: number): Point {
-  const c = sums(index().origin);
+// origin: as below.
+export function toLatLon(x: number, y: number, origin = index().origin): Point {
+  const c = sums(origin);
   return [Math.atan(Math.sinh((y / c.k + c.y) / R)) / rad, (x / c.k + c.x) / R / rad];
 }
 // origin: of another map, when the answer is meant for that one.

@@ -19,4 +19,5 @@ The packages in `package.json`, all pinned. Add one with `pnpm add -D <name>`: i
 
     make lint
     make golden && make perf
+    node tools/places-check.mjs --line=shuffled     # does the first picture come, in some 220 places of the live map? After a change to how squares load
     pnpm run build && node tools/share.mjs local/share

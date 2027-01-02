@@ -27,7 +27,7 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | Key | Value |
 |---|---|
 | `base` | lowest ground height in the tile, dm above sea level |
-| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it |
+| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it. Counties have them from the 10 m model of USGS (`pipeline/elevation.py`), the towns from AWS Terrain Tiles |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
 | `a` | streets for feet with a roof over them, such as Fremont Street in Las Vegas: a line each, like those in `r`, which has them too. Left out when there is none |
@@ -73,6 +73,36 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 ## `i_j.webp`, aerial photo
 
 The same square, north up. 256 x 256 pixels (2 m each). Tiles listed under `sharp` in the index also have `i_j_s.webp`, 1024 x 1024 (0.5 m), which the viewer loads near the rider.
+
+## `origins.json.gz`, where heights, types and trees are from
+
+One per county (`us/<code>.origins.json.gz`) and one for New York, made by `pipeline/origins.py`. A square has one number for a height, whoever said it. This file says who. Only the X-ray view fetches it, when it is switched on. A page that does not know it, or a county without it, loses nothing: then it is unknown.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | as for gates |
+| `trees` | `[the first, the rest]`: what the trees at the start of a square's list are from, and those after them. `["map", "rule"]` in a county, `["city", "photo"]` in New York |
+| `squares` | `{"i_j": [letters, trees, fingerprint]}` |
+
+`letters` has one letter for each building, in the order of the square: `A` plus four times where its height is from, plus where its type is from. `trees` is how many trees at the start of `t` are the first kind. The fingerprint is as in the roofs file (`pipeline/match.py`): a square that was built again since does not fit, and counts as unknown.
+
+| Height | Where it is from |
+|---|---|
+| 0 | unknown: the building is not in the map file it was built from |
+| 1 | a height on OpenStreetMap |
+| 2 | the city's own list, measured from the air (New York) |
+| 3 | a laser scan, when it also decided what the building is |
+| 4 | the number of floors on the map, times what is usual for one |
+| 5 | our rules, from its size and type |
+
+| Type | |
+|---|---|
+| 0 | unknown, such as a part of a tower |
+| 1 | its tags on the map, or those of the business in it, say so |
+| 2 | worked out from its size and what stands around it |
+| 3 | the whole building is ours: the roof over the pumps of a petrol station that the map does not have |
+
+**It claims only what the square shows.** The height in the square is compared with what the map and the city say. Is it the same number? Then it is from there. Does the map say another one, because a rule of ours had the last word? Then it is ours. The heights of `roofs.json.gz` come on top: where that file has one, it is from the scan.
 
 ## `gates.json.gz`, gates and bollards across streets, driveways and paths
 
@@ -161,6 +191,33 @@ The pack is the streets in squares of 1024 m glued together, each gzipped on its
 - A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
 - `limit` leaves out what cannot be. Somebody typed 302 mph.
 
+
+## `roads.json.gz`, the main roads of a county
+
+One per county (`us/<code>.roads.json.gz`), made by `pipeline/roads.py` from `ways.pack` and read together with it. A trip by car begins and ends in the squares around its two ends, and the way between is in here: motorway to tertiary, with their ramps. That of Los Angeles County is about 260 KB. Fetched only for someone who entered a place of their own.
+
+It has `source`, `url`, `licence`, `updated`, `origin`, `kinds`, `roads`, `x`, `y`, `from`, `to`, `more`, `road`, `use` and `edge` as above, but for the whole county and counted from its origin. Besides that:
+
+| Key | Value |
+|---|---|
+| `past` | for each piece, how many crossings with small streets it passes. Those are not in this file, and each costs a moment |
+| `apart` | positions of crossings at the same metre as another one that they have nothing to do with, such as a bend in a bridge over a street. Each is measured from the one before |
+
+- **Joining it with the squares.** Both count in whole metres from the same origin. So a crossing in here is the one in a square at the very same metre, unless it is in `apart`.
+- A piece is at most about 1 km long where nothing else ends it, so the squares around a home always hold some of its crossings.
+- A bend has no point of its own, so these pieces are no line to draw.
+
+## `commute.json.gz`, for trips by car in the whole US
+
+One for the whole site, in `web/`, made by `pipeline/commute.py`.
+
+| Key | Value |
+|---|---|
+| `boxes` | `{code: [west, south, east, north]}` of every county in hundredths of a degree, to know which ones a trip may lead through. Without Aleutians West, which crosses the 180 degree line |
+| `rush.areas` | `[name, usual, bad]`: how many times longer a trip takes in the rush hour, weekdays 6 to 9 and 4 to 7, on a usual day and on one worse than 19 of 20 |
+| `rush.counties` | `{code: position in areas}` for the counties of those metro areas |
+| `rush.when`, `rush.url` | the three months it is from, and the report: Urban Congestion Report, Federal Highway Administration |
+
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
@@ -225,6 +282,25 @@ One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pi
 - Neighbours share their border point for point, give or take the rounding.
 - Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
 - **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
+
+## `zones.json.gz`, school zones
+
+One per county (`us/<code>.zones.json.gz`) and one for New York, made by `pipeline/us_zones.py`, and only where somebody publishes zones that anyone may reuse: see [school-zones.md](school-zones.md). Fetched when the lines of school zones are switched on, or a home card opens. At most 139 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `licence_url` | whom to credit, and the terms |
+| `must_say` | words the publisher wants to see wherever its data is shown. May be missing |
+| `year` | `"2026-27"`, the school year. Show it beside the name |
+| `note` | what there is to choose besides the school of the zone, one or two sentences |
+| `changed` | the day the publisher last changed its map, `""` when it does not say |
+| `error` | 5, how many metres a border may be off from the one in the source |
+| `zones` | `[[level, [[school, grades, x, y], ...], [ring, ...]], ...]`. The level is 0 for elementary, 1 for middle and 2 for high school. No school at all: families choose. Several: the publisher names them all. Grades are like `"K-5"`, or `""`. `x` and `y` are `null` when the school is not on our list for certain. A ring is a position in `rings` |
+| `rings` | `[[x, y, dx, dy, ...], ...]`, a first point and steps, in whole metres from the county's origin. Levels often share them. A spot is inside a zone when it is inside an odd number of its rings |
+
+- **It is not a promise.** Publishers say so themselves. Always say "ask the district".
+- Zones that touch the county are in the file as a whole, so a home at a county line can be told about the one over there.
+- A spot without a zone is not "no school": nobody has published one there.
 
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
@@ -322,6 +398,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | county list: `squares` | a name such as `12_-3`, and whole numbers from 0 | net.ts asks for these bytes | the square goes |
 | town list: `tiles`, `sharp`, `streets`, `zips` | the same names, a point, rings | world.ts, geo.ts | the record goes |
 | both: `origin` | latitude within 89, longitude within 180 | geo.ts | refused |
+| origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
 | water | kind 0 to 3 | `mask` in water.ts would draw any other kind as water | the shape goes |
@@ -337,8 +414,11 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
+| school zones | a source, a link, terms, a school year and the note on choice | school-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
+| main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |
+| trips in the whole US | four numbers a box, and every county's area is on the list | drive.ts | refused |
 | streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | the square is refused, and then the card keeps its guess. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |

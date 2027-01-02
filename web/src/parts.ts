@@ -328,6 +328,8 @@ interface Sinking {
   age: number;
 }
 const isIn = (d: Pick<InParts, 'of' | 'also'> | undefined, n: number) => !!d && (d.of.has(n) || d.also.has(n));
+// Who asks for less motion sees the new building at once. Node has no such question.
+const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 export function buildingParts() {
   const asked = new Set<string>(),
     sinking: Sinking[] = [];
@@ -335,7 +337,7 @@ export function buildingParts() {
     making: Making = () => [];
   const bridges: Deck[] = [];
   const sink = (t: Tile, it: Item) => {
-    const mesh = ghost(t, it);
+    const mesh = calm?.matches ? null : ghost(t, it);
     if (!mesh) return;
     t.g?.add(mesh);
     sinking.push({ mesh, age: 0 });

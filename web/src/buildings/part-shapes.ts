@@ -20,7 +20,7 @@ export interface Part {
   style: number; // of its windows, see finish.ts
   foot: number; // where its walls really begin: what stands on a slope goes down to the lowest ground
   seed: number;
-  open?: boolean; // a piece of deck: it goes on before and after, so there is no wall on those sides
+  open?: boolean; // a piece of deck: it goes on before and after, and those two sides look like the street
 }
 type Edge = [a: Point, b: Point];
 // The sides of an outline, without the cut that joins a courtyard to the outer wall.
@@ -87,6 +87,8 @@ function lid(k: Kit, P: Point[], h: (p: Point) => number, up = true) {
     k.tri(at(a), at(b), at(c), [...a, ...b, ...c]);
   }
 }
+// Two pieces of deck on a slope or a curve do not meet to the centimetre. What shows between them has to be the street, not a red line.
+const wallOf = (q: Part, side: number) => (q.open && side % 2 ? q.roof : q.wall);
 function walls(k: Kit, q: Part, edges: Edge[]) {
   const from = q.windows ? Math.max(q.low, 0) : q.foot,
     rows = Math.max(1, Math.round((q.high - from) / FLOOR));
@@ -96,7 +98,7 @@ function walls(k: Kit, q: Part, edges: Edge[]) {
       wall = (h0: number, h1: number, u: number, v0: number, v1: number) => {
         if (h1 - h0 > 0.01) k.quad([...a, h0], [...b, h0], [...b, h1], [...a, h1], 0, v0, u, v1);
       };
-    k.ink(q.wall, K.STUCCO);
+    k.ink(wallOf(q, i), K.STUCCO);
     if (!cols) {
       wall(q.foot, q.high, l, q.foot, q.high);
       return;
@@ -135,8 +137,8 @@ function sheeted(k: Kit, q: Part, edges: Edge[], lines: Point[], [dx, dy]: Point
   k.ink(q.roof, K.STUCCO);
   for (let i = 0; i + 1 < lines.length; i++)
     lid(k, cut(cut(q.P, share, lines[i][0], false), share, lines[i + 1][0], true), high);
-  k.ink(q.wall, K.STUCCO);
-  for (const [a, b] of edges) {
+  edges.forEach(([a, b], side) => {
+    k.ink(wallOf(q, side), K.STUCCO);
     const s = share(a),
       e = share(b),
       bends = lines.map(([v]) => (v - s) / (e - s)).filter((t) => t > 0.001 && t < 0.999),
@@ -151,7 +153,7 @@ function sheeted(k: Kit, q: Part, edges: Edge[], lines: Point[], [dx, dy]: Point
       else if (g - q.high < 0.02) k.tri([...m, q.high], [...n, q.high], [...n, h]);
       else k.quad([...m, q.high], [...n, q.high], [...n, h], [...m, g]);
     }
-  }
+  });
 }
 // A roof that rises from every side: to a ridge, or to a smaller flat roof. half: half of its length and of its depth.
 function sloped(k: Kit, q: Part, edges: Edge[], [cx, cy]: Point, [dx, dy]: Point, half: Point) {
@@ -213,7 +215,7 @@ function roof(k: Kit, q: Part, edges: Edge[]) {
   }
 }
 export function drawPart(k: Kit, q: Part) {
-  const edges = q.open ? sides(q.P).filter((_, i) => i % 2 === 0) : sides(q.P);
+  const edges = sides(q.P);
   walls(k, q, edges);
   if (q.low > 0.5) {
     k.ink(q.wall, K.STUCCO);

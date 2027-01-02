@@ -1,0 +1,47 @@
+{
+ "name": "City of Boston, Assessing Department and Planning Department",
+ "url": "https://www.arcgis.com/home/item.html?id=6eba49acf1f64d188db0d361ced27d99",
+ "licence": "PDDL",
+ "licence_url": "https://opendatacommons.org/licenses/pddl/1-0/",
+ "says": "Public Domain Dedication and License (PDDL)",
+ "kind": "arcgis",
+ "date": "2021",
+ "counties": {
+  "25025": {
+   "address": "https://gis.bostonplans.org/hosting/rest/services/Parcels_21_detailed/MapServer/0",
+   "item": "6eba49acf1f64d188db0d361ced27d99",
+   "where": "YR_BUILT > 1600 AND NUM_BLDGS = 1"
+  }
+ },
+ "columns": {
+  "address": [
+   "ST_NUM",
+   "ST_NAME"
+  ],
+  "type": "LU",
+  "year": "YR_BUILT",
+  "area": "LIVING_AREA",
+  "beds": "BED_RMS",
+  "baths": "FULL_BTH",
+  "half_baths": "HLF_BTH",
+  "storeys": "RES_FLOOR",
+  "wall": "EXT_FINISHED"
+ },
+ "address": "^(\\d+)\\b.*?\\b([A-Z][A-Z ]{2,})$",
+ "types": {
+  "R1": "house",
+  "R2": "2",
+  "R3": "3",
+  "CD": "flat"
+ },
+ "walls": {
+  "M - Vinyl": "vinyl",
+  "W - Wood Shake": "siding",
+  "F - Frame/Clapbrd": "siding",
+  "A - Asbestos": "siding",
+  "09 - Wood Siding": "siding",
+  "01 - Brick": "brick",
+  "S - Stucco": "stucco"
+ },
+ "added_by": "zackasaurus"
+}

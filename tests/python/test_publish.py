@@ -20,6 +20,7 @@ def test_only_public_files_and_fields_are_copied(tmp_path):
         "preview.jpg",
         "us-places.json.gz",
         "beside.json.gz",
+        "commute.json.gz",
         "coverage.json.gz",
         "robots.txt",
     ):

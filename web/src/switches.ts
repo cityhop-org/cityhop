@@ -4,38 +4,17 @@ import type { Spot } from './types.ts';
 import { inside } from './buildings/footprint.ts';
 import { ui, setConfig, onConfig } from './config.ts';
 import type { Kind } from './physics.ts';
+import { $, must } from './page.ts';
 import { kind, me, solid } from './rider.ts';
 import { say } from './share.ts';
 import { around, STEP } from './walls.ts';
 import { tiles } from './world.ts';
-const NS = 'http://www.w3.org/2000/svg',
-  PULL = 'M5 20v-9a7 7 0 0 1 14 0v9h-4.500v-9a2.500 2.500 0 0 0-5 0v9zM5 16h4.500M14.500 16H19', // a magnet
-  WALL = 'M4 5h16v14H4zM4 9.700h16M4 14.300h16M12 5v4.700M8 9.700v4.600M16 9.700v4.600M12 14.300V19',
-  STRUCK = 'M3 3l18 18';
-// Not in style.css, so that it does not count for the start.
+// What only matters once they work is here and not in style.css, so that it does not count for the start.
 const CSS = `
-.pull{display:flex;border-right:1px solid var(--line-strong)}.pull button{display:grid;place-items:center;width:42px;min-height:40px;padding:0;border:0;border-radius:0;background:none}.pull button+button{border-left:1px solid var(--line)}.pull button:focus-visible{background:var(--on);color:var(--on-ink)}#corner .pull svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.pull .cut,.pull [aria-disabled=true]{color:var(--muted)}.pull .cut path:last-child{stroke:var(--warn)}.pull button:not(.cut) path:last-child{display:none}.pull [aria-disabled=true] svg{opacity:.5}
-/* A finger leaves no mark behind. */@media(hover:hover){.pull button:is(:hover,.cut:hover){background:var(--on);color:var(--on-ink)}}
-/* On a phone they stand above the buttons for up and down. */@media(max-width:700px){.pull{position:fixed;right:12px;bottom:247px;border:1px solid var(--edge);background:var(--panel)}.pull button{width:44px;min-height:44px}}
+#pull button:focus-visible{background:var(--on);color:var(--on-ink)}#pull .cut,#pull [aria-disabled=true]{color:var(--muted)}#pull .cut path:last-child{stroke:var(--warn)}#pull [aria-disabled=true] svg{opacity:.5}
+/* On a phone. */@media(max-width:700px){#corner #pull{position:fixed;right:12px;bottom:247px;border:1px solid var(--edge);background:var(--panel)}#pull button{width:44px;min-height:44px}#pull button:last-child{border-right:0}#corner #pull svg{width:20px;height:20px;fill:none}}
+/* A finger leaves no mark behind. */@media(hover:hover){#pull button:is(:hover,.cut:hover){background:var(--on);color:var(--on-ink)}}
 `;
-function button(what: string, click: () => void) {
-  const b = document.createElement('button'),
-    s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.setAttribute('aria-hidden', 'true');
-  for (const d of [what, STRUCK]) {
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    s.append(p);
-  }
-  b.type = 'button';
-  b.append(s);
-  b.onclick = () => {
-    click();
-    b.blur();
-  };
-  return b;
-}
 const touch = () => matchMedia('(pointer:coarse)').matches;
 // Which setting switches gravity off for a ride. The others keep it.
 export const FREE: Partial<Record<Kind, 'float' | 'hover'>> = { bunny: 'float', rocket: 'hover' };
@@ -50,10 +29,9 @@ const within = () => {
     (b) => b.top > feet + STEP && !(b.low && b.low > feet) && inside(b.P, me.x, me.y),
   );
 };
-export function switches(corner: HTMLElement, arrive: (spot: Spot) => string | undefined) {
+export function switches(arrive: (spot: Spot) => string | undefined) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
-  const box = document.createElement('div'),
-    which = () => FREE[kind()];
+  const which = () => FREE[kind()];
   function gravity() {
     const free = which();
     if (!free) {
@@ -95,14 +73,24 @@ export function switches(corner: HTMLElement, arrive: (spot: Spot) => string | u
       });
     return true;
   }
-  const down = button(PULL, gravity),
-    wall = button(WALL, walls);
-  box.className = 'pull';
-  box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Gravity and walls');
-  box.append(down, wall);
-  corner.prepend(box);
-  corner.hidden = false;
+  const down = must($('grav'), HTMLButtonElement, 'gravity'),
+    wall = must($('wall'), HTMLButtonElement, 'walls');
+  for (const [b, click] of [
+    [down, gravity],
+    [wall, walls],
+  ] as const)
+    b.onclick = () => {
+      click();
+      b.blur();
+    };
+  // At the top beside the menu. On a phone above the buttons for up and down, where the thumb is, and there as a part of the corner: every
+  // panel that takes the lower half of a phone hides that.
+  const phone = matchMedia('(max-width:700px)'),
+    place = () => {
+      $(phone.matches ? 'corner' : 'set').prepend($('pull'));
+    };
+  place();
+  phone.addEventListener('change', place);
   const show = (b: HTMLButtonElement, name: string, key: string, on: boolean) => {
     b.classList.toggle('cut', !on);
     b.setAttribute('aria-label', name);

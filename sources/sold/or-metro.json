@@ -1,0 +1,49 @@
+{
+ "name": "Homes sold around Portland, Oregon",
+ "source": "Regional Land Information System data are a product of Metro and made publicly available according to the license agreement found in https://rlisdiscovery.oregonmetro.gov/pages/open-database-license",
+ "url": "https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c",
+ "license": "RLIS Open Database End User License Agreement",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/b3cabe5845ec47eab61c54e0c631313c?f=json",
+   "says": "RLIS Open Database End User License Agreement"
+  },
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/43a73dbe46e644a9a8204afc4cbeb525/data?f=json",
+   "says": "Copy, publish, distribute, and share the Data"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://services2.arcgis.com/McQ0OlIABe29rJJy/arcgis/rest/services/Taxlots_(Public)/FeatureServer/3",
+ "where": "SALEPRICE >= 20000",
+ "date_format": "%Y%m",
+ "since": "SALEDATE > '{first:%Y%m}' AND SALEDATE < '210000'",
+ "months": 24,
+ "late": 4,
+ "counties": [
+  "41005",
+  "41051",
+  "41067"
+ ],
+ "columns": {
+  "point": "",
+  "address": "SITEADDR",
+  "price": "SALEPRICE",
+  "date": "SALEDATE",
+  "parcel": "TLID"
+ },
+ "types": [
+  [
+   "PROP_CODE",
+   "102",
+   "condo"
+  ],
+  [
+   "LANDUSE",
+   "SFR",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

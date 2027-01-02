@@ -3,6 +3,8 @@
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
 import type { borderLines } from './border-lines.ts';
+import type { Crossed } from './both-sides.ts';
+import type { sidesPanel } from './sides-panel.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { fountains } from './fountains.ts';
@@ -11,7 +13,7 @@ import type { landmarks } from './landmarks.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
 import type { there } from './there.ts';
-import type { Spot } from './types.ts';
+import type { Spot, Vec3 } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
 import { now, onEnter, onJoin } from './county.ts';
@@ -42,6 +44,7 @@ import { searchBox } from './searchbox.ts';
 import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
 import { switches } from './switches.ts';
+import { tips } from './tips.ts';
 import { traffic } from './traffic.ts';
 // What main.ts hands over.
 export interface Hands {
@@ -109,14 +112,25 @@ function cost(z: string, known: boolean) {
 function lines(scene: T.Scene, cam: T.PerspectiveCamera) {
   const LATER = 3000;
   let here: ReturnType<typeof borderLines> | null = null,
+    compare: Promise<ReturnType<typeof sidesPanel>> | null = null,
     asked = false;
+  // What is known about both sides of a line, see sides-panel.ts. Fetched with the first click on one.
+  const open = (c: Crossed) => {
+    (compare ??= import('./sides-panel.ts').then((m) => m.sidesPanel()))
+      .then((p) => p.show(c))
+      .catch((e: unknown) => {
+        compare = null;
+        console.error(e);
+        say('That did not open. Reload the page and try again.');
+      });
+  };
   return {
     get: () => here,
     look() {
       if (asked || performance.now() < world.firstMs + LATER || !LINES.some(on)) return;
       asked = true;
       import('./border-lines.ts')
-        .then((m) => (here = m.borderLines(scene, cam, tiles, say)))
+        .then((m) => (here = m.borderLines(scene, cam, tiles, say, open)))
         .catch((e: unknown) => {
           console.warn('No lines for now', e);
           setTimeout(() => (asked = false), 5000);
@@ -291,7 +305,8 @@ export function second(hands: Hands) {
   flight($('flight'));
   flight($('float'), BUNNY);
   flight($('solid'), WALLS);
-  const pull = switches($('corner'), hands.arrive);
+  const pull = switches(hands.arrive);
+  tips();
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
@@ -344,6 +359,7 @@ export function second(hands: Hands) {
     there: () => real,
     borders: () => borders.get()?.count(), // for the tests
     parts: () => domes,
+    tap: (ray: { from: Vec3; way: Vec3 }) => borders.get()?.tap(ray, me),
     gates: () => doors.now?.all ?? [],
     fountains: () => spouts.get()?.count() ?? 0, // for the tests
     traffic: () => (ui.traffic ? level : ''),

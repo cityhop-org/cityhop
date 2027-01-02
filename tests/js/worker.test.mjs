@@ -54,12 +54,15 @@ test('gates and real trees are map files too, the trees in pieces', async () => 
   assert.equal(await ask('trees/13089/0123456789.trees.json.gz'), 200);
   assert.equal(await ask('trees/13089/0123456789.trees.pack', 'bytes=10-29'), 206);
   assert.equal(await ask('trees/13089/0123456789.trees.pack'), 416);
+  assert.equal(await ask('origins/13089/0123456789.origins.json.gz'), 200);
   assert.equal(await ask('gates/13089/0123456789.gates.pack'), 404);
 });
 test('street networks are map files too, and nothing beside them', async () => {
   const env = { MAPS: { get: async () => ({ body: 'x' }) } },
     code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
   assert.equal(await code('ways/36029/0123456789.ways.json.gz'), 200);
+  assert.equal(await code('roads/36029/0123456789.roads.json.gz'), 200);
+  assert.equal(await code('roads/36029/0123456789.roads.pack'), 404);
   for (const p of ['ways/36029/0123456789.ways.json', 'ways/36029/', 'ways/3602/0123456789.ways.json.gz'])
     assert.equal(await code(p), 404);
 });

@@ -149,6 +149,7 @@ export function build(
   t.taxed = o.v || [];
   t.years = o.y;
   t.walls = o.w;
+  t.cells = o.t;
   if (o.homes) {
     const lit = soldHomes(t, o.homes, o.b, outlines, height);
     if (lit) g.add(lit);
