@@ -9,6 +9,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHANNEL } from './chrome.mjs';
 import { TRUST, publish } from './published.mjs';
 
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=')[1],
@@ -49,7 +50,7 @@ const PLACES = {
 async function launch(tries = 3) {
   try {
     return await chromium.launch({
-      channel: 'chrome',
+      channel: CHANNEL,
       headless: true,
       timeout: 45000,
       args: [TRUST, ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])],

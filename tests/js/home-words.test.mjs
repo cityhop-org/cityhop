@@ -33,8 +33,11 @@ test('a home that was sold: its own price, and the zip only as a second', () => 
   const w = say(building(1, { sales: sale(110, 110) }), { ...ZIP, sold: { source: 'Records', url: 'https://x.test' } });
   assert.deepEqual(w.label, ['12 Maple St', 'Sold $412K, Sep 2025']);
   assert.deepEqual(w.title, { text: '12 Maple St', why: undefined });
-  assert.deepEqual(w.price, { big: '$412K', what: 'sold Sep 2025', why: undefined });
-  assert.equal(w.also, 'Typical home in this zip: $416K');
+  assert.deepEqual(w.prices, [
+    { label: 'Sold Sep 2025', big: '$412K', date: '2025-09', why: undefined },
+    { label: 'Typical here', big: '$416K' },
+  ]);
+  assert.equal(w.note, '');
   assert.deepEqual(w.facts, [{ text: 'House', why: undefined }]);
   assert.deepEqual(
     w.sources.find((s) => s.from === 'Records'),
@@ -45,20 +48,27 @@ test('a sale that may be of the house next door is marked everywhere', () => {
   const w = say(building(1, { sales: sale(110, 90) }), ZIP);
   assert.deepEqual(w.label, ['12 Maple St ~', 'Sold $412K, Sep 2025 ~']);
   assert.match(w.title.why, /next door/);
-  assert.match(w.price.why, /next door.*Source: /);
+  assert.match(w.prices[0].why, /next door.*Source: /);
 });
 test('the sale across the street is not the price of this home', () => {
   const w = say(building(1, { sales: sale(110, 90, '13 Maple St') }), { ...ZIP, number: '12 Maple St' });
   assert.deepEqual(w.label, ['12 Maple St ~', 'Zip typical: $416K']);
-  assert.equal(w.price.what, 'typical home in this zip');
+  assert.deepEqual(
+    w.prices.map((p) => p.label),
+    ['Typical home', 'Typical rent'],
+  );
+  assert.match(w.note, /^in this zip, not this (house|building)$/);
   const near = w.facts.find((f) => f.text.startsWith('A sale close by'));
   assert.match(near.why, /13 Maple St.*next door or across/);
 });
 test('without a sale the price says that it is of the zip, never of the home', () => {
   const w = say(building(1), { ...ZIP, number: '12 Maple St' });
   assert.deepEqual(w.label, ['12 Maple St ~', 'Zip typical: $416K']);
-  assert.deepEqual(w.price, { big: '$416K', what: 'typical home in this zip' });
-  assert.equal(w.also, 'Typical rent in this zip: $2,100/mo');
+  assert.deepEqual(w.prices, [
+    { label: 'Typical home', big: '$416K' },
+    { label: 'Typical rent', big: '$2,100/mo' },
+  ]);
+  assert.equal(w.note, 'in this zip, not this house');
   assert.match(w.title.why, /Estimated.*Source: US Census/);
   assert.equal(w.facts[0].text, 'House');
   assert.equal(w.facts[0].why, 'From its tag or size. Source: OpenStreetMap.');
@@ -69,8 +79,8 @@ test('with nothing known it is named after what it is, and says nothing about th
   assert.equal(w.title.text, 'House');
   assert.ok(w.title.why);
   assert.deepEqual(w.label, ['House ~', '']);
-  assert.equal(w.price, null);
-  assert.equal(w.also, '');
+  assert.deepEqual(w.prices, []);
+  assert.equal(w.note, '');
   assert.deepEqual(w.facts, []);
   assert.deepEqual(w.sources, [{ what: 'Map, nearby, kind', from: 'OpenStreetMap', url: undefined }]);
   assert.doesNotMatch(JSON.stringify(w), /not known|undefined/i);
@@ -86,7 +96,11 @@ test('an office is no home, so its label gives no price of homes', () => {
   const w = say(building(0), { ...ZIP, number: '1 Market Sq' });
   assert.deepEqual(w.label, ['1 Market Sq ~', 'Homes or offices']);
   assert.match(w.facts[0].why, /^The map does not say which/);
-  assert.equal(w.price.what, 'typical home in this zip');
+  assert.deepEqual(
+    w.prices.map((p) => p.label),
+    ['Typical home', 'Typical rent'],
+  );
+  assert.match(w.note, /^in this zip, not this (house|building)$/);
 });
 test('a building with flats: the newest sale with its unit, and how many', () => {
   const two = say(
@@ -99,23 +113,27 @@ test('a building with flats: the newest sale with its unit, and how many', () =>
     { ...ZIP, number: '1 Market Sq' },
   );
   assert.deepEqual(two.label, ['1 Market Sq ~', 'Unit 15A sold $1.5M, Jul 2026']);
-  assert.equal(two.price.what, 'sold Jul 2026, unit 15A');
+  assert.equal(two.prices[0].label, 'Sold Jul 2026 \u00b7 Unit 15A');
   assert.deepEqual(
     two.facts.map((f) => f.text),
-    ['Condo or co-op building', '2 sold here'],
+    ['Condo or co-op'],
   );
+  assert.deepEqual(two.sales, [
+    { name: '15A', price: '$1.5M', month: 'Jul 2026', date: '2026-07' },
+    { name: '12', price: '$800K', month: 'Feb 2026', date: '2026-02' },
+  ]);
   const same = say(building(0, { flats: [1, 2, 3, 4].map((n) => ['P' + n, n, 55700, '2026-07']) }));
   assert.equal(same.label[1], 'Sold Jul 2026, price not clear');
-  assert.equal(same.price.big, 'Sold');
-  assert.match(same.price.why, /one price for all of them/);
+  assert.equal(same.prices[0].big, 'Price not clear');
+  assert.match(same.prices[0].why, /one price for all of them/);
 });
 test('tax records give short facts, and the tax value says what it is', () => {
   const w = say(building(1, { v: [[110, 110, 410, 1987, 3, 1, '7 Oak Ln']] }));
   assert.deepEqual(
     w.facts.map((f) => f.text),
-    ['House', 'Tax value: $410K', '3 bedrooms', 'Built 1987'],
+    ['House', 'Built 1987', '3 bed', 'Tax value: $410K'],
   );
-  assert.match(w.facts[1].why, /Not an asking price/);
+  assert.match(w.facts[3].why, /Not an asking price/);
   assert.deepEqual(w.label, ['7 Oak Ln', 'House']);
 });
 test('the label stands above the roof, and stays inside the free part of the window', () => {

@@ -8,7 +8,7 @@
   "ignorePatterns": ["node_modules/", "dist/", "local/", "look/", "golden-out/", "web/vendor/", "web/data/", ".venv/", ".claude/"],
   "overrides": [
     {
-      "files": ["web/src/**/*.ts", "worker/**/*.ts"],
+      "files": ["web/src/**/*.ts", "worker/**/*.ts", "schemas/**/*.ts", "tools/**/*.ts"],
       "rules": {
         // No casts: `as` tells the compiler to stop looking. Give the thing its real type, or check it (web/src/read.ts). `as const` is fine, `!` is a cast too.
         "typescript/consistent-type-assertions": ["error", {"assertionStyle": "never"}],

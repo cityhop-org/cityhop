@@ -4,5 +4,4 @@ trustPolicy: no-downgrade # stop when a version was published in a less safe way
 saveExact: true # pnpm add writes 1.2.3, not ^1.2.3
 verifyDepsBeforeRun: warn # only make and `pnpm install` change node_modules
 # Packages may not run a script of their own when they are installed, unless it says true here.
-allowBuilds:
-  esbuild: false
+allowBuilds: {}
