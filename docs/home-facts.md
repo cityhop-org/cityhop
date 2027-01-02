@@ -138,13 +138,15 @@ These publish what we want, but no licence that clearly lets others share it. No
 | [Collin](https://data.texas.gov/d/nne4-8riu) and [Williamson](https://data.wcad.org/d/cvyp-ab5t) counties, TX | 2.0 million | no licence | year, size. Williamson also beds and baths |
 | [Philadelphia](https://opendataphilly.org) | 1.6 million | "reserves all rights", on its map data | not checked |
 | [Orange County, FL](https://ocgis4.ocfl.net/arcgis/rest/services/InfoMap_Public_Layers/MapServer/160) | 1.5 million | nothing. OpenAddresses says public domain, without a link | beds, baths and storeys, which the state's table lacks |
+| Las Vegas: [Clark County Assessor, NV](https://www.clarkcountynv.gov/government/assessor/datafiles.php) | 2.4 million | sold on request: "submit a signed letter requesting one time access". Its notice about use could not be read, the server did not answer. The county's map office says of its own files: "the data may not be resold, and is attained solely for the use of that Company/Agency" | size, beds, baths, storeys, year, and sales since 1994 |
+| [City of Las Vegas, NV](https://www.arcgis.com/home/item.html?id=1a89b7b4de56414088c854c4f785e3e7), only the city | 0.7 million | open data, but only "makes no warranty, representation or guarantee of any kind". No word on reuse. State law ([NRS 239.010](https://law.justia.com/codes/nevada/2013/chapter-239/statute-239.010/), in a copy of 2013 that a search showed us; the page of today refuses programs) is broad: public records may be copied and used "in any other way to the advantage of the governmental entity or of the general public". The best one to ask | year, last sale with price and date, land use. No size or rooms |
 | [Fairfax County, VA](https://www.arcgis.com/home/item.html?id=da6bb6ab92d44a80ba1e77dd32a0f3cb) | 1.2 million | "all rights are reserved" but for "internal or personal use" | year, size, beds, baths, walls |
 
 **Outlines and rooms to ask for.** Maryland's [parcel outlines](https://www.arcgis.com/home/item.html?id=b33e5f03d50844b8819a4046ecfe0d97) and Allegheny County's come with a disclaimer only. With them, far more homes there would find their building. [Miami-Dade](https://www.arcgis.com/home/item.html?id=bf92e51f90a8426cae904ebc15018067) (2.8 million) adds beds and baths to what the state has, also with a disclaimer only.
 
 **Not possible:** Maricopa County, AZ (4.7 million). Copies of its table say "for non-commercial use only".
 
-**Not checked:** the site of Milwaukee, WI refuses programs, and Ramsey County, MN asks for a robot check. Ramsey is in the Twin Cities table anyway. San Diego points to an agreement we did not read. We did not get to Harris, Dallas, Tarrant and Bexar (TX), Orange and Riverside (CA), Clark (NV), Wayne (MI) and the other large counties, nor to the rest of the 50 states. They may have something.
+**Not checked:** the site of Milwaukee, WI refuses programs, and Ramsey County, MN asks for a robot check. Ramsey is in the Twin Cities table anyway. San Diego points to an agreement we did not read. We did not get to Harris, Dallas, Tarrant and Bexar (TX), Orange and Riverside (CA), Wayne (MI) and the other large counties, nor to the rest of the 50 states. They may have something.
 
 ## The whole country
 
