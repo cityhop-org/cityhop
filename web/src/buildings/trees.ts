@@ -32,6 +32,8 @@ export interface Grown {
 export interface Trees {
   group: T.Group;
   update: (x: number, y: number) => boolean;
+  // Takes away those whose trunk stands where `on` says.
+  drop: (on: (x: number, y: number) => boolean) => void;
 }
 // Trees of one kind on screen: F far, N near.
 interface Stand extends Grown {
@@ -389,6 +391,26 @@ export function trees(grown: Grown[]): Trees {
       }
       was = state;
       return true;
+    },
+    drop(on) {
+      for (const S of sets) {
+        let k = 0;
+        for (let i = 0; i < S.n; i++) {
+          if (on(S.xy[i * 2], S.xy[i * 2 + 1])) continue;
+          S.mat.copyWithin(k * 16, i * 16, i * 16 + 16);
+          S.col.copyWithin(k * 3, i * 3, i * 3 + 3);
+          S.xy.copyWithin(k * 2, i * 2, i * 2 + 2);
+          k++;
+        }
+        if (k === S.n) continue;
+        S.n = k;
+        if (S.N) clear(S, S.N);
+        S.F.instanceMatrix.array.set(S.mat);
+        S.F.instanceColor?.array.set(S.col);
+        S.F.count = k;
+        changed(S.F);
+        was = -1; // near and far are sorted anew
+      }
     },
   };
 }
