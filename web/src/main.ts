@@ -499,8 +499,8 @@ arriveIn(() => {
 if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
-    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
-    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
+    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: USGS and AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
+    : 'Heights: OpenStreetMap where known, else estimated. Hills: USGS and AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
   $('tagnote').hidden = true;
   const named = new Set<string>();
   const credit = () => {

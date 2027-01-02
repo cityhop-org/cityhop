@@ -4,6 +4,9 @@ export const COLOURS: Record<Kind, string> = {
   counties: '#5df0b4',
   districts: '#a8f7d5',
   highs: '#a8f7d5',
+  uppers: '#d9fff0',
+  middles: '#d9fff0',
+  firsts: '#d9fff0',
   cities: '#ffffff',
   zips: '#c3f5e2',
 };
@@ -12,6 +15,9 @@ export const DASHES: Record<Kind, number[]> = {
   counties: [],
   districts: [11, 4, 3, 4],
   highs: [11, 4, 3, 4],
+  uppers: [3, 4],
+  middles: [3, 4],
+  firsts: [3, 4],
   cities: [8, 5],
   zips: [0.1, 5],
 };

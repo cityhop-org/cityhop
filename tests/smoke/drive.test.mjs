@@ -160,7 +160,7 @@ test('a place of work is entered, and the card and the saved homes say how long 
     assert.match(text, /By car\s+without traffic/i);
     assert.match(text, /Work/);
     assert.ok(Math.abs(min - minutes) <= 1, `${min} for ${minutes}`);
-    const [low, high] = (await page.textContent('#home .drives .sub span'))
+    const [low, high] = (await page.textContent('#home .drives .sub'))
       .replace(/^Rush hour /, '')
       .split('\u2013')
       .map(inMinutes);
@@ -224,6 +224,78 @@ test('a place of work is entered, and the card and the saved homes say how long 
     const secret = new RegExp([lat.toFixed(3), lon.toFixed(3), ...home.spot.map((v) => v.toFixed(4))].join('|'));
     assert.ok(!asked.some((u) => secret.test(u)), asked.filter((u) => secret.test(u)).join());
     assert.ok(!(await page.evaluate(() => location.href)).includes(zip));
+  });
+  await t.test('with schools and two places the card is not too tall, and its end can be read', async () => {
+    // As in Minneapolis: a district, a school for each level, and both trips.
+    const origin = index.origin,
+      at = await page.evaluate(
+        async ([p, o]) => (await import('/src/geo.ts')).toLocal(...p, o).map(Math.round),
+        [home.spot, origin],
+      ),
+      ring = [at[0] - 3000, at[1] - 3000, 6000, 0, 0, 6000, -6000, 0, 0, -6000],
+      about = { source: 'Made-up Schools', url: 'https://example.org/' };
+    made['/data/us/06073.districts.json.gz'] = gzipSync(
+      JSON.stringify({
+        ...about,
+        year: '2025-26',
+        districts: [['2721240', 'Minneapolis Public School District', 'PK', '12', [ring]]],
+      }),
+    );
+    made['/data/us/06073.zones.json.gz'] = gzipSync(
+      JSON.stringify({
+        ...about,
+        ...{ licence: 'CC0', licence_url: 'https://example.org/terms', year: '2025-26', note: 'There is more.' },
+        zones: [
+          [0, [['Barton Elementary', 'PK-5', null, null]], [0]],
+          [1, [['Justice Page Middle', '6-8', null, null]], [0]],
+          [2, [['Washburn High', '9-12', null, null]], [0]],
+        ],
+        rings: [ring],
+      }),
+    );
+    await page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('cityhop-places'));
+      kept.places.push({ ...kept.places[0], name: 'Family' });
+      localStorage.setItem('cityhop-places', JSON.stringify(kept));
+    });
+    await open();
+    await card(0);
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll('#home .drives li').length === 2 &&
+        [...document.querySelectorAll('#home .drives .min')].every((e) => /\d/.test(e.textContent)) &&
+        document.querySelector('#home .quick li') &&
+        /Barton/.test(document.getElementById('home').textContent),
+      null,
+      { timeout: 20000 },
+    );
+    const measured = () =>
+      page.evaluate(() => {
+        const box = document.getElementById('home'),
+          high = (s) => [...document.querySelectorAll(s)].map((e) => e.offsetHeight);
+        box.scrollTop = 1e4;
+        const end = box.querySelector('nav').getBoundingClientRect(),
+          last = [...box.querySelectorAll('.quick li')].at(-1).getBoundingClientRect();
+        return {
+          ...{ all: box.scrollHeight, seen: box.clientHeight, wide: box.scrollWidth - box.clientWidth },
+          ...{ school: high('#homeschool > button'), trips: high('#home .drives li') },
+          ...{ hidden: last.bottom - end.top, out: end.bottom - box.getBoundingClientRect().bottom },
+        };
+      });
+    const size = await measured();
+    t.diagnostic(`the card is ${size.all} in ${size.seen}`);
+    assert.deepEqual(size.school, [54], 'two lines for the schools');
+    assert.deepEqual(size.trips, [34, 34], 'one line for each place');
+    assert.ok(size.all <= size.seen, `all of it fits: ${size.all} in ${size.seen}`);
+    // In a lower window it scrolls, and the last row does not lie over the end.
+    await page.setViewportSize({ width: 1280, height: 560 });
+    const low = await measured();
+    assert.ok(low.all > low.seen, 'it scrolls');
+    assert.ok(low.hidden <= 0 && low.out <= 0 && low.wide <= 0, `the end of it is covered: ${JSON.stringify(low)}`);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.click('#home .trips .own');
+    await page.click('#mine .have li:last-child button');
+    await page.click('#mine .shut');
   });
   await t.test('removing it takes the times away', async () => {
     await page.click('#home .trips .own');
