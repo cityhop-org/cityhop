@@ -499,11 +499,11 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
   const page = await visit(DENVER),
     line = (await page.evaluate(() => ride.me.x)) - 275,
     says = () => page.evaluate(() => document.querySelector('#homerisk button')?.textContent ?? ''),
-    opened = (re) =>
-      until(page, ([s, f]) => new RegExp(s, f).test(document.querySelector('#homerisk button')?.textContent ?? ''), [
-        re.source,
-        re.flags,
-      ]);
+    // Says what was there instead.
+    opened = async (re) => {
+      for (let n = 0; n < 100 && !re.test(await says()); n++) await page.waitForTimeout(100);
+      assert.match(await says(), re);
+    };
   await settled(page);
   const edge =
     Math.round(

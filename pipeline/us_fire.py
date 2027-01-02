@@ -165,6 +165,9 @@ def main(names=(), out=US, us=US, folder=RAW, places="raw/us/counties.json"):
     sizes = []
     for code in names:
         start, rings = time.time(), counties.rings[code]
+        if counties.box[code][2] - counties.box[code][0] > 180:
+            print(f"{code}: left out, it lies on both sides of the date line", flush=True)
+            continue
         data = of(*grid(*picture(code, rings, folder), rings, Projection(*borders.middle(found[code]))))
         sizes.append((tiles.write_json(f"{out}/{code}.fire.json.gz", data), code))
         text = "".join(data["rows"])

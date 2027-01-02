@@ -157,7 +157,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
   // First a look at which house it will be, then the same with facts about it.
   const scout = await visit();
   await stand(scout);
-  assert.ok(!asked.some((p) => /\.(near|schools)\./.test(p)), 'what is nearby was fetched before a card was open');
+  assert.ok(
+    !asked.some((p) => /\.(near|schools|flood|fire)\./.test(p)),
+    'what is nearby was fetched before a card was open',
+  );
   const q = await scout.evaluate(() => {
     const q = window.house;
     return { at: q.at, square: `${q.t.i}_${q.t.j}`, x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 };
@@ -206,6 +209,18 @@ test('a click on a house shows a label over it and a card', async (t) => {
       school(700, 'Creek Middle', 2, '6-8', 463, '', 0),
     ],
   };
+  // No digital flood map, and the longest words there are for wildfire: the card has to fit with them too.
+  const maps = {
+    source: 'Made-up maps',
+    url: 'https://example.org/',
+    licence: 'CC0',
+    licence_url: 'https://example.org/cc0',
+  };
+  made.flood = { ...maps, published: '2026-03-04', mapped: 'none', error: 10, zones: [], lines: [] };
+  made.fire = {
+    ...maps,
+    ...{ made: '2024', land: '2022', cell: 240, x: Math.round(x) - 120, y: Math.round(y) + 120, rows: ['24'] },
+  };
   const page = await visit();
   const before = await page.evaluate(() => document.getElementById('hud').offsetHeight);
   // Its sale has to be there, or this would be a home that was not sold.
@@ -234,6 +249,11 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.equal(bar[0], bar[1], 'the sale has the colour it has in the city');
     assert.match(await page.textContent('#home .quick'), /Groceries~\d+ min/);
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
+  });
+  await t.test('flood and wildfire are one line, with no word cut off', async () => {
+    const says = page.locator('#homerisk .says');
+    assert.match(await says.textContent(), /^Flood.*(no digital map|not mapped)\. Wildfire: medium to very high$/);
+    assert.ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight <= 20));
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
