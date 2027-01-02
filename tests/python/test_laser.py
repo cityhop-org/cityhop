@@ -76,3 +76,23 @@ def test_the_small_numbers():
     assert laser.packed({**m, "roof": "hip"}, 1) == (30, 24 * 16 + 8 + 4)
     assert laser.packed(m, 0) == (42, 0)  # drawn flat: half way up
     assert laser.packed({**m, "wall": 0.8}, 1) == (0, 0) and laser.packed("too rough", 1) == (0, 0)
+
+
+def test_a_roof_taken_for_noise_counts_and_a_bird_does_not():
+    r = np.random.default_rng(3)
+    roof = np.column_stack([r.uniform(0, 20, 2000), r.uniform(0, 20, 2000), 180 + r.normal(0, 0.05, 2000)])
+    birds = np.column_stack([r.uniform(0, 400, 60), r.uniform(0, 400, 60), r.uniform(100, 400, 60)])
+    low = np.column_stack([r.uniform(0, 20, 50), r.uniform(0, 20, 50), np.zeros(50)])
+    rest = lambda p, noise: np.column_stack([p, np.zeros(len(p)), np.ones(len(p)), np.full(len(p), noise)])
+    kept = laser.without_birds(np.concatenate([rest(roof, 1), rest(birds, 1), rest(low, 0)]))
+    assert kept.shape[1] == 5 and (kept[:, 2] < 1).sum() == 50
+    assert ((kept[:, 2] > 179) & (kept[:, 2] < 181)).sum() > 1900
+    assert len(kept) < 2055
+
+
+def test_halls_below_a_tower_are_not_the_tower():
+    line = [200, 200, 200, 0, 0, 120, -200, 0]
+    points = scan(lambda x, y: np.full(len(x), 15.0), ring=HOUSE)
+    found, why = laser.square([[1500, 0, 0, line]], points)
+    assert found[1] == [0] and why["lower than the map says"] == 1, "the map knows it is 150 m high"
+    assert abs(laser.square([[70, 0, 0, line]], points)[0][1][0] - 150) < 2, "7 m was our guess"

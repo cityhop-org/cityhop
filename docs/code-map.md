@@ -53,6 +53,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city
+    web/src/buildings/finish.ts   what a tall building is made of: the map's color and glass first, then a guess
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
     web/src/garden.ts      draws the ones close by. P switches them off
     web/src/places/        those places, one file per family, and car parks (lots.ts)
@@ -97,6 +99,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
     pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
+    pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
+    web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
+    pipeline/decks.py      lifts the deck of a bridge where the map gives a piece of it a height, so far the Golden Gate Bridge
+    web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
+    web/src/parts-file.ts  what is in their file, and the check of it
+    web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
@@ -141,6 +149,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
     web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map
     web/src/page.ts        finds a part of the page
+    web/src/element.ts     el(), the one way to make a piece of the page
+    web/src/panel.ts       what every panel and large window shares: title, X, Escape, focus, one open at a time
     tests/                 python/, js/ and smoke/ (browser)
     web/src/full-address.ts  whether what is typed is a full US address, and where to look for it
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in

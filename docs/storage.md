@@ -18,6 +18,7 @@ objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapill
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
 origins/06073/c8d9....origins.json.gz  where each height, type and tree is from, for the X-ray view
+parts/11001/c8d9....parts.json.gz     buildings in parts, such as domes and towers, from OpenStreetMap
 gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
 trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)

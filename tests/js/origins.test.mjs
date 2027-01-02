@@ -146,6 +146,14 @@ test('records and names show where the files have them', () => {
   assert.equal(say(facts, 'Height').value, '9.0 m');
   assert.equal(say(buildingFacts(house, 0, k), 'Walls, windows, doors').kind, GUESS);
 });
+test('walls are from the map where it names their color or glass', () => {
+  const k = knownOf(found()),
+    wall = (looks) => buildingFacts(house, 0, k, { looks }).find((f) => f.what.startsWith('Walls'));
+  assert.deepEqual([wall([0, 0xffd700, 1, 1]).kind, wall([0, 0xffd700, 1, 1]).value], [SEEN, 'Glass']);
+  assert.equal(wall([0, 0xffd700, 0, 0]).value, 'In this color');
+  assert.equal(wall([0, -1, 0, 1]).kind, GUESS, 'a hotel, and nothing about its walls');
+  assert.equal(groupOf('palmFar'), 'trees');
+});
 test('streets are on the map, and what we paint on and beside them is ours', () => {
   for (const up of [0.1, 0.12, 0.16]) assert.equal(stripOf(up + 1e-5), SEEN);
   for (const up of [0.07, 0.08, 0.11, 0.115, 0.2]) assert.equal(stripOf(up - 1e-5), GUESS);

@@ -27,6 +27,7 @@ SHARED = (
     "objects.json.gz",
     "origins.json.gz",
     "near.json.gz",
+    "parts.json.gz",
     "schools.json.gz",
     "districts.json.gz",
 )

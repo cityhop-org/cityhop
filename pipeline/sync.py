@@ -42,6 +42,7 @@ PARTS = {
     "schools": ("schools.json.gz",),
     "districts": ("districts.json.gz",),
     "gates": ("gates.json.gz",),
+    "parts": ("parts.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
     "ways": ("ways.pack", "ways.json.gz"),
 }  # what goes up together
@@ -60,6 +61,7 @@ KINDS = {
     "schools": "Schools",
     "districts": "School districts",
     "gates": "Gates",
+    "parts": "Buildings in parts",
     "trees": "Measured trees",
     "ways": "Streets as a network",
     "sold": "Homes sold",

@@ -1,4 +1,5 @@
 """Aerial photos for finished counties: python -m pipeline.photos 13121 [...]   or   python -m pipeline.photos top 50
+or only some squares of one county: python -m pipeline.photos 32003 -- -36_40 -36_41 [...]
 
 Gets USGS photos (about 2 m per pixel) for the squares where people live and writes us/<code>.photo.pack and its list,
 us/<code>.photo.json.gz. The map packs are read, never changed. The public server is shared with everyone, so this asks for a
@@ -41,8 +42,8 @@ class Slowly:
         time.sleep(at - now)
 
 
-def squares(code, least=LIVED_IN):
-    """{(i, j): its buildings} for the squares with enough of them."""
+def squares(code, least=LIVED_IN, *, only=()):
+    """{(i, j): its buildings} for the squares with enough of them, or for those in only, as i_j."""
     with gzip.open(f"{OUT}/{code}.json.gz") as f:
         index = json.load(f)
     found = {}
@@ -50,7 +51,7 @@ def squares(code, least=LIVED_IN):
         for key, (at, size, _) in index["squares"].items():
             pack.seek(at)
             buildings = json.loads(gzip.decompress(pack.read(size)))["b"]
-            if len(buildings) >= least:
+            if key in only if only else len(buildings) >= least:
                 found[tuple(map(int, key.split("_")))] = buildings
     return index, found
 
@@ -75,9 +76,9 @@ def roofs(photo, buildings):
     return bytes(out)
 
 
-def build(code, slowly):
+def build(code, slowly, only=()):
     start = time.time()
-    index, found = squares(code)
+    index, found = squares(code, only=only)
     raw = f"{RAW}/{code}"
     os.makedirs(raw, exist_ok=True)
     aerials = sources.Aerials(raw, Projection(*index["origin"]))
@@ -135,6 +136,12 @@ def biggest(count):
 
 def main(args):
     slowly, failed = Slowly(A_SECOND), 0
+    if "--" in args:
+        at = args.index("--")
+        if at != 1:
+            raise SystemExit("One county at a time when you name squares")
+        build(args[0], slowly, set(args[2:]))
+        return 0
     for code in biggest(int(args[1])) if args[:1] == ["top"] else args:
         try:
             build(code, slowly)

@@ -5,6 +5,7 @@ import { layers, credit } from './layers.ts';
 import { world } from './world.ts';
 import { gz } from './net.ts';
 import { DATA, county } from './town.ts';
+import { el } from './element.ts';
 const NS = 'http://www.w3.org/2000/svg',
   S = <K extends keyof SVGElementTagNameMap>(
     t: K,
@@ -13,15 +14,6 @@ const NS = 'http://www.w3.org/2000/svg',
   ): SVGElementTagNameMap[K] => {
     const e = document.createElementNS(NS, t);
     for (const n in a) e.setAttribute(n, String(a[n]));
-    e.append(...k);
-    return e;
-  },
-  el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
     e.append(...k);
     return e;
   };

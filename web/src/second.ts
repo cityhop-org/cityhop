@@ -31,6 +31,7 @@ import { showLinks } from './links.ts';
 import { isListed, loadListings, pins, saleMarkers, showListings } from './listings.ts';
 import { markers } from './markers.ts';
 import { minimap } from './minimap.ts';
+import { buildingParts } from './parts.ts';
 import { pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
@@ -222,6 +223,7 @@ export function second(hands: Hands) {
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
     doors = gated(scene),
+    domes = buildingParts(),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -285,11 +287,13 @@ export function second(hands: Hands) {
     clock,
     there: () => real,
     borders: () => borders.get()?.count(), // for the tests
+    parts: () => domes,
     gates: () => doors.now?.all ?? [],
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
+      domes.step(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },

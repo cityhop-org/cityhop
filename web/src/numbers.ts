@@ -20,6 +20,8 @@ import type { Check, Of } from './read.ts';
 import { date, reached, totals } from './coverage.ts';
 import { raw, unzip } from './net.ts';
 import { versionTag, LINKS, VERSION } from './project.ts';
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
 
 // A day, a month or a year that exists, or null. A moment: 2027-01-08T08:41:00Z.
 const isDate = (x: unknown): x is string =>
@@ -131,16 +133,7 @@ async function get<T>(u: string, is: Check<T>): Promise<Got<T>> {
   }
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
-    e.append(...k);
-    return e;
-  },
-  text = (textContent: string) => el('p', { textContent }),
+const text = (textContent: string) => el('p', { textContent }),
   cell = (label: string, ...k: (Node | string)[]) => {
     const e = el('td', {}, ...k);
     e.dataset.label = label;
@@ -296,32 +289,10 @@ const CSS = `
 // Opens the window with numbers fetched at this moment.
 export async function numbers() {
   document.getElementById('numbers')?.remove();
-  const d = el('dialog', { id: 'numbers' }),
-    title = el('h2', { textContent: 'Live numbers', tabIndex: -1, id: 'nut' }),
-    body = el('div', { className: 'in' }, text('Loading'));
-  d.setAttribute('aria-labelledby', 'nut');
-  d.append(
-    el('style', { textContent: CSS }),
-    el(
-      'header',
-      {},
-      title,
-      el('button', {
-        type: 'button',
-        textContent: 'Back to the ride',
-        onclick: () => {
-          d.close();
-        },
-      }),
-    ),
-    body,
-  );
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
-  document.body.append(d);
-  d.showModal();
-  title.focus();
+  const body = el('div', { className: 'in' }, text('Loading')),
+    { d, show } = dialog({ id: 'numbers', title: 'Live numbers' }, [], body);
+  d.prepend(el('style', { textContent: CSS }));
+  show();
   const [jobs, stored, counties, versions] = await Promise.all([
     get('us/status/jobs.json', isJobs),
     get('us/status/storage.json', isStored),

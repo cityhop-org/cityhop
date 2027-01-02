@@ -3,12 +3,15 @@
 import * as T from '../../vendor/three.module.min.js';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
+import { extra, here } from './region.ts';
 import type { Ground, Vec3 } from '../types.ts';
 
 // The last two are those of a laser scan, kept apart from the guessed ones.
-type Kind = 'oak' | 'pine' | 'crown' | 'slender';
+// palm is a guess, fan one that a scan measured.
+// lit: a measured palm with a lamp at its foot.
+type Kind = 'oak' | 'pine' | 'palm' | 'crown' | 'slender' | 'fan' | 'lit';
 // Also the small flowering tree of garden.ts.
-type Look = Exclude<Kind, 'slender'> | 'bloom';
+type Look = Exclude<Kind, 'slender' | 'palm' | 'fan' | 'lit'> | 'bloom';
 type Blob = [x: number, y: number, z: number, radius: number, height: number];
 // A shape while it is made: corners, normals, colours, places on the leaf picture, and triangles.
 interface Draft {
@@ -79,10 +82,10 @@ const blobs: Record<Look, Blob[]> = {
   ],
 };
 
-function start(): Draft {
+export function start(): Draft {
   return { p: [], n: [], c: [], u: [], i: [] };
 }
-function done(G: Draft) {
+export function done(G: Draft) {
   const b = new T.BufferGeometry();
   b.setAttribute('position', new T.Float32BufferAttribute(G.p, 3));
   b.setAttribute('normal', new T.Float32BufferAttribute(G.n, 3));
@@ -92,7 +95,7 @@ function done(G: Draft) {
   shared.add(b);
   return b;
 }
-function limb(G: Draft, a: Vec3, b: Vec3, ra: number, rb: number, c: T.Color, S: number) {
+export function limb(G: Draft, a: Vec3, b: Vec3, ra: number, rb: number, c: T.Color, S: number) {
   const n = G.p.length / 3;
   const ends: [Vec3, number][] = [
     [a, ra],
@@ -194,7 +197,10 @@ const PINES: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeomet
   farTree('pine', 1),
   farTree('pine', 0),
 ];
-const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
+const SHAPE: Record<
+  Exclude<Kind, 'palm' | 'fan' | 'lit'>,
+  [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]
+> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: PINES,
   slender: PINES,
@@ -210,47 +216,77 @@ interface One {
   r: number;
   r2: number;
 }
+// Palms are loaded only where there are any, see desert.ts.
+const shapeOf = (kind: Kind) => {
+  if (kind !== 'palm' && kind !== 'fan' && kind !== 'lit') return SHAPE[kind];
+  return extra.desert?.palms(kind === 'lit') ?? SHAPE.pine;
+};
 // How far the leaves of a shape reach, over the radius it is drawn with.
-const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1 };
+const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1, palm: 1, fan: 0.95, lit: 0.95 };
 const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2: ((x * 13 + y * 7) % 17) / 17 });
 // A laser scan does not say what kind a tree is. This guesses a pine where it is tall and slender.
-const kindOf = (h: number, width: number, r: number): Kind =>
-  h > 11 && h > width * (1.5 + r * 1.3) ? 'slender' : 'crown';
+// In a desert nearly everything tall and narrow is a palm.
+const kindOf = (h: number, width: number, r: number): Kind => {
+  if (here?.dry) return h > 5 && width < 8 && h > width * (1.05 + r * 0.45) ? 'fan' : 'crown';
+  return h > 11 && h > width * (1.5 + r * 1.3) ? 'slender' : 'crown';
+};
+// A tree that only the map or a photo hints at, in cell a, b of 2 m.
+function guessed(a: number, b: number): One & { kind: Kind } {
+  const x = a * 2 + 1,
+    y = b * 2 + 1,
+    mix = (a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100,
+    { r, r2 } = dice(x, y);
+  if (here?.dry)
+    return mix < 55
+      ? { kind: 'palm', x, y, w: 1.8 + r * 0.6, h: 7 + r * 9, r, r2 }
+      : { kind: 'oak', x, y, w: 2 + r * 1.4, h: 4.5 + r * 3.5, r, r2 };
+  const kind = mix < 28 ? 'pine' : 'oak';
+  return {
+    kind,
+    x,
+    y,
+    w: (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1),
+    h: (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
+    r,
+    r2,
+  };
+}
 // Where each tree stands, how large it is and its colour, as numbers. cells: estimated ones. real: x, y, height and width of measured ones.
 export function grow(
   cells: number[],
   height: Ground,
   blocked: (i: number, j: number) => boolean,
   real: number[] = [],
+  lit?: (x: number, y: number) => boolean,
 ): Grown[] {
   const M = new T.Matrix4(),
     q = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
-    kinds: Record<Kind, One[]> = { oak: [], pine: [], crown: [], slender: [] };
+    kinds: Record<Kind, One[]> = { oak: [], pine: [], palm: [], crown: [], slender: [], fan: [], lit: [] };
   for (let i = 0; i + 1 < cells.length; i += 2) {
     const a = cells[i],
       b = cells[i + 1];
     if (blocked(a, b)) continue;
-    const kind = (a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak',
-      x = a * 2 + 1,
-      y = b * 2 + 1,
-      { r, r2 } = dice(x, y),
-      h = (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
-      w = (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1);
-    kinds[kind].push({ x, y, w, h, r, r2 });
+    const g = guessed(a, b);
+    kinds[g.kind].push(g);
   }
+  const kindAt = (x: number, y: number, h: number, width: number, r: number) => {
+    const kind = kindOf(h, width, r);
+    return kind === 'fan' && lit?.(x, y) ? 'lit' : kind;
+  };
   for (let i = 0; i + 3 < real.length; i += 4) {
     const [x, y, h, width] = real.slice(i, i + 4),
       { r, r2 } = dice(x, y),
-      kind = kindOf(h, width, r);
+      kind = kindAt(x, y, h, width, r);
     kinds[kind].push({ x, y, w: width / 2 / WIDER[kind], h, r, r2 });
   }
-  return (['oak', 'pine', 'crown', 'slender'] as const)
+  return (['oak', 'pine', 'palm', 'crown', 'slender', 'fan', 'lit'] as const)
     .filter((kind) => kinds[kind].length)
     .map((kind) => {
-      const list = kinds[kind],
+      const dusty = here?.dry && kind !== 'palm' && kind !== 'fan' && kind !== 'lit', // leaves that live on little water are more gray than green
+        list = kinds[kind],
         n = list.length,
         mat = new Float32Array(n * 16),
         col = new Float32Array(n * 3),
@@ -262,20 +298,21 @@ export function grow(
         );
         xy[i * 2] = x;
         xy[i * 2 + 1] = y;
-        col[i * 3] = 0.8 + r2 * 0.5;
-        col[i * 3 + 1] = 0.82 + r * 0.3;
-        col[i * 3 + 2] = 0.8 + r2 * 0.25;
+        col[i * 3] = (0.8 + r2 * 0.5) * (dusty ? 0.94 : 1);
+        col[i * 3 + 1] = (0.82 + r * 0.3) * (dusty ? 0.86 : 1);
+        col[i * 3 + 2] = (0.8 + r2 * 0.25) * (dusty ? 0.95 : 1);
       });
       return { kind, n, mat, col, xy };
     });
 }
 // For the X-ray view, see named() in origins.ts. What is known of the others depends on their square.
-const nameOf = (kind: Kind) => (kind === 'crown' || kind === 'slender' ? 'measured tree' : '');
+const nameOf = (kind: Kind) =>
+  kind === 'crown' || kind === 'slender' || kind === 'fan' || kind === 'lit' ? 'measured tree' : '';
 // Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
 export function trees(grown: Grown[]): Trees {
   const group = new T.Group(),
     sets = grown.map(({ kind, n, mat, col, xy }): Stand => {
-      const F = new T.InstancedMesh(SHAPE[kind][2], mTree, n);
+      const F = new T.InstancedMesh(shapeOf(kind)[2], mTree, n);
       F.instanceMatrix.array.set(mat);
       F.instanceColor = new T.InstancedBufferAttribute(col.slice(), 3);
       F.name = nameOf(kind);
@@ -313,7 +350,7 @@ export function trees(grown: Grown[]): Trees {
     for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
     if (S.N && S.N.instanceMatrix.count < hit.length) clear(S, S.N);
     if (!S.N && hit.length) {
-      S.N = new T.InstancedMesh(SHAPE[S.kind][0], mLeaf, Math.min(S.n, hit.length + 60));
+      S.N = new T.InstancedMesh(shapeOf(S.kind)[0], mLeaf, Math.min(S.n, hit.length + 60));
       S.N.instanceColor = new T.InstancedBufferAttribute(new Float32Array(S.N.instanceMatrix.count * 3), 3);
       S.N.boundingSphere = S.sphere;
       S.N.name = nameOf(S.kind);
@@ -346,7 +383,7 @@ export function trees(grown: Grown[]): Trees {
       px = x;
       py = y;
       for (const S of sets) {
-        S.F.geometry = SHAPE[S.kind][state ? 1 : 2];
+        S.F.geometry = shapeOf(S.kind)[state ? 1 : 2];
         if (state === 2) split(S, x, y);
         else if (S.N) join(S, S.N);
       }

@@ -76,6 +76,10 @@ class Building:
     row_units: int | None = None
     year: int = 0  # built, where a city says so
     measured: float = 0  # height tagged on the map, metres; 0 when there is none
+    wall: tuple | None = None  # colour of its walls on the map
+    top: tuple | None = None  # and of its roof
+    glass: bool = False  # the map says its walls are glass or mirrors
+    hotel: bool = False
 
 
 def number(text, most):
@@ -85,6 +89,38 @@ def number(text, most):
     except ValueError:
         return 0
     return value if 0 < value <= most else 0
+
+
+COLOURS = {  # names people write on the map, with the shade such a wall usually has
+    "white": (236, 234, 228),
+    "black": (34, 35, 38),
+    "grey": (142, 142, 140),
+    "gray": (142, 142, 140),
+    "silver": (178, 182, 186),
+    "brown": (112, 78, 54),
+    "beige": (214, 200, 172),
+    "cream": (232, 222, 196),
+    "tan": (196, 170, 132),
+    "gold": (212, 168, 60),
+    "yellow": (222, 196, 104),
+    "orange": (204, 128, 66),
+    "red": (150, 56, 46),
+    "pink": (218, 168, 160),
+    "blue": (70, 104, 146),
+    "green": (78, 116, 88),
+}
+
+
+def colour(text):
+    """A colour tag as (r, g, b), or None for a word we do not know."""
+    text = (text or "").strip().lower()
+    if text.startswith("#") and len(text) in (4, 7):
+        digits = text[1:] if len(text) == 7 else "".join(c * 2 for c in text[1:])
+        try:
+            return tuple(int(digits[k : k + 2], 16) for k in (0, 2, 4))
+        except ValueError:
+            return None
+    return COLOURS.get(text)
 
 
 def buried(tags):
@@ -114,6 +150,9 @@ def read_building(way, ring):
     business = bool(tags.get("shop") or tags.get("amenity") or tags.get("office"))
     b = Building(way["id"], ring, area, centre, tag, business, int(house), levels, height, tags.get("name", ""))
     b.measured, b.year = tagged, int(number(tags.get("cityhop:year"), 2100))
+    b.wall, b.top = colour(tags.get("building:colour")), colour(tags.get("roof:colour"))
+    b.glass = tags.get("building:material", tags.get("material")) in ("glass", "mirror")
+    b.hotel = tag == "hotel" or tags.get("tourism") == "hotel" or tags.get("amenity") == "casino"
     add_storefront(b, tags, *centre)
     return b
 
