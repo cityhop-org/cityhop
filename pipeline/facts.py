@@ -39,6 +39,7 @@ LICENCES = (
     "PDDL",
     "Public domain",
     "CC BY",
+    "CC BY-SA",
     "ODbL",
     "Own terms",
 )  # own terms: when they say that anyone may share it
