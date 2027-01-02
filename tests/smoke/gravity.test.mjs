@@ -171,7 +171,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     await page.waitForSelector('#homefar:not([hidden])', { timeout: 10000 });
     assert.ok(!(await page.isVisible('#home')));
     const line = await page.textContent('#homefar');
-    assert.ok(line.startsWith(title), line);
+    assert.ok(line.startsWith(title.replace('On or near', 'Near')), line);
     assert.match(line, /(1\.[6-9]|2\.\d) miGo back/);
     assert.equal(await full(), before);
   });

@@ -14,7 +14,8 @@ const NS = 'http://www.w3.org/2000/svg',
   STRUCK = 'M3 3l18 18';
 // Not in style.css, so that it does not count for the start.
 const CSS = `
-.pull{display:flex;border-right:1px solid var(--line-strong)}.pull button{display:grid;place-items:center;width:42px;min-height:40px;padding:0;border:0;border-radius:0;background:none}.pull button+button{border-left:1px solid var(--line)}.pull button:hover,.pull button:focus-visible{background:var(--on);color:var(--on-ink)}#corner .pull svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.pull .cut,.pull [aria-disabled=true]{color:var(--muted)}.pull .cut path:last-child{stroke:var(--warn)}.pull button:not(.cut) path:last-child{display:none}.pull .cut:hover{color:var(--on-ink)}.pull [aria-disabled=true] svg{opacity:.5}
+.pull{display:flex;border-right:1px solid var(--line-strong)}.pull button{display:grid;place-items:center;width:42px;min-height:40px;padding:0;border:0;border-radius:0;background:none}.pull button+button{border-left:1px solid var(--line)}.pull button:focus-visible{background:var(--on);color:var(--on-ink)}#corner .pull svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.pull .cut,.pull [aria-disabled=true]{color:var(--muted)}.pull .cut path:last-child{stroke:var(--warn)}.pull button:not(.cut) path:last-child{display:none}.pull [aria-disabled=true] svg{opacity:.5}
+/* A finger leaves no mark behind. */@media(hover:hover){.pull button:is(:hover,.cut:hover){background:var(--on);color:var(--on-ink)}}
 /* On a phone they stand above the buttons for up and down. */@media(max-width:700px){.pull{position:fixed;right:12px;bottom:247px;border:1px solid var(--edge);background:var(--panel)}.pull button{width:44px;min-height:44px}}
 `;
 function button(what: string, click: () => void) {
