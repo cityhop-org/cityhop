@@ -57,6 +57,7 @@ export interface Config {
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
   real: boolean; // the time and the weather there now, until someone picks their own
+  ethnicity: boolean; // on a home card, see people-part.ts. Off until somebody turns it on
 }
 export const FALLBACK: Config = {
   theme: 'simple',
@@ -107,6 +108,7 @@ export const FALLBACK: Config = {
   hour: 13,
   weather: 'clear',
   real: true,
+  ethnicity: false,
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
 const isLimit = (x: unknown): x is number | null => orNull(isNumber)(x) && (x === null || Number.isFinite(x)),
@@ -177,6 +179,7 @@ export function merge(base: Config, extra: unknown): Config {
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
     real: yes('real', base.real),
+    ethnicity: yes('ethnicity', base.ethnicity),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }

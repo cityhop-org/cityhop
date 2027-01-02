@@ -1,4 +1,4 @@
-// The picture before this one: where light that bounces, and reflections, take their colours from.
+// The picture before this one: where reflections take their colours from.
 import * as T from '../../../vendor/three.module.min.js';
 export function past() {
   const size = new T.Vector2(),

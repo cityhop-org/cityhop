@@ -33,7 +33,7 @@ const SMOOTH = `uniform sampler2D uA;
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),E=textureSize(uA,0)-1;vec2 m=texelFetch(uA,i,0).rg;float s=0.,w=0.;
 for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 a=texelFetch(uA,clamp(i+ivec2(x,y),ivec2(0),E),0).rg;float k=max(0.,1.-abs(a.g-m.g)/(.04*m.g+.05))+1e-4;s+=a.r*k;w+=k;}
 gl_FragColor=vec4(s/w,m.g,0.,1.);}`;
-// Another way to work it out, see extra/bounce.ts.
+// Another way to work it out, see most/bounce.ts.
 export interface Recipe {
   work: string;
   smooth: string;

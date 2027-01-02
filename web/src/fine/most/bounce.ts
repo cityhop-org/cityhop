@@ -22,9 +22,6 @@ gl_FragColor=vec4(gi*.23,mix(clamp(vis/3.,0.,1.),1.,smoothstep(.55,.95,z/uFarP.w
 const SMOOTH = `${WHERE}uniform sampler2D uA;
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),E=textureSize(uA,0)-1;float m=far(i),w=0.;vec4 s=vec4(0.);
 for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){ivec2 c=clamp(i+ivec2(x,y),ivec2(0),E);float k=max(0.,1.-abs(far(c)-m)/(.04*m+.05))+1e-4;s+=texelFetch(uA,c,0)*k;w+=k;}gl_FragColor=s/w;}`;
-// How far away something on the screen is, for the materials.
-export const DEEP = `uniform highp sampler2D uFar;uniform vec4 uFarP;
-float deep(ivec2 i){float d=texelFetch(uFar,i,0).r;return uFarP.z*uFarP.w/(uFarP.w-d*(uFarP.w-uFarP.z));}`;
 // What a material asks: how dark the corner is, and in fGi the light that comes from around.
 export const BOUNCE = `uniform sampler2D uAo;uniform vec3 uCorner;vec3 fGi=vec3(0.);
 float corner(float z){if(uCorner.z<=0.)return 1.;vec2 p=gl_FragCoord.xy*uCorner.xy*vec2(textureSize(uAo,0))-.5;ivec2 i=ivec2(floor(p)),E=textureSize(uAo,0)-1;vec2 f=p-vec2(i);vec4 s=vec4(0.);float w=0.;

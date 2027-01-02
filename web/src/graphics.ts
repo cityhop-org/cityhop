@@ -3,10 +3,10 @@
 import { ui, setConfig, onConfig } from './config.ts';
 import { levelFor, light } from './device.ts';
 import type { Level } from './device.ts';
-import type * as Extras from './fine/extra/index.ts';
+import type * as Most from './fine/most/index.ts';
 import type { Stage, fine } from './fine/index.ts';
 import type { Look } from './fine/looks.ts';
-import { health } from './frames.ts';
+import { frames, health } from './frames.ts';
 import { offer, say } from './share.ts';
 // Dots for each point of the screen on Normal, at most.
 export const PIXELS = 1.75;
@@ -21,12 +21,12 @@ const ALL: { id: Level; name: string; about: string }[] = [
   {
     id: 'high',
     name: 'High',
-    about: 'Shadows, reflections, a real sky and finer materials. For a computer from the last few years.',
+    about: 'Shadows, reflections, a real sky and finer materials. Needs a strong computer.',
   },
   {
     id: 'ultra',
     name: 'Ultra',
-    about: 'The same, sharper, with real reflections, and you see almost twice as far. Uses more battery.',
+    about: 'The same, sharper, and you see almost twice as far. Needs a very strong computer, and may be slow.',
   },
   {
     id: 'max',
@@ -49,6 +49,14 @@ export function watch(usual: number) {
     return n >= LONG;
   };
 }
+// Ms between two frames, in the middle of the last second or two. health() looks back four seconds and more, and would still see what was before
+// the last change.
+const LAST = 60;
+export function lately(f: Pick<typeof frames, 'gap' | 'at'> = frames) {
+  const n = f.gap.length,
+    last = Array.from({ length: LAST }, (_, i) => f.gap[(f.at - i + n) % n]).sort((a, b) => a - b);
+  return last[LAST >> 1];
+}
 // Before it says so, High draws fewer dots, which nobody sees on a fine screen: a computer without a fan gets slower as it gets warm.
 export const DOTS = [2, 1.75, 1.5];
 const MISSED = 18.5, // ms between two frames: 60 a second was not held
@@ -62,6 +70,12 @@ export function fewer(usual: number) {
     return true;
   };
 }
+// Ultra needs less than Max, and a higher look comes with what the lower one has.
+const ULTRA: readonly string[] = ['depth', 'seen', 'leaves'];
+const parts = (look: Look) => {
+  if (!look.extra.length) return null;
+  return look.extra.every((e) => ULTRA.includes(e)) ? import('./fine/extra/index.ts') : import('./fine/most/index.ts');
+};
 export function graphics(stage: Stage) {
   const { R } = stage,
     told = new Set<Level>();
@@ -69,7 +83,7 @@ export function graphics(stage: Stage) {
   let now: ReturnType<typeof fine> | null = null,
     asked: Level | Look = 'normal',
     hidden = false,
-    shot: ReturnType<(typeof Extras)['picture']> | null = null,
+    shot: ReturnType<(typeof Most)['picture']> | null = null,
     posing = false, // the ride stands still
     timer = 0;
   const standing = () => posing;
@@ -88,7 +102,7 @@ export function graphics(stage: Stage) {
     const asks = !!below && !told.has(level) && !ui.patient;
     timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      const { typical } = health();
+      const typical = lately();
       if (level === 'high') {
         const ratio = R.getPixelRatio(),
           next = DOTS.find((d) => d < ratio);
@@ -128,7 +142,7 @@ export function graphics(stage: Stage) {
       { fine, LOOKS } = await import('./fine/index.ts');
     if (!fresh()) return;
     const look = typeof want === 'string' ? LOOKS[want] : want;
-    const extra = look.extra.length ? await import('./fine/extra/index.ts') : null;
+    const extra = await parts(look);
     if (!fresh()) return;
     clear();
     const next = fine(stage, look, extra);
@@ -174,12 +188,12 @@ export function graphics(stage: Stage) {
     },
     go,
     posing: standing,
-    // One picture as good as it can be, see extra/picture.ts. It takes the highest look, whatever is picked, and goes back to that in ride().
+    // One picture as good as it can be, see most/picture.ts. It takes the highest look, whatever is picked, and goes back to that in ride().
     async shoot(rider: boolean) {
       posing = true;
       drop();
       stage.own.visible = rider;
-      const [{ LOOKS }, { picture }] = await Promise.all([import('./fine/index.ts'), import('./fine/extra/index.ts')]);
+      const [{ LOOKS }, { picture }] = await Promise.all([import('./fine/index.ts'), import('./fine/most/index.ts')]);
       pose ??= { ...LOOKS.max, pixels: 4, over: Math.max(1, 2 / devicePixelRatio) };
       await bring(pose);
       const city = now;

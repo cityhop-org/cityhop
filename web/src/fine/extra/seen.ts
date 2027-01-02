@@ -1,3 +1,6 @@
+// How far away something on the screen is, for the materials.
+export const DEEP = `uniform highp sampler2D uFar;uniform vec4 uFarP;
+float deep(ivec2 i){float d=texelFetch(uFar,i,0).r;return uFarP.z*uFarP.w/(uFarP.w-d*(uFarP.w-uFarP.z));}`;
 // What is really there in glass, water and wet streets: it follows the reflected ray over the screen until it meets something, and takes its
 // colour. Where the ray leaves the screen, the reflection of mirror.ts is taken, which shows the city all around but not from quite this spot.
 export const SEEN = `uniform sampler2D uLast;uniform mat4 uNow,uLastM;

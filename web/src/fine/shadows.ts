@@ -12,7 +12,7 @@ const TURNS = [
   [8, 3],
   [24, 13],
 ];
-// compare: whether the chip says by itself what lies in the shade. extra/soft.ts looks at the distances instead.
+// compare: whether the chip says by itself what lies in the shade. most/soft.ts looks at the distances instead.
 export function shadows(size: number, reach: readonly number[], compare = true) {
   const deep = reach.map(() => 1),
     maps = reach.map((r, i) => {

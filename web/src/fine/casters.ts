@@ -28,7 +28,7 @@ export function casters(scene: T.Scene, meet: (m: T.Material) => void) {
       return true;
     }
     meet(m);
-    if (o.name === 'grass') return true; // extra/grass.ts: too fine to throw a shadow
+    if (o.name === 'grass') return true; // most/grass.ts: too fine to throw a shadow
     if (m === mRoad) all.roads.push(o);
     if (!(m instanceof T.MeshLambertMaterial) || m.transparent || m === mRoad) return false;
     if (trustOf(m)) all.ground.children.push(o);

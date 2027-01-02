@@ -6,10 +6,10 @@ import * as T from '../../web/vendor/three.module.min.js';
 import { ShaderLib } from 'three';
 import { FALLBACK, merge } from '../../web/src/config.ts';
 import { VALUES, change, kindOf, swap } from '../../web/src/fine/light.ts';
-import * as extra from '../../web/src/fine/extra/index.ts';
+import * as extra from '../../web/src/fine/most/index.ts';
 import { LOOKS } from '../../web/src/fine/looks.ts';
 import { ground, mBuild, mLeaf, mRoad, mTree } from '../../web/src/materials.ts';
-import { LONG, SLOW, fewer, watch } from '../../web/src/graphics.ts';
+import { LONG, SLOW, fewer, lately, watch } from '../../web/src/graphics.ts';
 import { copy, strip, wear, wears } from '../../web/src/wardrobe.ts';
 const shaderOf = (m) => {
   const s = {
@@ -122,4 +122,10 @@ test('the drawings of one picture are spread evenly over a dot', () => {
   for (let x = 0; x < 4; x++)
     for (let y = 0; y < 4; y++)
       assert.ok(at.filter(([a, b]) => Math.floor(a * 4) === x && Math.floor(b * 4) === y).length >= 6);
+});
+test('how fast it is now is not what it was before the last change', () => {
+  const gap = new Float32Array(240).fill(30);
+  for (let i = 0; i < 40; i++) gap[i] = 16;
+  assert.equal(lately({ gap, at: 39 }), 16);
+  assert.equal(lately({ gap, at: 20 }), 30);
 });

@@ -13,7 +13,7 @@ export interface Look {
   sky: boolean;
   detail: boolean; // materials close by
   glow: boolean; // around lights at night
-  extra: readonly Extra[]; // what comes from extra/
+  extra: readonly Extra[]; // what comes from extra/ and most/
   farther: number; // metres of view more than Normal
 }
 export const LOOKS = {

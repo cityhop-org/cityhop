@@ -10,7 +10,7 @@ import { corners } from './corners.ts';
 import { glow } from './glow.ts';
 import { heaven } from './heaven.ts';
 import { VALUES, change, kindOf } from './light.ts';
-import type * as Extras from './extra/index.ts';
+import type { Parts } from './parts.ts';
 import type { Extra, Look } from './looks.ts';
 import { mirror } from './mirror.ts';
 import { shadows } from './shadows.ts';
@@ -29,19 +29,23 @@ const shown = (c: string) => new T.Color(c).convertLinearToSRGB(), // as on the 
   GOLD = new T.Color(0.62, 0.26, 0.06),
   PALE = new T.Color(0.16, 0.13, 0.08);
 const FAR = 2500; // the far plane of main.ts
-type Parts = typeof Extras;
-// What a look is made of. extra: that folder, for a look that needs it.
-function made(scene: T.Scene, look: Look, extra: Parts | null) {
-  const has = (name: Extra) => (look.extra.includes(name) ? extra : null);
+// What a look is made of. extra: what comes from extra/ and most/, for a look that needs it.
+function base(look: Look, recipe?: ReturnType<NonNullable<Parts['bounce']>>) {
   return {
-    dark: look.shadows ? shadows(look.shadows, look.reach, !has('soft')) : null,
-    dim: look.corners ? corners(look.corners, has('bounce')?.bounce()) : null,
+    dark: look.shadows ? shadows(look.shadows, look.reach, !look.extra.includes('soft')) : null,
+    dim: look.corners ? corners(look.corners, recipe) : null,
     glass: look.mirror ? mirror(look.mirror) : null,
     lights: look.glow ? glow() : null,
     above: look.sky ? heaven(VALUES) : null,
+  };
+}
+function made(scene: T.Scene, look: Look, extra: Parts | null) {
+  const has = (name: Extra) => (look.extra.includes(name) ? extra : null);
+  return {
+    ...base(look, has('bounce')?.bounce?.()),
     earlier: (has('bounce') ?? has('seen'))?.past() ?? null,
-    beams: has('haze')?.rays(look.reach.length) ?? null,
-    lawn: has('grass')?.grass(scene) ?? null,
+    beams: has('haze')?.rays?.(look.reach.length) ?? null,
+    lawn: has('grass')?.grass?.(scene) ?? null,
   };
 }
 export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Parts | null) {
@@ -102,7 +106,7 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     v.uMir.value = glass.texture;
     v.uMirC.value.set(glass.at.x, glass.at.y, glass.at.z, 1);
   }
-  // pose: which drawing of a picture this is, see extra/picture.ts. 0 while one rides.
+  // pose: which drawing of a picture this is, see most/picture.ts. 0 while one rides.
   function before(pose: number) {
     n++;
     if (!pose) clock = (performance.now() / 1000) % 1000;
@@ -110,7 +114,7 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     v.uCorner.value.z = 0; // the reflection has no corners, which are those of the screen
     things.look();
     sun();
-    if (pose && extra) turn(pose, extra.even);
+    if (pose && extra?.even) turn(pose, extra.even);
     lawn?.draw(R, own.position, things.all);
     const lit = light.sun.intensity > 0.02;
     v.uShade.value = lit ? 1 : 0;
@@ -130,7 +134,7 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     if (dim) v.uCorner.value.set(1 / size.x, 1 / size.y, 1);
   }
   // The sun is half a degree wide.
-  function turn(pose: number, even: Parts['even']) {
+  function turn(pose: number, even: NonNullable<Parts['even']>) {
     const a = even(pose, 5) * 2 * Math.PI,
       r = Math.sqrt(even(pose, 7)) * 0.0047;
     side.set(-v.uSun.value.z, 0, v.uSun.value.x).normalize();

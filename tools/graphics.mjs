@@ -5,6 +5,7 @@
 // held back to 60 a second, so that one sees how much room is left. With --held they are, as for people, and then the chip slows itself down and
 // its own time says little. Times are of this machine, and of what else it does: laps repeats all of them.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { CHANNEL } from './chrome.mjs';
@@ -59,7 +60,14 @@ const { high, ultra, max } = LOOKS,
     picked: 'high', // as someone who picks it gets it: with fewer dots when it is too slow
     ultra,
     max,
-    ...Object.fromEntries(max.extra.map((e) => [e, { ...ultra, extra: e === 'haze' ? ['soft', e] : [e] }])),
+    // What only Max has, each alone on Ultra, and then what only Ultra has, each alone on High.
+    ...Object.fromEntries(
+      ['soft', 'bounce', 'haze', 'grass'].map((e) => [
+        e,
+        { ...ultra, extra: [...ultra.extra, ...(e === 'haze' ? ['soft'] : []), e] },
+      ]),
+    ),
+    ...Object.fromEntries(ultra.extra.map((e) => [e, { ...high, extra: [e] }])),
     far: { ...ultra, farther: 1700 },
     dots: { ...ultra, pixels: 3, over: 1.5 },
   },
@@ -131,7 +139,8 @@ for (const [name, place] of Object.entries(PLACES).filter(
   }
   for (let lap = 0; lap < +arg('laps', 1); lap++)
     for (const look of looks) {
-      const { code, bytes } = site.sent;
+      const { code, bytes } = site.sent,
+        load = loadavg()[0];
       await page.evaluate(async (look) => {
         await ride.picture.go(look);
       }, ALL[look]);
@@ -176,8 +185,10 @@ for (const [name, place] of Object.entries(PLACES).filter(
         place: name,
         look,
         lap,
+        load, // what else this computer did, in the minute before
         middle: mid(r.gaps),
         slow: mid(r.gaps, 0.99),
+        end: mid(r.gaps.slice(r.gaps.length >> 1)), // the second half alone, after it may have gone down a step
         chip: mid(r.chip),
         chipSlow: mid(r.chip, 0.95),
         code: mid(r.work),
@@ -190,8 +201,8 @@ for (const [name, place] of Object.entries(PLACES).filter(
       };
       rows.push(row);
       console.log(
-        Object.values(row)
-          .map((x) => (typeof x === 'number' ? x.toFixed(1) : x))
+        Object.entries(row)
+          .map(([k, x]) => (typeof x === 'number' ? `${k} ${x.toFixed(1)}` : x))
           .join(' | '),
       );
     }

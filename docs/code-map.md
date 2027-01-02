@@ -46,6 +46,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
     web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
+    web/src/people.ts      who lives around a home, from the Census: the file of a county, and the numbers in words
+    web/src/people-part.ts that as a part of the home card: one line, the table behind it, and the switch for race and ethnicity
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
@@ -82,7 +84,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/graphics.ts    the graphics setting: fetches High and Ultra when picked, and offers a step down when they are slow
     web/src/fine/          what those add: looks.ts has their numbers, index.ts draws each frame, light.ts and detail.ts change the materials,
                            shadows.ts, corners.ts, mirror.ts, heaven.ts and glow.ts make shadows, darker corners, reflections, the sky and the glow
-    web/src/fine/extra/    what only Max and the picture mode need: softer shadows, light that bounces, real reflections, depth, haze, grass, wind
+    web/src/fine/extra/    what Ultra needs: what is really there in glass, depth in walls, wind in the leaves
+    web/src/fine/most/     what Max and the picture mode need on top: softer shadows, light that bounces, haze, blades of grass, the picture
     web/src/picture.ts     "Take a picture": the ride stands still for one picture that gets better and better, and can be saved
     web/src/more.ts        how much farther one sees on the higher settings
     web/src/wardrobe.ts    changes to a material's shader that come and go, for those and for the weather
@@ -244,7 +247,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/around.py     zip borders, prices and small maps for every county
     pipeline/beside.py     which counties lie around each, for riding on into the next one: web/beside.json.gz
     pipeline/gazetteer.py  every US town and zip code, for the search box
-    pipeline/sync.py       uploads finished counties to R2
+    pipeline/sync.py       uploads finished counties to R2, goes back to earlier versions, and finds files nobody needs
+    pipeline/live.py       are the new files of an upload good? Asks the game's checks before and the live site after
+    tools/opens.mjs        can the game open these map files? For pipeline/live.py
     pipeline/records.py    what each job did, for anyone to read, and the issue when one fails or its data gets old
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
@@ -254,6 +259,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
     pipeline/us_districts.py  borders of school districts, one file per county
     pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
+    pipeline/us_people.py  who lives around a home, by census tract: two small files per county, see around-here.md
     sources/zones/         one settings file per publisher of school zones, see school-zones.md
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes

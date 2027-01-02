@@ -4,7 +4,7 @@ import * as T from '../../vendor/three.module.min.js';
 import type { Shader } from '../wardrobe.ts';
 import { mBuild, mLeaf, mRoad, mTree, trustOf } from '../materials.ts';
 import { BUILD, GROUND, ROAD } from './detail.ts';
-import type * as Extras from './extra/index.ts';
+import type { Parts } from './parts.ts';
 import type { Extra, Look } from './looks.ts';
 const light = T.ShaderChunk.lights_fragment_begin,
   SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
@@ -34,7 +34,7 @@ export const VALUES = {
   uFarP: { value: new T.Vector4() }, // and what it takes to read that, see corners.ts
   uLast: none(), // the picture before this one
   uLastM: { value: new T.Matrix4() }, // from a place in the city to its place on that
-  uAbove: { value: 0 }, // 1 while the ground is drawn from above, see extra/grass.ts
+  uAbove: { value: 0 }, // 1 while the ground is drawn from above, see most/grass.ts
   uWind: { value: 0 }, // seconds
   uNow: { value: new T.Matrix4() }, // and on this one
   uBack: { value: new T.Matrix4() }, // from a place before the eye to its place on the last
@@ -71,7 +71,6 @@ const WET = 'totalEmissiveRadiance+=uHaze*f;';
 // The reflection in a surface: d the way it goes, n how the surface lies, near as in MIRROR.
 export const reflected = (look: Look, d: string, n: string, near: string) =>
   look.extra.includes('seen') ? `seen(vFw,${d},${n},${near})` : `mirror(${d},vFw,${near})`;
-type Parts = typeof Extras;
 const kinds = ['build', 'road', 'ground', 'leaf', 'tree', 'thing'] as const;
 export type Kind = (typeof kinds)[number];
 export const kindOf = (m: T.Material): Kind => {

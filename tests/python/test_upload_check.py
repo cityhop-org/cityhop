@@ -45,8 +45,8 @@ def test_the_upload_stops_before_the_first_file(tmp_path):
         def size(self):
             return 0
 
-        def get(self, key):
-            return None
+        def read(self, key):
+            return None, None
 
         def put(self, key, body, cache):
             self.sent.append(key)
