@@ -6,7 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
-import { CHANNEL } from '../../tools/chrome.mjs';
+import { CHANNEL, DRAW } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -52,10 +52,7 @@ test('a fountain of the map has its jets, and goes with the water when that is s
   const browser = await chromium.launch({
     channel: CHANNEL,
     headless: true,
-    args:
-      process.platform === 'darwin'
-        ? ['--use-angle=metal']
-        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: DRAW,
   });
   t.after(async () => {
     await browser.close();

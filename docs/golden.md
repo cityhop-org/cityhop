@@ -1,6 +1,6 @@
 # Golden pictures
 
-Eight approved pictures in `tests/golden/`, so the look never changes by accident. The job `golden` takes them again on every pull request and fails when one is different.
+Eight approved pictures in `tests/golden/`, so the look never changes by accident. The job `rides` takes them again on every pull request, on a Mac, and the check `golden` fails when one is different.
 
 | Picture | What it guards |
 |---|---|
@@ -32,7 +32,7 @@ Graphics chips and fonts differ, so the approved pictures always come from the j
 
 ## Accepting a change
 
-1. Push your commit and wait for the job `golden`. It fails and keeps the old picture, the new one and one with the difference marked.
+1. Push your commit and wait for the check `golden`. It fails and keeps the old picture, the new one and one with the difference marked.
 2. Look at them.
 3. Run `make golden-accept` and commit. It fetches the pictures of exactly this commit.
 

@@ -7,7 +7,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { gunzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { CHANNEL } from '../../tools/chrome.mjs';
+import { CHANNEL, DRAW } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -46,10 +46,7 @@ test('the ride begins with the squares close by, in New York and in five other p
   const browser = await chromium.launch({
     channel: CHANNEL,
     headless: true,
-    args:
-      process.platform === 'darwin'
-        ? ['--use-angle=metal']
-        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: DRAW,
   });
   t.after(async () => {
     await browser.close();

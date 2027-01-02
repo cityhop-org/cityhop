@@ -60,7 +60,8 @@ test('a source that is off is never asked for', async (t) => {
     const filed = SOURCES.filter((s) => !s.base && has(s) && !(name === 'New York' && s.id === 'sold')).map(
       (s) => s.id,
     );
-    const open = async (off) => {
+    // enough: what it waits for. Of what must not come there is nothing to wait for, so then it takes the time in which everything comes.
+    const open = async (off, enough) => {
       const page = await browser.newPage({ viewport: { width: 1000, height: 800 } }),
         asked = [],
         code = [],
@@ -80,17 +81,18 @@ test('a source that is off is never asked for', async (t) => {
         null,
         { timeout: 60000 },
       );
-      await page.waitForTimeout(4500); // the last ones come three seconds after the start
+      for (let i = 0; enough && i < 200 && !enough(asked, code); i++) await page.waitForTimeout(100);
+      if (!enough) await page.waitForTimeout(4500); // the last ones come three seconds after the start
       return { page, asked, code, errors };
     };
-    const everything = await open([]),
-      bones = await open(ids);
+    const everything = await open([], (asked, code) => code.length && filed.every((id) => asked.includes(id)));
+    await everything.page.close(); // two pages that draw at the same time take twice as long
+    const bones = await open(ids);
     for (const id of filed) {
       assert.ok(everything.asked.includes(id), `${name}: ${id} was not asked for while on, so this test shows nothing`);
       assert.ok(!bones.asked.includes(id), `${name}: ${id} is off and was asked for`);
     }
     assert.deepEqual(everything.errors, []);
-    await everything.page.close();
     // Switched on while riding, each asks for its own file and for no other source's.
     const { page, asked, code, errors } = bones,
       settled = () =>

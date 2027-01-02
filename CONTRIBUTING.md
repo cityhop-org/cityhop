@@ -37,9 +37,11 @@ The first build downloads the original data into `raw/`. Later ones reuse it.
 
 Changing how it looks? Run `make look` before and after. With Claude Code, `/ui-check` does that and suggests improvements.
 
-**Golden pictures.** GitHub compares eight pictures with the approved ones in `tests/golden/`. If the job `golden` fails, open the pictures in its artifact. Not what you meant? Fix it. Meant to change? Push your commit, wait for the job, run `make golden-accept`, and commit the new pictures. The pull request then shows before and after. More in [golden pictures](docs/golden.md).
+**Golden pictures.** GitHub compares eight pictures with the approved ones in `tests/golden/`. If the check `golden` fails, open the pictures in its artifact. Not what you meant? Fix it. Meant to change? Push your commit, wait for the check, run `make golden-accept`, and commit the new pictures. The pull request then shows before and after. More in [golden pictures](docs/golden.md).
 
-Once merged to `main`, it goes live by itself after the tests pass. The code of earlier versions stays online for a day (at most 50 of them), so that people who are playing can go on.
+**Where the checks run.** GitHub has few Macs, so a pull request asks for one: the job `rides`, with the golden pictures, the ride tests and the speed. The browser tests named in `tools/smoke-files.mjs` run on Linux, where a machine is free at once but draws only a few pictures a second. A new test runs on the Mac. Move it to Linux when it only looks at cards, texts, lists or counts, and passed there three times. When GitHub has no Mac, the checks start again by themselves. A check that ran and failed never does.
+
+Once merged to `main`, it goes live by itself after the tests pass. The Mac is not asked again when the pull request tested exactly the same files. The code of earlier versions stays online for a day (at most 50 of them), so that people who are playing can go on.
 
 ## Add a city
 

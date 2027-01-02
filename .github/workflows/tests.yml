@@ -1,13 +1,14 @@
 name: test and publish
 on: {push: {branches: [main]}, pull_request: {}}
-# A newer push to the same pull request replaces the run before it. Runs on main always finish.
+# A newer push to the same pull request replaces the run before it. On main the run that is at work always finishes, also its publishing.
+# Of those that wait behind it GitHub keeps only the newest, which has the others in it.
 concurrency: {group: "tests-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}"}
 permissions:
   contents: read
 jobs:
   what:
     # What a pull request changes decides which checks on a Mac it needs: tools/needs-mac.mjs. GitHub gives us few Macs at a time.
-    # It runs on main too and says yes to all: were it skipped there, GitHub would skip publishing with it.
+    # It runs on main too and says yes to all.
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs: {browser: "${{ steps.ask.outputs.browser }}", pictures: "${{ steps.ask.outputs.pictures }}"}
@@ -47,63 +48,125 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
           tar xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner
-  browser:
-    # The game in a real Chrome: ride tests on both cities, then pictures of every screen. On a Mac, because GitHub's Linux
-    # machines have no graphics chip and draw about one frame a second. Always on main. Only a clear "false" skips it: when "what"
-    # fails, it runs.
-    needs: what
-    if: ${{ !cancelled() && needs.what.outputs.browser != 'false' }}
-    runs-on: macos-15
-    timeout-minutes: 15
+  same:
+    # Were exactly these files tested in their pull request? Then the Mac need not do it again. Only on main, and only this job may look at
+    # the runs. What it believes and why is in tools/same-files.mjs. In doubt it says false.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {contents: read, actions: read}
+    outputs: {tested: "${{ steps.ask.outputs.tested }}"}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: {cache: true, require-lockfile: true}
-      - run: brew install -q uv
-      - run: node --test --test-reporter=spec tests/smoke/*.test.mjs
-      - run: node tools/look.mjs --mock
-      - run: node tools/perf.mjs      # downloads, triangles and draw calls, against tools/perf-limits.json
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}
-  golden:
-    # Takes eight pictures of the game and compares them with the approved ones in tests/golden/. See docs/golden.md.
-    needs: what
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.what.outputs.pictures != 'false' }}
+      - id: ask
+        run: node tools/same-files.mjs >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+  rides:
+    # Everything that needs a graphics chip, in one job, because GitHub gives us few Macs and waiting for one takes longer than most checks.
+    # Each part runs also when one before it failed. Only a clear "false" or "true" skips it: when "what" or "same" fails, it runs.
+    needs: [what, same]
+    if: ${{ !cancelled() && needs.what.outputs.browser != 'false' && needs.same.outputs.tested != 'true' }}
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 30
+    outputs: {golden: "${{ steps.golden.outcome }}", tests: "${{ steps.tests.outcome }}", speed: "${{ steps.speed.outcome }}"}
+    env: {PICTURES: "${{ github.event_name == 'pull_request' && needs.what.outputs.pictures != 'false' }}"}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: {cache: true, require-lockfile: true}
-      - run: node tools/golden.mjs
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: {name: golden, path: golden-out/, retention-days: 30, if-no-files-found: ignore}
-  speed:
-    # Opens five places with the old code and the new, in turns on the same machine, so only a change in our code shows. Uses no
-    # network: New York from public-data/, pieces of four counties from tests/fixtures/counties/.
-    needs: what
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.what.outputs.pictures != 'false' }}
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # tools/same-files.mjs reads this name on main. GitHub fills it in, and nothing that runs here can change it.
+      - name: Tested ${{ github.sha }}
+        run: git rev-parse HEAD
+      - if: env.PICTURES == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false, ref: "${{ github.event.pull_request.base.sha }}", path: before}
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: {cache: true, require-lockfile: true}
+      - id: ready
+        run: brew install -q uv
+      # Takes eight pictures of the game and compares them with the approved ones in tests/golden/. See docs/golden.md.
+      - name: Golden pictures
+        id: golden
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.PICTURES == 'true' }}
+        timeout-minutes: 6
+        run: node tools/golden.mjs
+      - if: ${{ !cancelled() && steps.golden.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: golden, path: golden-out/, retention-days: 30, if-no-files-found: ignore}
+      # The ride tests, pictures of every screen, and downloads, triangles and draw calls against tools/perf-limits.json.
+      - name: Rides, every screen, and weight
+        id: tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          files=$(node tools/smoke-files.mjs mac)
+          # shellcheck disable=SC2086 # one word for each file
+          node --test --test-reporter=spec $files
+          node tools/look.mjs --mock
+          node tools/perf.mjs
+      - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: pictures, path: look/, retention-days: 14, if-no-files-found: ignore}
+      # Opens five places with the old code and the new, in turns on the same machine, so only a change in our code shows. Uses no
+      # network: New York from public-data/, pieces of four counties from tests/fixtures/counties/. Last, when nothing else runs any more.
       # The old code is packed with the tools of its own time.
-      - run: pnpm install --frozen-lockfile
-        working-directory: before
-      - run: node tools/bench.mjs --open --goal=0 --runs=3 --against=before
+      - name: Speed against main
+        id: speed
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.PICTURES == 'true' }}
+        timeout-minutes: 10
+        run: |
+          (cd before && pnpm install --frozen-lockfile)
+          node tools/bench.mjs --open --goal=0 --runs=3 --against=before
+  screens:
+    # Browser tests that do well with a few pictures a second, on Linux, where a machine is free at once: tools/smoke-files.mjs.
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.browser != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix: {part: [a, b, c, d]}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: {cache: true, require-lockfile: true}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
+      - env: {DRAW: lavapipe, PART: "${{ matrix.part }}"}
+        run: |
+          files=$(node tools/smoke-files.mjs "$PART")
+          # shellcheck disable=SC2086 # one word for each file
+          node --test --test-concurrency=1 --test-reporter=spec $files
+  # The two names GitHub asks for before a merge. They only look at how the jobs above ended. They always run: one that is skipped would
+  # count as passed.
+  browser:
+    needs: [what, same, rides, screens]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: node tools/passed.mjs browser
+        env: {NEEDS: "${{ toJSON(needs) }}"}
+  golden:
+    needs: [what, rides]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: node tools/passed.mjs golden
+        env: {NEEDS: "${{ toJSON(needs) }}"}
   publish:
     # Only after every test, only from main, and only when the key is there (forks never get it).
+    # Each is asked by name: with a job skipped somewhere before it, GitHub would skip this one too.
     needs: [tests, secrets, browser]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.tests.result == 'success' && needs.secrets.result == 'success' && needs.browser.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency: publish
@@ -116,6 +179,11 @@ jobs:
       - if: env.CLOUDFLARE_API_TOKEN != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
+      # Someone started an old run again, and a newer version may be online already. That one has this one in it.
+      - if: env.CLOUDFLARE_API_TOKEN != '' && github.run_attempt > 1
+        run: |
+          newest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          [ "$newest" = "$GITHUB_SHA" ] || { echo "::error::Not published: main is at $newest by now, and its own run publishes that"; exit 1; }
       - if: env.CLOUDFLARE_API_TOKEN != ''
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: {require-lockfile: true} # no cache: what goes online is fetched fresh
@@ -132,6 +200,7 @@ jobs:
     # Asks the live site for real public addresses, so a file that is missing on Cloudflare is noticed. After publishing, so it cannot
     # hold anything up: it only turns red.
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

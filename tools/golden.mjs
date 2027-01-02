@@ -388,7 +388,7 @@ function accept() {
     ),
   ).find((r) => r.headSha === head);
   if (!run) {
-    console.error('GitHub has no pictures of this commit yet. Push it and wait for the job "golden".');
+    console.error('GitHub has no pictures of this commit yet. Push it and wait for the check "golden".');
     process.exit(1);
   }
   const to = mkdtempSync(join(tmpdir(), 'golden-'));
