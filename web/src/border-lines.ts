@@ -14,6 +14,7 @@ import { ui } from './config.ts';
 import { KINDS, dividing, gather, joined, sides, switchOf } from './areas.ts';
 import { borderMap } from './border-map.ts';
 import { districts } from './districts.ts';
+import { zoneAreas, zones as schoolZones } from './school-zones.ts';
 import { crossing } from './crossing.ts';
 import { paints } from './border-paint.ts';
 import { across, signs } from './border-signs.ts';
@@ -109,9 +110,10 @@ export function borderLines(
       key = [KINDS.filter(isOn), codes, isOn('zips') && Object.keys(zips).length].join(' ');
     if (key === known) return;
     known = key;
-    const [maps, schools] = await Promise.all([
+    const [maps, schools, zoned] = await Promise.all([
       Promise.all(codes.map((c) => smallMap(c))),
       Promise.all(isOn('districts') ? codes.map((c) => districts(c)) : []),
+      Promise.all(isOn('firsts') ? codes.map((c) => schoolZones(c)) : []),
     ]);
     if (key !== known) return;
     areas = codes.length
@@ -123,6 +125,7 @@ export function borderLines(
       : {};
     areas.districts = joined(schools.map((d) => d?.first ?? []));
     areas.highs = joined(schools.map((d) => d?.later ?? []));
+    Object.assign(areas, zoneAreas(zoned));
     made.clear();
     dirty = true;
     map.know(areas);

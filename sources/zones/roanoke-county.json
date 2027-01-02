@@ -1,0 +1,40 @@
+{
+ "name": "County of Roanoke, Virginia",
+ "url": "https://www.arcgis.com/home/item.html?id=6fdf4aded7244ac6b4e9fa0936b69979",
+ "licence": "CC BY",
+ "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+ "says": "CC BY",
+ "year": "2026-27",
+ "kind": "arcgis",
+ "counties": [
+  "51161"
+ ],
+ "note": "The county also has programs that take children from other zones.",
+ "layers": [
+  {
+   "address": "https://services1.arcgis.com/VlZ73DcE2ya6FnSK/arcgis/rest/services/Elementary_School_Districts_Hosted/FeatureServer/0",
+   "item": "6fdf4aded7244ac6b4e9fa0936b69979",
+   "zones": [
+    {
+     "level": 0,
+     "name": "Elm_School_Name"
+    }
+   ]
+  },
+  {
+   "address": "https://services1.arcgis.com/VlZ73DcE2ya6FnSK/arcgis/rest/services/Middle_and_High_School_Districts_Hosted/FeatureServer/0",
+   "item": "529856ff20104b14b9e1d593d7f1b456",
+   "zones": [
+    {
+     "level": 1,
+     "name": "Mid_School_Name"
+    },
+    {
+     "level": 2,
+     "name": "High_School_Name"
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}
