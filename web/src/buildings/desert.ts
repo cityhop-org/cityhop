@@ -317,7 +317,8 @@ class Glow {
     return this.pos.length / 3 - 1;
   }
   // Light that is strongest along a line and gone so many metres beside it, to the right of the way from a to b.
-  spill(a: Point, b: Point, far: number, c: T.Color, v: number) {
+  // end: how much of it is left at both ends.
+  spill(a: Point, b: Point, far: number, c: T.Color, v: number, end = 0) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
       n = Math.max(1, Math.ceil(l / 6)),
       ox = (b[1] - a[1]) / l,
@@ -326,11 +327,11 @@ class Glow {
     for (let i = 0; i <= n; i++) {
       const x = a[0] + ((b[0] - a[0]) * i) / n,
         y = a[1] + ((b[1] - a[1]) * i) / n,
-        end = i === 0 || i === n ? 0.35 : 1;
+        here = i === 0 || i === n ? end : 1;
       [0, 0.35, 1].forEach((r, j) => {
         const u = x + ox * far * r,
           w = y + oy * far * r,
-          m = this.dot(u, w, this.ground(u, w) + 0.25, c, strong[j] * end);
+          m = this.dot(u, w, this.ground(u, w) + 0.25, c, strong[j] * here);
         if (i && j) this.idx.push(m - 4, m - 3, m, m - 4, m, m - 1);
       });
     }
@@ -384,9 +385,9 @@ export const nightLight =
     for (const [P, w] of roofs.floors)
       P.slice(1).forEach((b, i) => {
         if (Math.hypot(b[0] - P[i][0], b[1] - P[i][1]) < 1) return;
-        const c = SHOW[i % SHOW.length].clone().lerp(WARM, 0.45);
-        g.spill(P[i], b, w * 0.62, c, 0.15);
-        g.spill(b, P[i], w * 0.62, c, 0.15);
+        const c = SHOW[1].clone().lerp(WARM, 0.5);
+        g.spill(P[i], b, w * 0.62, c, 0.15, 1);
+        g.spill(b, P[i], w * 0.62, c, 0.15, 1);
       });
   };
 // Which palms have a lamp at their foot: those along the boulevards and before a hotel.

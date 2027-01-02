@@ -243,7 +243,9 @@ export function xray(scene: T.Scene, me: Rider) {
   const laid = (t: Tile, q: Square, o: T.Object3D) => {
     if (!(o instanceof T.Mesh)) return;
     const m: unknown = o.material;
-    if (o === t.far) wear(o, walls);
+    const what = named(o.name);
+    if (what) wear(o, solid[what.kind]);
+    else if (o === t.far) wear(o, walls);
     else if (o === t.tint) wear(o, hidden);
     else if (m instanceof T.Material) {
       const coat = coats.get(m);
