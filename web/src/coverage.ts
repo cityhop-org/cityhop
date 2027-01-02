@@ -9,6 +9,7 @@ import { placeOf } from './files.ts';
 import { age } from './howdata.ts';
 import { LINKS } from './project.ts';
 import { switches } from './sourcepanel.ts';
+import { $ } from './page.ts';
 import { el } from './element.ts';
 import { dialog } from './panel.ts';
 const count = (n: number) => n.toLocaleString('en-US'),
@@ -421,14 +422,8 @@ export async function coverage(
           className: 'live',
           textContent: 'Live numbers: jobs, storage, version',
           onclick: () => {
-            void import('./numbers.ts')
-              .then((m) => {
-                d.close();
-                return m.numbers();
-              })
-              .catch((e: unknown) => {
-                console.error(e);
-              });
+            d.close();
+            $('live').click();
           },
         }),
       ),

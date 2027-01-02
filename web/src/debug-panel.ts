@@ -1,4 +1,5 @@
-// The debug panel: where everything around you comes from (xray.ts), and how fast it runs. Loaded with the first click on its button.
+// The developer tools, a panel with two tabs. "This ride": where everything around you comes from (xray.ts), and how fast it runs. "Cityhop": how
+// the whole site is doing (numbers.ts), fetched with the first look at that tab. Loaded with the first click on its button.
 // Closed it does nothing at all: closing it also switches the X-ray view off.
 import type * as T from '../vendor/three.module.min.js';
 import type { Rider, Vec3 } from './types.ts';
@@ -17,17 +18,21 @@ import { panel } from './panel.ts';
 // Its looks come with it, so that no start waits for them. Colours and shapes are the variables at the top of style.css.
 const CSS = `
 #debug{--panel:var(--bg);zoom:var(--k,1);position:fixed;z-index:2;right:16px;top:70px;width:340px;max-width:calc(100vw - 32px);max-height:calc((100vh - 150px)/var(--k,1));overflow:auto;padding:0 0 6px;font-size:13px;line-height:1.5}
-#debug h2{margin:0;padding:13px 48px 8px 16px;font:600 16px/1.35 var(--ui);letter-spacing:0;text-transform:none;color:var(--text);outline:0;position:sticky;top:0;z-index:1;background:var(--bg)}#debug h3{margin:0 0 6px;font-size:13px}#debug section{scroll-margin-top:46px}#debug section{padding:10px 16px 12px;border-top:1px solid var(--line)}#debug :is(p,ul,dl,dd){margin:0;padding:0;list-style:none}#debug small{display:block;font-size:12px;color:var(--muted)}
-#debug .on{display:flex;gap:12px;align-items:center;min-height:40px;cursor:pointer;color:var(--text);font-weight:600}#debug .on small{font-weight:400}
-#debug i{flex:none;display:inline-block;width:12px;height:12px;border-radius:2px}#debug .key{display:grid;grid-template-columns:auto auto;gap:5px 14px;padding:8px 0 6px;color:var(--text)}#debug .key li{display:flex;gap:9px;align-items:center}
-#debug .near{display:grid;gap:9px}#debug .near div{display:flex;justify-content:space-between;gap:10px;color:var(--text)}#debug .bar{display:flex;gap:2px;height:8px;margin:3px 0}#debug .bar i{width:auto;height:100%;min-width:3px;border-radius:0}
-#debug .facts{display:grid;gap:9px}#debug .facts li{display:flex;gap:10px;align-items:baseline}#debug .facts span{min-width:0;overflow-wrap:anywhere}#debug .facts b{font-weight:600;color:var(--text)}
-#debug .pace canvas{width:100%;height:26px;margin-bottom:4px}#debug .pace{font:12px/1.5 var(--data);color:var(--muted);margin-bottom:8px}#debug .pace div{overflow:hidden;text-overflow:ellipsis;white-space:pre}#debug dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px}#debug dt{color:var(--muted)}#debug dd{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+#debug h2{margin:0;padding:12px 48px 4px 16px;font:600 16px/1.35 var(--ui);letter-spacing:0;text-transform:none;color:var(--text);outline:0;position:sticky;top:0;z-index:1;background:var(--bg)}/* The tabs, which look like those of the small map, stay in sight below the title. */#debug .seg{position:sticky;top:38px;z-index:1;padding:0 16px;gap:20px;background:var(--bg);box-shadow:0 1px var(--line-strong)}#debug .seg button{flex:none;min-height:40px;font-size:13px}
+#debug h3{margin:0 0 6px;font-size:13px}#debug section{scroll-margin-top:80px;padding:12px 16px;border-top:1px solid var(--line)}#debug .seg+*>section:first-child{border-top-color:transparent}#riding :is(p,ul,dl,dd){margin:0;padding:0;list-style:none}#riding small{display:block;font-size:12px;color:var(--muted)}
+#riding .on{display:flex;gap:12px;align-items:center;min-height:40px;cursor:pointer;color:var(--text);font-weight:600}#riding .on small{font-weight:400}
+#riding i{flex:none;display:inline-block;width:12px;height:12px;border-radius:2px}#riding .key{display:grid;grid-template-columns:auto auto;gap:5px 14px;padding:8px 0 6px;color:var(--text)}#riding .key li{display:flex;gap:9px;align-items:center}
+#riding .near{display:grid;gap:9px}#riding .near div{display:flex;justify-content:space-between;gap:10px;color:var(--text)}#riding .bar{display:flex;gap:2px;height:8px;margin:3px 0}#riding .bar i{width:auto;height:100%;min-width:3px;border-radius:0}
+#riding .facts{display:grid;gap:9px}#riding .facts li{display:flex;gap:10px;align-items:baseline}#riding .facts span{min-width:0;overflow-wrap:anywhere}#riding .facts b{font-weight:600;color:var(--text)}
+#riding .pace canvas{width:100%;height:26px;margin-bottom:4px}#riding .pace{font:12px/1.5 var(--data);color:var(--muted);margin-bottom:8px}#riding dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px}#riding dt{color:var(--muted)}#riding dd{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
 #debug:not([hidden])~#help,.xrayed #marks{display:none}
 @media(min-width:1091px){body:has(#debug:not([hidden])) #home{right:372px}}
 @media(max-width:1090px){body:has(#debug:not([hidden])) #home{display:none}}
 @media(max-width:700px){#debug{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:calc(50dvh/var(--k,1));padding-bottom:env(safe-area-inset-bottom)}body:has(#debug:not([hidden])) :is(#fly,#foot,#corner,#go){display:none}#debug .on{min-height:44px}}
 `;
+const FRESH = 60e3, // ms that the numbers of the other tab stay
+  TABS = { ride: 'This ride', city: 'Cityhop' };
+type Tab = keyof typeof TABS;
 const swatch = (kind: Fact['kind']) => {
   const i = el('i', { title: KINDS[kind].name });
   i.style.background = KINDS[kind].colour;
@@ -123,24 +128,9 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
   const note = el('small', {
     textContent: 'Buildings have the color of their height. Unknown: the map file does not say where it is from.',
   });
-  let poll = 0;
-  const { box, toggle } = panel(
-    {
-      id: 'debug',
-      title: 'Look inside',
-      what: 'the debug panel',
-      button,
-      changed(open) {
-        clearInterval(poll);
-        if (!open) {
-          sw.checked = false;
-          void show(false);
-          return;
-        }
-        pulse();
-        poll = setInterval(pulse, 250);
-      },
-    },
+  const riding = el(
+    'div',
+    { id: 'riding' },
     el(
       'section',
       {},
@@ -157,6 +147,69 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
     around,
     el('section', {}, el('h3', { textContent: 'Speed' }), strip, numbers),
   );
+  // The other tab. Its numbers are fetched when someone looks at it, and never in the background.
+  const city = el('div', { id: 'numbers', hidden: true });
+  let asked = -Infinity;
+  const ask = () => {
+    if (performance.now() - asked < FRESH) return;
+    asked = performance.now();
+    void import('./numbers.ts')
+      .then((m) => m.numbers(city))
+      .catch((e: unknown) => {
+        console.warn('The numbers did not come', e);
+        asked = -Infinity;
+        city.replaceChildren(
+          el('section', {}, el('p', { textContent: 'This did not load. Close the panel and try again.' })),
+        );
+      });
+  };
+  let tab: Tab = 'ride',
+    poll = 0;
+  const tabOf = (name: Tab) =>
+      el('button', {
+        type: 'button',
+        textContent: TABS[name],
+        onclick: () => {
+          turnTo(name);
+        },
+      }),
+    tabs = { ride: tabOf('ride'), city: tabOf('city') },
+    row = el('div', { className: 'seg' }, tabs.ride, tabs.city);
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'What to look at');
+  const { box, toggle } = panel(
+    {
+      id: 'debug',
+      title: 'Developer tools',
+      what: 'the developer tools',
+      button,
+      letter: 'x',
+      changed(open) {
+        clearInterval(poll);
+        if (!open) {
+          sw.checked = false;
+          void show(false);
+          return;
+        }
+        if (tab === 'city') ask();
+        pulse();
+        poll = setInterval(pulse, 250);
+      },
+    },
+    row,
+    riding,
+    city,
+  );
+  function turnTo(name: Tab) {
+    tab = name;
+    riding.hidden = name !== 'ride';
+    city.hidden = name !== 'city';
+    tabs.ride.ariaPressed = String(name === 'ride');
+    tabs.city.ariaPressed = String(name === 'city');
+    box.scrollTop = 0;
+    if (!box.hidden && name === 'city') ask();
+  }
+  turnTo('ride');
   clicked.setAttribute('aria-live', 'polite');
   let dates: Map<string, string> | null = null,
     asking: Promise<void> | null = null,
@@ -198,10 +251,11 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
       q = stats(),
       rows: [string, string][] = [
         ['Frames a second', String(s.fps)],
-        ['Late frames, last 4 seconds', String(s.late)],
+        ['Late frames in 4 s', String(s.late)],
         ['Squares loaded', String(q.loaded)],
-        ['Downloaded', `${size(net.bytes) || '0 KB'} in ${net.files} files`],
-        ['Typical wait for a file', `${latency() ?? 0} ms`],
+        ['Downloaded', size(net.bytes) || '0 KB'],
+        ['Files', String(net.files)],
+        ['Wait for a file', `${latency() ?? 0} ms`],
         ['First picture after', `${(q.firstMs / 1000).toFixed(1)} s`],
         ['Triangles drawn', `${(q.tris / 1e6).toFixed(1)} million`],
         ['Draw calls', String(q.calls)],
@@ -209,7 +263,7 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
     numbers.replaceChildren(...rows.flatMap(([t, v]) => [el('dt', { textContent: t }), el('dd', { textContent: v })]));
   }
   function pulse() {
-    speed();
+    if (tab === 'ride') speed();
     if (beat++ % 4 || !view.isOn()) return;
     void view.learn(); // a source may have been switched
     view.tidy();
@@ -218,12 +272,18 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
   parts();
   return {
     toggle,
+    // Opens it on the tab about the whole site.
+    city() {
+      turnTo('city');
+      toggle(true);
+    },
     // A click on the city. False when it is not for us.
     tap(ray: { from: Vec3; way: Vec3 }) {
       if (!view.isOn()) return false;
       answer = view.ask(ray);
       missed = !answer;
       tell();
+      if (tab !== 'ride') turnTo('ride');
       clicked.scrollIntoView({ block: 'nearest' });
       asking ??= agesHere()
         .then((d) => {

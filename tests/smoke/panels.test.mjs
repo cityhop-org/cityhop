@@ -28,7 +28,7 @@ const WINDOWS = {
   saves: '#saved:not([hidden]) .empty',
   sky: '#weather:not([hidden]) .kinds button',
   cover: '#covers .sources input',
-  live: '#numbers[data-ready] .cover',
+  live: '#debug:not([hidden]) #numbers[data-ready] .asked button',
   cust: '#custom[open] fieldset',
 };
 // Live numbers reads files that only the real site has. One that is missing or broken must not take the other parts away.
@@ -44,7 +44,16 @@ const RUN = {
     next: null,
   },
   JOB = { id: 'sold', name: 'Homes sold', where: 'On GitHub', old_after: null, runs: [RUN] },
-  CLOUD = { at: new Date().toISOString(), requests: 12345, reads: 678901, writes: 2345, files: 91234, bytes: 31e9 },
+  CLOUD = {
+    get at() {
+      return new Date().toISOString();
+    },
+    requests: 12345,
+    reads: 678901,
+    writes: 2345,
+    files: 91234,
+    bytes: 31e9,
+  },
   PEOPLE = {
     online: 12,
     today: 345,
@@ -98,9 +107,9 @@ const RUN = {
   },
   SAYS = {
     good: [
-      'About 12',
-      'About 6,789',
-      'New York 4,321, Nevada 210',
+      '~12',
+      '~6,789',
+      'New York4,321Nevada210',
       '12,345',
       '678,901',
       '91,234 files',
@@ -120,15 +129,15 @@ const RUN = {
       'Streets and buildings',
       'Version',
     ],
-    'not connected': ['About 0', 'Not connected yet', 'Nothing is wrong'],
-    paused: ['Paused', 'has not told us yet', 'About 345'],
+    'not connected': ['~0', 'Not connected yet', 'Nothing is wrong'],
+    paused: ['Paused', 'has not told us yet', '~345'],
     'the first day': [
       'About 1 visit today so far. This is the first day',
       '19% of what is free',
       '29 GB now. This is the first',
     ],
     'a year': ['About 399 visits today so far. The most was 398', '80% of what is free', 'more than on'],
-    'broken days': ['About 345', '12,345', 'Streets and buildings'],
+    'broken days': ['~345', '12,345', 'Streets and buildings'],
     missing: [
       'The counter does not answer at the moment',
       'do not load at the moment',
@@ -152,6 +161,12 @@ async function graphsWork(page) {
   assert.match(await tag.innerText(), /^399 visits\s+Today/);
   await page.mouse.move(0, 0);
   assert.ok(!(await tag.isVisible()), 'it goes when the mouse does');
+  await visits.click();
+  assert.notEqual(
+    await page.evaluate(() => document.activeElement.className),
+    'graph',
+    'a click leaves the arrows to the ride',
+  );
   await visits.dispatchEvent('pointerdown', {
     pointerType: 'touch',
     clientX: (await visits.boundingBox()).x + width - 3,
@@ -168,7 +183,9 @@ async function graphsWork(page) {
   await visits.focus();
   await page.keyboard.press('Home');
   assert.match(await visits.getAttribute('aria-valuetext'), /: 0 visits$/);
-  await page.locator('#numbers summary:has-text("as a table")').first().click();
+  const table = page.locator('#numbers .ask details').first();
+  await table.evaluate((d) => (d.open = false));
+  await table.locator('summary').click();
   const rows = page.locator('#numbers .rows').first().locator('tbody tr');
   await rows.first().waitFor();
   assert.equal(await rows.count(), 400);
@@ -194,23 +211,67 @@ async function numbersWindow(browser, url) {
     if (kind === 'good') {
       await page.evaluate(() => document.getElementById('cover').click());
       await page.click('#covers button.live');
-    } else await page.evaluate(() => document.getElementById('live').click());
+    } else {
+      await page.evaluate(() => {
+        document.getElementById('menu').click();
+        document.getElementById('live').click();
+      });
+      await page.waitForSelector('#numbers[data-ready]');
+      await page.evaluate(() => {
+        const n = document.getElementById('numbers');
+        [...n.querySelectorAll('button')].find((b) => b.textContent === 'Ask again').click();
+      });
+    }
     await page.waitForSelector('#numbers[data-ready]', { timeout: 8000 });
-    const text = await page.innerText('#numbers');
+    const folded = await page.innerText('#numbers');
+    await page.evaluate(() => document.querySelectorAll('#numbers details').forEach((d) => (d.open = true)));
+    const text = (await page.innerText('#numbers')).replace(/\n+/g, '');
+    assert.ok(folded.length < 1500, `${kind}: ${folded.length} letters before anything is unfolded`);
     for (const w of words) assert.ok(text.includes(w), `${kind}: it does not say "${w}"`);
     const wide = await page.evaluate(() => {
-      const d = document.getElementById('numbers');
+      const d = document.getElementById('debug');
       return d.scrollWidth - d.clientWidth;
     });
     assert.ok(wide <= 0, `${kind}: wider than a phone by ${wide} px`);
     assert.equal(await page.locator('#numbers .graph').count(), GRAPHS[kind] ?? 0, `${kind}: graphs`);
     if (kind === 'a year') await graphsWork(page);
-    await page.click('#numbers header button');
-    assert.equal(await page.locator('dialog[open]').count(), 0, 'back to the ride, with no window left behind it');
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'no window lies over the city');
+    assert.ok(!(await page.isVisible('#set.open')), 'nor the menu');
+    await page.click('#debug .shut');
   }
   assert.deepEqual(errors, []);
   await page.close();
 }
+// The numbers of the site are asked for when someone looks at them, and not before, nor again and again.
+test('the developer tools ask for the numbers of the site only when that tab is open', async (t) => {
+  const { open } = await play(t),
+    { page, errors, asked } = await open(''),
+    times = () => asked.filter((p) => p === '/us/status/live.json').length,
+    tab = (name) => page.click(`#debug .seg button:has-text("${name}")`);
+  await page.keyboard.press('x');
+  await page.waitForSelector('#debug:not([hidden]) dd');
+  await page.waitForTimeout(1500);
+  assert.deepEqual([times(), asked.filter((p) => p.endsWith('/numbers.ts')).length], [0, 0], 'this ride needs none');
+  await tab('Cityhop');
+  await page.waitForSelector('#numbers[data-ready]');
+  assert.equal(await page.isVisible('#riding'), false);
+  await page.waitForTimeout(3000);
+  for (const name of ['This ride', 'Cityhop']) await tab(name);
+  await page.waitForTimeout(500);
+  assert.equal(times(), 1, 'once, while it is open and when someone comes back soon');
+  await page.click('#numbers button:has-text("Ask again")');
+  await page.waitForSelector('#numbers[data-ready]');
+  assert.equal(times(), 2);
+  // The city stays in view and the ride goes on.
+  const was = await page.evaluate(() => ride.me.dist);
+  await page.keyboard.down('w');
+  await page.waitForFunction((d) => ride.me.dist > d + 1, was, { timeout: 8000 });
+  await page.keyboard.up('w');
+  await page.keyboard.press('x');
+  assert.equal(await page.isVisible('#debug'), false, 'its key closes it');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 // The game with the map files of the repository, in a browser that closes with the test.
 async function play(t) {
   const server = createServer((req, res) => {
@@ -274,8 +335,15 @@ test('every window opens on the first click', async (t) => {
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
-      if (!['cover', 'live', 'cust'].includes(button)) {
-        const panel = { lay: '#layered', filt: '#filter', saves: '#saved', dbg: '#debug', sky: '#weather' }[button],
+      if (!['cover', 'cust'].includes(button)) {
+        const panel = {
+            lay: '#layered',
+            filt: '#filter',
+            saves: '#saved',
+            dbg: '#debug',
+            live: '#debug',
+            sky: '#weather',
+          }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();
         const was = await page.evaluate(() => ride.me.dist);

@@ -61,7 +61,22 @@ const press = (id) => (page) => page.evaluate((id) => document.getElementById(id
     '#layered': { open: press('lay'), ready: '#layered .missing li' },
     '#filter': { open: press('filt'), ready: '#filter:not([hidden])' },
     '#weather': { open: press('sky'), ready: '#weather:not([hidden])' },
-    '#debug': { open: press('dbg'), ready: '#debug dd' },
+    // The tab about this ride with X-ray on, and then the one about the whole site with all its parts unfolded.
+    '#debug': {
+      open: async (page) => {
+        await press('dbg')(page);
+        await page.click('#debug .on');
+      },
+      ready: '#riding .near li',
+    },
+    '#debug:not([hidden])': {
+      open: async (page) => {
+        await press('live')(page);
+        await page.waitForSelector('#numbers[data-ready]');
+        await page.evaluate(() => document.querySelectorAll('#numbers details').forEach((d) => (d.open = true)));
+      },
+      ready: '#numbers .lines li',
+    },
     '#home': { open: home, ready: '#home .near li' },
     '#mine': { open: (page) => home(page).then(() => page.click('#home .own')), ready: '#mine:not([hidden])' },
     '#saved': {
@@ -74,7 +89,6 @@ const press = (id) => (page) => page.evaluate((id) => document.getElementById(id
     },
     '#about': { open: press('how'), ready: '#about[open]' },
     '#covers': { open: press('cover'), ready: '#covers .usmap' },
-    '#numbers': { open: press('live'), ready: '#numbers[data-ready] .cover' },
     '#custom': { open: press('cust'), ready: '#custom[open] fieldset' },
   };
 let server, browser;

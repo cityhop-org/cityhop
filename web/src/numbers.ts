@@ -1,6 +1,7 @@
-// The "Live numbers" window: how Cityhop itself is doing. What each data job did last, how much is stored, how many counties have each kind of
+// The tab "Cityhop" of the developer tools, see debug-panel.ts: how Cityhop itself is doing. What each data job did last, how much is stored, how many counties have each kind of
 // data, and which version is online, from files that are public anyway. And roughly how many people are here and how much of Cloudflare we use,
-// from worker/people.ts: only totals, see docs/live-numbers.md. Loaded when first opened.
+// from worker/people.ts: only totals, see docs/live-numbers.md. Loaded with the first look at that tab.
+// Numbers come first, explanations are folded.
 // Each part stands on its own: one file that is missing or broken takes nothing else away.
 import { isCoverage } from './formats.ts';
 import type { CoverageFile } from './formats.ts';
@@ -25,7 +26,7 @@ import { date, reached, totals } from './coverage.ts';
 import { raw, unzip } from './net.ts';
 import { versionTag, LINKS, VERSION } from './project.ts';
 import { el } from './element.ts';
-import { dialog } from './panel.ts';
+import type { Child } from './element.ts';
 import { STATES } from './states.ts';
 import { columns, count, CSS as GRAPHS, lanes, share } from './graphs.ts';
 import type { Columns, Graph, Lane } from './graphs.ts';
@@ -186,63 +187,52 @@ async function get<T>(u: string, is: Check<T>): Promise<Got<T>> {
 }
 
 const text = (textContent: string) => el('p', { textContent }),
-  cell = (label: string, ...k: (Node | string)[]) => {
-    const e = el('td', {}, ...k);
-    e.dataset.label = label;
-    return e;
-  },
-  table = (heads: string[], rows: HTMLElement[]) =>
-    el(
-      'table',
-      { className: 'cover us' },
-      el('thead', {}, el('tr', {}, ...heads.map((textContent) => el('th', { scope: 'col', textContent })))),
-      el('tbody', {}, ...rows),
-    ),
-  part = (title: string, ...k: (Node | string)[]) => el('section', {}, el('h3', { textContent: title }), ...k);
+  small = (textContent: string) => el('small', { textContent }),
+  part = (title: string, ...k: Child[]) => el('section', {}, el('h3', { textContent: title }), ...k),
+  fold = (title: string, ...k: Child[]) =>
+    el('details', {}, el('summary', { textContent: title }), el('div', { className: 'fold' }, ...k)),
+  // A name and its number in one line, and below what else there is to say.
+  line = (name: string, value: string, ...more: Child[]) =>
+    el('li', {}, el('span', { textContent: name }), el('b', { textContent: value }), ...more),
+  lines = (...all: HTMLElement[]) => el('ul', { className: 'lines' }, ...all);
 const day = (moment: string) => date(moment.slice(0, 10)),
   ran = (r: Run) => `${day(r.start)}, ${long(r.seconds)}`;
 function jobRow(job: Job, last: Run) {
   const s = stateOf(job),
     newest = job.runs.find((r) => r.newest)?.newest,
-    older = el(
-      'details',
-      {},
-      el('summary', { textContent: `Last ${job.runs.length} runs` }),
-      el(
-        'ul',
-        {},
-        ...job.runs.map((r) =>
-          el('li', {
-            textContent: `${ran(r)}. ${r.ok ? changed(r) : `Did not work: ${r.reason ?? 'we do not know why'}`}`,
-          }),
-        ),
+    row = fold(
+      job.name,
+      lines(
+        line('Last run', day(last.start)),
+        line('Took', long(last.seconds)),
+        line('Changed', last.ok || last.files ? changed(last) : '\u2013'),
+        line('Newest data', newest ? date(newest) : '\u2013'),
+        line('Next run', last.next ? date(last.next) : 'When someone starts it'),
+        line('Runs', job.where),
       ),
+      job.runs.length > 1 && el('p', { textContent: `Last ${job.runs.length} runs` }),
+      job.runs.length > 1 &&
+        el(
+          'ul',
+          { className: 'older' },
+          ...job.runs.map((r) =>
+            el('li', {
+              textContent: `${ran(r)}. ${r.ok ? changed(r) : `Did not work: ${r.reason ?? 'we do not know why'}`}`,
+            }),
+          ),
+        ),
     );
-  return el(
-    'tr',
-    { className: s.bad ? 'yes bad' : 'yes' },
-    el('th', { scope: 'row' }, el('b', { textContent: job.name }), ...(job.runs.length > 1 ? [older] : [])),
-    cell(
-      'State',
-      el('b', { className: 'state', textContent: s.word }),
-      ...s.why.map((w) => el('small', { textContent: w })),
-    ),
-    cell('Last run', day(last.start), el('small', { textContent: `${long(last.seconds)}. ${job.where}` })),
-    cell('Changed', last.ok || last.files ? changed(last) : '\u2013'),
-    cell('Newest data', newest ? date(newest) : '\u2013'),
-    cell('Next run', last.next ? date(last.next) : 'When someone starts it'),
-  );
+  row.className = s.bad ? 'job bad' : 'job';
+  row.querySelector('summary')?.append(el('b', { className: 'state', textContent: s.word }), ...s.why.map(small));
+  return row;
 }
 // A number with its name over it, and what there is to say about it under it.
-const fact = (name: string, value: string, more: string) =>
-    el(
-      'div',
-      {},
-      el('dt', { textContent: name }),
-      el('dd', {}, el('b', { textContent: value }), el('small', { textContent: more })),
-    ),
+const fact = (name: string, value: string, more = '') =>
+    el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('b', { textContent: value }), more && small(more))),
   facts = (...all: HTMLElement[]) => el('dl', { className: 'facts' }, ...all),
   known = (n: number | null, words = count) => (n === null ? 'Not known' : words(n)),
+  // 100,000 as 100K, for beside a graph.
+  brief = (n: number) => n.toLocaleString('en-US', { notation: 'compact' }),
   month = (moment: string) => new Date(moment).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 // How many days the graphs show, for all of them together, and the graphs to draw again when that changes.
 interface Shown {
@@ -252,7 +242,7 @@ interface Shown {
 function dayGraph(shown: Shown, days: Days, values: (number | null)[], o: Omit<Columns, 'heads' | 'all' | 'shown'>) {
   const g = columns({
     ...o,
-    heads: ['Day', o.question],
+    heads: ['Day', o.title],
     all: () => dayColumns(days.first, values),
     shown: () => dayColumns(days.first, values, shown.most),
   });
@@ -262,7 +252,7 @@ function dayGraph(shown: Shown, days: Days, values: (number | null)[], o: Omit<C
 function spanPart(shown: Shown, days: Days) {
   const choices: [string, number][] = [
       [`Last ${FEW} days`, FEW],
-      [`All ${count(days.visits.length)} days`, Infinity],
+      [`All ${count(days.visits.length)}`, Infinity],
     ],
     buttons = choices.map(([textContent, most]) => {
       const b = el('button', { type: 'button', textContent, ariaPressed: String(most === shown.most) });
@@ -273,7 +263,7 @@ function spanPart(shown: Shown, days: Days) {
       });
       return b;
     }),
-    row = el('div', { className: 'span' }, el('span', { textContent: 'Graphs by day show' }), ...buttons);
+    row = el('div', { className: 'span' }, ...buttons);
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'How many days the graphs show');
   return row;
@@ -283,18 +273,18 @@ function peopleGraphs({ days, hours }: People, shown: Shown) {
   return [
     days &&
       dayGraph(shown, days, days.visits, {
-        question: 'How many visits are there each day?',
+        title: 'Visits each day',
         answer: visitWords(days),
         say: visits,
-        short: count,
+        short: brief,
       }),
     hours &&
       columns({
-        question: 'When are people here?',
+        title: 'People at the same time',
         answer: hourWords(hours),
         heads: ['Hour, in your time', 'Most people at the same time'],
         say: (n) => (n ? `${many(n, 'person', 'people')} at the same time` : 'Nobody'),
-        short: count,
+        short: brief,
         all: () => hourColumns(hours),
         shown: () => hourColumns(hours),
       }).box,
@@ -306,15 +296,15 @@ function cloudGraphs({ days }: People, shown: Shown) {
   return [
     has(days.requests) &&
       dayGraph(shown, days, days.requests, {
-        question: 'How close do we get to the free requests of a day?',
+        title: 'Requests each day',
         answer: requestWords(days),
         say: (n) => many(n, 'request', 'requests'),
-        short: count,
+        short: brief,
         limit: { at: FREE_REQUESTS, text: `${count(FREE_REQUESTS)} are free` },
       }),
     has(days.bytes) &&
       dayGraph(shown, days, days.bytes, {
-        question: 'How much is stored?',
+        title: 'Stored',
         answer: storageWords(days, size),
         say: size,
         short: (n) => (n ? size(n).replace('.0', '') : '0'),
@@ -336,37 +326,33 @@ function peoplePart(got: Got<People>, shown: Shown) {
     return part(title, text('The counter does not answer at the moment. The game works the same without it.'));
   // Older than this month, and the first day says nothing.
   const from = got.since.slice(0, 7) === new Date().toISOString().slice(0, 7) && !got.since.endsWith('-01'),
-    named = got.states.flatMap(([code, n]) => (STATES[code] ? [`${STATES[code]} ${count(n)}`] : []));
+    named = got.states.flatMap(([code, n]) => (STATES[code] ? [line(STATES[code], count(n))] : []));
   return part(
     title,
     facts(
-      fact(
-        'Online now',
-        got.online === null ? 'Paused' : `About ${count(got.online)}`,
-        got.online === null
-          ? 'So many today that we stopped asking. It goes on at midnight UTC'
-          : 'In the last minutes',
-      ),
-      fact('Visits today', `About ${count(got.today)}`, 'Since midnight UTC'),
-      fact(
-        'Visits this month',
-        `About ${count(got.month)}`,
-        from ? `Counted since ${date(got.since)}` : 'Since the 1st',
-      ),
+      fact('Online now', got.online === null ? 'Paused' : `~${count(got.online)}`),
+      fact('Visits today', `~${count(got.today)}`),
+      fact('This month', `~${count(got.month)}`),
     ),
+    got.online === null &&
+      text('So many visits today that we stopped asking who is online. It goes on at midnight UTC.'),
+    got.days && isLong(got.days) && spanPart(shown, got.days),
     ...peopleGraphs(got, shown),
-    ...(named.length ? [text(`Visits this month that came to a state, from ten up: ${named.join(', ')}.`)] : []),
-    el(
-      'p',
-      { className: 'note' },
-      'Approximate. An open page says that it is here, and we add it up. No cookies, no names, and no addresses are saved. Opening the page again counts again. ',
-      how,
-      '.',
+    named.length > 0 && fold('Visits by state, this month', lines(...named), text('From ten visits up.')),
+    fold(
+      'How we count',
+      el(
+        'p',
+        {},
+        `~ means about. ${from ? `Counted since ${date(got.since)}. ` : ''}An open page says that it is here, and we add it up. No cookies, no names, and no addresses are saved. Opening the page again counts again. Days begin at midnight UTC. `,
+        how,
+        '.',
+      ),
     ),
   );
 }
 function cloudPart(got: Got<People>, shown: Shown) {
-  const title = 'Map storage and requests';
+  const title = 'Storage and requests';
   if (typeof got === 'string') return part(title, text('These numbers do not load at the moment.'));
   const c = got.cloud,
     graphs = cloudGraphs(got, shown);
@@ -386,20 +372,22 @@ function cloudPart(got: Got<People>, shown: Shown) {
   return part(
     title,
     facts(
-      fact('Requests today', known(c.requests), `For map files and check-ins. ${FREE.requests}`),
-      fact(`Reads in ${m}`, known(c.reads), FREE.reads),
-      fact(`Writes in ${m}`, known(c.writes), FREE.writes),
+      fact('Requests today', known(c.requests), FREE.requests),
       fact(
         'Stored',
         known(c.bytes, size),
         c.files === null ? 'Number of files not known' : many(c.files, 'file', 'files'),
       ),
+      fact(`Reads in ${m}`, known(c.reads), FREE.reads),
+      fact(`Writes in ${m}`, known(c.writes), FREE.writes),
     ),
     ...graphs,
-    el('p', {
-      className: 'note',
-      textContent: `Counted by Cloudflare, asked ${ago(Date.now() - Date.parse(c.at))}. Days and months are in UTC.`,
-    }),
+    fold(
+      'Where this is from',
+      text(
+        `Requests are for map files and check-ins. Counted by Cloudflare, asked ${ago(Date.now() - Date.parse(c.at))}. Days and months are in UTC.`,
+      ),
+    ),
   );
 }
 // One line for each job that has run. A list keeps the last ten runs, so a line can begin later than the job did.
@@ -419,13 +407,13 @@ function jobsGraph(jobs: Job[]) {
     }));
   if (!all.length) return [];
   const { from, feet } = timeline(all, Date.now());
-  return [lanes('When did the jobs run, and did they work?', runWords(all), all, from, feet).box];
+  return [lanes('When they ran', runWords(all), all, from, feet).box];
 }
 function jobsPart(got: Got<Of<typeof isJobs>>) {
   const title = 'Data jobs';
   if (got === 'none')
     return part(title, text('No job has written down yet how it went. They start to with the next upload.'));
-  if (got === 'broken') return part(title, text('The list of jobs did not load. Close this and try again.'));
+  if (got === 'broken') return part(title, text('The list of jobs did not load. Ask again.'));
   const rows = got.jobs
       .map((job) => ({ job, last: job.runs.at(0), bad: stateOf(job).bad }))
       .sort((a, b) => Number(b.bad) - Number(a.bad)),
@@ -434,68 +422,61 @@ function jobsPart(got: Got<Of<typeof isJobs>>) {
     bad = rows.filter((r) => r.bad).length;
   return part(
     title,
-    text(
-      `Programs that fetch public data and bring it here. ${bad ? `${many(bad, 'needs', 'need')} a look.` : 'None needs a look.'} A job by hand shows up after the next upload.`,
-    ),
+    text(bad ? `${many(bad, 'needs', 'need')} a look.` : 'None needs a look.'),
+    ...shown,
     ...jobsGraph(got.jobs),
-    table(['Job', 'State', 'Last run', 'Changed', 'Newest data', 'Next run'], shown),
-    ...(silent.length ? [el('p', { className: 'per', textContent: `No record yet: ${silent.join(', ')}.` })] : []),
+    fold(
+      'What these are',
+      text('Programs that fetch public data and bring it here. A job by hand shows up after the next upload.'),
+      silent.length > 0 && text(`No record yet: ${silent.join(', ')}.`),
+    ),
   );
 }
 function storedPart(got: Got<Of<typeof isStored>>) {
   const title = 'What is stored';
   if (got === 'none') return part(title, text('Nobody has counted it yet. The next upload does.'));
-  if (got === 'broken') return part(title, text('The list of what is stored did not load. Close this and try again.'));
+  if (got === 'broken') return part(title, text('The list of what is stored did not load. Ask again.'));
   const all = got.kinds.reduce((n, k) => ({ files: n.files + k.files, bytes: n.bytes + k.bytes }), {
     files: 0,
     bytes: 0,
   });
   return part(
     title,
-    text(
-      `${count(all.files)} files, ${size(all.bytes)} in all, counted on ${day(got.made)}. Earlier versions are in it too.`,
-    ),
-    table(
-      ['Kind', 'Files', 'Size'],
-      [...got.kinds]
-        .sort((a, b) => b.bytes - a.bytes)
-        .map((k) =>
-          el(
-            'tr',
-            { className: 'yes' },
-            el('th', { scope: 'row' }, el('b', { textContent: k.name })),
-            cell('Files', count(k.files)),
-            cell('Size', size(k.bytes)),
-          ),
-        ),
+    text(`${count(all.files)} files, ${size(all.bytes)}, counted on ${day(got.made)}.`),
+    fold(
+      'Each kind',
+      lines(
+        ...[...got.kinds]
+          .sort((a, b) => b.bytes - a.bytes)
+          .map((k) => line(k.name, size(k.bytes), small(many(k.files, 'file', 'files')))),
+      ),
+      text('Earlier versions are in it too.'),
     ),
   );
 }
 function countiesPart(got: Got<CoverageFile>) {
   const title = 'Counties';
-  if (got === 'none' || got === 'broken')
-    return part(title, text('The list of counties did not load. Close this and try again.'));
+  if (got === 'none' || got === 'broken') return part(title, text('The list of counties did not load. Ask again.'));
   const kinds = totals(got)
       .filter((t) => t.counties)
       .sort((a, b) => b.counties - a.counties),
     full = kinds.filter((t) => t.counties === t.of).length;
   return part(
     title,
-    el('h4', { textContent: 'How much of the US has each kind of data?' }),
-    text(
-      `${full} of ${many(kinds.length, 'kind is', 'kinds are')} in every county. A full bar is all of them. Counted on ${date(got.made)}.`,
-    ),
-    table(
-      ['Kind', 'Counties', 'Newest data'],
-      kinds.map((t) =>
-        el(
-          'tr',
-          { className: 'yes' },
-          el('th', { scope: 'row' }, el('b', { textContent: t.name })),
-          cell('Counties', reached(t), share(t.counties, t.of)),
-          cell('Newest data', t.newest),
+    text(`${full} of ${many(kinds.length, 'kind', 'kinds')} of data ${full === 1 ? 'is' : 'are'} in every county.`),
+    fold(
+      'Each kind',
+      lines(
+        ...kinds.map((t) =>
+          line(
+            t.name,
+            reached(t),
+            share(t.counties, t.of),
+            t.newest !== 'Not known' && small(`Newest data: ${t.newest}`),
+          ),
         ),
       ),
+      text(`A full bar is every county. Counted on ${date(got.made)}.`),
     ),
   );
 }
@@ -524,26 +505,35 @@ function versionPart(got: Got<Of<typeof isVersions>>) {
     ),
   );
 }
-// What only this window needs, so that it does not come with every start. The rest is that of "What covers this place", in style.css.
 const CSS = `
-#numbers .bad .state{color:var(--warn)}
-#numbers .cover.us tbody th{width:30%}
-#numbers summary{min-height:28px;padding:4px 0;cursor:pointer;font-size:13px;color:var(--muted)}
-#numbers .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 20px;margin:12px 0}
-#numbers .facts dt{font-size:13px;color:var(--muted)}
-#numbers .facts dd{margin:2px 0 0}
-#numbers .facts b{display:block;font:600 22px/1.3 var(--data);font-variant-numeric:tabular-nums}
-#numbers .facts small{display:block;font-size:12.5px;line-height:1.45;color:var(--muted)}
-#numbers .note{font-size:13px;color:var(--muted)}
-#numbers ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
+#numbers{font-size:13px;line-height:1.5}
+#numbers :is(p,ul,dl,dd){margin:0;padding:0;list-style:none}
+#numbers :is(p,small){color:var(--muted)}#numbers p{font-size:12px}#numbers small{display:block;font-size:12px;line-height:1.4}
+#numbers a{color:var(--text)}
+#numbers .facts{display:flex;flex-wrap:wrap;gap:12px 16px;margin:2px 0 4px}
+#numbers .facts>div{flex:1 0 auto}#numbers .facts:has(small)>div{flex:1 0 128px;min-width:0}
+#numbers .facts dt{font-size:12px;color:var(--muted)}
+#numbers .facts b{display:block;font:600 20px/1.3 var(--data);font-variant-numeric:tabular-nums}
+#numbers details{margin-top:6px}
+#numbers summary{min-height:36px;padding:8px 0;cursor:pointer;font-size:12px;line-height:20px;color:var(--muted)}#numbers summary:hover{color:var(--text)}
+#numbers .fold{display:grid;gap:8px;padding-bottom:8px}
+#numbers .lines li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:6px 0;border-top:1px solid var(--line)}
+#numbers .lines b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}#numbers .lines :is(small,.share){grid-column:1/-1}
+#numbers .job{margin:0;border-top:1px solid var(--line)}#numbers p+.job{margin-top:8px}
+#numbers .job summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;font-size:13px;color:var(--text)}#numbers .job small{grid-column:1/-1}
+#numbers .state{font-weight:500;color:var(--muted)}#numbers .state::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 10px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}#numbers [open] .state::after{margin-bottom:0;transform:rotate(225deg)}#numbers .bad .state{color:var(--warn)}
+#numbers .older{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+#numbers .asked{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#numbers .asked button{min-height:36px;padding:0 12px;font-size:12px;letter-spacing:0;text-transform:none}
+@media(max-width:700px){#numbers :is(summary,.span button,.asked button){min-height:40px}#numbers summary{padding:10px 0}}
 `;
-// Opens the window with numbers fetched at this moment.
-export async function numbers() {
-  document.getElementById('numbers')?.remove();
-  const body = el('div', { className: 'in' }, text('Loading')),
-    { d, show } = dialog({ id: 'numbers', title: 'Live numbers' }, [], body);
-  d.prepend(el('style', { textContent: CSS + GRAPHS }));
-  show();
+let dressed = false;
+// Fills the tab with numbers fetched at this moment. They are asked for again when someone says so, or comes back to the tab: see debug-panel.ts.
+export async function numbers(root: HTMLElement) {
+  if (!dressed) document.head.append(el('style', { textContent: CSS + GRAPHS }));
+  dressed = true;
+  delete root.dataset.ready;
+  if (!root.firstChild) root.append(el('section', {}, text('Loading')));
   const [people, jobs, stored, counties, versions] = await Promise.all([
     get('us/status/live.json', isPeople),
     get('us/status/jobs.json', isJobs),
@@ -552,16 +542,23 @@ export async function numbers() {
     get('versions.json', isVersions),
   ]);
   const shown: Shown = { most: FEW, graphs: [] },
-    days = typeof people === 'string' ? undefined : people.days;
-  body.replaceChildren(
-    el('p', { textContent: 'How Cityhop itself is doing. We count visits and follow nobody.' }),
-    ...(days && isLong(days) ? [spanPart(shown, days)] : []),
+    again = el('button', {
+      type: 'button',
+      textContent: 'Ask again',
+      onclick: () => {
+        again.disabled = true;
+        void numbers(root);
+      },
+    }),
+    time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  root.replaceChildren(
     peoplePart(people, shown),
     cloudPart(people, shown),
     jobsPart(jobs),
     storedPart(stored),
     countiesPart(counties),
     versionPart(versions),
+    el('section', { className: 'asked' }, text(`Asked at ${time}. We follow nobody.`), again),
   );
-  d.dataset.ready = 'yes';
+  root.dataset.ready = 'yes';
 }

@@ -1,4 +1,4 @@
-// The graphs in "Live numbers": what the Worker keeps for them, with a clock we turn ourselves, and the numbers and sentences on the page.
+// The graphs in the developer tools: what the Worker keeps for them, with a clock we turn ourselves, and the numbers and sentences on the page.
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -301,13 +301,13 @@ test('the lines beside a graph are round numbers from zero', () => {
   assert.deepEqual([0, 1, 7, 100_000, 29.3e9].map(marks), [
     [0, 1],
     [0, 1],
-    [0, 2, 4, 6, 8],
+    [0, 5, 10],
     [0, 50_000, 100_000],
-    [0, 10e9, 20e9, 30e9],
+    [0, 20e9, 40e9],
   ]);
   for (let n = 1; n < 1e6; n = Math.ceil(n * 1.3)) {
     const m = marks(n);
-    assert.ok(m.at(-1) >= n && m.length <= 5 && m.every(Number.isInteger), `${n}: ${m}`);
+    assert.ok(m.at(-1) >= n && m.length <= 3 && m.every(Number.isInteger), `${n}: ${m}`);
   }
 });
 test('words under a graph never run into each other, and stay inside', () => {
@@ -318,7 +318,7 @@ test('words under a graph never run into each other, and stay inside', () => {
   );
   assert.ok(words.length > 2);
   const at = words.map((w) => w.x).sort((a, b) => a - b);
-  assert.ok(at.every((x, i) => !i || x - at[i - 1] >= 6 * 7.4));
+  assert.ok(at.every((x, i) => !i || x - at[i - 1] >= 6 * 7.4 + 30));
   assert.ok(at[0] >= 50 && at.at(-1) + 22 <= 300);
 });
 test('runs of a job: close ones are one mark, and the line goes back a week at least', () => {

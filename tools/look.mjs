@@ -76,6 +76,7 @@ function inspect(phone) {
       '#go',
       '#filter',
       '#weather',
+      '#debug',
       '#saved',
       '#set',
       '#map',
@@ -149,6 +150,18 @@ const SCREENS = {
   weatheroff: async (p) => {
     await p.click('#weather button:has-text("Clear")');
     await p.click('#weather .x');
+  },
+  tools: async (p) => {
+    await p.click('#dbg');
+    await p.waitForSelector('#debug:not([hidden]) dd');
+  },
+  // Without the files of the website most of it says so.
+  cityhop: async (p) => {
+    await p.click('#debug .seg button:last-child');
+    await p.waitForSelector('#numbers[data-ready]');
+  },
+  toolsoff: async (p) => {
+    await p.click('#debug .x');
   },
   home: async (p) => {
     await p.keyboard.press('g');

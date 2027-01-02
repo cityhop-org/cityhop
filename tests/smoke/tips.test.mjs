@@ -20,7 +20,7 @@ const ROOT = join(import.meta.dirname, '../..'),
   // Where people look for them. The heart only shows after the first saved home.
   THERE = {
     '#go': ['Go', 'Map layers', 'Filter homes', 'Saved homes', 'Time and weather'],
-    '#set': ['Gravity', 'Walls', 'Debug panel', 'Menu'],
+    '#set': ['Gravity', 'Walls', 'Developer tools', 'Menu'],
     '#corner': ['Copy link', 'Open source'],
   },
   PANELS = ['lay', 'filt', 'saves', 'sky', 'dbg', 'menu'];

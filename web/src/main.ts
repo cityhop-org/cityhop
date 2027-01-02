@@ -49,7 +49,7 @@ const credits = must($('by'), HTMLDetailsElement, 'by'),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
-// The debug panel, see debug-panel.ts. While its X-ray view is on, a tap asks where a thing comes from.
+// The developer tools, see debug-panel.ts. While its X-ray view is on, a tap asks where a thing comes from.
 let looker: ReturnType<typeof debugPanel> | null = null;
 // Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
 let saves: ReturnType<typeof savedPanel> | null = null;
@@ -295,7 +295,12 @@ $('cover').onclick = $('cover2').onclick = (e) => {
 };
 $('live').onclick = () => {
   $('live').blur();
-  void import('./numbers.ts').then((m) => m.numbers()).catch(late);
+  menu(false);
+  void tools()
+    .then((t) => {
+      t.city();
+    })
+    .catch(late);
 };
 // The panels beside the city, each fetched with the first click on its button. Only one is open at a time: see panel.ts.
 interface Opens {
@@ -316,6 +321,16 @@ function opens(id: string, get: () => Promise<Opens>, then = () => {}) {
       });
   };
 }
+// The developer tools, which the menu opens too.
+let toolbox: Promise<ReturnType<typeof debugPanel>> | null = null;
+function tools() {
+  return (toolbox ??= import('./debug-panel.ts')
+    .then((m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain })))
+    .catch((e: unknown) => {
+      toolbox = null;
+      throw e;
+    }));
+}
 // Their buttons say how many filters are on, and how many layers are off.
 opens('filt', () => import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))));
 opens('lay', () => import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))));
@@ -324,9 +339,7 @@ opens(
   () => import('./saved-panel.ts').then((m) => (saves = m.savedPanel($('saves'), { go: arrive, card: homes3d }))),
   () => opened?.close(),
 );
-opens('dbg', () =>
-  import('./debug-panel.ts').then((m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain }))),
-);
+opens('dbg', tools);
 opens(
   'sky',
   () =>
@@ -383,6 +396,9 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   },
   t() {
     $('sky').click();
+  },
+  x() {
+    $('dbg').click();
   },
   p() {
     say(quick() ? 'Street details on' : 'Street details off');

@@ -1,6 +1,6 @@
 # Counting people and storage without following anyone
 
-What the window "Live numbers" shows about people and about Cloudflare, how it works, and where it ends. [Issue 54](https://github.com/cityhop-org/cityhop/issues/54). Cloudflare's pages were read on 2 January 2027. *Worked out* means our own sum. *Not checked* means we could not confirm it.
+What the developer tools show, in the tab "Cityhop", about people and about Cloudflare, how it works, and where it ends. [Issue 54](https://github.com/cityhop-org/cityhop/issues/54). Cloudflare's pages were read on 2 January 2027. *Worked out* means our own sum. *Not checked* means we could not confirm it.
 
 ## What is counted
 
@@ -34,7 +34,7 @@ Anyone can send made-up check-ins. One address gets 30 visits and 200 check-ins 
 ## How it works
 
     page (web/src/here.ts) -- POST us/here --> Worker --> one Durable Object "People" (worker/people.ts)
-    Live numbers           -- us/status/live.json -->     the same object -- at most every 15 minutes --> Cloudflare's analytics
+    The tab "Cityhop"      -- us/status/live.json -->     the same object -- at most every 15 minutes --> Cloudflare's analytics
 
 The object holds the totals in three rows: `people`, written at each check-in, `days` and `cloud`, written after each answer from Cloudflare and when a day begins. 400 days take about 16 KB there, of [8 MB a row may have](https://developers.cloudflare.com/durable-objects/platform/limits/), and about 11 KB in `live.json` before it is packed. It answers with how many seconds to wait until the next one. When it is away, blocked or broken, a page tries three times and then leaves it. Nothing else in the game waits for it.
 
@@ -87,7 +87,7 @@ Not in GitHub: a job there would have to run every hour, would need the key of t
 1. In Cloudflare: Manage account, Account API tokens, Create Token, then Custom token, Get started.
 2. Name: `cityhop-analytics-read`. Permissions: Account, Account Analytics, Read. If it asks for account resources: only this account. Continue, Create Token, and copy it. It is shown once. Keep it in a password manager.
 3. Workers & Pages, `cityhop`, Settings, Variables and Secrets, Add. Type **Secret**, name `CLOUDFLARE_ANALYTICS_TOKEN`, paste. Add another **Secret**, `CLOUDFLARE_ACCOUNT_ID`, with the account ID, 32 letters and digits, from the overview of Workers & Pages. Then Deploy.
-4. Open "Live numbers". The numbers are there at once, or within 15 minutes.
+4. Open "Live numbers" in the menu. The numbers are there at once, or within 15 minutes.
 
 Choose Secret and not Text: the next release removes a text that is not in `wrangler.jsonc`.
 

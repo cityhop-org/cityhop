@@ -1,20 +1,22 @@
-// The graphs in "Live numbers", drawn as SVG without a library. Each answers one question: the question, the answer in a sentence, the graph, and
-// the same numbers as a table. What is under the mouse or the finger, or picked with the arrow keys, says its exact number.
-// Nobody counted is never drawn as nothing: such days are gray. Only numbers.ts uses this, so it comes with that window and not before.
+// The graphs in the developer tools, drawn as SVG without a library. Each has a title, the answer in a sentence, the graph, and the same numbers as
+// a table. They are made for a panel about 300 px wide: few lines and few words, and the exact number of what is under the finger. What is under the mouse or the finger, or picked with the arrow keys,
+// says its exact number.
+// Nobody counted is never drawn as nothing: such days are gray. Only numbers.ts uses this, so it comes with that tab and not before.
 import { el } from './element.ts';
 import type { Child } from './element.ts';
 const NS = 'http://www.w3.org/2000/svg',
-  HIGH = 132, // px, from the line at zero to the top
+  HIGH = 84, // px, from the line at zero to the top
   TOP = 20,
   FOOT = 24,
   LETTER = 7.4, // how wide one is at most, in the 12 px these words have
+  GAP = 30, // px between two of them
   FULL = 24, // the widest bar
   THIN = 3; // px for one day, and below that bars become one shape
 export const count = (n: number) => n.toLocaleString('en-US');
 
-// Where the lines go: 0, and then up to four round numbers of which the last is not below `most`.
+// Where the lines go: 0, and then one or two round numbers of which the last is not below `most`.
 export function marks(most: number) {
-  const rough = Math.max(1, most) / 4,
+  const rough = Math.max(1, most) / 2,
     ten = 10 ** Math.floor(Math.log10(rough)),
     step = Math.max(1, ten * ([1, 2, 5].find((n) => n * ten >= rough) ?? 10)),
     all = [0];
@@ -23,13 +25,11 @@ export function marks(most: number) {
 }
 // Words along the foot, the important ones first: one that would run into another is left out.
 export function fit(words: [x: number, text: string][], left: number, right: number) {
-  const put: { x: number; text: string; a: number; b: number }[] = [];
+  const put: { x: number; text: string; half: number }[] = [];
   for (const [at, text] of words) {
     const half = (text.length * LETTER) / 2,
-      x = Math.max(left + half, Math.min(right - half, at)),
-      a = x - half - 6,
-      b = x + half + 6;
-    if (put.every((p) => b <= p.a + 6 || a >= p.b - 6)) put.push({ x, text, a, b });
+      x = Math.max(left + half, Math.min(right - half, at));
+    if (put.every((p) => Math.abs(x - p.x) >= half + p.half + GAP)) put.push({ x, text, half });
   }
   return put;
 }
@@ -62,7 +62,7 @@ export interface Graph {
 }
 const near = (s: Stop, x: number, y: number, flat: boolean) => Math.abs(s.x - x) + (flat ? 0 : 3 * Math.abs(s.y - y));
 // flat: only how far to the right the pointer is counts, as it does for days.
-function stage(question: string, answer: string, flat: boolean, draw: (width: number) => Drawn, ...more: Child[]) {
+function stage(title: string, answer: string, flat: boolean, draw: (width: number) => Drawn, ...more: Child[]) {
   const picture = svg('svg', { 'aria-hidden': 'true' }),
     light = svg('rect', { class: 'on' }),
     big = el('b'),
@@ -73,7 +73,7 @@ function stage(question: string, answer: string, flat: boolean, draw: (width: nu
     at = -1,
     width = 0;
   box.setAttribute('role', 'slider');
-  box.setAttribute('aria-label', question);
+  box.setAttribute('aria-label', title);
   box.prepend(picture);
   function pick(i: number, show: boolean) {
     const s = stops.at(Math.max(0, Math.min(stops.length - 1, i)));
@@ -115,6 +115,10 @@ function stage(question: string, answer: string, flat: boolean, draw: (width: nu
     };
   box.addEventListener('pointermove', point);
   box.addEventListener('pointerdown', point);
+  // A click does not take the focus: the arrow keys go on riding, until someone comes here with the keyboard.
+  box.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+  });
   // A finger that is lifted leaves too, and its number should stay to be read.
   box.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse' && document.activeElement !== box) hide();
@@ -149,7 +153,7 @@ function stage(question: string, answer: string, flat: boolean, draw: (width: nu
     box: el(
       'div',
       { className: 'ask' },
-      el('h4', { textContent: question }),
+      el('h4', { textContent: title }),
       el('p', { textContent: answer }),
       box,
       ...more,
@@ -161,7 +165,7 @@ function stage(question: string, answer: string, flat: boolean, draw: (width: nu
 // The same numbers as a table. A year of rows is only made when someone opens it.
 function sheet(heads: [string, string], rows: () => [string, string][]) {
   const inside = el('div', { className: 'rows', tabIndex: 0 }),
-    d = el('details', {}, el('summary', { textContent: 'The same numbers as a table' }), inside);
+    d = el('details', {}, el('summary', { textContent: 'As a table' }), inside);
   inside.setAttribute('role', 'region');
   inside.setAttribute('aria-label', heads.join(' and '));
   d.addEventListener('toggle', () => {
@@ -198,11 +202,11 @@ export interface Column {
   line?: boolean; // where a new day begins
 }
 export interface Columns {
-  question: string;
+  title: string;
   answer: string;
   heads: [string, string]; // of the table
   say: (n: number) => string; // 12 to '12 visits'
-  short: (n: number) => string; // the same beside the graph, without the unit when the question has it
+  short: (n: number) => string; // the same beside the graph, without the unit when the title has it
   all: () => Column[];
   shown: () => Column[]; // the part that is drawn now
   limit?: { at: number; text: string };
@@ -301,7 +305,7 @@ export function columns(o: Columns): Graph {
         .reverse(),
     ),
     g = stage(
-      o.question,
+      o.title,
       o.answer,
       true,
       (width) => {
@@ -320,7 +324,7 @@ export interface Lane {
   runs: { at: number; ok: boolean; name: string; value: string }[]; // oldest first
 }
 const DAY = 864e5,
-  SIDE = 700, // px: from here names stand beside their line, and else above it
+  LANE = 44, // px for each job: its name, and its line below
   cross = (x: number, y: number) =>
     svg('path', { d: `M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`, class: 'cross' }),
   dot = (x: number, y: number) => svg('circle', { cx: x, cy: y, r: 5, class: 'bar' });
@@ -344,25 +348,23 @@ function runWords(runs: Lane['runs']) {
   };
 }
 // from: where the line begins. feet: the words under it.
-export function lanes(question: string, answer: string, all: Lane[], from: number, feet: [number, string][]): Graph {
+export function lanes(title: string, answer: string, all: Lane[], from: number, feet: [number, string][]): Graph {
   const until = Date.now();
   return stage(
-    question,
+    title,
     answer,
     false,
     (width) => {
-      const side = width >= SIDE,
-        left = side ? 250 : 8,
-        high = side ? 32 : 46,
+      const left = 8,
         x = (at: number) => left + ((width - left - 8) * (at - from)) / Math.max(DAY, until - from),
-        y = (i: number) => high * (i + 1) - 14,
-        foot = high * all.length;
+        y = (i: number) => LANE * (i + 1) - 14,
+        foot = LANE * all.length;
       return {
         height: foot + FOOT,
         marks: [
           ...all.flatMap((lane, i) => [
             svg('path', { d: `M${left} ${y(i)}H${width}`, class: 'grid' }),
-            word(0, side ? y(i) + 4 : y(i) - 14, lane.name, 'start', 'strong'),
+            word(0, y(i) - 14, lane.name, 'start', 'strong'),
             ...together(lane.runs, x).map((m) => (m.runs.every((r) => r.ok) ? dot : cross)(m.x, y(i))),
           ]),
           ...fit(
@@ -398,9 +400,9 @@ export const share = (part: number, whole: number) =>
   );
 
 export const CSS = `
-#numbers .ask{margin:20px 0}
-#numbers h4{margin:0;font:600 15px/1.4 var(--ui)}
-#numbers .ask>p{margin:2px 0 8px}
+#numbers .ask{margin:16px 0 0}
+#numbers h4{margin:0;font:600 13px/1.4 var(--ui)}
+#numbers .ask>p{margin:2px 0 6px;font-size:12px}
 #numbers .graph{position:relative;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #numbers .graph>svg{display:block;overflow:visible}
 #numbers .graph text{font:12px var(--ui);fill:var(--muted);font-variant-numeric:tabular-nums}
@@ -414,18 +416,17 @@ export const CSS = `
 #numbers .limit{stroke:var(--text);stroke-width:1.5;stroke-dasharray:6 4}
 #numbers .cross{fill:none;stroke:var(--warn);stroke-width:3}
 #numbers .on{fill:var(--text);opacity:.18}
-#numbers .tag{position:absolute;z-index:1;transform:translate(-50%,calc(-100% - 8px));width:max-content;max-width:min(280px,100%);padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--bg);font-size:12.5px;line-height:1.4;pointer-events:none}
+#numbers .tag{position:absolute;z-index:1;transform:translate(-50%,calc(-100% - 8px));width:max-content;max-width:min(260px,100%);padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--bg);font-size:12.5px;line-height:1.4;pointer-events:none}
 #numbers .tag b{display:block;font-weight:600}
 #numbers .tag span{color:var(--muted)}
-#numbers .key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 0;font-size:12.5px}
+#numbers .key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 0;font-size:12px}
 #numbers .key span{display:flex;gap:6px;align-items:center}
-#numbers .rows{max-height:320px;overflow:auto}
-#numbers .rows table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-#numbers .rows :is(th,td){padding:5px 24px 5px 0;text-align:left;font-weight:400;border-top:1px solid var(--line)}
+#numbers .rows{max-height:240px;overflow:auto}
+#numbers .rows table{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric:tabular-nums}
+#numbers .rows :is(th,td){padding:5px 12px 5px 0;text-align:left;font-weight:400;border-top:1px solid var(--line)}
 #numbers .rows thead th{border:0;color:var(--muted)}
-#numbers .share{display:block;width:100%;max-width:420px;height:10px;margin-top:6px}
-#numbers .span{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 20px;color:var(--muted)}
-@media(max-width:700px){#numbers .span span{width:100%}}
-#numbers .span button{min-height:36px;letter-spacing:0;text-transform:none}
+#numbers .share{display:block;width:100%;height:6px;margin-top:5px}
+#numbers .span{display:flex;gap:6px;margin:12px 0 0}
+#numbers .span button{flex:1;min-height:36px;padding:0 6px;font-size:12px;letter-spacing:0;text-transform:none}
 #numbers .span [aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}
 `;

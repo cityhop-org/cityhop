@@ -29,7 +29,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.ts     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
-    web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
+    web/src/debug-panel.ts "Developer tools", the button </> beside the menu, key X. Two tabs: this ride (X-ray and speed) and Cityhop (numbers.ts). Loaded with the first click, does nothing while closed
     web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
     web/src/origins-file.ts  what the builder wrote down about that, its check and its loader. Only X-ray asks for it
     web/src/xray-trees.ts  tells real trees from filled-in ones, one by one
@@ -155,7 +155,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/quality.ts     how good the data is at each spot, and the overlay for it
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
-    web/src/numbers.ts     "Live numbers": people, requests, jobs, storage, counties and version. See docs/live-numbers.md
+    web/src/numbers.ts     the tab "Cityhop" of the developer tools, which "Live numbers" in the menu opens: people, requests, jobs, storage, counties and version. See docs/live-numbers.md
     web/src/graphs.ts      its graphs: columns, a line over time, runs of jobs, and the number under the finger
     web/src/graph-words.ts what they show: days and hours with their names, and the sentence over each
     web/src/here.ts        says "still here" about once a minute, so that people can be counted without knowing who

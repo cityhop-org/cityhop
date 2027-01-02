@@ -1,4 +1,4 @@
-// What the graphs in "Live numbers" are about: from the numbers of worker/people.ts to days and hours with a name, and the sentence over each graph.
+// What the graphs in the developer tools are about: from the numbers of worker/people.ts to days and hours with a name, and the sentence over each graph.
 // Only numbers and words, no page. Days are in UTC, as Cloudflare counts them. Hours are in the time of whoever looks.
 import { fields, isCount, isString, list, orNull } from './read.ts';
 import type { Check, Of } from './read.ts';
