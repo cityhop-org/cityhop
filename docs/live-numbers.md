@@ -11,9 +11,19 @@ What the window "Live numbers" shows about people and about Cloudflare, how it w
 | Visits that came to a state | once for each page and state, shown from ten up | no |
 | Requests, reads, writes, files, size | Cloudflare counts them itself. We ask it at most once in 15 minutes | estimates by Cloudflare |
 
+**Graphs.** For these the object keeps a little history, also only totals:
+
+| What | How | How long |
+|---|---|---|
+| Visits of each day | the day's total, written down when the day is over (UTC) | 400 days |
+| Most people at once in each hour | the highest number of open pages in that hour | 48 hours |
+| Requests and bytes stored of each day | Cloudflare's own numbers | 400 days. Cloudflare itself keeps a month |
+
+A day without a number shows as "Not counted", gray, and not as zero. So do hours before counting began, and hours in which it was paused. An hour in which no page said anything is zero.
+
 **What a page sends:** ten seconds after the first picture, and then about once a minute, `{"first": true, "state": "36"}`. `first` is true once, and `state` is there once for each state. Nothing else: no cookie, no name, no position, and no number that would say that two of these came from the same page.
 
-**What is stored:** ten or so totals, in one place. No list of pages or visits exists, so nobody can be found in it.
+**What is stored:** the totals of today and this month, and those of the days and hours above, in one place. No list of pages or visits exists, so nobody can be found in it. With very few visitors, an hour with "1" does say that somebody was here then, but not who or from where.
 
 **Addresses.** Every web server sees the address of who asks. Ours keeps it in memory for ten minutes at most, only to refuse someone who sends far too many, and never writes it down. Of a long address (IPv6) it takes the first half.
 
@@ -26,7 +36,7 @@ Anyone can send made-up check-ins. One address gets 30 visits and 200 check-ins 
     page (web/src/here.ts) -- POST us/here --> Worker --> one Durable Object "People" (worker/people.ts)
     Live numbers           -- us/status/live.json -->     the same object -- at most every 15 minutes --> Cloudflare's analytics
 
-The object holds the totals and writes them as one row per check-in. It answers with how many seconds to wait until the next one. When it is away, blocked or broken, a page tries three times and then leaves it. Nothing else in the game waits for it.
+The object holds the totals in three rows: `people`, written at each check-in, `days` and `cloud`, written after each answer from Cloudflare and when a day begins. 400 days take about 16 KB there, of [8 MB a row may have](https://developers.cloudflare.com/durable-objects/platform/limits/), and about 11 KB in `live.json` before it is packed. It answers with how many seconds to wait until the next one. When it is away, blocked or broken, a page tries three times and then leaves it. Nothing else in the game waits for it.
 
 **Why a Durable Object.** All check-ins have to meet in one place to be added up. KV allows too few writes on the free plan, and Analytics Engine needs the key to read back even the number of people. On the free plan an object has to be one with SQLite, and ours is.
 
@@ -36,8 +46,8 @@ The object holds the totals and writes them as one row per check-in. It answers 
 |---|---|---|
 | [Requests to Workers](https://developers.cloudflare.com/workers/platform/limits/), shared with the map files | 100,000 | one for each check-in, one for each look at the page |
 | [Requests to Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 | the same |
-| Rows written | 100,000 | at most one for each check-in |
-| Rows read | 5 million | two when the object wakes |
+| Rows written | 100,000 | one for each check-in, and at most 200 for the graphs and Cloudflare's numbers |
+| Rows read | 5 million | three when the object wakes |
 | Time an object is awake | 13,000 GB-s | at most 11,060, if it never slept (*worked out*: 24 hours of 128 MB) |
 
 So the first limit to end is the one that the maps need too. That is why check-ins slow down by themselves (`PACES` in `worker/people.ts`):
@@ -68,6 +78,8 @@ Until this is done, the page says "Not connected yet". People are counted withou
 
 **Where it lives.** As a secret of the Worker `cityhop`, with the name `CLOUDFLARE_ANALYTICS_TOKEN`. Beside it, as a second secret, `CLOUDFLARE_ACCOUNT_ID`, so that the number of the account is not in this repository. Only the Worker can read them. It sends the key to `api.cloudflare.com` and nowhere else, and never writes it or an error text into an answer or a log. A test looks for that.
 
+**How far back we ask.** Once a day the question also has each of the 30 days before. It is still one question in 15 minutes, of the [300 in 5 minutes](https://developers.cloudflare.com/analytics/graphql-api/limits/) an account may ask. Cloudflare shows Workers' numbers for [32 days](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/#metrics-retention), R2 answers for [31 days at most](https://developers.cloudflare.com/r2/platform/metrics-analytics/), and its datasets of this kind keep [at least 31 days on every plan](https://developers.cloudflare.com/analytics/graphql-api/limits/). So the first answer can fill a month, and from then on our own days go on. The exact limits of an account are in its [settings](https://developers.cloudflare.com/analytics/graphql-api/features/discovery/settings/), which only the key can ask for.
+
 Not in GitHub: a job there would have to run every hour, would need the key of the storage as well to write its answer, and its logs are public.
 
 **Steps, once:**
@@ -84,6 +96,8 @@ To stop: delete the token in Cloudflare. The page then says that Cloudflare has 
 **The first release with counting** makes the object by itself, from `exports` in `wrangler.jsonc`. The key that publishes the site needs nothing new: a Durable Object [is part of its Worker](https://developers.cloudflare.com/workers/authorization/), and the permission to edit Workers covers it. *Not checked* against our own key. After that release one cannot [roll back](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) to a version from before it with the button in Cloudflare. Undo the change in git and publish again.
 
 ## What we could not check
+
+- Whether Cloudflare takes `dimensions { date }` in the two questions for the days. Its pages show `datetime` there, and name `date` only for other datasets. We have not tried it, since only the Worker has the key. If it is refused, the next question, 15 minutes later, is the short one that works today, and the days fill up from then on without the month before.
 
 - The question to Cloudflare follows its examples for [storage](https://developers.cloudflare.com/r2/platform/metrics-analytics/) and [Workers](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/), and was only tried against a stand-in, because there is no key yet.
 - Whether the law of some country asks for a notice, also for counts without cookies. That is a question for a lawyer.
