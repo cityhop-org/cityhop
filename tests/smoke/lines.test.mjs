@@ -223,7 +223,7 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
   await until(page, () => !Object.keys(ride.borders()).length);
   assert.equal(await sign(), '');
   const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
-  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'zips', 'zones']);
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'fire', 'flood', 'zips', 'zones']);
   for (const id of ['districts', 'cities', 'zips']) {
     await page.click(`#lay-${id}`);
     await until(page, (id) => Object.keys(ride.borders()).join() === id, id);

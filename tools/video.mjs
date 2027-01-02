@@ -522,7 +522,7 @@ async function past(query, name, far = 240) {
   // Without the line of a county through the picture, nor the count of what is off.
   await page.evaluate(async () => {
     const { setConfig } = await import('/src/config.ts');
-    setConfig({ off: ['counties', 'districts', 'zones', 'cities', 'zips'] });
+    setConfig({ off: ['counties', 'districts', 'zones', 'cities', 'zips', 'flood', 'fire'] });
     document.body.classList.add('past');
   });
   await calm();
