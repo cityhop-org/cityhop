@@ -27,7 +27,7 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | Key | Value |
 |---|---|
 | `base` | lowest ground height in the tile, dm above sea level |
-| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it |
+| `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it. Counties have them from the 10 m model of USGS (`pipeline/elevation.py`), the towns from AWS Terrain Tiles |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
 | `sw` | sidewalks, one character for each road in `r`, see below. Left out of files from before January 2027 |

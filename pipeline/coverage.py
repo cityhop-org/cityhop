@@ -93,7 +93,7 @@ SOURCES = [
     {
         "id": "hills",
         "name": "Hills",
-        "by": "AWS Terrain Tiles",
+        "by": "USGS and AWS Terrain Tiles",
         "url": "https://registry.opendata.aws/terrain-tiles/",
         "unit": "squares",
         "about": "Ground heights from several public surveys of different years",
