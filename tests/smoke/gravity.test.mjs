@@ -85,14 +85,24 @@ test('gravity, walls, and the card of a home far away', async (t) => {
       return false;
     });
     assert.ok(found, 'no building to ride into');
+    // Looked at in every frame: someone fast is out on the other side before the time is up.
+    await page.evaluate(() => {
+      window.entered = false;
+      const look = () => {
+        window.entered ||= window.within();
+        if (!window.enough) requestAnimationFrame(look);
+      };
+      look();
+    });
     await page.keyboard.down('ArrowUp');
     await page.waitForTimeout(2500);
     const r = await page.evaluate(() => ({
-      in: window.within(),
+      in: window.entered,
       far: Math.hypot(ride.me.x - window.from[0], ride.me.y - window.from[1]),
       wall: window.from[2],
     }));
-    assert.ok(!r.in, 'it is inside');
+    await page.evaluate(() => (window.enough = true));
+    assert.ok(!r.in, 'it was inside');
     assert.ok(r.far > r.wall - 4, `it only came ${r.far} m of ${r.wall}`);
   });
   await t.test('with walls off it goes through', async () => {
