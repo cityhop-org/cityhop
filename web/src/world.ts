@@ -18,13 +18,13 @@ import type { Index, Square } from './formats.ts';
 import type { Heights, Shape } from './tile-shape.ts';
 import type { Rider, Tile } from './types.ts';
 // How far one sees on the ground, where the haze begins, and how far before its end every square has to be there, in metres. A light device has
-// a third of the squares, see device.ts.
-export const VIEW = light ? 750 : 1150,
-  HAZE = light ? 200 : 350,
-  SOON = light ? 150 : 350,
+// fewer squares, see device.ts.
+export const VIEW = light ? 950 : 1150,
+  HAZE = light ? 300 : 350,
+  SOON = light ? 200 : 350,
   // How far ahead of a fast rider it looks, and how much farther than VIEW a square may be before it is dropped. What was asked for ahead has to
   // be within that.
-  LEAD = light ? 350 : 650,
+  LEAD = light ? 400 : 650,
   KEEP = light ? 600 : 800,
   tiles = new Map<string, Tile>(),
   world: { idx: Index | null; firstMs: number; firstBytes: number; got: number; need: number } = {
@@ -221,7 +221,7 @@ function free(t: Tile) {
   });
 }
 // From higher up you can see farther, so load farther.
-export const reach = (z: number) => (light ? Math.min(300, Math.max(0, z) * 3) : Math.min(800, Math.max(0, z) * 6));
+export const reach = (z: number) => (light ? Math.min(500, Math.max(0, z) * 4) : Math.min(800, Math.max(0, z) * 6));
 // Whether the map ends within view: a square there is on no list, or did not come.
 export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
   const far = VIEW + reach(z),

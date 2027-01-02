@@ -15,15 +15,33 @@ interface Kept {
   trees?: ArrayBuffer;
 }
 const kept = new Map<string, Kept>();
+// Squares that were left behind, the last one at the end. Who turns around gets them from here and not from the network.
+const LEFT = 48,
+  left = new Set<string>();
 const keep = (id: string) => {
   const s: Kept = kept.get(id) ?? {};
   kept.set(id, s);
+  left.delete(id);
   return s;
 };
-export const forget = (k: string, code = county ?? '') => kept.delete(`${code} ${k}`);
+export function forget(k: string, code = county ?? '') {
+  const id = `${code} ${k}`;
+  if (!kept.has(id)) return;
+  left.delete(id);
+  left.add(id);
+  for (const first of left) {
+    if (left.size <= LEFT) break;
+    left.delete(first);
+    kept.delete(first);
+  }
+}
 // A county that is far away takes all of its squares along, also those that only said how high the ground beside a line is: see lines.ts.
 onRelease((code) => {
-  for (const id of kept.keys()) if (id.startsWith(`${code} `)) kept.delete(id);
+  for (const id of kept.keys())
+    if (id.startsWith(`${code} `)) {
+      kept.delete(id);
+      left.delete(id);
+    }
 });
 // The sources that come inside the squares, as far as this one has them.
 const within = (o: Square) => [

@@ -103,7 +103,7 @@ vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)
 float cover(float d,float f){return clamp(d/f+.5,0.,1.);}
 vec3 over(vec3 a,vec3 b,float k,float far){return mix(lin(mix(a,b,k)),mix(lin(a),lin(b),k),far);}`;
 const SIGN = `{const vec2 Z=vec2(${WIDE}.,${HIGH}.);vec2 p=vU,a=dFdx(p),b=dFdy(p),f=max(abs(a)+abs(b),vec2(1e-3));
-float u=length(a),v=length(b),foot=max(u,v),far=smoothstep(1.,3.,foot),blur=max(smoothstep(6.,12.,min(u,v)),smoothstep(16.,28.,foot)),k=0.,q=(p.x-vSize.y)/vLine.z,n=vInk.a<.5?0.:floor(q);
+float u=length(a),v=length(b),foot=max(u,v),far=smoothstep(1.,3.,foot),blur=max(smoothstep(8.,14.,min(u,v)),smoothstep(22.,40.,foot)),k=0.,q=(p.x-vSize.y)/vLine.z,n=vInk.a<.5?0.:floor(q);
 // Letters from the sheet. Seen from so far that one would run into the next on the sheet, they are an even gray.
 if(vLine.y>0.&&n>=0.&&n<vLine.y){int i=int(vLine.x+n);vec2 at=floor(texelFetch(uWhich,ivec2(i%256,i/256),0).rg*255.+.5)*vec2(${STEP}.,${ROW}.),s=vec2(vLine.w/vLine.z,1.);
 k=mix(textureGrad(uSheet,(at+vec2((q-n)*vLine.w,p.y))/Z,a*s/Z,b*s/Z).r,.24*cover(15.-abs(p.y-37.),f.y),blur);}

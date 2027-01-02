@@ -127,7 +127,7 @@ test('a telephone keeps fewer squares than a desktop, from the ground and from t
   };
   const desk = await squares({ viewport: { width: 900, height: 600 } }),
     phone = await squares({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  assert.ok(phone[0] < desk[0] && phone[1] < desk[1] * 0.7, `phone ${phone}, desktop ${desk}`);
+  assert.ok(phone[0] < desk[0] && phone[1] < desk[1] * 0.85, `phone ${phone}, desktop ${desk}`);
 });
 // Phones take the graphics chip away from a page that was put aside. What is not kept here is made again then.
 test('the city and its signs come back after the graphics chip was taken away', async () => {

@@ -2,12 +2,16 @@
 // Detailed ones are built a few at a time, inside a small time budget, so nothing stutters.
 import { S as SIZE } from '../tile-shape.ts';
 import { onlyOnChip } from '../chip.ts';
+import { light } from '../device.ts';
 import { Kit } from './kit.ts';
 import type { Built } from '../tile-shape.ts';
 import type { Item, Rider, Tile } from '../types.ts';
 
 const NEAR = 120,
-  DROP = 145;
+  DROP = 145,
+  // Corners of a building's triangles in the far mesh. A tower with more, 2,000 windows or so, can take up to 1,000,000 from close by: 40 MB and
+  // several frames at once. A light device keeps its plain version, see device.ts.
+  HUGE = light ? 20000 : Infinity;
 
 // Returns {geometry, items}. items has six numbers for each building, which refine() works on: its place in the
 // square's list, its middle, how far it reaches, and where its triangles start and how many there are.
@@ -72,7 +76,7 @@ function sift(t: Tile, items: Item[], x: number, y: number, want: Wanted[]) {
   for (const it of items) {
     const d = Math.hypot(it.x - x, it.y - y) - it.reach;
     if (it.mesh && d > DROP) drop(t, it, it.mesh);
-    else if (!it.mesh && !it.gone && d < NEAR) want.push([d, t, it]);
+    else if (!it.mesh && !it.gone && d < NEAR && it.count < HUGE) want.push([d, t, it]);
   }
 }
 
