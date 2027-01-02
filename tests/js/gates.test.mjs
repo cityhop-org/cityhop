@@ -106,6 +106,20 @@ test('it is open when a rider gets there, slow or fast, and its leaves swing awa
   work([g], 0.1, { x: 0, y: 5, v: 3, z: 0 }, []);
   assert.equal(g.side, -1);
 });
+test('it is open for a rider who speeds up right before it', () => {
+  const g = one('gate', 4.5),
+    me = { x: 0, y: -40, v: 0, z: 0 },
+    dt = 1 / 60;
+  let before = 0;
+  while (me.y < -3) {
+    me.v += 80 * dt;
+    me.y += me.v * dt;
+    work([g], dt, me, []);
+    assert.ok(g.open >= before, 'never back on the way');
+    before = g.open;
+  }
+  assert.equal(g.open, 1);
+});
 test('it opens for cars, closes behind them, and stays shut for who flies over', () => {
   const g = one('gate', 8),
     far = { x: 0, y: -100, v: 0, z: 0 };

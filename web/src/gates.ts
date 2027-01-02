@@ -16,6 +16,7 @@ export const REACH = 230,
   OPENS = 1.1, // seconds
   EARLY = 1.6, // seconds before the rider is there, at their speed
   ROOM = 15,
+  CLEAR = 6, // this close to a rider it is open, however fast they came
   CARS = 24; // metres
 // Something that wants through.
 export interface Mover {
@@ -246,13 +247,16 @@ export function work(all: Gate[], dt: number, me: Pick<Rider, 'x' | 'y' | 'v' | 
     low = me.z < 12;
   let moved = false;
   for (const g of all) {
-    let who: Mover | null = low && Math.abs(me.x - g.x) < reach && Math.abs(me.y - g.y) < reach ? me : null;
+    const far = low ? Math.max(Math.abs(me.x - g.x), Math.abs(me.y - g.y)) : Infinity;
+    let who: Mover | null = far < reach ? me : null;
     if (!who) for (const c of cars) if (through(g, c)) who = c;
     if (who ? g.open === 1 : g.open === 0) continue;
     if (who && !g.open && g.kind !== 'sliding')
       g.side = (g.x - who.x) * Math.sin(g.a) + (g.y - who.y) * Math.cos(g.a) < 0 ? -1 : 1;
     // Left is positive, so a leaf with its hinge on the left swings ahead when it turns left.
-    g.open = Math.max(0, Math.min(1, g.open + (who ? dt : -dt / 2) / OPENS));
+    // Who speeds up on the way is there sooner than the time it takes, so it also opens with every metre they come closer.
+    const least = who === me ? 1 - (far - CLEAR) / (reach - CLEAR) : 0;
+    g.open = Math.max(0, Math.min(1, Math.max(least, g.open + (who ? dt : -dt / 2) / OPENS)));
     moved = true;
   }
   return moved;

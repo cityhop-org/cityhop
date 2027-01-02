@@ -115,7 +115,10 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
   assert.match(await page.textContent('#credit'), /laser scan of 2019.*kind is a guess/);
 
   // The X-ray view: measured where the scan looked, and a click says when.
-  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y: y - 60, a: 0, v: 0 }), [GATE.x, GATE.y]);
+  await page.evaluate(
+    ([x, y]) => Object.assign(ride.me, { x, y: y - 60, a: 0, v: 0, z: 0, vz: 0, h: null }),
+    [GATE.x, GATE.y],
+  );
   await page.click('#dbg');
   await page.click('#debug .on');
   const line = page.locator('#debug .near li', { hasText: 'Trees and plants' });
@@ -124,12 +127,13 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
     /\d% measured/.test([...document.querySelectorAll('#debug .near li')].map((l) => l.textContent).join()),
   );
   let said = '';
-  for (let x = 60; x < 620 && !/Scanned in 2019/.test(said); x += 20)
-    for (const y of [240, 280, 310]) {
-      await page.mouse.click(x, y);
-      said = await page.innerText('#debug [aria-live]');
-      if (/Scanned in 2019/.test(said)) break;
-    }
+  const spots = [200, 230, 170].flatMap((y) => Array.from({ length: 13 }, (_, n) => [370 + n * 20, y]));
+  for (const [x, y] of spots) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(150);
+    said = await page.innerText('#debug [aria-live]');
+    if (/Scanned in 2019[\s\S]*Kind of tree/.test(said)) break;
+  }
   assert.match(said, /Kind of tree[\s\S]*Guess/);
   await page.click('#debug .x');
 
@@ -146,7 +150,7 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
           from = 70,
           me = ride.me,
           along = () => (me.x - x) * Math.sin(a) + (me.y - y) * Math.cos(a);
-        Object.assign(me, { x: x - Math.sin(a) * from, y: y - Math.cos(a) * from, a, v: 12, z: 0 });
+        Object.assign(me, { x: x - Math.sin(a) * from, y: y - Math.cos(a) * from, a, v: 12, z: 0, vz: 0, h: null });
         let slowest = 99,
           at = null;
         const look = () => {
@@ -163,7 +167,7 @@ test('real trees stand where a scan looked, guesses elsewhere, and a gate lets a
   assert.ok(ridden.slowest > 5, `${ridden.slowest} m/s at the slowest`);
   assert.equal(ridden.at.open, 1, 'the gate is open when the rider gets there');
   assert.ok(ridden.at.side < 4, 'and they went through it');
-  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y, v: 0 }), [GATE.x, GATE.y - 120]);
+  await page.evaluate(([x, y]) => Object.assign(ride.me, { x, y, v: 0, z: 0, vz: 0, h: null }), [GATE.x, GATE.y - 120]);
   await page.waitForFunction(() => ride.gates[0]?.open === 0, null, { timeout: 30000 });
 
   // Without the scan that square has its guesses back, and the gates can be switched off too.
