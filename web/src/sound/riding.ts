@@ -146,7 +146,7 @@ export function riding(d: Desk, { me, kind, gait }: World, mph: () => number, un
       wind.set((0.9 * w + weather) * gust, 260 + 620 * w * gust);
       air.set(0.05 * w * w * gust, 1100 + 900 * w);
       engine(k, mph(), me.v, now);
-      high.level.turn(now.loud * 0.5);
+      high.level.turn(now.loud * 0.4);
       deep.level.turn(now.loud);
       high.tone.turn(now.hz, 0.15);
       deep.tone.turn(now.hz / 2, 0.15);

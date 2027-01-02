@@ -102,7 +102,7 @@ function passing(d: Desk, { me, cars }: World) {
     loud: () => voices.reduce((n, v) => n + v.at.level.at, 0),
     move(dt: number, calm: number) {
       const all = closest(cars(), me.x, me.y, near, far);
-      hum.set(0.5 * within(all / 60) * calm * (1 / (1 + me.z / 150)), 150 + 60 * calm);
+      hum.set(0.11 * within(all / 90) * calm * (1 / (1 + me.z / 150)), 200 + 120 * calm);
       for (const { at, tyres, motor, car } of voices) {
         if (!car.now || !near.includes(car.now)) {
           if (at.level.at > 0) {
@@ -150,7 +150,7 @@ function sing(d: Desk, { a }: Singer, song: Song, pitch: number) {
     a.gain.linearRampToValueAtTime(0, end);
   }
 }
-function living(d: Desk, { me, shown, dark }: World, near: Near) {
+function living(d: Desk, { me, shown, dark, city }: World, near: Near) {
   const birds = Array.from({ length: BIRDS }, () => singer(d, 3000, 0.35)),
     crickets = Array.from({ length: CRICKETS }, (_, i) => singer(d, 3900 + i * 330, 0.15)),
     perch = (s: Singer, k: number) => {
@@ -165,16 +165,17 @@ function living(d: Desk, { me, shown, dark }: World, near: Near) {
       const { sun, weather } = shown(),
         night = dark(),
         songs = singing(near.trees, sun, night, weather),
-        chirps = chirping(near.trees, night, weather);
+        // Trees between paved streets have few of them.
+        chirps = chirping(near.trees, night, weather) * (city() ? 0.35 : 1);
       level.birds = songs * calm;
       level.crickets = chirps * calm;
       for (const b of birds) {
-        b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.16 * (songs ? calm : 0));
+        b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.24 * (songs ? calm : 0));
         if (t < b.next) continue;
         // The first call waits too: nobody wants all of them at once.
         if (b.next && songs > 0.02 && calm > 0.2) {
           perch(b, some());
-          b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.16 * calm, 0.01);
+          b.at.put(hear(me, b.x, b.y, 30, TREES * 1.6, b.at.ear), 0.24 * calm, 0.01);
           sing(d, b, SONGS[Math.floor(d.rand() * SONGS.length)], 0.94 + 0.12 * d.rand());
         }
         b.next = t + (3 + 11 * d.rand()) / Math.max(0.3, songs);
@@ -185,7 +186,7 @@ function living(d: Desk, { me, shown, dark }: World, near: Near) {
         const ear = hear(me, c.x, c.y, 25, TREES * 1.6, c.at.ear);
         // Left behind: it sings in another tree from now on.
         if (!ear.gain) c.x = 0;
-        c.at.put(ear, 0.045 * chirps * calm);
+        c.at.put(ear, 0.06 * chirps * calm);
         if (t < c.next || !chirps) continue;
         for (let n = 0; n < 3; n++) pluck(c.a.gain, d.ctx.currentTime + 0.02 + n * 0.042, 1, 0.008, 0.03);
         c.next = t + 0.62 + i * 0.17 + 0.25 * d.rand();
@@ -203,7 +204,7 @@ function shore(d: Desk, { me }: World, near: Near) {
     level: at.level,
     move(t: number, calm: number) {
       const { d: dist, sea, x, y } = near.water;
-      at.put(dist < WATER ? hear(me, x, y, 45, WATER, at.ear) : nothingThere, (sea ? 0.8 : 0.28) * calm, 0.3);
+      at.put(dist < WATER ? hear(me, x, y, 45, WATER, at.ear) : nothingThere, (sea ? 1.1 : 0.4) * calm, 0.3);
       if (dist >= WATER) return;
       const a = sea ? swell(t, 9.3) : 0.5 * swell(t, 3.1) + 0.2,
         b = sea ? swell(t + 4, 13.7) : 0.5 * swell(t + 1, 4.7);
@@ -270,7 +271,7 @@ export function places(d: Desk, world: World, near: Near) {
       water.move(t, calm);
       voices.move(t, calm);
       rain.set(0.34 * falls * (0.9 + 0.1 * Math.sin(t * 0.4)));
-      drops.set((0.16 * falls) / (1 + me.z / 20));
+      drops.set((0.07 * falls) / (1 + me.z / 20));
     },
   };
 }

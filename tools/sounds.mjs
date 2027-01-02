@@ -25,8 +25,9 @@ const SCENES = {
     ],
   },
   suburb: {
-    what: 'A quiet street with trees at 9 in the morning, on foot',
-    at: '?town=17031&near=41.9336,-87.6633',
+    from: 'lines',
+    what: 'A quiet street with trees in Edgewater near Denver at 9 in the morning, on foot',
+    at: '?town=08031&near=39.7573,-105.0492',
     hour: 9,
     ride: 'feet',
     keys: [
@@ -66,8 +67,9 @@ const SCENES = {
     ],
   },
   night: {
-    what: 'The quiet street with trees at 11 at night: crickets, and after 20 seconds rain',
-    at: '?town=17031&near=41.9336,-87.6633',
+    from: 'lines',
+    what: 'The same quiet street at 11 at night: crickets, and after 20 seconds rain',
+    at: '?town=08031&near=39.7573,-105.0492',
     hour: 23,
     rain: 20,
     keys: [],
@@ -91,6 +93,7 @@ const SCENES = {
   interface: { what: 'Twelve clicks and, three times, a home that is saved', at: '?town=nyc', face: true, keys: [] },
 };
 const SECONDS = 46;
+let from = 'counties'; // which pieces of counties are served
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -105,7 +108,7 @@ const server = createServer((req, res) => {
       path === '/'
         ? join(ROOT, 'web/index.html')
         : path.startsWith('/data/us/')
-          ? join(ROOT, 'tests/fixtures/counties', path.slice(9))
+          ? join(ROOT, 'tests/fixtures', from, path.slice(9))
           : path.startsWith('/data/')
             ? join(ROOT, 'public-data', path.slice(6))
             : join(ROOT, 'web', path);
@@ -267,6 +270,7 @@ mkdirSync(OUT, { recursive: true });
 let bad = 0;
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only && !only.split(',').includes(name)) continue;
+  from = scene.from ?? 'counties';
   const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
   page.on('pageerror', (e) => console.error(name, e.message));
   await page.addInitScript(() => {

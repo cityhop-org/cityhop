@@ -39,7 +39,7 @@ function drops(rand: Next, rate: number) {
   return () => {
     if (left-- <= 0) {
       left = Math.floor((rate / 45) * 2 * rand());
-      loud = 0.15 + rand() ** 3;
+      loud = 0.25 + 0.75 * rand() ** 2;
       turn = 0;
       step = (2 * Math.PI * (1400 + 2600 * rand())) / rate;
       fade = Math.exp(-1 / (rate * (0.002 + 0.004 * rand())));

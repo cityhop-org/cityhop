@@ -9,7 +9,7 @@ import { riding } from './riding.ts';
 const OFTEN = 0.05, // seconds between two looks at what has changed
   OPENS = 0.6, // how slowly it gets louder, and how quickly it is gone
   CLOSES = 0.06,
-  FULL = 1.6; // how loud the volume of 1 is
+  FULL = 1; // how loud the volume of 1 is
 // Small and soft: a tick for a button, and two notes for a home that is saved.
 function face(d: Desk) {
   const ticks = Array.from({ length: 2 }, () => note(d, 'sine', 900, d.clicks)),
@@ -23,7 +23,7 @@ function face(d: Desk) {
       k.hz.cancelScheduledValues(t);
       k.hz.setValueAtTime(1050, t + 0.008);
       k.hz.exponentialRampToValueAtTime(620, t + 0.04);
-      pluck(k.gain, t, 0.07, 0.003, 0.05);
+      pluck(k.gain, t, 0.1, 0.003, 0.05);
     },
     saved: () => {
       n++;
@@ -40,9 +40,9 @@ export function sound(ctx: BaseAudioContext, world: World & { mph: () => number 
     // Holds back what would be too loud when much comes together.
     limit = ctx.createDynamicsCompressor();
   all.gain.value = 0;
-  limit.threshold.value = -16;
-  limit.knee.value = 12;
-  limit.ratio.value = 8;
+  limit.threshold.value = -10;
+  limit.knee.value = 6;
+  limit.ratio.value = 6;
   limit.attack.value = 0.004;
   limit.release.value = 0.25;
   all.connect(limit).connect(ctx.destination);
