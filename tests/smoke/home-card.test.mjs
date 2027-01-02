@@ -439,6 +439,15 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(after[1].said, /^about \d+ minute drive$/, 'too far round to walk');
     const where = (all) => all.map(({ top, height }) => [top, height]);
     assert.deepEqual(where(after), where(before), 'nothing moves');
+    await walker.click('#home .save');
+    await walker.waitForSelector('#home .save.on');
+    const list = await walker.evaluate(async () => {
+      const [{ asText }, { savedHomes }] = await Promise.all([import('/src/saved-words.ts'), import('/src/saved.ts')]);
+      return asText(savedHomes());
+    });
+    assert.match(list, /\nGroceries: 6 min walk\n/);
+    const drive = /Coffee: ~(\d+) min drive/.exec(list)?.[1];
+    assert.equal(after[1].said, `about ${drive} minute drive`, 'a saved home says what the card says');
     await walker.click('#home .near .est');
     assert.match(await walker.textContent('#home .near .why'), /Walks follow the streets/);
     await walker.close();
