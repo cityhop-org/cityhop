@@ -102,6 +102,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
     web/src/parts-file.ts  what is in their file, and the check of it
     web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
+    web/src/fountains.ts   jets of water where the map has a fountain
     web/src/landmark-list.ts  landmarks made by hand, a recipe of a few hundred bytes each, see docs/landmarks.md
     web/src/buildings/landmark-shapes.ts  draws one: a pyramid, a ball, a tower of iron, a mast with a pod, a wheel
     web/src/landmarks.ts   puts those near you in place of their block, and makes their lights move

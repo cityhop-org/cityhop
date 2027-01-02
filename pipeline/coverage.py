@@ -106,10 +106,10 @@ SOURCES = [
     {
         "id": "water",
         "name": "Water and beaches",
-        "by": "US Census",
+        "by": "US Census, OpenStreetMap",
         "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
         "unit": "squares with water",
-        "about": "Sea, lakes and rivers. Beaches are from OpenStreetMap",
+        "about": "Sea, lakes and rivers. Beaches, fountains and the ponds that the Census leaves out are from OpenStreetMap",
         "part": "water",
         "file": "water.json.gz",
         "count": lambda d: len(d["squares"]),

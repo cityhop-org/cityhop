@@ -210,7 +210,8 @@ test('water with half a point or of a kind nobody knows goes', async () => {
   const lake = [0, [0, 0, 9, 0, 9, 9]];
   for (const bad of [
     [0, [0, 0, 9]],
-    [3, [0, 0, 9, 0, 9, 9]],
+    [4, [0, 0, 9, 0, 9, 9]],
+    [3, [0]],
     [0, [0, null]],
   ])
     await becomes(

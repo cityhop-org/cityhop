@@ -287,6 +287,11 @@ export const seenFacts = (word: string): Fact[] => [
   { what: word, value: 'Can be a few meters off', kind: SEEN, by: 'Mapillary, found in street photos', row: 'objects' },
   { what: 'Shape', value: 'The same model for all of them', kind: GUESS, by: RULE },
 ];
+// A jet of a fountain, see fountains.ts.
+export const fountainFacts = (): Fact[] => [
+  { what: 'Fountain', value: 'Where its jets are', kind: SEEN, by: MAP, row: 'water' },
+  { what: 'Height and movement', value: 'Ours, not the real show', kind: GUESS, by: RULE },
+];
 // A gate or a row of bollards, see gates.ts.
 export const gateFacts = (type: string): Fact[] => [
   {

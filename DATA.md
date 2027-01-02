@@ -4,7 +4,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 
 | Source | Used for | Terms |
 |---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, the parts of well-known buildings, some heights; names of places, neighbourhoods and landmarks for search; public buildings to test the search with; exact house numbers in Las Vegas | ODbL: credit, and share improved data under the same licence |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Streets, outlines, shops, gates, ponds, large pools and fountains, the parts of well-known buildings, some heights; names of places, neighbourhoods and landmarks for search; public buildings to test the search with; exact house numbers in Las Vegas | ODbL: credit, and share improved data under the same licence |
 | USGS National Map aerials | Ground photos, roof colours, tree positions | US government, credit requested |
 | [USGS 3DEP laser scans](https://registry.opendata.aws/usgs-lidar/) | Wall heights, roof shapes and trees, in test areas: San Diego County, DeKalb County and Las Vegas (flown in July 2022) | US government, public domain, credit requested |
 | AWS Terrain Tiles | Hills | Several open sources, credit required |

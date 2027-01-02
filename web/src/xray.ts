@@ -23,6 +23,7 @@ import {
   SEEN,
   UNKNOWN,
   buildingFacts,
+  fountainFacts,
   gateFacts,
   groundFacts,
   groundOf,
@@ -203,6 +204,7 @@ export function past({ from, way }: Ray, [x, y, z]: Vec3, wide: number, low: num
   return off < wide && up > low && up < high ? s : Infinity;
 }
 const factsOf = (kind: Kind, type: string) => {
+  if (type === 'fountain') return fountainFacts();
   if (type === 'gate' || type === 'bollard') return gateFacts(type);
   return kind === SEEN ? seenFacts(wordFor(type)) : guessFacts(type);
 };

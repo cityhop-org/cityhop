@@ -5,6 +5,7 @@ import type * as T from '../vendor/three.module.min.js';
 import type { borderLines } from './border-lines.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
+import type { fountains } from './fountains.ts';
 import type { gateways } from './gates.ts';
 import type { landmarks } from './landmarks.ts';
 import type { Found } from './search.ts';
@@ -194,6 +195,25 @@ function gated(scene: T.Scene) {
   onJoin(again);
   return all;
 }
+// Fountains, see fountains.ts. They are part of the water, and most places have none nearby: then the code is never fetched.
+function jets(scene: T.Scene) {
+  let here: ReturnType<typeof fountains> | null = null,
+    asked = false;
+  return {
+    get: () => here,
+    look() {
+      here?.look(me, on('water'));
+      if (asked || ![...tiles.values()].some((t) => t.jets?.length && t.g)) return;
+      asked = true;
+      import('./fountains.ts')
+        .then((m) => (here = m.fountains(scene)))
+        .catch((e: unknown) => {
+          console.warn('No fountains for now', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
 // Landmarks made by hand, see landmarks.ts. Their list is small and comes along here, what draws them only near one.
 function famous(parts: ReturnType<typeof buildingParts>) {
   const LATER = 1200,
@@ -257,6 +277,7 @@ export function second(hands: Hands) {
     doors = gated(scene),
     domes = buildingParts(),
     marks = famous(domes),
+    spouts = jets(scene),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
     };
@@ -322,12 +343,14 @@ export function second(hands: Hands) {
     borders: () => borders.get()?.count(), // for the tests
     parts: () => domes,
     gates: () => doors.now?.all ?? [],
+    fountains: () => spouts.get()?.count() ?? 0, // for the tests
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
       domes.step(dt);
       marks.step(dt);
+      spouts.get()?.step(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
@@ -344,6 +367,7 @@ export function second(hands: Hands) {
     look(zip: string) {
       borders.look();
       marks.look();
+      spouts.look();
       timed('traffic for new streets', () => {
         cars.sync();
       });

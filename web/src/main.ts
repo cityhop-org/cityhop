@@ -834,6 +834,9 @@ window.ride = {
     return rest?.parts() ?? null;
   },
   // Those of gates.ts near the rider.
+  get fountains() {
+    return rest?.fountains() ?? 0;
+  },
   get gates() {
     return rest?.gates() ?? [];
   },

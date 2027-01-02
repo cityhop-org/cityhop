@@ -208,6 +208,7 @@ export interface Tile {
   g?: T.Group;
   H?: Float32Array;
   sea?: boolean;
+  jets?: number[]; // the jets of fountains in it, x and y in turn, see fountains.ts
   wet?: Uint8Array; // where water is, 32 x 32 spots, see horizon.ts
   far?: T.Mesh | null;
   items?: Item[];

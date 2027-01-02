@@ -8,7 +8,7 @@ map/06073/4be1a09c77.json.gz         name, start point, and where each square si
 find/06073/91c2....find.json.gz      streets and places for the search box
 around/06073/77d0....around.json.gz  zip borders, typical prices, the small map
 photo/06073/5d20....photo.pack        aerial photos of its towns, and photo.json.gz saying where each is
-water/06073/a1b2....water.json.gz    sea, lakes, rivers, beaches
+water/06073/a1b2....water.json.gz    sea, lakes, ponds, rivers, beaches, fountains
 addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone types one
 points/13089/d5e6....points.pack      exact house numbers, for counties that publish them, and points.json.gz saying where each street is
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py

@@ -37,6 +37,7 @@ const LATER = [
     'parts.ts',
     'parts-file.ts',
     'deck.ts',
+    'fountains.ts',
     'landmarks.ts',
     'landmark-list.ts',
     'landmark-shapes.ts',

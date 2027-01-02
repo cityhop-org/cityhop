@@ -404,7 +404,8 @@ def test_water_is_cut_into_squares_with_its_islands(usa, monkeypatch):
     assert set(found) == {"-1_-1", "-1_0", "0_-1", "0_0"} & set(
         unpack(usa / "us/01001.json.gz")["squares"]
     ) and squares == len(found)
-    kinds = {s[0]: s[1:] for s in found["0_0"]}
+    kinds = {s[0]: s[1:] for s in reversed(found["0_0"])}  # the first of each: after the lake comes a pond of the map
+    assert sum(s[0] == water.WATER for s in found["0_0"]) == 2, "the pond is water too"
     assert sorted(kinds) == [water.WATER, water.SAND] and len(kinds[water.WATER]) == 2, "the island is a second ring"
     xs, ys = kinds[water.WATER][0][::2], kinds[water.WATER][0][1::2]
     assert (min(xs), max(xs), min(ys), max(ys)) == (0, 200, 0, 200)
