@@ -40,9 +40,41 @@ Some of these are right after all: a house on a corner can have two numbers. It 
 
 ## What we have
 
-@@TABLE@@
+Eleven sources can be read. Between them they cover 62.8 million people:
 
-"Matched" is the share of homes in the records that ended up on a building. The rest have no building on OpenStreetMap, or the match was not certain.
+| Source | People | Licence, in the publisher's words | Facts | Position | Last change |
+|---|---|---|---|---|---|
+| [Florida](https://www.arcgis.com/home/item.html?id=efa909d6b1c841d298b0a649e7f71cf2) | 23.4 million | [the state](https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx): "There are no restrictions on the use of tax rolls or public records unless specified here: Ch. 119, F.S." | year, size | outline | 2026 |
+| [Los Angeles County, CA](https://www.arcgis.com/home/item.html?id=3e17b755529b4a36bd21e9ab90dfd794) | 9.8 million | [its own](https://egis-lacounty.hub.arcgis.com/pages/terms-of-use): "you are granted a license to copy, publish, distribute and/or transmit the Data, to adapt the Data and to exploit the Data for commercial and/or personal use" | year, size, beds, baths | outline | 2026-12-23 |
+| [New Jersey](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.5 million | [the state](https://www.nj.gov/nj/legal.shtml): "anyone may view, copy or distribute State information found here without obligation to the State" | year | outline | 2026-08-18 |
+| [Maryland](https://opendata.maryland.gov/d/ed4q-f8tm) | 6.3 million | "Public Domain" | year, size, storeys, walls | point | 2026-12-04 |
+| [Connecticut](https://www.arcgis.com/home/item.html?id=82a733423a244c43a9d4bf552954cea9) | 3.7 million | "CC0" | year, size, beds, baths | outline | 2026-11-12 |
+| [Twin Cities, MN](https://www.arcgis.com/home/item.html?id=136b28bd0d874076b702ca55b9aafffc), seven counties | 3.2 million | "This dataset is public domain under the Minnesota Government Data Practices Act" | year, size | outline | 2026 |
+| [Utah](https://gis.utah.gov/products/sgid/cadastre/parcels/), six counties | 3.0 million | "licensed under a Creative Commons Attribution 4.0 International License" | year, size, storeys | outline | 2026-11-18 |
+| [Portland, OR](https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c), three counties | 1.8 million | [its own](https://rlisdiscovery.oregonmetro.gov/pages/open-database-license): "Copy, publish, distribute, and share the Data", with its credit line, and the same licence when passed on | year, size | outline | 2026-11-05 |
+| [Allegheny County, PA](https://data.wprdc.org/dataset/property-assessments) (Pittsburgh) | 1.2 million | "Creative Commons CCZero" | year, size, beds, baths, storeys, walls | point | 2027-01-01 |
+| [San Francisco, CA](https://data.sfgov.org/d/wv5m-vpq2) | 0.8 million | "Open Data Commons Public Domain Dedication and License" | year, size, beds (41%), baths, storeys | outline | 2025 |
+| [Napa County, CA](https://www.arcgis.com/home/item.html?id=eef5363332e04774a6f52dfd40a04062) | 0.1 million | "made available under the Public Domain Dedication and License" | year, size, beds, baths (46%), storeys (33%) | outline | 2027-01-01 |
+
+A number behind a fact is how many of the matched buildings have it, where that is under 85%. For five sources we made one county so far, as a test. The others take one command, but Florida's server is slow: one county took 50 minutes. That of the Twin Cities needs about 20 seconds for 1,000 homes.
+
+| Source | Made | People | Homes in the records | Matched | Buildings | Houses on our map with a fact | Files | A square: middle, 95 in 100 below, largest |
+|---|---|---|---|---|---|---|---|---|
+| Florida | Leon County (Tallahassee) | 0.3 million | 88,924 | 18% | 16,148 | 65% | 0.2 MB | 0.3 KB, 1.6 KB, 2.6 KB |
+| Los Angeles County, CA | all | 9.8 million | 1,923,500 | 84% | 1,482,917 | 64% | 19.2 MB | 1.2 KB, 3.0 KB, 8.0 KB |
+| New Jersey | Mercer County (Trenton) | 0.4 million | 106,108 | 52% | 55,449 | 65% | 0.6 MB | 0.3 KB, 1.7 KB, 3.8 KB |
+| Maryland | all | 6.3 million | 1,962,956 | 40% | 707,384 | 44% | 10.1 MB | 0.2 KB, 1.6 KB, 11.9 KB |
+| Connecticut | all | 3.7 million | 1,083,234 | 83% | 882,323 | 69% | 15.2 MB | 0.3 KB, 1.3 KB, 4.8 KB |
+| Twin Cities, MN | Scott County | 0.2 million | 49,765 | 50% | 24,890 | 77% | 0.4 MB | 0.3 KB, 1.5 KB, 2.2 KB |
+| Utah | Salt Lake County | 1.2 million | 323,073 | 80% | 257,983 | 72% | 3.2 MB | 1.3 KB, 2.5 KB, 4.1 KB |
+| Portland, OR | Multnomah County | 0.8 million | 235,675 | 77% | 181,405 | 73% | 2.3 MB | 1.3 KB, 3.6 KB, 4.9 KB |
+| Allegheny County, PA | all | 1.2 million | 444,041 | 36% | 151,074 | 31% | 2.7 MB | 0.3 KB, 1.8 KB, 6.8 KB |
+| San Francisco, CA | all | 0.8 million | 182,811 | 74% | 105,391 | 72% | 1.3 MB | 3.2 KB, 6.7 KB, 9.3 KB |
+| Napa County, CA | all | 0.1 million | 36,419 | 50% | 18,132 | 62% | 0.3 MB | 0.1 KB, 1.7 KB, 3.1 KB |
+
+The index of a county is 3 to 150 KB. All of it lies in `facts/` on one computer, and nothing is online. "Houses on our map" counts every building we draw as a house, garages from 40 m² up too.
+
+"Matched" is the share of homes in the records that ended up on a building. Of the rest, many have no building on OpenStreetMap: there are 89,000 homes in the records of Leon County, and 33,000 buildings on its map. For others the match was not certain.
 
 Good to know:
 
@@ -67,7 +99,7 @@ Nothing of this is in the page yet. The card (`web/src/home-card.ts`) has a line
 
 What the page has to do:
 
-1. When a card opens, load `<county>.facts.json.gz` once, up to 100 KB, and the piece of the one square, mostly under 4 KB. Counties without the file have none of this, as with exact house numbers.
+1. When a card opens, load `<county>.facts.json.gz` once, up to 150 KB, and the piece of the one square, mostly under 4 KB. Counties without the file have none of this, as with exact house numbers.
 2. Find the entry whose point lies inside the clicked building. In a row of townhouses, inside the clicked home. No entry: show what the card shows today.
 3. `factsOf` in `home-words.ts` gives baths, size and storeys their place after the bedrooms. No mark for an estimate: they are on record.
 4. A check in `formats.ts`, and the files on the lists of the uploader, the Worker and the window about sources.
