@@ -17,7 +17,10 @@
   "type": "Use_Code",
   "year": "Year_Built",
   "area": "Finished_Living_Area",
-  "storeys": "Number_of_Stories"
+  "storeys": "Number_of_Stories",
+  "lot": "Lot_Size",
+  "worth": "Total_Value",
+  "worth_year": "Fiscal_Year"
  },
  "types": {
   "1010": "house",
@@ -25,5 +28,7 @@
   "1040": "2",
   "1050": "3"
  },
+ "lot_in": "acres",
+ "note": "The city's estimate of the market value.",
  "added_by": "zackasaurus"
 }

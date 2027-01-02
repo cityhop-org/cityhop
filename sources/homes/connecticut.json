@@ -46,8 +46,12 @@
   "beds": "Number_of_Bedroom",
   "baths": "Number_of_Baths",
   "half_baths": "Number_of_Half_Baths",
-  "units": "Occupancy"
+  "units": "Occupancy",
+  "worth": "Assessed_Total",
+  "worth_year": "CAMA_Collection_Year"
  },
  "flats": "condo",
+ "lot_from": "outline",
+ "note": "As the town had it that year. In Connecticut it is 70% of the market value the town found at its last revaluation.",
  "added_by": "zackasaurus"
 }

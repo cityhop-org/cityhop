@@ -17,7 +17,8 @@
   "type": "tax_luc_description",
   "year": "max_age",
   "area": "total_res_liv_area",
-  "storeys": "max_res_heights"
+  "storeys": "max_res_heights",
+  "lot": "parcel_lot_size"
  },
  "address": "^(\\d+ [^,]+),",
  "types": {

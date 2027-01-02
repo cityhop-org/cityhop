@@ -219,7 +219,9 @@
   "type": "DOR_UC",
   "year": "ACT_YR_BLT",
   "area": "TOT_LVG_AR",
-  "units": "NO_RES_UNT"
+  "units": "NO_RES_UNT",
+  "worth": "JV",
+  "worth_year": "ASMNT_YR"
  },
  "types": {
   "001": "house",
@@ -227,5 +229,7 @@
   "004": "flat",
   "008": "house"
  },
+ "lot_from": "outline",
+ "note": "The county's estimate of the market value. Long-time owners may pay tax on less.",
  "added_by": "zackasaurus"
 }

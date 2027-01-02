@@ -22,7 +22,12 @@
   "type": "DWELL_TYPE",
   "year": "YEAR_BUILT",
   "area": "FIN_SQ_FT",
-  "units": "NUM_UNITS"
+  "units": "NUM_UNITS",
+  "lot": "ACRES_POLY",
+  "worth": "EMV_TOTAL",
+  "worth_year": "MKT_YEAR",
+  "tax": "TOTAL_TAX",
+  "tax_year": "TAX_YEAR"
  },
  "counties": {
   "27003": {
@@ -118,5 +123,7 @@
    }
   }
  },
+ "lot_in": "acres",
+ "note": "The county's estimate of the market value.",
  "added_by": "zackasaurus"
 }

@@ -21,8 +21,17 @@
   "baths": "FullBathsCount",
   "half_baths": "HalfBathsCount",
   "storeys": "BuildingFloorCount",
-  "units": "UnitCount"
+  "units": "UnitCount",
+  "lot": "Acres",
+  "worth": "TotalLandImprValue"
  },
  "flats": "condo",
+ "lot_in": "acres",
+ "years": {
+  "worth": 2026,
+  "from": "2026-07-01",
+  "until": "2027-06-30"
+ },
+ "note": "In California this starts at the price of the last sale and rises by at most 2% a year, so it is often far below the market.",
  "added_by": "zackasaurus"
 }

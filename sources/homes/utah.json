@@ -110,7 +110,12 @@
   "address": "PARCEL_ADD",
   "year": "BUILT_YR",
   "area": "BLDG_SQFT",
-  "storeys": "FLOORS_CNT"
+  "storeys": "FLOORS_CNT",
+  "lot": "PARCEL_ACRES",
+  "worth": "TOTAL_MKT_VALUE",
+  "worth_year": "CURRENT_ASOF"
  },
+ "lot_in": "acres",
+ "note": "The county's estimate of the market value. Tax is paid on a part of it.",
  "added_by": "zackasaurus"
 }
