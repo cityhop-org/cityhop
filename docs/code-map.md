@@ -115,6 +115,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
+    tools/places-check.mjs  opens some 220 places all over the US, those of tools/spots.json, and says where no first picture came
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/three.mjs        makes our copy of three.js, with only the parts the code uses: make three
     tools/bundle.mjs       packs the code for the website: three files for the start, one for second.ts, and one for each part that comes on demand; pipeline/site.py runs it. tools/published.mjs serves the result to measure it
