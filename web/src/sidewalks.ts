@@ -18,9 +18,9 @@ export const beside = (P: Point[], off: number) =>
       l = Math.hypot(r[0] - z[0], r[1] - z[1]) || 1;
     return [q[0] - ((r[1] - z[1]) / l) * off, q[1] + ((r[0] - z[0]) / l) * off];
   });
-// How wide we draw one, and from the edge of the street to its middle. The map says neither.
+// How wide we draw one, and from the edge of the street to its middle: right behind the curb. The map says neither.
 export const WIDE = 1.6;
-const OFF = 1.1;
+const OFF = 1.05;
 // The sidewalks to draw along a street w metres wide. One that is a path of its own is among the paths already.
 export const sidewalksOf = (P: Point[], w: number, code?: string) =>
   sidesOf(code).flatMap((side, n) => (side === YES ? [beside(P, (n ? -1 : 1) * (w / 2 + OFF))] : []));
