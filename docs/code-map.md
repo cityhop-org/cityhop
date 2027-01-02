@@ -76,6 +76,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/ui.json            default on-screen setup: edit this for your own copy
     web/src/config.ts      on-screen setup, with each person's own choices on top
     web/src/settings.ts    the "Customize" window, with its first click
+    web/src/graphics.ts    the graphics setting: fetches High and Ultra when picked, and offers a step down when they are slow
+    web/src/fine/          what those add: looks.ts has their numbers, index.ts draws each frame, light.ts and detail.ts change the materials,
+                           shadows.ts, corners.ts, mirror.ts, heaven.ts and glow.ts make shadows, darker corners, reflections, the sky and the glow
+    web/src/wardrobe.ts    changes to a material's shader that come and go, for those and for the weather
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
     web/src/filterpanel.ts the panel for both, built from the list in filter.ts
     web/src/markers.ts     icons and names over places
@@ -135,6 +139,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
+    tools/graphics.mjs     pictures and cost of each graphics setting, or of one part of it, at the same spots
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/places-check.mjs  opens some 220 places all over the US, those of tools/spots.json, and says where no first picture came
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json

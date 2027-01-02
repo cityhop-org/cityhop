@@ -81,6 +81,22 @@ export function say(text: string, url?: string, label?: string, ms = 6000) {
   box.append(i, b);
   i.focus();
 }
+// A short message with a choice. Who does not care can leave it: it goes by itself.
+export function offer(text: string, choices: [label: string, then: () => void][]) {
+  say(text, undefined, undefined, 25e3);
+  message()?.append(
+    ...choices.map(([textContent, then]) =>
+      Object.assign(document.createElement('button'), {
+        type: 'button',
+        textContent,
+        onclick: () => {
+          hide();
+          then();
+        },
+      }),
+    ),
+  );
+}
 // Shares a link of this site, such as one from spotLink(), and tells the person how it went.
 export async function share(link: string, title: string) {
   const url = new URL(link, location.origin + location.pathname).href,

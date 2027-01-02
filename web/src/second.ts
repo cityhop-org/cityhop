@@ -9,7 +9,7 @@ import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { gateways } from './gates.ts';
 import type { Found } from './search.ts';
-import type { Shown } from './sky.ts';
+import type { Shown, sky } from './sky.ts';
 import type { there } from './there.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { $, must } from './page.ts';
@@ -18,7 +18,7 @@ import { now, onEnter, onJoin } from './county.ts';
 import { gates, scans } from './files.ts';
 import { LINES, on, onSource } from './sources.ts';
 import { index, tiles, world } from './world.ts';
-import { me } from './rider.ts';
+import { bike, me } from './rider.ts';
 import { timed } from './frames.ts';
 import { toLocal, zipAt } from './geo.ts';
 import { areaAt, dollars, loadPrices, prices } from './prices.ts';
@@ -28,6 +28,7 @@ import { appear } from './appear.ts';
 import { lamps } from './flat-mesh.ts';
 import { lightWith } from './sold.ts';
 import { flight, BUNNY, WALLS } from './flight.ts';
+import { graphics } from './graphics.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { horizon } from './horizon.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
@@ -49,7 +50,8 @@ import { traffic } from './traffic.ts';
 export interface Hands {
   scene: T.Scene;
   cam: T.PerspectiveCamera;
-  gl: WebGLRenderingContext | WebGL2RenderingContext;
+  R: T.WebGLRenderer;
+  light: ReturnType<typeof sky>;
   shown: () => Shown;
   show: (s: Shown) => void;
   card: () => Promise<ReturnType<typeof homeCard>>;
@@ -226,7 +228,7 @@ function scanCredit() {
 }
 export function second(hands: Hands) {
   let level = ''; // how much traffic there is, in words
-  const { scene, cam, gl, card, shown } = hands,
+  const { scene, cam, R, light, card, shown } = hands,
     before = scene.children.length,
     cars = traffic(scene, tiles),
     parts = scene.children.slice(before),
@@ -236,11 +238,12 @@ export function second(hands: Hands) {
       card().then((c) => (P ? c.openOutline(P, flat) : c.openAt(...spot))),
     ),
     turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
-    chip = chipClock(gl),
+    chip = chipClock(R.getContext()),
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
     doors = gated(scene),
     domes = buildingParts(),
+    picture = graphics({ scene, cam, R, light, own: bike }),
     land = horizon(scene, tiles),
     rising = appear(),
     clock = (h: number, sun: number) => {
@@ -313,6 +316,7 @@ export function second(hands: Hands) {
     ridden: pull.draw,
     cars: cars.sim,
     chip,
+    picture,
     clock,
     there: () => real,
     borders: () => borders.get()?.count(), // for the tests

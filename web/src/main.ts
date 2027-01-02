@@ -121,6 +121,10 @@ R.domElement.addEventListener('pointermove', function first(e) {
     .catch(() => {});
 });
 scene.add(bike);
+// High and Ultra draw it in their own way, see graphics.ts.
+const draw = () => {
+  if (!rest?.picture.draw()) R.render(scene, cam);
+};
 const size = () => {
   R.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
@@ -160,6 +164,7 @@ function show(s: Shown) {
 show(shown);
 const plain = (on: boolean) => {
   seeThrough = on;
+  rest?.picture.hide(on);
   show(shown);
 };
 // Ride picker: four buttons that act as one radio group.
@@ -488,7 +493,7 @@ for (const [k, t] of Object.entries(TOWNS)) {
   $('towns').append(a);
 }
 arriveIn(() => {
-  R.render(scene, cam);
+  draw();
   const c = document.createElement('canvas'),
     k = Math.min(1, 1100 / R.domElement.width);
   c.width = R.domElement.width * k;
@@ -709,7 +714,7 @@ $('cust').onclick = () => {
 const follow = (tries = 3): Promise<void> =>
   import('./second.ts')
     .then((m) => {
-      rest = m.second({ scene, cam, gl: R.getContext(), shown: () => shown, show, card: homes3d, arrive, exactFrom });
+      rest = m.second({ scene, cam, R, light, shown: () => shown, show, card: homes3d, arrive, exactFrom });
     })
     .catch(async (e: unknown) => {
       if (tries < 2) {
@@ -782,9 +787,7 @@ function frame(now: number) {
   if (tick++ % 15 === 0 || !world.firstMs) lookAround();
   if (ui.graph) rest?.chip?.start(frames.at);
   extras();
-  timed('drawing', () => {
-    R.render(scene, cam);
-  });
+  timed('drawing', draw);
   rest?.chip?.stop();
   end(from);
   requestAnimationFrame(frame);
@@ -804,6 +807,9 @@ window.ride = {
   readied: () => !!falls?.ready(),
   pointed: () => pointed?.on()?.id || null,
   sight,
+  get picture() {
+    return rest?.picture;
+  },
   me,
   keys,
   tiles,

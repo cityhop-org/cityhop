@@ -17,6 +17,9 @@ import type { Index, Square } from './formats.ts';
 import type { Heights, Shape } from './tile-shape.ts';
 import type { Rider, Tile } from './types.ts';
 export const VIEW = 1150,
+  // How much farther than that the higher graphics settings see, see fine/.
+  // tidy: to let go at once of what was only there for that.
+  more = { view: 0, tidy: false },
   tiles = new Map<string, Tile>(),
   world: { idx: Index | null; firstMs: number; firstBytes: number; got: number; need: number } = {
     idx: null,
@@ -282,7 +285,7 @@ function wanted(me: Rider, far: number) {
   });
   for (const [k, i, j] of idx.at) {
     const d = offWay(me, i, j);
-    if (d >= VIEW - 350 + far || tiles.has(k)) continue;
+    if (d >= VIEW + more.view - 350 + far || tiles.has(k)) continue;
     if (!early(k)) want.push([d, k, i, j, rank(me, i, j)]);
     else if (d < START) held++;
   }
@@ -323,7 +326,8 @@ export function stream(me: Rider, begin = true) {
   sharpen(me);
   const ready = !later && close.every((t) => t.g) && (close.length || (!want.length && !busy));
   if (begin && !world.firstMs && ready) start();
-  for (const [k, t] of tiles) if (offWay(me, t.i, t.j) > VIEW + KEEP + far) drop(k, t);
+  for (const [k, t] of tiles) if (offWay(me, t.i, t.j) > VIEW + more.view + (more.tidy ? -350 : KEEP) + far) drop(k, t);
+  more.tidy = false;
 }
 // Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.
 let helping = false;

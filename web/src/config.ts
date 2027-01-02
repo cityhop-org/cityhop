@@ -9,6 +9,8 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
+  // Low is for phones and comes with #80. Until then it is Normal.
+  isGraphics = oneOf('low', 'normal', 'high', 'ultra'),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
@@ -46,6 +48,8 @@ export interface Config {
   data: boolean;
   units: Of<typeof isUnits>;
   scale: number;
+  graphics: Of<typeof isGraphics>;
+  patient: boolean; // does not want to hear that it is slow
   layers: string[]; // '+id' or '-id': switched on or off by hand
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
@@ -94,6 +98,8 @@ export const FALLBACK: Config = {
   data: true,
   units: 'mph',
   scale: 1,
+  graphics: 'normal',
+  patient: false,
   layers: [],
   over: ['sold'],
   filter: {},
@@ -160,6 +166,8 @@ export function merge(base: Config, extra: unknown): Config {
     speed: yes('speed', base.speed),
     data: yes('data', base.data),
     units: own(isUnits, x.units, base.units),
+    graphics: own(isGraphics, x.graphics, base.graphics),
+    patient: yes('patient', base.patient),
     scale: within('scale', base.scale, 0.8, 1.6, 1),
     layers: only(isString, x.layers, base.layers)
       .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
