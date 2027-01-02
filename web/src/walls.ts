@@ -8,6 +8,7 @@ const CELL = 16,
   PLACE = 4,
   OPEN = new Set(['canopy', 'roof']); // a roof on posts: people ride under it
 export const WIDE = 0.7,
+  HEAD = 2.5, // metres: what begins higher is passed below
   STEP = 1.2; // how close to a wall the middle of a rider gets, and how high a step they simply take
 // The buildings of a square in a grid, made when someone first comes near: {P, top, box}. top is metres above the sea.
 export function solids(t: Tile) {
@@ -17,7 +18,21 @@ export function solids(t: Tile) {
     land = { H },
     X = t.i * S,
     Y = t.j * S;
+  const put = (b: Wall) => {
+    const { box } = b;
+    for (let i = Math.floor((box[0] - 1) / CELL); i <= Math.floor((box[2] + 1) / CELL); i++)
+      for (let j = Math.floor((box[1] - 1) / CELL); j <= Math.floor((box[3] + 1) / CELL); j++) {
+        const k = `${i}_${j}`,
+          l = grid.get(k);
+        if (l) l.push(b);
+        else grid.set(k, [b]);
+      }
+  };
+  t.parts?.alone.forEach(put);
   t.entries.forEach((e, n) => {
+    const parts = t.parts?.of.get(n);
+    if (parts) parts.walls.forEach(put);
+    if (parts || t.parts?.also.has(n)) return;
     if (e[1] === PLACE && OPEN.has(e[4])) return;
     let P = outlines[n];
     if (e[1] === ROW) {
@@ -40,15 +55,8 @@ export function solids(t: Tile) {
         box[2] = Math.max(box[2], u);
         box[3] = Math.max(box[3], v);
         return [u, v];
-      }),
-      b = { P: W, top: (lo + hi) / 2 + e[0] / 10, box };
-    for (let i = Math.floor((box[0] - 1) / CELL); i <= Math.floor((box[2] + 1) / CELL); i++)
-      for (let j = Math.floor((box[1] - 1) / CELL); j <= Math.floor((box[3] + 1) / CELL); j++) {
-        const k = `${i}_${j}`,
-          l = grid.get(k);
-        if (l) l.push(b);
-        else grid.set(k, [b]);
-      }
+      });
+    put({ P: W, top: (lo + hi) / 2 + e[0] / 10, box });
   });
   return grid;
 }
@@ -77,7 +85,9 @@ export function around(tiles: Map<string, Tile>, x: number, y: number, nx: numbe
 export function slide(from: Point, to: Point, list: Solid[], feet: number): Point {
   let [x, y] = from,
     [nx, ny] = to;
-  const walls = list.filter((b) => b.top > feet + STEP && !inside(b.P, from[0], from[1]));
+  const walls = list.filter(
+    (b) => b.top > feet + STEP && !(b.low && b.low > feet + HEAD) && !inside(b.P, from[0], from[1]),
+  );
   for (let n = 0; n < 4; n++) {
     let first: { k: number; vx: number; vy: number; e: number } | null = null;
     const mx = nx - x,

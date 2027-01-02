@@ -73,6 +73,7 @@ export interface Hull extends Rect {
 export interface Solid {
   P: Point[];
   top: number;
+  low?: number; // where it begins, for what stands above the street
 }
 export interface Wall extends Solid {
   box: [x0: number, y0: number, x1: number, y1: number];
@@ -179,7 +180,16 @@ export interface Item {
   start: number;
   count: number;
   mesh: T.Mesh | null;
+  gone?: boolean; // drawn in parts instead, see parts.ts
   keep?: T.TypedArray;
+}
+// The buildings of a square that are drawn in parts, see parts.ts.
+export interface InParts {
+  mesh: T.Mesh;
+  of: Map<number, { walls: Wall[]; count: number; guessed: boolean }>; // by their place in the list
+  also: Set<number>; // buildings that are in one of them
+  guess: Point[]; // which corners of the mesh are a guess: from, to
+  alone: Wall[]; // what is no building, such as the tower of a bridge
 }
 // A square that is loaded or on its way. Until build() in tile-mesh.ts has run, only the first three are there.
 export interface Tile {
@@ -214,6 +224,7 @@ export interface Tile {
   sharp?: boolean | 'in'; // true: asked for, 'in': on the ground
   used?: string; // its sources, see square.ts
   stale?: boolean | 'coming'; // has to be built again, or that is under way
+  parts?: InParts;
   hulls?: (Hull | null)[];
   solids?: Map<string, Wall[]>; // in a grid, by cell
   sold?: SoldBuilding[];

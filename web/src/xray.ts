@@ -130,6 +130,7 @@ const isMany = (o: T.Object3D): o is T.InstancedMesh => o instanceof T.Instanced
 interface Square {
   k: Known;
   kinds: Uint8Array; // of each building in the square's list, by its height
+  parts: Tile['parts'];
 }
 interface Soil {
   m: T.MeshLambertMaterial;
@@ -150,6 +151,14 @@ interface Ray {
   from: Vec3;
   way: Vec3;
 }
+// Buildings in parts are as the map has them, but for what we add by a rule.
+function markParts(parts: Tile['parts']) {
+  if (!parts) return;
+  const g = parts.mesh.geometry,
+    a = new Uint8Array(g.attributes.position.count).fill(SEEN);
+  for (const [from, to] of parts.guess) a.fill(GUESS, from, to);
+  g.setAttribute('aX', new T.BufferAttribute(a, 1));
+}
 // Writes the kind of every building and every strip of street into the meshes of a square.
 function mark(t: Tile, q: Square) {
   const far = t.far?.geometry,
@@ -164,6 +173,7 @@ function mark(t: Tile, q: Square) {
     }
     far.setAttribute('aX', new T.BufferAttribute(a, 1));
   }
+  markParts(t.parts);
   const road = t.g?.children.find((o) => isMesh(o) && o.material === mRoad),
     { H } = t;
   if (!isMesh(road) || !H) return;
@@ -235,7 +245,9 @@ export function xray(scene: T.Scene, me: Rider) {
   const study = (t: Tile) => {
     const k = known(t, laser, flown);
     if (!k) return null;
-    const q = { k, kinds: Uint8Array.from(t.entries ?? [], (b, i) => heightOf(b, i, k)) };
+    const { parts } = t,
+      kinds = Uint8Array.from(t.entries ?? [], (b, i) => (parts?.of.has(i) ? SEEN : heightOf(b, i, k))),
+      q = { k, kinds, parts };
     mark(t, q);
     squares.set(t, q);
     return q;
@@ -243,7 +255,7 @@ export function xray(scene: T.Scene, me: Rider) {
   const laid = (t: Tile, q: Square, o: T.Object3D) => {
     if (!(o instanceof T.Mesh)) return;
     const m: unknown = o.material;
-    if (o === t.far) wear(o, walls);
+    if (o === t.far || o === t.parts?.mesh) wear(o, walls);
     else if (o === t.tint) wear(o, hidden);
     else if (m instanceof T.Material) {
       const coat = coats.get(m);
@@ -274,7 +286,9 @@ export function xray(scene: T.Scene, me: Rider) {
     const end = performance.now() + 5;
     for (const t of tiles.values()) {
       if (!t.g) continue;
-      const q = squares.get(t) ?? (performance.now() < end ? study(t) : null);
+      let q = squares.get(t) ?? null;
+      if (q?.parts !== t.parts) q = null; // its parts came after it was looked at
+      if (!q && performance.now() < end) q = study(t);
       if (q) square(t, q);
     }
     for (const o of scene.children) thing(o);
@@ -332,8 +346,7 @@ export function xray(scene: T.Scene, me: Rider) {
     for (const t of tiles.values()) {
       const q = squares.get(t);
       if (!t.g || !q || !nearTo(t, me.x, me.y, NEAR)) continue;
-      for (const it of t.items ?? [])
-        if (close(t.i * S + it.x, t.j * S + it.y)) all.buildings[heightOf((t.entries ?? [])[it.n], it.n, q.k)]++;
+      for (const it of t.items ?? []) if (close(t.i * S + it.x, t.j * S + it.y)) all.buildings[q.kinds[it.n]]++;
       treesIn(t, (o) => {
         const tree = kindOfTree(o, q.k);
         each(o, t, (x, y) => {
@@ -404,6 +417,7 @@ export function xray(scene: T.Scene, me: Rider) {
         year: h.year,
         wall: Number(h.t.walls?.[h.n] ?? 0),
         feet: ui.units === 'mph',
+        parts: h.t.parts?.of.get(h.n),
       });
     return { title: typeName(b), facts };
   }

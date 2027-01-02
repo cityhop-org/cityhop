@@ -26,7 +26,7 @@ const TYPES = {
 const MARK = '0'.repeat(10),
   local = (key) => {
     const m =
-      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|ways|gates|trees|facts)\/(\d{5})\/\w+\.(.+)$/.exec(
+      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|ways|gates|parts|trees|facts)\/(\d{5})\/\w+\.(.+)$/.exec(
         key,
       );
     return m && join(m[1] === 'facts' ? FACTS : US, `${m[2]}.${m[3]}`);
@@ -53,6 +53,7 @@ const MAPS = {
                   ...(existsSync(join(US, f.replace('.pack', '.photo.json.gz'))) && { photo: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.objects.json.gz'))) && { objects: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.gates.json.gz'))) && { gates: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.parts.json.gz'))) && { parts: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.trees.json.gz'))) && { trees: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.near.json.gz'))) && { near: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.schools.json.gz'))) && { schools: MARK }),

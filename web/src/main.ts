@@ -875,6 +875,9 @@ window.ride = {
   get cars() {
     return rest?.cars;
   },
+  get parts() {
+    return rest?.parts() ?? null;
+  },
   // Those of gates.ts near the rider.
   get gates() {
     return rest?.gates() ?? [];

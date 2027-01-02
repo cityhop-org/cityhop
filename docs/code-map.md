@@ -91,6 +91,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
+    web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
+    web/src/parts-file.ts  what is in their file, and the check of it
+    web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares

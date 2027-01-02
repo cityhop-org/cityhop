@@ -88,6 +88,9 @@ ways-water:     ## the bridges, causeways and tunnels that are in no county's ma
 ways-check: node ## do those files work in the game? Tries two trips in each
 	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 
+parts:          ## domes, towers and spires, from raw/bulk/osm/us.osm.pbf: every finished county, or COUNTY="11001 29510", or COUNTY=nyc. About a minute for ten counties
+	uv run python -m pipeline.parts $(COUNTY)
+
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
 
