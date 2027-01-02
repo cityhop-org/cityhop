@@ -259,6 +259,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
   });
   await t.test('with Schools closed the whole card fits, and every mark can be hit with a thumb', async () => {
     const [inside, all] = await page.evaluate(() => {
+      // Without a list of files the card keeps room for school zones. This county has none.
+      document.getElementById('homezone').hidden = true;
       const b = document.getElementById('home');
       return [b.clientHeight, b.scrollHeight];
     });

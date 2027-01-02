@@ -6,7 +6,7 @@ import { distance } from './districts.ts';
 import { away, opener } from './home-parts.ts';
 import { el } from './element.ts';
 import { LEVELS, hasZones, zonedFor, zones } from './school-zones.ts';
-const CSS = `#home .zones{display:grid;grid-template-columns:84px minmax(0,1fr);margin:0;padding:0 18px;gap:0}#home .zones dt{font:13px/20px var(--ui);letter-spacing:0;text-transform:none}#home .zones dd{font:14px/20px var(--ui);letter-spacing:0;height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`;
+const CSS = `#home .zones{grid-auto-flow:row;grid-template-columns:84px minmax(0,1fr);margin:0;padding:0 18px;gap:0}#home .zones dt{font:13px/20px var(--ui);letter-spacing:0;text-transform:none}#home .zones dd{font:14px/20px var(--ui);letter-spacing:0;height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#home #homedistrict:has(+#homezone:not([hidden])){padding-bottom:0}#home #homezone{margin-top:0;border:0}#home .zone-note .district{font-size:13px;color:var(--muted)}`;
 const UNKNOWN = 'Not known';
 let worn = false,
   count = 0;
@@ -39,14 +39,15 @@ export function zonePart([x, y]: Point) {
       note.textContent = d ? 'No zone on record here: ask the district' : 'The zones did not come. Ask the district';
       return;
     }
-    z.lines.forEach(({ text }, n) => {
-      cells[n].textContent = cells[n].title = text || UNKNOWN;
+    z.lines.forEach(({ text, full }, n) => {
+      cells[n].textContent = text || UNKNOWN;
+      cells[n].title = full || UNKNOWN;
     });
     note.textContent = `${d.year}. Ask the district to be sure`;
     button.textContent = z.other ? `Another ${distance(z.other.far)} ${z.other.way}` : 'About';
     button.hidden = false;
     more.append(
-      el('p', { textContent: z.lines.flatMap((l) => (l.text ? [`${l.level}: ${l.text}.`] : [])).join(' ') }),
+      el('p', { textContent: z.lines.flatMap((l) => (l.full ? [`${l.level}: ${l.full}.`] : [])).join(' ') }),
       ...(z.other
         ? [
             el('p', {

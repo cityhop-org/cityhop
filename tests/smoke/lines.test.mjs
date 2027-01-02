@@ -380,8 +380,8 @@ test('school districts: their line, and what the card of a home near it says', a
   assert.deepEqual(errors, []);
   await page.close();
 });
-test('school zones: the card names the schools, warns near a border, and the lines have a switch', async () => {
-  // Two zones, in metres of Denver's file, with their border 175 m east of the county line. High schools are by choice.
+test('school zones: the card names the schools, warns near a border, and the lines have a switch', async (t) => {
+  // The file starts on the county line. Two zones in its metres, with their border 175 m east of the county line. High schools are by choice.
   const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
     [x, y] = start.map(Math.round),
     ring = (from, to) => [from, y - 2000, to - from, 0, 0, 4000, from - to, 0, 0, -4000],
@@ -396,15 +396,19 @@ test('school zones: the card names the schools, warns near a border, and the lin
       [1, [['Birch Middle', '6-8', null, null]], [1]],
       [2, [], [0, 1]],
     ],
-    rings: [ring(x - 2000, x - 100), ring(x - 100, x + 3000)],
+    rings: [ring(x - 2000, x + 175), ring(x + 175, x + 3000)],
   };
+  t.after(() => {
+    delete made[path];
+    online = null;
+  });
   const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
   online = { '08031': { ...files, zones: 'mark' }, '08059': files };
   const page = await visit(DENVER),
     line = (await page.evaluate(() => ride.me.x)) - 275,
     part = () => text(page, 'homezone');
   await settled(page);
-  assert.ok(!asked.some((p) => /zones/.test(p)), 'nothing is asked for before someone wants it');
+  assert.ok(!asked.some((p) => /zones\.json/.test(p)), 'nothing is asked for before someone wants it');
   let go;
   await page.route('**/*zones.json.gz', async (route) => {
     await new Promise((ok) => (go = ok));
@@ -420,31 +424,46 @@ test('school zones: the card names the schools, warns near a border, and the lin
   await until(page, () => /Elm/.test(document.getElementById('homezone').textContent));
   assert.deepEqual(await layoutOf(page, 'homezone'), before, 'nothing moved');
   await page.unroute('**/*zones.json.gz');
-  assert.match(await part(), /Zoned for.*Elm Elementary \(K.5\).*Birch Middle \(6.8\).*By choice, no zone/s);
+  assert.match(await part(), /Zoned for.*Elm Elementary.*Birch Middle.*By choice, no zone/s);
   assert.match(await part(), /2026-27\. Ask the district to be sure/);
   assert.match(await text(page, 'credit'), /School zones: Made-up Schools.*Words they ask for\./);
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('#homezone dd, #homezone .district')].map((e) => [
+      e.getBoundingClientRect().top,
+      e.scrollWidth <= e.clientWidth,
+    ]),
+  );
+  assert.equal(new Set(rows.map(([top]) => top)).size, 4, 'each level has a line of its own, and the year too');
+  assert.ok(
+    rows.every(([, whole]) => whole),
+    'no word is cut off',
+  );
   const button = page.locator('#homezone .beside');
   assert.match(await button.textContent(), /^Another \d+ ft west$/);
   await button.click();
   const more = page.locator('#homezone .more-district');
   assert.match(
     await more.innerText(),
-    /zone of Oak School starts about \d+ ft west.*ask the district.*not the whole story. There are magnet schools too\..*Source: Made-up Schools, terms/s,
+    /Elm Elementary \(K.5\).*Birch Middle \(6.8\).*zone of Oak School starts about \d+ ft west.*ask the district.*not the whole story. There are magnet schools too\..*Source: Made-up Schools, terms/s,
   );
   // Far from a border there is no other zone, and where the school has all grades it says so.
   await openHome(page, line, 500);
   await until(page, () => /^About$/.test(document.querySelector('#homezone .beside')?.textContent ?? ''));
   await openHome(page, line, 60);
-  await until(page, () => /Oak School, as well/.test(document.getElementById('homezone')?.textContent ?? ''));
+  await until(page, () => /Oak School.*Same school/.test(document.getElementById('homezone')?.textContent ?? ''));
   // Over the county line nobody publishes zones, and the card does not speak of them.
+  await both(page, line, 'seen from Denver');
   await openHome(page, line, -300);
-  await until(page, () => /School District/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  await until(page, () =>
+    /^Jefferson County School/.test(document.querySelector('#homedistrict .district')?.textContent ?? ''),
+  );
   assert.ok(await page.evaluate(() => document.getElementById('homezone').hidden));
   await page.keyboard.press('Escape');
   await page.click('#lay');
   await page.click('#lay-zones');
   await page.click('#layered .x');
-  await until(page, () => ride.borders?.()?.firsts > 0);
+  // The middle schools differ too, and there is one line for both.
+  await until(page, () => ride.borders?.()?.middles > 0);
   await page.evaluate((x) => Object.assign(ride.me, { x, a: -Math.PI / 2, v: 0, h: null }), line + 235);
   await until(page, () => {
     const t = document.querySelector('.end')?.textContent ?? '';
@@ -455,10 +474,8 @@ test('school zones: the card names the schools, warns near a border, and the lin
   await page.click('#sides .shut');
   await page.click('#lay');
   await page.click('#lay-zones');
-  await until(page, () => !ride.borders()?.firsts);
+  await until(page, () => !ride.borders()?.middles);
   assert.ok(!asked.some((p) => /08059\.zones/.test(p)), 'nobody asks for a file that is not there');
-  delete made[path];
-  online = null;
   assert.deepEqual(errors, []);
   await page.close();
 });

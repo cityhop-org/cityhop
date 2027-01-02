@@ -71,8 +71,8 @@ A settings file in `sources/zones/` names the layers, the school year, the terms
 ## What the card says
 
 > **Zoned for**
-> Elementary: Oak School (K–8)
-> Middle: Oak School, as well
+> Elementary: Oak School
+> Middle: Same school
 > High: By choice, no zone
 > 2026-27. Ask the district to be sure
 

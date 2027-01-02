@@ -147,6 +147,7 @@ const covers = (z: Zone, level: number) =>
 export interface ZoneLine {
   level: string;
   text: string; // '' when nothing is known for this level
+  full: string; // with the grades of each school
 }
 export interface Zoned {
   lines: ZoneLine[]; // one for each level, always
@@ -157,14 +158,19 @@ export function zonedFor({ all }: Zones, x: number, y: number): Zoned {
   const levels = LEVELS.map((_, n) => all.filter((z) => z.level === n)),
     own = levels.map((l) => l.find((z) => z === areaAt(l, x, y)) ?? null),
     here = own.filter((z) => z !== null);
-  const text = (z: Zone | null, n: number) => {
+  const text = (z: Zone | null, n: number): [text: string, full: string] => {
     const same = here.find((o) => o.level !== n && covers(o, n));
-    if (!z) return same ? `${same.name}, as well` : '';
-    if (!z.schools.length) return CHOICE;
-    return z.schools.map((s) => [s.name, s.grades && `(${s.grades})`].filter(Boolean).join(' ')).join(' or ');
+    if (!z) return same ? ['Same school', same.name] : ['', ''];
+    return [
+      z.name,
+      z.schools.map((s) => [s.name, s.grades && `(${s.grades})`].filter(Boolean).join(' ')).join(' or ') || CHOICE,
+    ];
   };
   return {
-    lines: own.map((z, n) => ({ level: LEVELS[n], text: text(z, n) })),
+    lines: own.map((z, n) => {
+      const [short, full] = text(z, n);
+      return { level: LEVELS[n], text: short, full };
+    }),
     // Only zones of a level this spot has one of, and with another school in them: where families choose, a border means little.
     other: beside(
       all.filter((z) => z.schools.length > 0 && own[z.level]?.name !== z.name && !!own[z.level]?.schools.length),

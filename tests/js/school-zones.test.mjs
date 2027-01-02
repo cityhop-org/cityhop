@@ -34,12 +34,14 @@ const square = (x0, y0, x1, y1) => [x0, y0, x1 - x0, 0, 0, y1 - y0, x0 - x1, 0, 
     rings: [square(0, 0, 1000, 1000), square(1000, 0, 2000, 1000), square(0, 1000, 2000, 2000)],
   },
   d = readZones(file, (p) => p),
-  lines = (x, y) => zonedFor(d, x, y).lines.map((l) => l.text);
+  lines = (x, y) => zonedFor(d, x, y).lines.map((l) => l.text),
+  full = (x, y) => zonedFor(d, x, y).lines.map((l) => l.full);
 
 test('a home has one line for each level, and a school with the grades of two levels is in both', () => {
   assert.ok(isZones(file));
-  assert.deepEqual(lines(500, 500), ['Oak School (K\u20138)', 'Oak School, as well', 'Hill High (9\u201312)']);
-  assert.deepEqual(lines(1500, 500), [
+  assert.deepEqual(lines(500, 500), ['Oak School', 'Same school', 'Hill High']);
+  assert.deepEqual(full(500, 500), ['Oak School (K\u20138)', 'Oak School', 'Hill High (9\u201312)']);
+  assert.deepEqual(full(1500, 500), [
     'Elm Elementary (K\u20135) or Ash Elementary (K\u20135)',
     'Elm Middle (6\u20138)',
     'Hill High (9\u201312)',
