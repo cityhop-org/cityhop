@@ -42,8 +42,8 @@ function typicalCell({ zip, tract }: Facts): Child[] {
   ].filter((c) => typeof c === 'object' && c !== null);
   return parts.length ? parts : [small(NONE)];
 }
-function soldCell({ sold: s }: Facts): Child[] {
-  if (!s) return [small('No public sale records')];
+function soldCell({ sold: s, unsold }: Facts): Child[] {
+  if (!s) return [small(unsold)];
   const time = small(`${when(s.from)} to ${when(s.to)}`);
   if (!s.n) return [small('None on record'), time];
   return [

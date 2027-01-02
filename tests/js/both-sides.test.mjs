@@ -4,7 +4,7 @@ import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MILE, named, soldNear, taught } from '../../web/src/both-sides.ts';
+import { MILE, named, soldNear, taught, whyNot } from '../../web/src/both-sides.ts';
 import { rows } from '../../web/src/sides-panel.ts';
 import { struck } from '../../web/src/border-tap.ts';
 import { across } from '../../web/src/border-signs.ts';
@@ -52,6 +52,9 @@ test('one price for many homes is homes sold, but no price', () => {
 test('without public records there is no number, and that is not none', () => {
   assert.equal(soldNear({}, [0, 0], west), null);
   assert.equal(soldNear({ newest: '2026-01', squares: {} }, [0, 0], west).n, 0);
+  assert.match(whyNot('08031', true), /No public/);
+  assert.match(whyNot('', true), /see the buildings/, 'New York has them, in another place');
+  assert.match(whyNot('08031', false), /Switched off/);
 });
 const school = (name, pupils, ratio, district, county) => [
     0,
@@ -94,6 +97,7 @@ const facts = (county, zip, value, more = {}) => ({
   zip: { name: zip, value, rent: 2000 },
   tract: null,
   sold: null,
+  unsold: 'No public sale records',
   districts: [],
   closest: [],
   sources: [],

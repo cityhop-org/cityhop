@@ -42,7 +42,8 @@ export interface Facts {
   names: Partial<Record<Kind, string>>;
   zip: { name: string; value: number | null; rent: number | null } | null;
   tract: { value: number | null; rent: number | null } | null;
-  sold: Sold | null; // null: nobody publishes them here, or they are switched off
+  sold: Sold | null;
+  unsold: string; // why there is no such number
   districts: Taught[];
   closest: Close[]; // of those districts
   sources: { what: string; by: string; url: string; date: string }[];
@@ -136,6 +137,11 @@ const priceSources = (p: Awaited<ReturnType<typeof pricesAt>>): (Source | false)
     date: p.years,
   },
 ];
+// New York's sales come inside the squares around the rider, so they cannot be counted here.
+export function whyNot(code: string, wanted = on('sold')) {
+  if (!wanted) return 'Switched off in the map layers';
+  return code ? 'No public sale records' : 'Not counted here: see the buildings';
+}
 const soldSource = (d: SoldFile, sold: Sold | null): Source | false =>
   !!sold && { what: 'Homes sold', by: d.source ?? 'Public sale records', url: d.url ?? '', date: sold.to };
 // Everything about one side. isHere: whether a spot lies on it.
@@ -154,6 +160,7 @@ async function sideOf(at: Point, areas: Areas, all: Districts | null, isHere: (x
       zip: zip ? { name: zip, value: price?.zip?.value ?? null, rent: price?.zip?.rent ?? null } : null,
       tract: price?.tract ?? null,
       sold,
+      unsold: whyNot(code),
       districts: served.map((o) => taught(list, o)),
       closest,
       sources: [
