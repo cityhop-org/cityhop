@@ -213,7 +213,7 @@ def test_another_id_changes_the_colour_of_a_roof_and_nothing_else(usa):
 
 
 def test_a_part_of_a_relation_is_not_the_outline_with_the_same_number():
-    roof = lambda n, kind=0: county.made_up(type("B", (), {"id": n, "kind": kind}))
+    roof = lambda n, kind=0: county.made_up(type("B", (), {"id": n, "kind": kind, "top": None}))
     assert roof("r123") == roof(123) and roof("r123/2") == roof(124), "the colours they had before"
     assert {roof(n, 1) for n in range(50)} == set(county.ROOFS)
 

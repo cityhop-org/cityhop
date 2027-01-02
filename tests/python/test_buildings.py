@@ -1,6 +1,7 @@
 import pytest
 import math
 
+from pipeline import buildings, county, tiles
 from pipeline.buildings import HOUSE, OFFICE, SHOP, TOWNHOUSES, add_place, classify, join_rows, read_building
 from pipeline.tiles import Road, encode_building
 
@@ -192,3 +193,37 @@ def test_a_short_block_in_line_with_townhouses_is_one_too():
     assert join_rows([row, short, turned, far, home, shop], lambda b: []) == 1
     assert (short.kind, short.height) == (TOWNHOUSES, 9) and round(short.row[1]) == 26
     assert [b.kind for b in (turned, far, home)] == [HOUSE] * 3 and shop.kind != TOWNHOUSES
+
+
+def test_colours_people_write_on_the_map():
+    assert buildings.colour("#FFD700") == (255, 215, 0) and buildings.colour("#fff") == (255, 255, 255)
+    assert buildings.colour(" Gold ") == buildings.COLOURS["gold"]
+    for odd in (None, "", "#12", "#zzzzzz", "nice"):
+        assert buildings.colour(odd) is None
+
+
+def test_what_the_map_says_about_looks_goes_into_the_square():
+    hotel = building(
+        60, 40, "hotel", **{"building:colour": "gold", "building:material": "mirror", "roof:colour": "#102030"}
+    )
+    plain, casino = building(14, 11), building(60, 40, "yes", amenity="casino")
+    assert county.made_up(hotel) == (16, 32, 48), "the map knows its roof"
+    square = tiles.encode_tile(tiles.Tile(buildings=[plain, hotel, casino]), 0, 0, lambda x, y: 0, [])
+    assert square["c"] == [[1, 0xD4A83C, 1, 1], [2, -1, 0, 1]]
+    assert "c" not in tiles.encode_tile(tiles.Tile(buildings=[plain]), 0, 0, lambda x, y: 0, [])
+
+
+def placed(x, y, w, h):
+    return read_building(
+        {"id": 1, "tags": {"building": "yes"}}, [(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)]
+    )
+
+
+def test_a_full_square_of_houses_is_no_downtown():
+    # New neighborhoods in Las Vegas have more than 30 percent of the ground built on.
+    alone = [placed(18 * i, 24 * j, 15, 20) for i in range(20) for j in range(20)]
+    rows = [placed(15 * i, 24 * j, 15, 20) for i in range(20) for j in range(20)]  # wall to wall
+    halls = [placed(110 * i, 110 * j, 100, 100) for i in range(4) for j in range(4)]
+    assert not county.is_dense(alone)
+    assert county.is_dense(rows) and county.is_dense(halls)
+    assert not county.is_dense(rows[:50])

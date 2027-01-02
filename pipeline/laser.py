@@ -30,10 +30,13 @@ BUCKET = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/"
 SCANS = {
     "06073": ("CA_SanDiegoQL2_2014", "2014"),
     "13089": ("GA_Statewide_B3_2018", "2019"),  # ordered in 2018, but its points say March and April 2019
+    "32003": ("NV_ClarkCo_2_B22", "2022"),  # the valley of Las Vegas, July 2022. The older one is from 2016
 }
 US, LAST = "us", "roofs.json.gz"
 AROUND = 8  # metres around a square that are read too, for buildings on its edge
 GROUND = 2  # class of the points that are ground
+LOW_NOISE, HIGH_NOISE = 7, 18  # and of those that are birds, clouds and mistakes
+TOWER = 400  # decimetres: a height like this is never one of our guesses, so the map knows it
 FLAT, STEEP = 9, 60  # degrees: below is flat, above is a wall or a tree
 FEW = 25  # fewer points than this is too little to say anything
 SHARE = 0.25  # of a flat roof that one level must hold to count as the height of the building
@@ -93,8 +96,7 @@ class Scan:
                 self.kept[key] = las
             x, y = np.asarray(las.x), np.asarray(las.y)
             keep = (x >= box[0]) & (x <= box[2]) & (y >= box[1]) & (y <= box[3])
-            noise = np.isin(np.asarray(las.classification), (7, 18))
-            keep &= ~noise
+            keep &= np.asarray(las.classification) != LOW_NOISE
             return size, np.column_stack(
                 [
                     (x[keep] - projection.x0) * projection.k,
@@ -102,6 +104,7 @@ class Scan:
                     np.asarray(las.z)[keep],
                     np.asarray(las.classification)[keep] == GROUND,
                     (np.asarray(las.return_number) >= np.asarray(las.number_of_returns))[keep],
+                    np.asarray(las.classification)[keep] == HIGH_NOISE,
                 ]
             ).astype("f4")
 
@@ -110,7 +113,18 @@ class Scan:
         self.bytes += sum(n for n, _ in parts)
         while len(self.kept) > 400:
             self.kept.popitem(last=False)
-        return np.concatenate([p for _, p in parts]) if parts else np.zeros((0, 5), "f4")
+        return without_birds(np.concatenate([p for _, p in parts])) if parts else np.zeros((0, 5), "f4")
+
+
+def without_birds(points, side=2.0, least=6):
+    """Points without those marked as noise high up, except where many lie together at one height. Whoever sorted the scan of Las Vegas
+    took everything above about 150 m for noise, and with it the roofs of the highest hotels. A bird is alone."""
+    high = points[:, 5] > 0
+    if high.any():
+        cells = np.floor(points[high, :3].astype("f8") / side).astype(int)
+        _, which, count = np.unique(cells, axis=0, return_inverse=True, return_counts=True)
+        high[high] = count[which.ravel()] < least
+    return points[~high, :5]
 
 
 def inside(ring, x, y):
@@ -385,6 +399,8 @@ def square(buildings, points, newer=None):
             box = min(x), min(y), max(x), max(y)
             m = measure(ring, near.box(*box), ground.box(box[0] - 16, box[1] - 16, box[2] + 16, box[3] + 16))
         wall, roof = packed(m, b[1])
+        if b[0] >= TOWER and wall < 0.6 * b[0]:
+            m, wall, roof = "lower than the map says", 0, 0  # the scan saw the halls below a tower
         name = m if isinstance(m, str) else "kept" if wall else "not believable"
         why[name] = why.get(name, 0) + 1
         walls.append(wall)
