@@ -101,6 +101,13 @@ test('on a phone gravity and walls are above Up and Down', async () => {
     menu = await box('#menu');
   assert.ok(pull.y > 400 && pull.x + pull.width <= 390, JSON.stringify(pull));
   assert.ok(menu.x + menu.width <= 390, JSON.stringify(menu));
+  // And they don't shine through a panel that takes that place.
+  for (const id of ['lay', 'filt', 'saves', 'sky', 'dbg']) {
+    await page.click(`#${id}`);
+    await page.waitForTimeout(700);
+    assert.equal(await page.isVisible('#pull'), false, `with ${id} open`);
+    await page.keyboard.press('Escape');
+  }
   await page.close();
 });
 test('a tooltip comes for the mouse and for the keyboard, keeps up with a click, and goes', async () => {

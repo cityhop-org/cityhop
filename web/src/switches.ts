@@ -12,7 +12,7 @@ import { tiles } from './world.ts';
 // What only matters once they work is here and not in style.css, so that it does not count for the start.
 const CSS = `
 #pull button:focus-visible{background:var(--on);color:var(--on-ink)}#pull .cut,#pull [aria-disabled=true]{color:var(--muted)}#pull .cut path:last-child{stroke:var(--warn)}#pull [aria-disabled=true] svg{opacity:.5}
-/* On a phone. */@media(max-width:700px){body>#pull{position:fixed;right:12px;bottom:247px;z-index:1;zoom:var(--k,1);border:1px solid var(--edge);background:var(--panel)}#pull button{width:44px;min-height:44px}#pull button:last-child{border-right:0}.bare>#pull{display:none}}
+/* On a phone. */@media(max-width:700px){#corner #pull{position:fixed;right:12px;bottom:247px;border:1px solid var(--edge);background:var(--panel)}#pull button{width:44px;min-height:44px}#pull button:last-child{border-right:0}#corner #pull svg{width:20px;height:20px;fill:none}}
 /* A finger leaves no mark behind. */@media(hover:hover){#pull button:is(:hover,.cut:hover){background:var(--on);color:var(--on-ink)}}
 `;
 const touch = () => matchMedia('(pointer:coarse)').matches;
@@ -83,11 +83,11 @@ export function switches(arrive: (spot: Spot) => string | undefined) {
       click();
       b.blur();
     };
-  // At the top beside the menu. On a phone above the buttons for up and down, where the thumb is, and there they belong to the page: what
-  // is fixed inside a panel does not stay where it is told.
+  // At the top beside the menu. On a phone above the buttons for up and down, where the thumb is, and there as a part of the corner: every
+  // panel that takes the lower half of a phone hides that.
   const phone = matchMedia('(max-width:700px)'),
     place = () => {
-      (phone.matches ? document.body : $('set')).prepend($('pull'));
+      $(phone.matches ? 'corner' : 'set').prepend($('pull'));
     };
   place();
   phone.addEventListener('change', place);
