@@ -30,6 +30,7 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `h` | 1089 ground heights, dm: 33 x 33 points 16 m apart, from the south-west corner, west to east, then north. The first is measured from `base`, each other one from the point before it. Counties have them from the 10 m model of USGS (`pipeline/elevation.py`), the towns from AWS Terrain Tiles |
 | `b` | buildings, `[height, kind, colour, shape]`, plus `signs` for shops and more for places, below |
 | `r` | roads, `[width, name, path, line]`: width in dm, `name` is a position in `names`, `path` is 1 for footways, cycleways and paths, 2 for a parking aisle (the lane between two rows of parked cars; the viewer paves about 17 m along it), else 0. Roads are cut at tile borders |
+| `sw` | sidewalks, one character for each road in `r`, see below. Left out of files from before January 2027 |
 | `a` | streets for feet with a roof over them, such as Fremont Street in Las Vegas: a line each, like those in `r`, which has them too. Left out when there is none |
 | `c` | what the map says about the looks of some buildings, `[[building, colour, glass, hotel], ...]`: its place in `b`, the walls as `0xRRGGBB` or -1, 1 for walls of glass or mirrors, 1 for a hotel or casino. Left out when nothing is known |
 | `w` | outside wall of each building in `b`, one digit each, from tax records: 0 unknown, 1 siding, 2 brick, 3 brick and siding, 4 block, 5 stucco, 6 vinyl, 7 stone |
@@ -41,6 +42,21 @@ The contract between `pipeline/` (writes) and `web/` (reads). Change both sides 
 | `p` | places, `[x, y, name, category]` in whole metres |
 | `t` | trees, `[x, y, x, y, ...]` in 2 m steps, not steps from the last tree. The tree stands at `x*2+1, y*2+1` metres |
 | `g` | props from `overrides.json`, `[type, x, y, heading, width]` in metres. The only type so far is `gate` |
+
+`sw` is what OpenStreetMap says about the sidewalks of each road, in the order of `r`. Each side is 0 not known, 1 none, 2 there is one, 3 there is one and it is in `r` as a path of its own. Left is as the line runs, and the character is left + 4 * right as a hexadecimal digit. `g` means there is one, but not on which side. A reader takes any other character as not known. Zeros at the end are left out, so a square where nothing is known has `""`. Without `sw` nobody asked, and the home card says nothing.
+
+- It comes from the tags of the street (`sidewalk`, `sidewalk:left` and so on). Where they say nothing, a path that the map calls a sidewalk, within 7 m of the edge of the street and along at least 80% of the piece, counts as the sidewalk of that side. What a tag says wins: `pipeline/sidewalks.py`.
+- The game draws a 2 along the street. How wide it is and how far from the street are ours. A 3 is drawn already, as a path. For anything else nothing is drawn.
+- **Most streets are not known**, and that is not "none". Measured on the files of December 2026 with `make sidewalks COUNTY="06075 13089"`, by length, without driveways and motorways:
+
+| County | Tags say nothing | Not known, with the paths beside streets | Yes | No |
+|---|---|---|---|---|
+| San Francisco, CA | 34% | 19% | 79% | 2% |
+| King (Seattle), WA | 72% | 64% | 31% | 6% |
+| Clark (Las Vegas), NV | 90% | 77% | 22% | 1% |
+| Polk (Des Moines), IA | 92% | 77% | 23% | 1% |
+| DeKalb (Atlanta), GA | 94% | 85% | 13% | 2% |
+| Autauga, AL | 99.8% | 99.8% | 0% | 0.2% |
 
 Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kind` decides the shape:
 

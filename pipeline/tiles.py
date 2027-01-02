@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import places
+from . import places, sidewalks
 from .buildings import HOUSE, PLACE, SHOP, add_place, classify, read_building
 from .geo import TILE, decimetres, delta_line, inside, runs_by_tile, tile_of
 
@@ -56,6 +56,7 @@ class Road:
     highway: str
     aisle: bool = False  # the lane between two rows of parked cars
     covered: bool = False  # a street for feet with a roof over it, such as Fremont Street
+    walk: tuple = (0, 0, False)  # its sidewalks: left, right, or on a side nobody names. See sidewalks.py
 
 
 @dataclass
@@ -87,6 +88,7 @@ def is_lane(tags):
 def sort_into_tiles(elements, projection):
     """OSM elements to ({(i, j): Tile}, {street name: [x, y, heading]}, the same for named service roads that share no street's name)."""
     tiles, streets, lanes, points_of_interest = defaultdict(Tile), {}, {}, []
+    beside = sidewalks.Beside()
     for e in elements:
         tags = e.get("tags", {})
         if e["type"] == "node":
@@ -122,10 +124,16 @@ def sort_into_tiles(elements, projection):
                     and tags.get("covered") == "yes"
                     and sum(math.dist(a, b) for a, b in zip(points, points[1:])) > LONG
                 )
+                if sidewalks.is_sidewalk(tags):
+                    beside.add(points)
+                walk = (0, 0, False) if tags["highway"] in PATHS else sidewalks.told(tags)
                 for key, run in runs_by_tile(points):
                     tiles[key].roads.append(
-                        Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle", roofed)
+                        Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle", roofed, walk)
                     )
+    for road in (r for t in tiles.values() for r in t.roads):
+        if road.width >= 7 and road.highway not in sidewalks.ROADWAYS:
+            road.walk = sidewalks.settle(road.walk, road.points, road.width, beside)
     for x, y, tags in points_of_interest:
         around = [b for t in neighbours(tiles, *tile_of(x, y)) for b in t.buildings if inside((x, y), b.ring)]
         if around:  # outlines can overlap: a store inside a mall belongs to the store
@@ -237,6 +245,7 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
             for r in tile.roads
         ],
         "names": names,
+        "sw": "".join(sidewalks.code(r.walk) for r in tile.roads).rstrip("0"),  # "" too: asked, and nothing is known
         "p": [[round(x - ox), round(y - oy), name, category] for x, y, name, category in tile.places],
         "t": trees,
         "g": [
