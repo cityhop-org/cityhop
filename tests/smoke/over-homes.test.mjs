@@ -105,7 +105,7 @@ test('what shows over homes', async (t) => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url(query));
     await page.waitForFunction(
-      () => ride.stats().firstMs > 0 && !ride.stats().missing && [...ride.tiles.values()].every((q) => q.g),
+      () => window.ride?.stats?.().firstMs > 0 && !ride.stats().missing && [...ride.tiles.values()].every((q) => q.g),
       null,
       { timeout: 60000 },
     );
