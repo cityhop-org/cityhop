@@ -85,7 +85,7 @@ export const TRUST =
 // root is a checkout. us: the folder with the counties, or several: the first one that has a file counts. Returns {url, sent: {bytes, code, requests}, close}.
 // quiet: answers come in rounds. What is asked for is held back until nobody has asked for anything else for so many ms, and then all of it is
 // answered at once. So rounds, a list of the addresses of each round, says what waited for what, and is the same on a fast and a slow computer.
-export async function publish(root, { us, wait = 0, quiet = 0 } = {}) {
+export async function publish(root, { us, wait = 0, quiet = 0, tags = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'cityhop-')),
     dist = join(home, 'dist'),
     zipped = new Map(),
@@ -140,7 +140,11 @@ export async function publish(root, { us, wait = 0, quiet = 0 } = {}) {
     if (list && counties.length) return done(200, { 'content-type': 'application/json' }, live(list[1]));
     const file = county ? inUs(`${county[1]}.${county[2]}`) : join(dist, path === '/' ? 'index.html' : path);
     if (!file || !existsSync(file) || !statSync(file).isFile()) return done(404, {}, '');
-    const type = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' };
+    const type = {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'cache-control': 'max-age=600',
+      ...(county && tags && { etag: '"0000000000"' }), // as worker/index.ts does: without one a browser does not keep a piece
+    };
     if (/\.(html|js|css|json|svg)$/.test(file)) {
       if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)));
       const body = zipped.get(file);

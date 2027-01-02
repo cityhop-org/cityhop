@@ -88,11 +88,25 @@ async function ride(name, query) {
 // was lately a file of a county can take longer than that. Code, lists and the first squares count. What comes after them is not waited for.
 async function inARow(name, query) {
   const slow = await publish(ROOT, { us: join(ROOT, 'tests/fixtures/counties'), quiet: 700 }),
-    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await page.goto(`${slow.url}${query}`);
-  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
-  await page.close();
+    context = await browser.newContext({ viewport: { width: 1280, height: 720 } }),
+    visit = async () => {
+      const page = await context.newPage();
+      await page.goto(`${slow.url}${query}`);
+      await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+      await page.waitForTimeout(3000); // what comes after it
+      await page.close();
+    },
+    squares = (rounds) => rounds.flat().filter((u) => /\.pack/.test(u));
+  await visit();
+  const before = new Set(squares(slow.rounds)),
+    visits = slow.rounds.length;
+  await visit();
   slow.close();
+  // A browser only keeps a piece of a file that has a tag, see worker/index.ts.
+  if (before.size)
+    measured[`${name}, second visit: squares asked for again`] = squares(slow.rounds.slice(visits)).filter((u) =>
+      before.has(u),
+    ).length;
   const first = (is) => slow.rounds.findIndex((all) => all.some((u) => is.test(u))) + 1,
     needed = [
       /\/main\.js$/,
@@ -116,8 +130,13 @@ const limits = existsSync(LIMITS) ? JSON.parse(readFileSync(LIMITS)) : {},
 if (process.argv.includes('--update')) {
   writeFileSync(
     LIMITS,
-    JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.ceil(v * 1.15)])), null, 1) +
-      '\n',
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(measured).map(([k, v]) => [k, /in a row|again$/.test(k) ? v : Math.ceil(v * 1.15)]),
+      ),
+      null,
+      1,
+    ) + '\n',
   );
   console.log('new limits written');
   process.exit();

@@ -28,6 +28,19 @@ export function wanted(header: string | null, size: number): Range | null {
   return length > 0 && length <= BIGGEST ? { offset, length } : null;
 }
 
+// What every answer with a file says about it. Browsers keep a piece of a file only when the file has a tag. Its name is made from its content, so
+// that is the tag. The lists that change have none.
+function about(key: string): Record<string, string> {
+  const mark = /\/([0-9a-f]{10})\./.exec(key)?.[1];
+  return {
+    'cache-control': /^(versions|status)\//.test(key) ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
+    'content-type': key.endsWith('.json') ? 'application/json' : 'application/octet-stream',
+    'x-content-type-options': 'nosniff',
+    'accept-ranges': 'bytes',
+    ...(mark && { etag: `"${mark}"` }),
+  };
+}
+
 // What Cloudflare gives us of ourselves: the same Worker, by way of the cache of an entrypoint.
 interface Loop {
   exports?: { Weather?: { fetch: (r: Request) => Promise<Response> } };
@@ -40,12 +53,7 @@ export default {
     // A clean address: anything after a question mark would get round the cache.
     if (placeIn(key)) return (loop?.exports?.Weather ?? Weather).fetch(new Request(new URL(`/us/${key}`, request.url)));
     if (!KEY.test(key)) return new Response('Not found', { status: 404 });
-    const headers = {
-      'cache-control': /^(versions|status)\//.test(key) ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
-      'content-type': key.endsWith('.json') ? 'application/json' : 'application/octet-stream',
-      'x-content-type-options': 'nosniff',
-      'accept-ranges': 'bytes',
-    };
+    const headers = about(key);
     if (!key.endsWith('.pack')) {
       const file = await env.MAPS.get(key);
       return file

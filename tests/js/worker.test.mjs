@@ -22,6 +22,10 @@ test('a piece of a pack comes back with the right headers', async () => {
   assert.equal((await r.text()).length, 100);
   assert.match(r.headers.get('cache-control'), /immutable/);
 });
+test('a piece has a tag, without which browsers do not keep it, and the lists that change have none', async () => {
+  assert.equal((await ask(pack, { range: 'bytes=100-199' })).headers.get('etag'), '"0123456789"');
+  assert.equal((await ask('versions/13.json')).headers.get('etag'), null);
+});
 test('a whole pack, or too much of one, is refused', async () => {
   for (const h of [{}, { range: 'bytes=0-' }, { range: 'bytes=0-99999999' }, { range: 'bytes=9-2' }])
     assert.equal((await ask(pack, h)).status, 416);
