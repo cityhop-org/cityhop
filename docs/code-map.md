@@ -32,6 +32,15 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
+    web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
+    web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/districts.ts   school districts: the file of a county, and which serve a home
+    web/src/district-part.ts  what the home card says about them
+    web/src/border-looks.ts  solid, dashed or dotted, and the colours
+    web/src/border-paint.ts  the same on the ground, and the curtain
+    web/src/border-signs.ts  the names of both sides
+    web/src/border-map.ts  the same lines on the small map
+    web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
     web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
@@ -170,6 +179,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/us_schools.py public and private schools of every county, one file each
     web/src/schools.ts     the closest elementary, middle and high school in the home card. Loaded with the card
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
+    pipeline/us_districts.py  borders of school districts, one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

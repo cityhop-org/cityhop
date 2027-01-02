@@ -59,6 +59,9 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 schools:        ## public and private schools of every finished county, once a year, from raw/us/schools/. See docs/tile-format.md
 	uv run python -m pipeline.us_schools
 
+districts:      ## school district borders of every finished county and New York, once a year, from raw/us/districts/. See docs/tile-format.md
+	uv run python -m pipeline.us_districts
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 

@@ -6,6 +6,7 @@ import { closeSync, openSync, readFileSync, readSync, readdirSync } from 'node:f
 import { gunzipSync, gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
+import { isDistricts } from '../../web/src/districts.ts';
 import { unzip } from '../../web/src/net.ts';
 import { build } from '../../web/src/tile-mesh.ts';
 import { refine } from '../../web/src/buildings/detail.ts';
@@ -374,6 +375,7 @@ test('all of New York passes', () => {
       layers: F.isLayers,
       destinations: F.isPlaces,
       dates: F.isDates,
+      districts: isDistricts,
     },
     files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json.gz'));
   const bad = files.filter((f) => {
@@ -392,6 +394,7 @@ test('the pieces of real counties pass', () => {
       objects: F.isObjects,
       roofs: F.isRoofsFile,
       water: F.isWaterFile,
+      districts: isDistricts,
     },
     bad = [];
   let squares = 0;

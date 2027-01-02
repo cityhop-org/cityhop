@@ -33,7 +33,7 @@ import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
 import { rich } from './materials.ts';
-import { ui, setConfig, loadConfig, onConfig } from './config.ts';
+import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
@@ -339,7 +339,7 @@ $('dbg').onclick = () => {
 };
 onConfig(offCount);
 function offCount() {
-  const n = ui.off.length,
+  const n = ui.off.filter((id) => !FALLBACK.off.includes(id)).length,
     b = must($('lay').querySelector('b'), HTMLElement, 'count of layers that are off');
   b.hidden = !n;
   b.textContent = String(n);
@@ -791,6 +791,7 @@ try {
   // storage may be switched off
 }
 window.ride = {
+  borders: () => rest?.borders(),
   get planted() {
     return !!plant;
   },

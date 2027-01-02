@@ -39,6 +39,7 @@ const ENDS = {
   near: 'near.json.gz',
   schools: 'schools.json.gz',
   ways: 'ways.json.gz',
+  districts: 'districts.json.gz',
 };
 // Chrome only speaks HTTP/2 over a secure connection, so this makes a certificate and, with this argument, has Chrome trust just that one.
 // Ignoring every certificate error would also switch its cache off, and the worker would load the library a second time.

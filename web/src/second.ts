@@ -2,14 +2,15 @@
 // places, the flats that sold, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
+import type { borderLines } from './border-lines.ts';
 import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { Found } from './search.ts';
 import type { Spot } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
-import { on, onSource } from './sources.ts';
-import { index, tiles } from './world.ts';
+import { LINES, on, onSource } from './sources.ts';
+import { index, tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { timed } from './frames.ts';
 import { toLocal, zipAt } from './geo.ts';
@@ -29,6 +30,7 @@ import { pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
+import { say } from './share.ts';
 import { settings } from './settings.ts';
 import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
@@ -92,6 +94,26 @@ function cost(z: string, known: boolean) {
   $('ph').title = $('pr').title = `Typical for zip ${z}, Zillow Research, ${prices.month}`;
   $('pa').title = `Typical home value in this neighbourhood, US Census, ${prices.years}`;
 }
+// Where counties, cities and zip codes end, see border-lines.ts. Fetched once a switch for one of them is on, and some seconds after the start:
+// the squares around the rider need the connection more.
+function lines(scene: T.Scene, cam: T.PerspectiveCamera) {
+  const LATER = 3000;
+  let here: ReturnType<typeof borderLines> | null = null,
+    asked = false;
+  return {
+    get: () => here,
+    look() {
+      if (asked || performance.now() < world.firstMs + LATER || !LINES.some(on)) return;
+      asked = true;
+      import('./border-lines.ts')
+        .then((m) => (here = m.borderLines(scene, cam, tiles, say)))
+        .catch((e: unknown) => {
+          console.warn('No lines for now', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
 function layerList() {
   let listing = false;
   const more = () => {
@@ -154,6 +176,7 @@ export function second(hands: Hands) {
     turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
+    borders = lines(scene, cam),
     clock = (h: number) => {
       $('tr').textContent = cars.setHour(h);
     };
@@ -196,7 +219,7 @@ export function second(hands: Hands) {
   void Promise.all([loadPrices(), listed])
     .then(() => {
       priced = true;
-      return minimap($('map'), saleMarkers());
+      return minimap($('map'), saleMarkers(), () => borders.get()?.map);
     })
     .then((f) => (drawMap = f))
     .then(() => {
@@ -214,6 +237,7 @@ export function second(hands: Hands) {
     cars: cars.sim,
     chip,
     clock,
+    borders: () => borders.get()?.count(), // for the tests
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
@@ -223,12 +247,14 @@ export function second(hands: Hands) {
     over(tick: number) {
       places.move();
       prices3d.move();
+      borders.get()?.frame(me);
       turnCompass(me.a);
       if (tick % 8 === 0) drawMap();
       if (ui.graph && tick % 6 === 3) drawPace();
     },
     // A few times a second. zip: of the rider.
     look(zip: string) {
+      borders.look();
       timed('traffic for new streets', () => {
         cars.sync();
       });
