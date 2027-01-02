@@ -1,6 +1,5 @@
 name: data ingestion
-# Fetches public data for the US counties, checks it, and only then uploads it. Homes sold are the first kind; a new kind adds
-# a step to each job. The first job talks to other sites and has no keys.
+# Fetches homes sold, checks them, and only then uploads them. The other light jobs are in data-jobs.yml. The first job talks to other sites and has no keys.
 # The second has the storage key and runs nothing but our own upload, from main.
 # To switch uploading on: docs/housing.md, "Uploading by itself".
 on:

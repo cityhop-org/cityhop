@@ -2,7 +2,6 @@ name: try data jobs
 # Only for trying the branch, goes away before it is merged. No key, no upload.
 on: {push: {branches: [feat/225-scheduled-jobs]}}
 permissions: {contents: read}
-concurrency: {group: try-data-jobs, cancel-in-progress: true}
 jobs:
   fetch:
     strategy:
@@ -10,10 +9,9 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {job: zones, part: minnesota}
-          - {job: points, part: ky}
           - {job: facts, part: bexar}
-          - {job: districts, part: all}
+          - {job: streets, part: all}
+          - {job: roads, part: all}
     name: fetch ${{ matrix.job }} ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 350

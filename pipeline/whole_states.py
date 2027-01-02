@@ -140,10 +140,10 @@ def edited(layer, folder, page):
         with open(f"{folder}/about.json") as f:
             if at := json.load(f).get("edited"):
                 return day(at)
-        if records.is_date(page.get("publication_date")):
-            return page["publication_date"]
-        if isinstance(page.get("modified"), int):
-            return day(page["modified"])
+    if records.is_date(page.get("publication_date")):
+        return page["publication_date"]
+    if isinstance(page.get("modified"), int):
+        return day(page["modified"])
     return layer["edited"]
 
 

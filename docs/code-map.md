@@ -242,6 +242,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/live.py       are the new files of an upload good? Asks the game's checks before and the live site after
     tools/opens.mjs        can the game open these map files? For pipeline/live.py
     pipeline/records.py    what each job did, for anyone to read, and the issue when one fails or its data gets old
+    pipeline/jobs.py       the jobs that GitHub runs by itself: when, what is checked before an upload, and what then goes up. See data-jobs.md
     pipeline/match.py      whether heights and roof colours belong to this version of a square
     worker/index.ts        answers for county files, from R2
     pipeline/nearby.py     grocery stores, parks, schools and more for "What's nearby", one file per county

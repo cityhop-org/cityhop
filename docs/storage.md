@@ -89,13 +89,13 @@ It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. 
 
 Every job that fetches or uploads data writes a small record when it ends, also when it fails: when it started, how long it took, whether it worked, how many counties, files and bytes it wrote, the newest date in the data, and when it runs next. `pipeline/records.py` does this, and its list `JOBS` names them all. A job that only changes files we already have, such as `make lanes`, writes none, and neither does a trial with `--out`. When some counties fail and the others go on, the record says how many did.
 
-**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once [uploading by itself](housing.md#uploading-by-itself) is on. When two uploads end in the same second, both records are kept.
+**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once uploading by itself is on, for [homes sold](housing.md#uploading-by-itself) and for [the others](data-jobs.md#turning-it-on). When two uploads end in the same second, both records are kept.
 
 **What is in them.** Only numbers, dates and sentences from a list in `pipeline/records.py`, such as "a source did not answer". Never the text of an error, because that can hold a folder, a name or an address with a key. What the error said is in the log.
 
 **How much is stored.** With the records, the uploader writes `status/storage.json`: files and bytes of each kind, earlier versions included. The names of the kinds are in `KINDS` in `pipeline/sync.py`. Files of a kind that is not there count as "Other".
 
-The window "Live numbers" in the game shows both, from the menu or from "What covers this place". A job by hand that failed is marked there too, but opens no issue: whoever ran it saw it. How many people are here, and what Cloudflare counts, comes from `status/live.json`, which is no file in storage: the Worker answers it, see [live numbers](live-numbers.md).
+The window "Live numbers" in the game shows both, from the menu or from "What covers this place". A job from before the records began, or that never ran, is listed there as "not recorded". A job by hand that failed is marked there too, but opens no issue: whoever ran it saw it. How many people are here, and what Cloudflare counts, comes from `status/live.json`, which is no file in storage: the Worker answers it, see [live numbers](live-numbers.md).
 
 **When the window says that there is no record yet,** `status/jobs.json` or `status/storage.json` is not in storage: no upload that writes them has run since they were invented. They come with `python -m pipeline.sync`, `pipeline.sold upload`, `pipeline.facts upload` or the scheduled job on GitHub. An upload by a script of one's own that only copies files writes neither.
 
@@ -104,7 +104,7 @@ The window "Live numbers" in the game shows both, from the menu or from "What co
 - a scheduled job failed, or is more than three days late
 - the newest data of any job is older than `old_after` days in `JOBS`. These limits are our own guess of what is normal for a source: 100 days for monthly prices, 200 for the map, two years for what comes out once a year
 
-It opens no second one while the first is open, and closes it when all is well. This works without the storage key. Without uploads it only knows about the run it belongs to. It looks twice a month, on the days of the two schedules, so if GitHub switches both off, nobody is told.
+It opens no second one while the first is open, writes the new reason into it when that changes, and closes it when all is well. This works without the storage key. Without uploads it only knows about the run it belongs to. It looks on the days of the two monthly schedules, and every morning once the [data jobs](data-jobs.md) are on. If GitHub switches all of them off, nobody is told.
 
 ## What covers what
 

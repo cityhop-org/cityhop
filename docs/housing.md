@@ -179,7 +179,7 @@ Buildings with such sales are drawn with the city's number of floors, so that a 
 
 ## Uploading by itself
 
-`.github/workflows/ingest.yml` is for every kind of data that goes to storage; homes sold are the first. It runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
+`.github/workflows/ingest.yml` is for homes sold. The other light jobs are in [data-jobs.md](data-jobs.md), with a switch of their own. It runs on the 8th of each month. Its first job fetches and checks, and has no keys. Its second job uploads, and is off until someone with access does this once:
 
 1. In Cloudflare, make an R2 key named `github-ingestion` that can read and write objects in the map bucket only.
 2. In the repository settings, make an environment named `map-storage`, limited to the `main` branch, with secrets `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`.

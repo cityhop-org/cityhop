@@ -47,7 +47,7 @@ LOST, FEWER, HALF, FEW = (
 
 @dataclass
 class Job:
-    day: int  # of the month. Each job has days of its own, with those of AGAIN after it
+    day: int  # of the month, one that no other job has
     run: str  # the function that makes the files: module:name. It gets the county codes and the part
     count: object  # how many things a file holds, to notice when many are gone
     date: object  # the date of the data in a file
@@ -185,7 +185,7 @@ def site(name, span=None):
     return reply.data, int(reply.headers["Content-Range"].split("/")[-1]) if span else len(reply.data)
 
 
-PIECE = 32 << 20  # bytes of a pack asked for at once
+PIECE = 4_000_000  # bytes of a pack asked for at once: the most our Worker gives out in one answer
 
 
 def take(name, path):
@@ -383,7 +383,7 @@ def build(name, part="all", anyway=False):
         sys.exit(
             f"There is no such job or part. There are: {', '.join(f'{n} ({", ".join(j.parts)})' for n, j in JOBS.items())}"
         )
-    folder, began = f"{MADE}/{name}-{part}", {p for p, *_ in records.waiting()}
+    folder, began = f"{MADE}/{name}-{part}", records.stamp(records.now())
     shutil.rmtree(folder, ignore_errors=True)
     try:
         with records.job(name) as done:
@@ -393,8 +393,8 @@ def build(name, part="all", anyway=False):
         os.rename(f"{folder}.part", folder)
     finally:
         os.makedirs(NOTES, exist_ok=True)
-        for path, job, _ in records.waiting():
-            if job == name and path not in began:
+        for path, job, run in records.waiting():
+            if job == name and run["start"] >= began:
                 shutil.copy(path, f"{NOTES}/{name}-{part}.json")
 
 

@@ -370,7 +370,7 @@ One for the whole site, in `web/`, made by `pipeline/beside.py`: `{code: [code, 
 
 One for the whole site, in storage only, made by `pipeline/records.py`. Plain JSON, kept for a minute by browsers.
 
-`{"made": "2027-01-08T09:00:00Z", "jobs": [{"id", "name", "where", "old_after", "runs": [...]}, ...]}`. `where` is "On GitHub" or "By hand". `old_after` is how many days old its newest data may be, `null` when there is no limit. A job without a record yet has no `runs`.
+`{"made": "2027-01-08T09:00:00Z", "jobs": [{"id", "name", "where", "old_after", "runs": [...]}, ...]}`. `where` is "On GitHub" when GitHub starts it, with a last run that has a `next`, and else "By hand". `old_after` is how many days old its newest data may be, `null` when there is no limit. A job without a record yet has no `runs`.
 
 A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reason` (a sentence when it failed, else `null`), `counties`, `files` and `bytes` it wrote, `newest` (the newest date in the data: a year, month or day) and `next` (the day GitHub starts it again). `null` in any of the last five: not known.
 
