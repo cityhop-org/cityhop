@@ -1,6 +1,6 @@
 // The higher graphics settings, without a browser: that their changes find their lines in our materials, and go on and off beside the weather.
 import './fake-canvas.mjs';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../web/vendor/three.module.min.js';
 import { ShaderLib } from 'three';
@@ -31,6 +31,12 @@ test('every change finds its line in every material', () => {
       assert.ok(s.fragmentShader.includes('sunlit(vFw,fN'), kind);
       assert.ok(s.vertexShader.includes('vFw=(modelMatrix'), kind);
     }
+  const odd = { uniforms: {}, vertexShader: 'void main(){}', fragmentShader: 'void main(){}' },
+    warned = mock.method(console, 'warn', () => {});
+  change(LOOKS.high, 'thing', null)(odd);
+  assert.equal(odd.fragmentShader, 'void main(){}', 'a shader without our lines stays as it is');
+  assert.equal(warned.mock.callCount(), 1);
+  warned.mock.restore();
   assert.throws(() => swap('a b', 'c', 'd'), /no single "c"/);
 });
 test('the setting is kept, and anything else is Normal', () => {

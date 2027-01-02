@@ -141,9 +141,19 @@ export function change(look: Look, kind: Kind, extra: Parts | null) {
   if (look.extra.length && !extra) throw Error('This look needs what is in extra/');
   return (s: Shader) => {
     Object.assign(s.uniforms, VALUES);
-    s.vertexShader = swap(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vFw;');
-    s.vertexShader = swap(s.vertexShader, '#include <project_vertex>', PLACE);
-    if (kind === 'leaf') s.vertexShader = of(look, extra, 'leaves')?.wind(s.vertexShader) ?? s.vertexShader;
-    s.fragmentShader = text(s.fragmentShader, look, kind, extra);
+    const { vertexShader, fragmentShader } = s;
+    try {
+      const here = swap(
+        swap(vertexShader, '#include <common>', '#include <common>\nvarying vec3 vFw;'),
+        '#include <project_vertex>',
+        PLACE,
+      );
+      s.vertexShader = kind === 'leaf' ? (of(look, extra, 'leaves')?.wind(here) ?? here) : here;
+      s.fragmentShader = text(fragmentShader, look, kind, extra);
+    } catch (e) {
+      // A thing with a shader all of its own stays as it is on Normal. Our own materials are looked after by a test.
+      console.warn('This one keeps its plain light', e);
+      Object.assign(s, { vertexShader, fragmentShader });
+    }
   };
 }
