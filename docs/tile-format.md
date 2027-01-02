@@ -414,7 +414,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
-| school zones | a source, a link, terms, a school year and the note on choice | zone-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
+| school zones | a source, a link, terms, a school year and the note on choice | school-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |

@@ -150,9 +150,27 @@ export interface ZoneLine {
   full: string; // with the grades of each school
 }
 export interface Zoned {
+  schools: (Zone | null)[]; // the zone of each level
   lines: ZoneLine[]; // one for each level, always
   other: Beside<Zone> | null; // the closest other zone of any level
   known: boolean;
+}
+// "Blaine" for Blaine Elem School: what is left without the words for what kind of school it is, which its line already says.
+const KINDLY =
+  / (\(the\)|elementary|elem|es|middle|ms|high|hs|secondary|intermediate|junior|senior|jr|sr|school|sch|education campus)$/i;
+export function shortName(name: string) {
+  let s = name;
+  while (KINDLY.test(s)) s = s.replace(KINDLY, '');
+  return s;
+}
+// All levels in one line: "Barton \u00b7 Justice Page \u00b7 Washburn". A school that has two levels is there once.
+export function brief({ schools }: Zoned) {
+  const names = schools.map((z, n) => {
+    if (!z) return '';
+    if (!z.schools.length) return `${LEVELS[n].toLowerCase()} by choice`;
+    return schools.findIndex((o) => o?.name === z.name) < n ? '' : z.schools.map((s) => shortName(s.name)).join(' or ');
+  });
+  return names.filter(Boolean).join(' \u00b7 ');
 }
 export function zonedFor({ all }: Zones, x: number, y: number): Zoned {
   const levels = LEVELS.map((_, n) => all.filter((z) => z.level === n)),
@@ -167,6 +185,7 @@ export function zonedFor({ all }: Zones, x: number, y: number): Zoned {
     ];
   };
   return {
+    schools: own,
     lines: own.map((z, n) => {
       const [short, full] = text(z, n);
       return { level: LEVELS[n], text: short, full };

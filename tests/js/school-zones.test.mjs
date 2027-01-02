@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { CHOICE, isZones, readZones, zoneAreas, zonedFor } from '../../web/src/school-zones.ts';
+import { brief, CHOICE, isZones, shortName, readZones, zoneAreas, zonedFor } from '../../web/src/school-zones.ts';
 import { dividing, sides, switchOf } from '../../web/src/areas.ts';
 import { saved } from '../../web/src/read.ts';
 import worker from '../../worker/index.ts';
@@ -114,4 +114,20 @@ test('the worker hands the file out', async () => {
     r = await worker.fetch(new Request(`https://x/us/${key}`), { MAPS });
   assert.equal(r.status, 200);
   assert.deepEqual(asked, [key]);
+});
+test('all levels fit in one line: short names, and a school with two levels once', () => {
+  const said = (x, y) => brief(zonedFor(d, x, y));
+  assert.equal(said(500, 500), 'Oak \u00b7 Hill');
+  assert.equal(said(1500, 500), 'Elm or Ash \u00b7 Elm \u00b7 Hill');
+  assert.equal(said(500, 1500), 'high by choice');
+  assert.equal(said(-500, 500), '');
+  for (const [name, short] of [
+    ['Justice Page Middle', 'Justice Page'],
+    ['Lake View High School', 'Lake View'],
+    ['Blaine Elem School', 'Blaine'],
+    ['PS 41 Greenwich Village', 'PS 41 Greenwich Village'],
+    ['MS 297', 'MS 297'],
+    ['High School', 'High'],
+  ])
+    assert.equal(shortName(name), short);
 });

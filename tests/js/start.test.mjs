@@ -63,7 +63,7 @@ const LATER = [
     'districts.ts',
     'schools.ts',
     'school-zones.ts',
-    'zone-part.ts',
+    'school-part.ts',
   ],
   ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],

@@ -70,19 +70,19 @@ A settings file in `sources/zones/` names the layers, the school year, the terms
 
 ## What the card says
 
-> **Zoned for**
-> Elementary: Oak School
-> Middle: Same school
-> High: By choice, no zone
-> 2026-27. Ask the district to be sure
+Two lines, the district and the schools without the words for what kind of school they are. A click opens the rest:
+
+> Minneapolis Public School District
+> Barton · Justice Page · Washburn
 
 | When | The card says |
 |---|---|
-| nobody publishes zones for the county | nothing |
-| a level has no zone here | "Not known" |
-| families choose the school | "By choice, no zone" |
-| another zone starts within about 150 m | "Another 200 ft east", and that the district should be asked |
-| somebody opens the part | that a zone is not the whole story, what there is to choose, the source and its terms |
+| nobody publishes zones for the county | the district and its school year |
+| one school has two levels | its name once |
+| families choose the school | "high by choice" |
+| another zone starts within about 150 m | "near a border", or ~ where the names need the room |
+| somebody opens it | each level with its school and grades, the year, "Ask the district to be sure", how far the other zone is, that a zone is not the whole story, and the source with its terms |
+| a level has no zone here | "Not known", in what opens |
 
 The lines of the zones are a switch under Map layers, off at first. Nothing is fetched before that switch is on or a card opens.
 

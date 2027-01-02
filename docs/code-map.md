@@ -38,13 +38,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
     web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
     web/src/districts.ts   school districts: the file of a county, and which serve a home
-    web/src/district-part.ts  what the home card says about them
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
-    web/src/zone-part.ts   what the home card says about them
+    web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map

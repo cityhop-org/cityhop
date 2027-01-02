@@ -340,29 +340,28 @@ test('school districts: their line, and what the card of a home near it says', a
   await settled(page);
   assert.ok(!asked.some((p) => p.includes('districts')), 'nothing is asked for before someone wants it');
   const card = (far) => openHome(page, line, far),
-    places = () => layoutOf(page, 'homedistrict');
+    places = () => layoutOf(page, 'homeschool');
   let go;
   await page.route('**/*districts.json.gz', async (route) => {
     await new Promise((ok) => (go = ok));
     await route.continue();
   });
   await card(60);
-  await until(page, () => /Looking/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  await until(page, () => /Looking/.test(document.getElementById('homeschool')?.textContent ?? ''));
   await page.waitForTimeout(1500); // the rest of the card is here by then
   const before = await places();
   go();
-  await until(page, () => /ask the district/.test(document.getElementById('homedistrict')?.textContent ?? ''));
+  await until(page, () => /ask the district/.test(document.getElementById('homeschool')?.textContent ?? ''));
   assert.deepEqual(await places(), before, 'nothing moved');
   await page.unroute('**/*districts.json.gz');
-  assert.match(await text(page, 'homedistrict'), /Another \d+ ft (north|south)?west/);
-  await page.click('#homedistrict .beside');
+  await page.click('#homeschool button');
   assert.match(
-    await page.textContent('#homedistrict .more-district'),
-    /Denver County School District 1 here.*west: Jefferson County School District/,
+    await page.textContent('#homeschool .more-schools'),
+    /Denver County School District 1 here.*\d+ ft (north|south)?west: Jefferson County School District/,
   );
   await card(500);
-  await until(page, () => /School District 1/.test(document.getElementById('homedistrict')?.textContent ?? ''));
-  assert.doesNotMatch(await text(page, 'homedistrict'), /Another/);
+  await until(page, () => /School District 1/.test(document.querySelector('#homeschool button')?.textContent ?? ''));
+  assert.match(await page.textContent('#homeschool button'), /School year 2025-26/);
   await page.keyboard.press('Escape');
   await page.click('#lay');
   await page.click('#lay-districts');
@@ -405,8 +404,7 @@ test('school zones: the card names the schools, warns near a border, and the lin
   const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
   online = { '08031': { ...files, zones: 'mark' }, '08059': files };
   const page = await visit(DENVER),
-    line = (await page.evaluate(() => ride.me.x)) - 275,
-    part = () => text(page, 'homezone');
+    line = (await page.evaluate(() => ride.me.x)) - 275;
   await settled(page);
   assert.ok(!asked.some((p) => /zones\.json/.test(p)), 'nothing is asked for before someone wants it');
   let go;
@@ -415,49 +413,44 @@ test('school zones: the card names the schools, warns near a border, and the lin
     await route.continue();
   });
   await openHome(page, line, 215);
-  await until(page, () => document.getElementById('homezone')?.hidden === false);
+  await until(page, () => /Looking/.test(document.getElementById('homeschool')?.textContent ?? ''));
   await page.waitForTimeout(1500); // the rest of the card is here by then
-  const before = await layoutOf(page, 'homezone');
-  assert.ok(before[0] > 80);
-  assert.doesNotMatch(await part(), /Elm/);
+  const before = await layoutOf(page, 'homeschool');
+  assert.ok(before[0] < 60, `two lines, not ${before[0]}`);
   go();
-  await until(page, () => /Elm/.test(document.getElementById('homezone').textContent));
-  assert.deepEqual(await layoutOf(page, 'homezone'), before, 'nothing moved');
+  await until(page, () => /Elm/.test(document.getElementById('homeschool').textContent));
+  assert.deepEqual(await layoutOf(page, 'homeschool'), before, 'nothing moved');
   await page.unroute('**/*zones.json.gz');
-  assert.match(await part(), /Zoned for.*Elm Elementary.*Birch Middle.*By choice, no zone/s);
-  assert.match(await part(), /2026-27\. Ask the district to be sure/);
+  const button = page.getByRole('button', {
+    name: /School District 1.*Zoned for Elm \u00b7 Birch \u00b7 high by choice/,
+  });
+  assert.match(await button.textContent(), /near a border/);
   assert.match(await text(page, 'credit'), /School zones: Made-up Schools.*Words they ask for\./);
-  const rows = await page.evaluate(() =>
-    [...document.querySelectorAll('#homezone dd, #homezone .district')].map((e) => [
-      e.getBoundingClientRect().top,
-      e.scrollWidth <= e.clientWidth,
-    ]),
-  );
-  assert.equal(new Set(rows.map(([top]) => top)).size, 4, 'each level has a line of its own, and the year too');
-  assert.ok(
-    rows.every(([, whole]) => whole),
-    'no word is cut off',
-  );
-  const button = page.locator('#homezone .beside');
-  assert.match(await button.textContent(), /^Another \d+ ft west$/);
-  await button.click();
-  const more = page.locator('#homezone .more-district');
+  // By keyboard, and it says whether it is open.
+  await button.press('Enter');
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  const more = page.locator('#homeschool .more-schools');
   assert.match(
     await more.innerText(),
-    /Elm Elementary \(K.5\).*Birch Middle \(6.8\).*zone of Oak School starts about \d+ ft west.*ask the district.*not the whole story. There are magnet schools too\..*Source: Made-up Schools, terms/s,
+    /Elm Elementary \(K.5\).*Birch Middle \(6.8\).*By choice, no zone.*2026-27\. Ask the district to be sure.*zone of Oak School starts about \d+ ft west.*ask the district.*not the whole story. There are magnet schools too\..*School zones: Made-up Schools, terms/s,
   );
-  // Far from a border there is no other zone, and where the school has all grades it says so.
+  await button.press('Enter');
+  assert.ok(!(await more.isVisible()));
+  // Far from a border there is no other zone, and a school with all grades is named once.
   await openHome(page, line, 500);
-  await until(page, () => /^About$/.test(document.querySelector('#homezone .beside')?.textContent ?? ''));
+  await until(page, () => /Elm/.test(document.querySelector('#homeschool button')?.textContent ?? ''));
+  assert.ok(!(await page.isVisible('#homeschool .close')));
   await openHome(page, line, 60);
-  await until(page, () => /Oak School.*Same school/.test(document.getElementById('homezone')?.textContent ?? ''));
+  await until(page, () =>
+    /Zoned for Oak \u00b7 high by choice/.test(document.querySelector('#homeschool button')?.textContent ?? ''),
+  );
   // Over the county line nobody publishes zones, and the card does not speak of them.
   await both(page, line, 'seen from Denver');
   await openHome(page, line, -300);
   await until(page, () =>
-    /^Jefferson County School/.test(document.querySelector('#homedistrict .district')?.textContent ?? ''),
+    /^Jefferson County School/.test(document.querySelector('#homeschool button')?.textContent ?? ''),
   );
-  assert.ok(await page.evaluate(() => document.getElementById('homezone').hidden));
+  assert.doesNotMatch(await text(page, 'homeschool'), /zone/i);
   await page.keyboard.press('Escape');
   await page.click('#lay');
   await page.click('#lay-zones');

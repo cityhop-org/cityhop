@@ -259,8 +259,6 @@ test('a click on a house shows a label over it and a card', async (t) => {
   });
   await t.test('with Schools closed the whole card fits, and every mark can be hit with a thumb', async () => {
     const [inside, all] = await page.evaluate(() => {
-      // Without a list of files the card keeps room for school zones. This county has none.
-      document.getElementById('homezone').hidden = true;
       const b = document.getElementById('home');
       return [b.clientHeight, b.scrollHeight];
     });
@@ -375,7 +373,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       // The whole card, and where its parts are.
       size = () =>
         home.evaluate(() =>
-          ['#home .in', '#home .cost', '#homedistrict', '#home .quick'].map((s) => {
+          ['#home .in', '#home .cost', '#homeschool', '#home .quick'].map((s) => {
             const { top, height } = document.querySelector(s).getBoundingClientRect();
             return [s, Math.round(top), Math.round(height)];
           }),
