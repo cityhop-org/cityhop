@@ -119,8 +119,11 @@ test('the Capitol has its dome, and its block is gone', () => {
   hide(t, it, false);
   assert.ok(t.far.geometry.index.array.slice(it.start, it.start + it.count).some((v) => v > 0));
 });
-test('no two walls of it lie in one plane', () => {
-  for (const { parts } of [real.capitol, real.arch]) {
+test('no two walls of a building lie in one plane, also in all of New York', () => {
+  const nyc = new URL('../../public-data/nyc/parts.json.gz', import.meta.url),
+    all = Object.values(JSON.parse(gunzipSync(readFileSync(nyc))).squares).flat();
+  assert.ok(all.length > 30);
+  for (const parts of [real.capitol.parts, real.arch.parts, ...all]) {
     const list = parts[4].map((r, n) => {
       const g = design({ i: 0, j: 0 }, [{ of: [0, 0, 0, [], [r]], x: 1, y: 1, to: (x, y) => [x, y] }], flat).mesh
         .geometry;
