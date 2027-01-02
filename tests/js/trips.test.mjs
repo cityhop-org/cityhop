@@ -2,24 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { graphOf, metresFrom, ways } from '../../web/src/route-graph.ts';
-import { isWays } from '../../web/src/ways-file.ts';
+import { streetsOf } from '../../tools/ways-read.mjs';
 
-const at = (name) => new URL(`../fixtures/ways/${name}`, import.meta.url),
-  file = (code) => JSON.parse(gunzipSync(readFileSync(at(`${code}.ways.json.gz`)))),
+const at = (name) => new URL(`../fixtures/ways/${name}`, import.meta.url).pathname,
   { trips } = JSON.parse(readFileSync(at('trips.json'))),
   graphs = new Map();
 const graph = (...codes) => {
   const k = codes.join();
-  if (!graphs.has(k)) graphs.set(k, graphOf(codes.map(file)));
+  if (!graphs.has(k)) graphs.set(k, graphOf(codes.flatMap((code) => streetsOf(at(`${code}.ways`)).parts)));
   return graphs.get(k);
 };
 const off = (is, should) => Math.abs(is / should - 1);
 
-test('the real files pass the check', () => {
-  for (const code of ['36029', '36063', '13089', '13121']) assert.ok(isWays(file(code)), code);
-});
 // far: how much of the distance or time it may be off, for `of` of the 20 trips.
 for (const [by, far, of] of [
   ['walk', 0.1, 18],

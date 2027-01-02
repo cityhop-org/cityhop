@@ -21,6 +21,7 @@ const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-
 const WINDOWS = {
   lay: '#layered input[type=checkbox]',
   filt: '#filter:not([hidden])',
+  dbg: '#debug:not([hidden]) dd',
   saves: '#saved:not([hidden]) .empty',
   cover: '#covers .sources input',
   live: '#numbers[data-ready] .cover',
@@ -144,7 +145,7 @@ test('every window opens on the first click', async (t) => {
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
       if (!['cover', 'live'].includes(button)) {
-        const panel = { lay: '#layered', filt: '#filter', saves: '#saved' }[button],
+        const panel = { lay: '#layered', filt: '#filter', saves: '#saved', dbg: '#debug' }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();
         const was = await page.evaluate(() => ride.me.dist);

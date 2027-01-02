@@ -27,6 +27,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.ts     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
+    web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
+    web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
@@ -78,11 +81,14 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
     pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
-    pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
-    web/src/ways-file.ts   what is in that file, and the check for it
-    web/src/route.ts       asks how long a trip takes: fetches the street files and hands the question to the worker. Nothing uses it yet
+    pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
+    tools/ways-check.mjs   looks at those files as the game does, and tries two trips in each
+    tools/ways-read.mjs    reads a county's street files whole, for that check and the tests
+    web/src/ways-file.ts   what is in those files, and the check for them
+    web/src/walks.ts       real walks to what is nearby, and the guess where there are no streets to follow
+    web/src/route.ts       asks how long a trip takes: fetches the squares of streets around it and hands the question to the worker
     web/src/route-worker.ts  the worker, packed on its own, so that nobody downloads it before the first question
-    web/src/route-graph.ts   joins the files of several counties and finds the quickest way. The speeds are in here
+    web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
@@ -101,6 +107,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/walls.ts       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
+    web/src/switches.ts    gravity and walls: two buttons, F and R, and what they say
+    web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
     web/src/minimap.ts     the small map: near, city, county
     web/src/sky.ts         time of day
@@ -126,6 +134,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/home-look.ts   how the card looks, loaded with it
     web/src/home-icons.ts  the small grey pictures in the card
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-far.ts    the card of a home far away as one line, with the way back
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
     web/src/saved.ts       homes someone saved, in their browser only: what is kept, how it is checked, and how many
@@ -200,6 +209,7 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 - **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.ts`. Nothing else has to know it.
 - **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `files.ts`, `ctx` in `tile-shape.ts`, and `part()` in `shapes.ts`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.ts` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.ts`.
+- **Anything drawn outside the squares** gets a `name` such as `estimated hedge` or `seen light`, so that the X-ray view knows what it is: see `named()` in `origins.ts`.
 - **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts`.
 
 ## Adding a source

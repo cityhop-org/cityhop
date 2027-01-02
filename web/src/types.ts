@@ -200,6 +200,7 @@ export interface Tile {
   doors?: Point[];
   taxed?: TaxRecord[];
   years?: number[];
+  walls?: string; // what each is made of by the records, one digit each
   walks?: Point[][];
   lines?: [path: Point[], wide: boolean][];
   plan?: Path2D[]; // those lines on the small map, wide ones first

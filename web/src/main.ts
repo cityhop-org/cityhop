@@ -2,6 +2,7 @@
 import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
+import type { debugPanel } from './debug-panel.ts';
 import type { filterPanel } from './filterpanel.ts';
 import type { PointsSource } from './formats.ts';
 import type { homeCard } from './home-card.ts';
@@ -49,6 +50,9 @@ const time = must($('time'), HTMLInputElement, 'time'),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
+// The debug panel, see debug-panel.ts. While its X-ray view is on, a tap asks where a thing comes from.
+let inside: Promise<ReturnType<typeof debugPanel>> | null = null,
+  looker: ReturnType<typeof debugPanel> | null = null;
 // Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
 let saves: Promise<ReturnType<typeof savedPanel>> | null = null;
 const putAway = () =>
@@ -91,6 +95,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     return { from: [p.x, -p.z, p.y], way: [v.x, -v.z, v.y] };
   },
   tapped = (ray: ReturnType<typeof sight>) => {
+    if (looker?.tap(ray)) return;
     const thing = furnish?.hit(ray);
     if (thing && told) {
       say(
@@ -156,6 +161,7 @@ function ride(i: number) {
   $('fly').hidden = !['rocket', 'bunny', 'bird'].includes(RIDES[i].kind);
   $('flight').hidden = RIDES[i].kind !== 'rocket';
   $('float').hidden = RIDES[i].kind !== 'bunny';
+  rest?.ridden();
   rides.forEach(({ b }, j) => {
     b.setAttribute('aria-checked', String(i === j));
     b.tabIndex = i === j ? 0 : -1;
@@ -272,15 +278,20 @@ $('live').onclick = () => {
   $('live').blur();
   void import('./numbers.ts').then((m) => m.numbers()).catch(late);
 };
+// Only one panel is open at a time.
+function shut(...panels: (Promise<{ toggle: (open?: boolean) => void }> | null)[]) {
+  for (const p of panels)
+    void p?.then((o) => {
+      o.toggle(false);
+    });
+}
 // The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
 let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
   layered: ReturnType<typeof layerPanel> | null = null;
 $('filt').onclick = () => {
   void (filters ??= import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))))
     .then((p) => {
-      void layered?.then((l) => {
-        l.toggle(false);
-      });
+      shut(layered, inside);
       putAway();
       p.toggle();
     })
@@ -293,9 +304,7 @@ $('filt').onclick = () => {
 $('lay').onclick = () => {
   void (layered ??= import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))))
     .then((p) => {
-      void filters?.then((f) => {
-        f.toggle(false);
-      });
+      shut(filters, inside);
       putAway();
       p.toggle();
     })
@@ -307,15 +316,24 @@ $('lay').onclick = () => {
 $('saves').onclick = () => {
   void (saves ??= import('./saved-panel.ts').then((m) => m.savedPanel($('saves'), { go: arrive, card: homes3d })))
     .then((p) => {
-      for (const other of [layered, filters])
-        void other?.then((o) => {
-          o.toggle(false);
-        });
+      shut(layered, filters, inside);
       opened?.close();
       p.toggle();
     })
     .catch((e: unknown) => {
       saves = null;
+      late(e);
+    });
+};
+$('dbg').onclick = () => {
+  void (inside ??= import('./debug-panel.ts').then((m) => (looker = m.debugPanel($('dbg'), { scene, me, stats }))))
+    .then((p) => {
+      shut(layered, filters);
+      putAway();
+      p.toggle();
+    })
+    .catch((e: unknown) => {
+      inside = null;
       late(e);
     });
 };
@@ -367,10 +385,10 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
     document.body.classList.toggle('bare');
   },
   f() {
-    if (!$('flight').hidden) setConfig({ hover: !ui.hover });
-    if ($('float').hidden) return;
-    setConfig({ float: !ui.float });
-    say(ui.float ? 'Gravity off' : 'Gravity on');
+    rest?.gravity();
+  },
+  r() {
+    rest?.walls();
   },
 };
 addEventListener('keydown', (e) => {
@@ -477,8 +495,8 @@ arriveIn(() => {
 if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
-    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colours are estimated.'
-    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colours are estimated.';
+    ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
+    : 'Heights: OpenStreetMap where known, else estimated. Hills: AWS Terrain Tiles. Trees, ground, roof, window and wall colors are estimated.';
   $('tagnote').hidden = true;
   const named = new Set<string>();
   const credit = () => {
@@ -504,7 +522,7 @@ if (county) {
   });
 } else if (town !== 'local') {
   $('credit').textContent =
-    'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colours are estimated.';
+    'Aerials: USGS. Building heights: OpenStreetMap. Trees, and condo and co-op sales from the last year: NYC Open Data; floors are read from unit numbers. Typical prices: Zillow Research, US Census. Tree sizes, windows and wall colors are estimated.';
   $('tagnote').hidden = true;
 }
 // Exact house numbers may be shown when their publisher is named, with the licence and that we changed them.

@@ -70,13 +70,13 @@ const STEPS = [
   ],
   [
     'Hills',
-    'Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The colour of a pixel is a height',
+    'Height pictures from a free public collection on Amazon\u2019s servers, mostly USGS surveys. The color of a pixel is a height',
     'Read at 33 by 33 points a square, one every 16 m',
   ],
   [
     'Plane photos',
     'USGS map pictures, about 2 m per pixel',
-    'Glued together, cut to the square, shrunk to 256 pixels. The colour in the middle of each building becomes its roof',
+    'Glued together, cut to the square, shrunk to 256 pixels. The color in the middle of each building becomes its roof',
   ],
   [
     'Heights',
@@ -164,7 +164,7 @@ export function conversion() {
     ),
     part(
       'One house, before and after',
-      'The same house as it arrives and as it is stored: height, kind, roof colour, then the first corner and the step to each next one, in decimetres. Zipped with its neighbours it gets smaller still.',
+      'The same house as it arrives and as it is stored: height, kind, roof color, then the first corner and the step to each next one, in decimetres. Zipped with its neighbours it gets smaller still.',
       el('div', { className: 'half' }, code('As it arrives', RAW), code('As we store it', SMALL)),
     ),
     part(
@@ -400,7 +400,7 @@ const TABLES: Sheet[] = [
     [
       ['height', '10 cm steps'],
       ['kind', 'house, shop, tower'],
-      ['colour', 'of the roof'],
+      ['color', 'of the roof'],
       ['shape', 'outline'],
     ],
   ],

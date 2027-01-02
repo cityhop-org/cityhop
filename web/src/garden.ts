@@ -262,6 +262,7 @@ export function garden(
       side: T.DoubleSide,
     }),
     group = new T.Group();
+  group.name = 'estimated'; // these names are for the X-ray view, see origins.ts
   scene.add(group);
   shared.add(mShade);
   const materialOf = (kind: Kind) => {
@@ -272,6 +273,7 @@ export function garden(
     const most = KINDS[kind][1],
       [g, m]: [T.BufferGeometry, T.Material] = TREES[kind]?.() ?? [model(kind, cars), materialOf(kind)],
       o = new T.InstancedMesh(g, m, most);
+    o.name = `estimated ${kind}`;
     sets.set(kind, o);
     o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3);
     o.count = 0;
