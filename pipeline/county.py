@@ -27,6 +27,7 @@ from .borders import middle
 from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
 from .geo import TILE, Projection, distance_to_segment, inside, tile_of
+from .terrain import mend
 
 RAW, OUT = "raw/us", "us"
 TERRAIN_ZOOM = 12  # about 30 m per pixel, like the source data in most of the US
@@ -103,7 +104,7 @@ class Terrain(sources.Terrain):
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
             a = np.asarray(Image.open(self.fetch(tx, ty)).convert("RGB"), np.float32)
-            self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+            self.tiles[tx, ty] = mend(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768)
         return self.tiles[tx, ty]
 
     def grid(self, i, j):

@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 from .geo import TILE
+from .terrain import mend
 
 HERE = os.path.dirname(__file__)
 TERRAIN_ZOOM = 14  # about 8 m per pixel
@@ -143,7 +144,7 @@ class Terrain:
         if (tx, ty) not in self.tiles:
             url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{TERRAIN_ZOOM}/{tx}/{ty}.png"
             a = np.asarray(fetch_image(url, f"{self.raw}/t_{tx}_{ty}.png"), float)
-            self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+            self.tiles[tx, ty] = mend(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768)
         return self.tiles[tx, ty]
 
     def height(self, x, y):
