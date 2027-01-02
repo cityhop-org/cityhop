@@ -10,7 +10,7 @@
 // node tools/video.mjs --extra=us       with the map files in that folder in place of those on the website, before they are uploaded
 // New York comes from this repository, the other places from the website: their files are public, and stay in local/video/us/ after the first
 // time. To have their newest files, take that folder away. The address typed is Las Vegas City Hall. Every sale and the address of every home
-// is made up. The small map and the readout are away: the view is the thing, and they would say where the home is.
+// is made up. Nobody walks about, or they would stand in front of the bunny. The small map and the readout are away: the view is the thing, and they would say where the home is.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -230,6 +230,7 @@ await page.addInitScript(() => {
       theme: 'terminal',
       data: false,
       real: false,
+      pedestrians: false,
     }),
   );
 });
@@ -570,7 +571,7 @@ const SCENES = {
   washington: () => past('?town=11001&spot=38.8899,-77.0150,90,70', 'Washington, DC'),
   stlouis: () => past('?town=29510&spot=38.6247,-90.1775,270,200', 'St. Louis', 90),
   chicago: () => past('?town=17031&spot=41.8840,-87.6170,255,90', 'Chicago'),
-  sanfrancisco: () => past('?town=06075&spot=37.7990,-122.3970,215,110', 'San Francisco'),
+  sanfrancisco: () => past('?town=06075&spot=37.8080,-122.4740,328,150', 'San Francisco', 140),
   // Over a park in New York, where much of what is seen is a layer.
   async layers() {
     await newYork();

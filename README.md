@@ -14,13 +14,11 @@
 
 ## What you can do
 
-<!-- Change when the new sale records are live: "In Manhattan and Connecticut" below, and the row "Homes sold" in the table further down. About 1.25 million homes in 15 places are on their way. -->
-
 | | |
 |---|---|
 | ![The search box with an address in Las Vegas typed in New York](docs/images/address.jpg) | **Look up an address.** Or a street, a place, a town or a zip code, anywhere in the US. You land in front of it, and can walk, ride or fly on from there, also over the county line. |
 | ![New York with the floors lit where an apartment was sold](docs/images/sold.jpg) | **See what homes sold for.** In Manhattan and Connecticut, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
-| ![The card of a home, with the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, the school district, and the closest schools with their grades and sizes. In 42 counties also the year it was built, its size, bedrooms and bathrooms. Save homes and compare up to four side by side. They are kept in your browser only. |
+| ![The card of a home, with the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, the school district, and the closest schools with their grades and sizes. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
 | ![The panel with map layers beside a park in New York](docs/images/layers.jpg) | **Switch map layers on and off.** See what each source adds, and which ones this place has. |
 | ![A street in New York in the rain, and the panel for time and weather](docs/images/weather.jpg) | **Change the time and the weather.** You start with the real local time and weather. Then see it at night, in rain, snow or fog. |
 
@@ -36,14 +34,14 @@ Useful first, then fast, then realistic.
 
 | | Real | A guess |
 |---|---|---|
-| **Streets and buildings** | Streets and outlines, in every county | Windows, doors and walls. Many heights and building types |
+| **Streets and buildings** | Streets and outlines, in every county. Domes, towers and some bridges in their real shape, in 16 counties so far | Windows, doors and walls. Many heights and building types |
 | **Addresses** | Exact in 420 counties so far, such as the one around Las Vegas | Elsewhere, to within a few houses |
 | **Homes sold** | Public records: apartments in Manhattan, homes in Connecticut | Which side of a floor an apartment is on |
-| **A home's year, size, beds and baths** | Tax records, in 42 counties so far | Not shown elsewhere |
+| **A home's year and size** | Tax records, in 98 counties so far. Beds and baths in 15 of them | Not shown elsewhere |
 | **Typical prices** | By zip code and area, nearly everywhere | They say little about one home |
 | **What is nearby** | Places on OpenStreetMap. Schools and school districts from national records | Minutes: walks follow real streets, but the pace is an average. Drives are worked out from the distance |
 | **Time and weather** | The local time, and the weather from the National Weather Service | How the rain and snow look |
-| **Trees** | The city's own count in Manhattan | Most others, and hedges and parked cars |
+| **Trees** | The city's own count in Manhattan. Laser scans in parts of three counties | Most others, and hedges and parked cars |
 | **Traffic and people** | | All of it. Please don't judge a commute by it |
 
 In the game a `~` or the word "about" marks an estimate, and "What covers this place" in the menu lists what we have there and how old it is. Every source and its terms: [DATA.md](DATA.md).
