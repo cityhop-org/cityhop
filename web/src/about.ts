@@ -17,7 +17,7 @@ const facts: [title: string, list: string[]][] = [
       'Typical values and rents by zip code (Zillow Research, US Census)',
       'Sea, lakes and rivers (US Census), beaches (OpenStreetMap)',
       'Hills (AWS terrain tiles)',
-      'Roof and ground colours (USGS aerials)',
+      'Roof and ground colors (USGS aerials)',
       'Shop names (OpenStreetMap)',
       'House numbers marked \u201cexact\u201d, in the few counties that publish them. The search names which county',
       'Street lights, signals and bins around Madison Square in New York (Mapillary)',

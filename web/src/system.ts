@@ -56,7 +56,7 @@ const B: Box[] = [
     'roofs, lawns, trees',
     0,
     'pipeline/sources.py',
-    'Photos taken from planes. Roof colour is sampled from them, and trees are found from green pixels.',
+    'Photos taken from planes. Roof color is sampled from them, and trees are found from green pixels.',
   ],
   [
     'hills',

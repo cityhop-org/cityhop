@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { graphOf, metresFrom, ways } from '../../web/src/route-graph.ts';
 import { router } from '../../web/src/route.ts';
-import { USE, isWays } from '../../web/src/ways-file.ts';
+import { USE, isWaysSquare, partOf } from '../../web/src/ways-file.ts';
 
 const BOTH = USE.car | USE.carBack | USE.bike | USE.bikeBack | USE.foot,
   ONE_WAY = USE.car | USE.bike | USE.foot,
@@ -30,6 +30,7 @@ function town(nodes, streets, { origin = ORIGIN, edge = [] } = {}) {
     origin,
     kinds,
     roads,
+    size: 1024,
     x: steps(names.map((n) => nodes[n][0])),
     y: steps(names.map((n) => nodes[n][1])),
     from: steps(rows.map((r) => r[0])),
@@ -37,9 +38,10 @@ function town(nodes, streets, { origin = ORIGIN, edge = [] } = {}) {
     more: rows.map((r) => r[2]),
     road: rows.map((r) => r[3]),
     use: rows.map((r) => r[4]),
+    seam: [[], []],
     edge: edge.map(([n, lat, lon]) => [names.indexOf(n), lat, lon]),
   };
-  assert.ok(isWays(file));
+  assert.ok(isWaysSquare(file));
   return file;
 }
 const go = (file, by, from, to, most) => ways(graphOf([file].flat()), by, from, [to], most)[0];
@@ -203,6 +205,28 @@ test('a way goes on in the next county', () => {
   assert.equal(ways(graphOf(counties(false)), 'drive', [from[0], 300], [to])[0], null);
 });
 
+// A street of three pieces, cut in squares of 1000 m. The middle one begins in the west and ends in the east. numbers: of the crossings at
+// the cut, in the whole county.
+function squares(numbers = [1, 2]) {
+  const head = { origin: ORIGIN, kinds: ['residential'], roads: [[0, 0]], size: 1000 },
+    one = { more: [0], road: [0], use: [BOTH], edge: [] },
+    two = { more: [0, 0], road: [0, 0], use: [BOTH, BOTH], edge: [] },
+    west = { ...two, x: [200, 600, 700], y: [0, 0, 0], from: [0, 1], to: [1, 1], seam: [[2], [2]] },
+    east = { ...one, x: [500, 400], y: [0, 0], from: [0], to: [1], seam: [[0], [numbers[1]]] };
+  return { head, west, east };
+}
+test('a way goes on in the next square, and only where both know the crossing', () => {
+  const { head, west, east } = squares(),
+    parts = [partOf(head, [0, 0], west), partOf(head, [1, 0], east)],
+    from = [200, 0],
+    to = [1900, 0];
+  assert.equal(metres(ways(graphOf(parts), 'walk', from, [to])[0]), 1700);
+  const apart = partOf(head, [1, 0], squares([1, 7]).east);
+  assert.equal(ways(graphOf([parts[0], apart]), 'walk', from, [to])[0], null);
+  const other = { ...parts[1], origin: [43.0001, -79] };
+  assert.equal(ways(graphOf([parts[0], other]), 'walk', from, [to])[0], null, 'the same number in another county');
+});
+
 // The worker itself, without a thread: what it says goes straight back.
 const zipped = (file) => {
   const b = gzipSync(JSON.stringify(file));
@@ -215,77 +239,106 @@ async function realWorker() {
   await import(`../../web/src/route-worker.ts?${Math.random()}`);
   return w;
 }
-test('from a question to an answer, and each file is fetched once', async () => {
-  const [west, east] = counties().map(zipped),
+// A county of one square that is large enough for all of it.
+const county = (file, bytes = 1000) => ({
+  ...{ origin: file.origin, kinds: file.kinds, roads: file.roads, size: 1e5 },
+  ...{ i: [0], j: [0], bytes: [bytes] },
+});
+test('from a question to an answer, and each square is fetched once', async () => {
+  const [west, east] = counties(),
+    files = { 1: west, 2: east, 3: west },
     asked = [],
     w = await realWorker(),
     route = router(
-      async (code) => {
-        asked.push(code);
-        return { 1: west, 2: east, 3: new ArrayBuffer(3) }[code] ?? null;
+      {
+        index: async (code) => {
+          asked.push(code);
+          return files[code] ? county(files[code]) : null;
+        },
+        square: async (code, { i, j, at, bytes }) => {
+          asked.push(`${code}/${i}_${j} ${at}+${bytes}`);
+          return code === '3' ? new ArrayBuffer(3) : zipped(files[code]);
+        },
       },
       () => w,
       10,
     ),
-    trip = { by: 'walk', from: [43 + 300 / 111195, -79.005], to: [[43 + 3000 / 111195, -78.995]] };
+    lat = (metres) => 43 + metres / 111195,
+    trip = { by: 'walk', from: [lat(300), -79.005], to: [[lat(3000), -78.995]], reach: 5000 };
   const [both, again] = await Promise.all([
     route({ ...trip, counties: ['1', '2'] }),
     route({ ...trip, counties: ['1', '2'] }),
   ]);
   assert.ok(both[0].metres > 4000 && both[0].metres < 4200);
   assert.deepEqual(again, both);
-  assert.deepEqual(await route({ ...trip, counties: ['1'] }), [null], 'the other side is not in this file');
-  assert.equal(await route({ ...trip, counties: ['9', '1'] }), null, 'no file for the county we are in');
-  assert.equal(await route({ ...trip, counties: ['3'] }), null, 'a file that cannot be read');
-  assert.deepEqual(asked, ['1', '2', '9', '3']);
+  assert.deepEqual(await route({ ...trip, counties: ['1'] }), [null], 'the other side is not in this county');
+  assert.equal(await route({ ...trip, counties: ['9', '1'] }), null, 'no streets for the county we are in');
+  assert.equal(await route({ ...trip, counties: ['1', '3'] }), null, 'a square that cannot be read leaves a hole');
+  assert.equal(await route({ ...trip, from: [44, -79], counties: ['1'] }), null, 'no streets anywhere near');
+  assert.deepEqual(asked.sort(), ['1', '1/0_0 0+1000', '2', '2/0_0 0+1000', '3', '3/0_0 0+1000', '9']);
+});
+// Answers each question by itself, with what it was asked.
+const echo = (made) => () => {
+  const w = {
+    terminate: () => made.push('end'),
+    postMessage: (q) => q.name === undefined && w.onmessage({ data: { id: q.id, ways: q.squares } }),
+  };
+  made.push('start');
+  return w;
+};
+test('only the squares around the start are fetched, the closest first, and never too much', async () => {
+  const side = 9, // squares of 1000 m, from the origin to the east
+    index = (bytes) => ({
+      ...{ origin: ORIGIN, kinds: [], roads: [], size: 1000 },
+      ...{ i: Array(side).fill(1), j: Array(side).fill(0), bytes: Array(side).fill(bytes) },
+    }),
+    lon = (metres) => -79 + metres / (111195 * Math.cos((43 * Math.PI) / 180)),
+    trip = { by: 'walk', from: [43, lon(4500)], to: [[43, -79]], counties: ['1'], reach: 1600 },
+    ask = (bytes) =>
+      router({ index: async () => index(bytes), square: async () => new ArrayBuffer(1) }, echo([]), 5)(trip);
+  assert.deepEqual((await ask(1e3)).sort(), ['1/2_0', '1/3_0', '1/4_0', '1/5_0', '1/6_0']);
+  const few = await ask(1e5);
+  assert.equal(few.length, 2, 'at most 270 KB');
+  assert.equal(few[0], '1/4_0');
 });
 test('nothing starts before the first question, and it ends after a rest', async () => {
-  let made = 0,
-    ended = 0;
-  const route = router(
-    async () => null,
-    () => {
-      made++;
-      const w = { terminate: () => ended++, postMessage: ({ id }) => w.onmessage({ data: { id, ways: [null] } }) };
-      return w;
-    },
-    5,
-  );
-  const trip = { by: 'walk', from: [0, 0], to: [[0, 0]], counties: ['1'] };
-  assert.equal(made, 0);
+  const made = [],
+    index = { origin: ORIGIN, kinds: [], roads: [], size: 1e5, i: [0], j: [0], bytes: [1] },
+    route = router({ index: async () => index, square: async () => new ArrayBuffer(1) }, echo(made), 5),
+    trip = { by: 'walk', from: ORIGIN, to: [ORIGIN], counties: ['1'], reach: 10 };
+  assert.deepEqual(made, []);
   await route(trip);
   await route(trip);
-  assert.deepEqual([made, ended], [1, 0]);
+  assert.deepEqual(made, ['start']);
   await new Promise((ok) => setTimeout(ok, 30));
-  assert.equal(ended, 1);
+  assert.deepEqual(made, ['start', 'end']);
   await route(trip);
-  assert.equal(made, 2);
+  assert.equal(made.length, 3);
 });
-test('a worker that fails or cannot be made, and a file that does not come', async () => {
-  const trip = { by: 'walk', from: [0, 0], to: [[0, 0]], counties: ['1'] };
-  const broken = { terminate() {}, postMessage: () => broken.onerror() };
-  assert.equal(
-    await router(
-      async () => null,
-      () => broken,
-    )(trip),
-    null,
-  );
+test('a worker that fails or cannot be made, and files that do not come', async () => {
+  const index = { origin: ORIGIN, kinds: [], roads: [], size: 1e5, i: [0], j: [0], bytes: [1] },
+    good = { index: async () => index, square: async () => new ArrayBuffer(1) },
+    trip = { by: 'walk', from: ORIGIN, to: [ORIGIN], counties: ['1'], reach: 10 },
+    broken = { terminate() {}, postMessage: () => broken.onerror() };
+  assert.equal(await router(good, () => broken)(trip), null);
   const none = () => {
     throw Error('no workers');
   };
-  assert.equal(await router(async () => null, none)(trip), null);
-  let tries = 0;
-  const w = { terminate() {}, postMessage: ({ id }) => w.onmessage({ data: { id, ways: null } }) },
-    route = router(
-      async () => {
-        tries++;
-        throw Error('offline');
+  assert.equal(await router(good, none)(trip), null);
+  for (const what of ['index', 'square']) {
+    let tries = 0;
+    const route = router(
+      {
+        ...good,
+        [what]: async (...args) => {
+          if (!tries++) throw Error('offline');
+          return good[what](...args);
+        },
       },
-      () => w,
+      echo([]),
       5,
     );
-  await route(trip);
-  await route(trip);
-  assert.equal(tries, 2, 'asked again after a failure');
+    assert.equal(await route(trip), null);
+    assert.deepEqual(await route(trip), ['1/0_0'], `the ${what} is asked for again after a failure`);
+  }
 });
