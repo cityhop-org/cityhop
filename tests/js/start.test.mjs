@@ -57,7 +57,7 @@ const LATER = [
   ...['own-trips.ts', 'my-places.ts', 'drive-part.ts', 'drive.ts', 'trips.ts', 'lookup.ts', 'my-places-panel.ts'],
   ...['border-lines.ts', 'border-tap.ts', 'both-sides.ts', 'sides-panel.ts', 'districts.ts', 'schools.ts'],
   ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
-  ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
+  ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts', 'appear.ts'],
 ];
 test('the start needs nothing that can come later', () => {
   const start = ways(join(SRC, 'main.ts'));
