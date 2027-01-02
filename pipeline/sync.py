@@ -61,6 +61,7 @@ KINDS = {
     "trees": "Measured trees",
     "ways": "Streets as a network",
     "sold": "Homes sold",
+    "facts": "Size, rooms and year built",
     "streets": "Search list of streets",
     "names": "Search list of places",
     "versions": "Lists of what is live",

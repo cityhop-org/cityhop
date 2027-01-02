@@ -1,0 +1,28 @@
+{
+ "name": "County of Napa, Assessor and Information Technology Services",
+ "url": "https://www.arcgis.com/home/item.html?id=eef5363332e04774a6f52dfd40a04062",
+ "licence": "PDDL",
+ "licence_url": "https://opendatacommons.org/licenses/pddl/1-0/",
+ "says": "made available under the Public Domain Dedication and License",
+ "kind": "arcgis",
+ "counties": {
+  "06055": {
+   "address": "https://services1.arcgis.com/Ko5rxt00spOfjMqj/arcgis/rest/services/Napa_County_Public_Parcels/FeatureServer/1",
+   "item": "eef5363332e04774a6f52dfd40a04062",
+   "where": "YearBuilt > 1600 AND BedroomsCount > 0 AND BuildingCount = 1"
+  }
+ },
+ "columns": {
+  "address": "StreetAddr",
+  "type": "LandUseDescription",
+  "year": "YearBuilt",
+  "area": "Building_Size_SqFt",
+  "beds": "BedroomsCount",
+  "baths": "FullBathsCount",
+  "half_baths": "HalfBathsCount",
+  "storeys": "BuildingFloorCount",
+  "units": "UnitCount"
+ },
+ "flats": "condo",
+ "added_by": "zackasaurus"
+}

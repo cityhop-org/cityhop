@@ -35,6 +35,9 @@ sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/rest
 sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
 	uv run python -m pipeline.sold $(ONLY)
 
+facts:          ## size, rooms and year built of homes from tax records, into facts/: make facts SOURCE=allegheny COUNTY=42003. See docs/home-facts.md
+	uv run python -m pipeline.facts $(SOURCE) $(COUNTY)
+
 three: node_modules ## our copy of three.js, with only the parts the code uses. After using a new one, or a new version of it
 	node tools/three.mjs
 
@@ -44,8 +47,8 @@ layers:         ## pack layers/<town>/*.json for the viewer
 us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes hours; safe to stop and start again
 	uv run python -m pipeline.cut && uv run python -m pipeline.us
 
-coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files
-	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD))
+coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files, FACTS=<folder> for those of make facts
+	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD)) $(if $(FACTS),--facts $(FACTS))
 
 dates:          ## how old each kind of data is, asked from the sources
 	uv run python -m pipeline.dates

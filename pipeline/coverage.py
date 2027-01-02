@@ -1,4 +1,4 @@
-"""What each source covers, how much of it there is and how old it is: python -m pipeline.coverage [--sold FOLDER]
+"""What each source covers, how much of it there is and how old it is: python -m pipeline.coverage [--sold FOLDER] [--facts FOLDER]
 
 Writes web/coverage.json.gz for the "What covers this place" window. Nothing in it is typed by hand:
 - whether a county has a source comes from the live lists of the site, us/versions/<state>.json
@@ -23,10 +23,10 @@ import math
 import os
 from concurrent.futures import ProcessPoolExecutor
 
-from . import sync, tiles, water
+from . import facts, sync, tiles, water
 from .sources import download
 
-US, SOLD, TOWN_DATA, OUT = "us", "sold", "public-data", "web/coverage.json.gz"
+US, SOLD, FACTS, TOWN_DATA, OUT = "us", "sold", "facts", "public-data", "web/coverage.json.gz"
 SITE, MEMORY = "https://cityhop.cityhop.workers.dev/us", "raw/us/coverage.json"
 TOWNS = {"nyc": {"name": "New York (Manhattan, part)", "state": "NY", "county": "36061"}}
 WIDE = 1100  # units across the map of the US
@@ -172,6 +172,19 @@ SOURCES = [
         ),
     },
     {
+        "id": "facts",
+        "name": "Size, rooms and year built",
+        "by": "State and county tax offices",
+        "url": "https://github.com/cityhop-org/cityhop/blob/main/docs/home-facts.md",
+        "unit": "buildings",
+        "about": "Only where a tax office lets anyone reuse its records, and only where a record surely is of that building",
+        "part": "facts",
+        "file": "facts.json.gz",
+        "count": lambda d: d["count"],
+        "date": lambda d: d["source"]["date"],
+        "town": lambda t: (0, None),
+    },
+    {
         "id": "schools",
         "name": "Schools",
         "by": "National Center for Education Statistics",
@@ -313,7 +326,7 @@ def counties(live, folders, known, memory):
             if s["part"] not in parts:
                 continue
             base = f"{folders.get(s['part'], US)}/{code}"
-            paths = [f"{base}.{e}" for e in sync.PARTS.get(s["part"], (s["file"],))]
+            paths = [f"{base}.{e}" for e in (sync.PARTS | facts.PART).get(s["part"], (s["file"],))]
             out[code][s["id"]] = [None, None, None]
             if all(map(os.path.exists, paths)) and sync.fingerprint(paths, known) == parts[s["part"]]:
                 jobs[f"{base}.{s['file']}"].append((code, s["id"]))
@@ -457,10 +470,10 @@ def remember(path):
         return json.load(f)
 
 
-def main(sold=SOLD):
+def main(sold=SOLD, taxes=FACTS):
     memory, known = remember(MEMORY), remember(sync.MEMORY)
     found = borders()
-    has = counties(live_lists(), {"sold": sold}, known, memory)
+    has = counties(live_lists(), {"sold": sold, "facts": taxes}, known, memory)
     with open(MEMORY, "w") as f:
         json.dump(memory, f)
     places = {c: {"name": found[c]["name"], "state": found[c]["state"], "has": has.get(c, {})} for c in sorted(found)}
@@ -483,4 +496,6 @@ def main(sold=SOLD):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--sold", default=SOLD, help="folder with the files of make sold")
-    main(parser.parse_args().sold)
+    parser.add_argument("--facts", default=FACTS, help="folder with the files of make facts")
+    a = parser.parse_args()
+    main(a.sold, a.facts)
