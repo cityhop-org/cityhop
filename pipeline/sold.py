@@ -152,7 +152,9 @@ def sales(s, found):
 def honest(s, out):
     """(the sales that say where a home is and what it cost, {why: how many are left out})."""
     left = collections.Counter(filter(None, map(why, out)))
-    good = [r for r in out if not why(r)]
+    rows = [r for r in out if not why(r)]
+    good = deals.one_each(rows)
+    left["the same sale again"] = len(rows) - len(good)
     for reason, find in (
         ("one price for several homes", deals.whole_prices),
         ("far from every price around", deals.odd_prices),
@@ -269,6 +271,7 @@ def place(found, index):
         i, j = tile_of(x, y)
         if f"{i}_{j}" in index["squares"] and left:
             left -= 1
+            r["files"] = r.get("files", 0) + 1  # a square on a county line is in the files of both counties
             out.setdefault(f"{i}_{j}", []).append(
                 [
                     round(x - i * TILE),
@@ -351,6 +354,11 @@ def make(path):
                 "middle": round(statistics.median(prices)),
                 "squares": squares,
             }
+    once, all_rows = sum("files" in r for r in found), sum(r.get("files", 0) for r in found)
+    print(
+        f"{s['name']}: {once:,} different homes in the files, as {all_rows:,} rows: {all_rows - once:,} on a county line are in two",
+        flush=True,
+    )
     return out
 
 

@@ -12,7 +12,7 @@ DAY = datetime.date(2026, 3, 2)
 count = itertools.count(1)
 
 
-def sale(price, days=0, at=(41.0, -73.0), kind="house", deed="", address=None):
+def sale(price, days=0, at=(41.0, -73.0), kind="house", deed="", address=None, parcel=""):
     day = DAY + datetime.timedelta(days=days)
     return {
         "price": price,
@@ -20,6 +20,7 @@ def sale(price, days=0, at=(41.0, -73.0), kind="house", deed="", address=None):
         "at": at,
         "kind": kind,
         "deed": deed,
+        "parcel": parcel,
         "address": address or f"{next(count)} ELM ST",
     }
 
@@ -50,8 +51,38 @@ def test_homes_on_one_deed_all_have_the_price_of_the_whole(town):
     assert left_out(town, in_a_row(2, price=400_000, deed="77")) == {True}
 
 
+def same_address(n, **more):
+    """Rows of one address, price and day, each 20 metres from the one before."""
+    return [{**r, "address": "5 OAK ST"} for r in in_a_row(n, price=400_000, **more)]
+
+
+def test_a_parcel_of_many_shapes_is_sold_once_and_lies_in_their_middle():
+    rows = same_address(5, parcel="77")
+    (only,) = deals.one_each(rows)
+    assert only["at"] == rows[2]["at"]
+    assert len(deals.one_each(same_address(5))) == 1, "nor when the table has no parcel numbers"
+
+
+def test_flats_without_a_number_are_told_apart_by_parcel_and_deed():
+    flats = [{**r, "parcel": f"p{n}", "deed": f"d{n}"} for n, r in enumerate(same_address(3))]
+    assert len(deals.one_each(flats)) == 3
+    assert len(deals.one_each([*flats, *flats])) == 3
+    assert len(deals.one_each([{**r, "parcel": ""} for r in flats])) == 3, "the deed alone is enough"
+
+
 def test_a_flat_and_its_parking_space_on_one_deed_are_one_home(town):
-    assert left_out(town, in_a_row(2, price=400_000, deed="77", address="5 OAK ST")) == {False}
+    flat = [{**r, "parcel": f"p{n}"} for n, r in enumerate(same_address(2, deed="77"))]
+    once = deals.one_each(flat)
+    assert len(once) == 1 and left_out(town, once) == {False}
+
+
+def test_many_parcels_at_one_address_on_one_deed_are_one_deal(town):
+    flats = [{**r, "parcel": f"p{n}"} for n, r in enumerate(same_address(6, deed="77"))]
+    assert left_out(town, deals.one_each([*flats, *flats])) == {True}
+
+
+def test_the_same_home_sold_again_later_stays():
+    assert len(deals.one_each([sale(400_000, 0, address="5 OAK ST"), sale(400_000, 90, address="5 OAK ST")])) == 2
 
 
 def test_a_building_bought_at_once_is_left_out(town):

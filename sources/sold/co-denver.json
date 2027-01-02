@@ -21,7 +21,8 @@
   ],
   "price": "sale_price",
   "date": "sale_date",
-  "deed": "reception_num"
+  "deed": "reception_num",
+  "parcel": "schednum"
  },
  "types": [
   [

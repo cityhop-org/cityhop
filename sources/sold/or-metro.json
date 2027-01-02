@@ -30,7 +30,8 @@
   "point": "",
   "address": "SITEADDR",
   "price": "SALEPRICE",
-  "date": "SALEDATE"
+  "date": "SALEDATE",
+  "parcel": "TLID"
  },
  "types": [
   [

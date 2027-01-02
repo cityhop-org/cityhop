@@ -52,7 +52,8 @@
   "deed": [
    "DEED_BOOK",
    "DEED_PAGE"
-  ]
+  ],
+  "parcel": "PAMS_PIN"
  },
  "types": [
   [

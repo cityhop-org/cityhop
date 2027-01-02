@@ -11,6 +11,7 @@ import statistics
 
 NEAR = 300  # metres: homes this close together may be one new building or street
 CELL = 0.01  # degrees, about 1 km: the prices of a neighbourhood are those of its own cell and the eight around it
+MANY = 3  # parcels at one address on one deed: more than a flat with two places to park
 FEW = 8  # with fewer sales around it, a home is compared with its whole county or city
 CHANCE = 0.05  # a group is no coincidence when fewer than this many like it are expected in the whole source
 ABOVE = 1.6  # times the usual price around: more than a new home costs beside old ones
@@ -29,7 +30,7 @@ def ends(group):
 
 
 def home(r):
-    return r["address"].upper(), round(r["at"][0], 4), round(r["at"][1], 4)
+    return r["address"].upper(), round(r["at"][0], 4), round(r["at"][1], 4), r["parcel"]
 
 
 class Around:
@@ -66,9 +67,32 @@ def groups(found, key):
     return [g for g in out.values() if len({home(r) for r in g}) > 1]
 
 
-def one_home(group):
-    """Two or three records of one deed at one address: a flat and its parking space, or a house on two lots."""
-    return len(group) < 4 and len({r["address"].upper() for r in group}) == 1
+def one_each(found):
+    """One record of each sale. Some tables have a row for every shape of a parcel, so a flat in a complex comes up to thirty times, each
+    at another point. Rows with one address, price and month are one sale, unless their parcel numbers and their deeds both differ: then
+    they are flats whose numbers are missing. Two or three parcels on one deed are a flat and its parking space, or a house on two lots.
+    More than that stay as they are, for whole_prices() to judge. Of the points the one in the middle of the others is kept."""
+    out, same = [], collections.defaultdict(list)
+    for r in found:
+        same[r["address"].upper(), r["price"], r["day"].year, r["day"].month].append(r)
+    for g in same.values():
+        sales = []
+        for r in g:
+            mine = [s for s in sales if any(alike(r, o) for o in s)]
+            sales = [s for s in sales if s not in mine] + [[r, *(o for s in mine for o in s)]]
+        for s in sales:
+            parcels = {r["parcel"] for r in s}
+            firsts = {r["parcel"]: r for r in s} if len(parcels) > MANY else {None: s[0]}
+            for parcel, first in firsts.items():
+                points = [r["at"] for r in s if parcel in (None, r["parcel"])]
+                out.append({**first, "at": min(points, key=lambda p: sum(metres(p, q) for q in points))})
+    return out
+
+
+def alike(a, b):
+    """Whether two rows with one address, price and month are the same sale: nothing that both of them say is different."""
+    said = [(a[k], b[k]) for k in ("parcel", "deed") if a[k] and b[k]]
+    return not said or any(x == y for x, y in said)
 
 
 def expected(homes, that_day, with_price, found, kinds_of_group):
@@ -80,12 +104,7 @@ def expected(homes, that_day, with_price, found, kinds_of_group):
 
 def whole_prices(found):
     """The sales whose price was paid for several homes together, as a set of id()s."""
-    out = {
-        id(r)
-        for g in groups(found, lambda r: r["deed"] and (r["deed"], r["day"], r["price"]))
-        if not one_home(g)
-        for r in g
-    }
+    out = {id(r) for g in groups(found, lambda r: r["deed"] and (r["deed"], r["day"], r["price"])) for r in g}
     rest = [r for r in found if id(r) not in out]
     around, days = Around(rest), collections.Counter(r["day"] for r in rest)
     prices = collections.Counter(r["price"] for r in rest)

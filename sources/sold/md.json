@@ -51,7 +51,8 @@
   "deed": [
    "deed_reference_1_liber_mdp_field_dr1liber_sdat_field_30",
    "deed_reference_1_folio_mdp_field_dr1folio_sdat_field_31"
-  ]
+  ],
+  "parcel": "account_id_mdp_field_acctid"
  },
  "types": [
   [

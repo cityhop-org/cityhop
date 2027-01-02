@@ -103,7 +103,8 @@
    "OR_BOOK1",
    "OR_PAGE1",
    "CLERK_NO1"
-  ]
+  ],
+  "parcel": "PARCEL_ID"
  },
  "types": {
   "001": "house",
@@ -111,5 +112,5 @@
   "008": "multi"
  },
  "added_by": "claude",
- "step": 20000
+ "step": 10000
 }
