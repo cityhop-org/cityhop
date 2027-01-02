@@ -101,7 +101,7 @@ export interface Group {
 export const UNSURE = 'not known';
 type Row = [key: string, label: string];
 type Say = (n: number, open: boolean) => string;
-const dollars = (n: number) => `$${(n * 100).toLocaleString('en-US')}`,
+const dollars = (n: number) => (n < 100 ? `$${n * 100}` : `$${Math.round(n / 10)}K`),
   year: Say = (n) => String(n);
 // Numbers that are no share of a hundred: how they read, and what the open ends of their scale are called by the Census.
 const SAY: Record<string, { say: Say; more: (n: number) => string } | undefined> = {
@@ -158,7 +158,7 @@ function lines(d: Numbers, code: string, rows: Row[]): Line[] {
   });
 }
 const ROWS: [title: string, rows: Row[]][] = [
-  ['Own or rent', [['own', 'Homes lived in by their owner']]],
+  ['Own or rent', [['own', 'Own their home']]],
   [
     'Ages',
     [
@@ -172,44 +172,44 @@ const ROWS: [title: string, rows: Row[]][] = [
   [
     'Households',
     [
-      ['size', 'People in a home, on average'],
+      ['size', 'People per home'],
       ['alone', 'Living alone'],
-      ['family', 'Couple with children under 18'],
+      ['family', 'Couple with children'],
       ['couple', 'Couple without'],
-      ['parent', 'One parent with children under 18'],
-      ['others', 'Other relatives or housemates'],
+      ['parent', 'Single parent'],
+      ['others', 'Relatives, housemates'],
     ],
   ],
   [
-    'How long they have been here',
+    'Moved in',
     [
       ['moved', 'Half moved in by'],
-      ['since2020', 'Moved in 2020 or later'],
+      ['since2020', '2020 or later'],
       ['since2010', '2010 to 2019'],
       ['before2010', '2009 or before'],
     ],
   ],
   [
-    'Age of the homes',
+    'Homes built',
     [
-      ['built', 'Half were built by'],
-      ['built2000', 'Built 2000 or later'],
+      ['built', 'Half built by'],
+      ['built2000', '2000 or later'],
       ['built1960', '1960 to 1999'],
       ['older', '1959 or before'],
     ],
   ],
   [
-    'Income and rent',
+    'Income and rent, medians',
     [
-      ['income', 'Median household income a year'],
-      ['rent', 'Median share of income that renters pay for rent'],
+      ['income', 'Household income'],
+      ['rent', 'Income spent on rent'],
     ],
   ],
   [
     'Way to work',
     [
       ['car', 'Car, truck or van'],
-      ['transit', 'Public transportation'],
+      ['transit', 'Public transit'],
       ['foot', 'Walk or bicycle'],
       ['home', 'Work from home'],
       ['ways', 'Other'],

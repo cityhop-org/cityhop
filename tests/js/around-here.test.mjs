@@ -75,20 +75,20 @@ test('the line on the closed card is about the area, and leaves out what is not 
   );
 });
 test('every number has its margin, and the county beside it', () => {
-  assert.deepEqual(line(A, 'Homes lived in by their owner'), {
-    ...{ label: 'Homes lived in by their owner', here: '62%', margin: '\u00b18', there: '55%', bar: 62, mark: 55 },
+  assert.deepEqual(line(A, 'Own their home'), {
+    ...{ label: 'Own their home', here: '62%', margin: '\u00b18', there: '55%', bar: 62, mark: 55 },
   });
-  const unsure = line(B, 'Homes lived in by their owner');
+  const unsure = line(B, 'Own their home');
   assert.deepEqual([unsure.here, unsure.margin, unsure.bar, unsure.there], ['not known', '', null, '55%']);
-  assert.equal(line(A, 'Public transportation').margin, '\u00b11', 'never as sure as zero');
+  assert.equal(line(A, 'Public transit').margin, '\u00b11', 'never as sure as zero');
   assert.equal(line(A, 'Living alone').here, 'not known', 'a list that is not in the file');
   assert.deepEqual([line(A, 'Median age').here, line(A, 'Median age').margin], ['38', '\u00b14']);
 });
 test('the ends of a scale are said as the Census says them', () => {
   const both = (label) => [line(A, label).here, line(B, label).here];
-  assert.deepEqual(both('Median household income a year'), ['over $250,000', 'under $2,500']);
-  assert.deepEqual(both('Median share of income that renters pay for rent'), ['over 50%', 'under 10%']);
-  assert.deepEqual(both('Half were built by'), ['1939 or before', '1971']);
+  assert.deepEqual(both('Household income'), ['over $250K', 'under $2500']);
+  assert.deepEqual(both('Income spent on rent'), ['over 50%', 'under 10%']);
+  assert.deepEqual(both('Half built by'), ['1939 or before', '1971']);
   assert.equal(line(B, 'Half moved in by').here, '2023 or later');
 });
 test('a home is in one area, and one at the water belongs to the closest', () => {

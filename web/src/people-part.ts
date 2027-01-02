@@ -135,7 +135,7 @@ export function peoplePart(spot: Point) {
       more.append(
         p(about(d, t)),
         p(
-          `All of this is about that area, not about this home. \u00b1 is how far off a number can be: in 9 of 10 cases no more than that. Where the Census is too unsure it says ${UNSURE}. The thin line on a bar is the county.`,
+          'About that area, not about this home. \u00b1 is the margin of error: 9 times in 10 the true number is within it. Not known: the Census is too unsure. Children are those under 18. The thin line on a bar is the county.',
         ),
         table('The area and its county', groups(d, t.name)),
         from(d, 'Source'),

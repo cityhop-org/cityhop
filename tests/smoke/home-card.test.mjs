@@ -696,10 +696,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
       assert.equal(await button.getAttribute('aria-expanded'), 'true');
       assert.match(
         await more.innerText(),
-        /Census tract 83\.05, Maple County\. About 4,100 people on .*not about this home.*2020 to 2024/s,
+        /Census tract 83\.05, Maple County\. About 4,100 people on .*not about this home.*Not known: the Census.*2020 to 2024/s,
       );
-      const row = home.getByRole('row', { name: /Homes lived in by their owner/ });
-      assert.equal(await row.getByRole('rowheader').textContent(), 'Homes lived in by their owner');
+      const row = home.getByRole('row', { name: /Own their home/ });
+      assert.equal(await row.getByRole('rowheader').textContent(), 'Own their home');
       assert.deepEqual(await row.getByRole('cell').allTextContents(), ['62% \u00b18', '55%']);
       assert.deepEqual(
         await home
