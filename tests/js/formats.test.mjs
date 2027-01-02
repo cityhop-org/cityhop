@@ -545,6 +545,9 @@ test('the description of the format has all seven numbers of a row of townhouses
     line = readFileSync(new URL('../../docs/tile-format.md', import.meta.url), 'utf8')
       .split('\n')
       .find((l) => l.startsWith('| 2 | row of townhouses'));
-  assert.ok(F.isSquare({ ...square(), b: [HOUSE, [90, 2, 0x777777, row], SHOP, CHURCH] }), 'the game takes the seventh');
+  assert.ok(
+    F.isSquare({ ...square(), b: [HOUSE, [90, 2, 0x777777, row], SHOP, CHURCH] }),
+    'the game takes the seventh',
+  );
   assert.match(line, /`homes`/);
 });
