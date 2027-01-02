@@ -40,6 +40,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
+    web/src/border-tap.ts  whether a click is on a line
+    web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
+    web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
     web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
