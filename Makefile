@@ -35,6 +35,9 @@ sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/rest
 sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
 	uv run python -m pipeline.sold $(ONLY)
 
+facts:          ## size, rooms and year built of homes from tax records, into facts/: make facts SOURCE=allegheny COUNTY=42003. See docs/home-facts.md
+	uv run python -m pipeline.facts $(SOURCE) $(COUNTY)
+
 three: node_modules ## our copy of three.js, with only the parts the code uses. After using a new one, or a new version of it
 	node tools/three.mjs
 

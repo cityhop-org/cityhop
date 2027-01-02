@@ -1,0 +1,295 @@
+"""Facts about homes from tax records: made-up homes, streets and numbers only. No network."""
+
+import gzip
+import json
+
+import pytest
+
+from pipeline import facts, tiles
+from pipeline.geo import Projection, signed_area
+
+PROJECTION = Projection(40, -100)
+SETTINGS = {
+    "name": "Test County",
+    "url": "https://example.org",
+    "licence": "CC0",
+    "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "says": "cc-zero",
+    "kind": "ckan",
+    "counties": {
+        "00001": {"address": "https://example.org/api/3/action/datastore_search", "package": "p", "table": "t"}
+    },
+    "columns": {
+        "lon": "X",
+        "lat": "Y",
+        "type": "USE",
+        "year": "BUILT",
+        "area": "SQFT",
+        "beds": "BEDS",
+        "baths": "FULL",
+        "half_baths": "HALF",
+        "storeys": "STYLE",
+        "wall": "EXT",
+        "address": ["NO", "ST"],
+    },
+    "types": {"HOUSE": "house", "DUPLEX": "2", "CONDO": "flat"},
+    "storeys": r"(\d+)( 1/2)? Story",
+    "walls": {"Brick": "brick"},
+    "added_by": "test",
+}
+
+
+def test_the_sources_in_the_repository_are_allowed():
+    import glob
+
+    paths = glob.glob("sources/homes/*.json")
+    assert paths
+    for path in paths:
+        with open(path) as f:
+            facts.check(json.load(f), path)
+
+
+@pytest.mark.parametrize(
+    "change, why",
+    [
+        ({"licence": "Public"}, "licence"),
+        ({"licence_url": ""}, "licence"),
+        ({"says": " "}, "licence"),
+        ({"kind": "html"}, "kind"),
+        ({"columns": {"year": "BUILT", "owner": "X"}}, "unknown"),
+        ({"columns": {"year": "BUILT", "address": "OWNER_NAME"}}, "people"),
+        ({"columns": {"year": "BUILT", "address": ["NO", "MAIL_ADDR1"]}}, "people"),
+        ({"places": {"columns": {"key": "TAXPAYER"}}}, "people"),
+        ({"counties": {"00001": {"columns": {"address": "GRANTOR"}}}}, "people"),
+        ({"counties": {"00001": {"where": "OWNERNAME1 LIKE 'A%'"}}}, "people"),
+        ({"counties": {"1": {}}}, "five digits"),
+        ({"walls": {"Gold": "gold"}}, "walls"),
+    ],
+)
+def test_a_source_without_a_licence_or_with_people_is_refused(change, why):
+    with pytest.raises(ValueError, match=why):
+        facts.check({**SETTINGS, **change})
+    facts.check(SETTINGS)
+
+
+def test_a_licence_that_changed_stops_the_run(tmp_path, monkeypatch):
+    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("other-closed", ""), None))
+    with pytest.raises(RuntimeError, match="no longer says"):
+        list(facts.table(SETTINGS, {}, [], str(tmp_path / "x")))
+
+
+def test_only_the_named_columns_are_asked_for_and_pages_are_kept(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(facts, "get", lambda url, **q: asked.append(q) or {"result": {"records": [{"BUILT": 1950}]}})
+    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("cc-zero", "2026-01-02"), facts.ckan))
+    at, columns = SETTINGS["counties"]["00001"], facts.wanted(SETTINGS["columns"])
+    for _ in range(2):  # the second time from the folder
+        assert list(facts.table(SETTINGS, at, columns, str(tmp_path / "x"))) == [{"BUILT": 1950}]
+    assert len(asked) == 1 and asked[0]["fields"] == "X,Y,USE,BUILT,SQFT,BEDS,FULL,HALF,STYLE,EXT,NO,ST"
+
+
+def row(x, y, **more):
+    lat, lon = PROJECTION.to_latlon(x, y)
+    return {"X": lon, "Y": lat, "USE": "HOUSE", "BUILT": "1950", "SQFT": "1500", "NO": "12", "ST": "OAK ST", **more}
+
+
+def test_a_row_is_read_and_what_cannot_be_true_is_left_out():
+    r = row(0, 0, BEDS=3, FULL=2, HALF=1, STYLE="STRY 1 1/2 Story With Basement", EXT="Brick")
+    assert facts.read(r, SETTINGS) == {
+        "year": 1950, "area": 1500, "beds": 3, "baths": 2.5, "storeys": 1.5, "wall": 2
+    }  # fmt: skip
+    assert facts.read({"BUILT": "0", "SQFT": "1", "BEDS": 0, "FULL": None, "STYLE": "Barn", "EXT": "?"}, SETTINGS) == {}
+    assert facts.read({"BUILT": "9999", "SQFT": "1,200"}, SETTINGS) == {"area": 1200}
+
+
+def test_rows_that_are_no_home_or_say_nothing_are_counted():
+    rows = [
+        row(1, 2),
+        row(0, 0, USE="SHOP"),
+        row(0, 0, BUILT=0, SQFT=0),
+        {**row(0, 0), "X": None},
+        row(5, 5, USE="DUPLEX"),
+    ]
+    homes, left = facts.records(rows, SETTINGS, PROJECTION)
+    assert [(h.kind, h.homes, h.address) for h in homes] == [("house", 1, "12 Oak St"), ("house", 2, "12 Oak St")]
+    assert homes[0].spot == pytest.approx((1, 2), abs=0.01)
+    assert dict(left) == {"not a home": 1, "neither year nor size": 1, "no position": 1}
+
+
+def test_an_address_can_be_cut_out_of_a_code():
+    s = {"columns": {"address": "A"}, "address": r"^\d{4} 0*([1-9]\d*)[A-Z]? +(.*?) *([A-Z]{2})[\dA-Z]{4}$"}
+    assert facts.address({"A": "0000 0025 MADE UP          TE0000"}, s) == "25 Made Up Te"
+    assert facts.address({"A": "nothing"}, s) == ""
+
+
+def square(x, y, w, d=None):
+    d = d or w
+    return [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
+
+
+def house(x, y, w=10, d=None, row=-1):
+    ring = square(x, y, w, d)
+    return facts.Building("0_0", ring, facts.middle(ring), abs(signed_area(ring)), row)
+
+
+def record(ring=None, spot=(0, 0), kind="house", homes=1, **values):
+    return facts.Record([ring] if ring is not None else None, spot, kind, {"year": 1950, **values}, homes, "1 Oak St")
+
+
+def test_the_middle_lies_inside_a_bent_building():
+    bent = [(0, 0), (30, 0), (30, 30), (25, 30), (25, 5), (0, 5)]
+    assert facts.inside(facts.middle(bent), bent)
+    assert facts.middle(square(0, 0, 10)) == pytest.approx((5, 5))
+
+
+def test_a_house_alone_on_its_land_is_matched():
+    found = [house(10, 10), house(25, 25, 7)]  # and a garage
+    given, left = facts.by_land([record(square(0, 0, 40))], found)
+    assert list(given) == [0] and not left
+
+
+@pytest.mark.parametrize(
+    "found, why",
+    [
+        ([house(10, 10), house(25, 25)], "two large buildings on the land"),
+        ([house(36, 10)], "no building on the land"),  # its middle is next door
+        ([house(33, 10)], "a building that is partly on other land"),
+        ([], "no building on the land"),
+    ],
+)
+def test_doubt_about_the_land_means_no_match(found, why):
+    given, left = facts.by_land([record(square(0, 0, 40))], found)
+    assert not given and dict(left) == {why: 1}
+
+
+def test_land_listed_twice_in_another_shape_is_not_used():
+    given, left = facts.by_land([record(square(0, 0, 40)), record(square(0, 0, 41))], [house(10, 10)])
+    assert not given and left["a building that is partly on other land"] == 2
+
+
+def test_a_point_counts_only_inside_a_building():
+    found = [house(0, 0), house(20, 0)]
+    given, left = facts.by_point([record(spot=(5, 5)), record(spot=(15, 5))], found)
+    assert list(given) == [0] and dict(left) == {"the point is not in a building": 1}
+
+
+def test_flats_share_only_what_is_the_same_for_all():
+    flats = [record(kind="flat", beds=2, wall=2), record(kind="flat", beds=3, wall=2)]
+    out, _ = facts.certain({0: flats}, [house(0, 0)])
+    assert out == {0: ({"year": 1950, "wall": 2}, 2, "")}
+    out, left = facts.certain({0: [record(), record()]}, [house(0, 0)])
+    assert not out and left["several homes, but not flats"] == 1
+    out, left = facts.certain({0: [record(kind="flat")]}, [house(0, 0)])
+    assert not out and left["one flat of a building"] == 1
+
+
+def test_a_size_that_does_not_fit_means_another_building():
+    fits = lambda area, **more: bool(facts.certain({0: [record(area=area, **more)]}, [house(0, 0)])[0])
+    assert fits(1500) and fits(1500, storeys=1) and not fits(9000) and not fits(100) and not fits(4000, storeys=1)
+    assert facts.certain({0: [record(area=9000, homes=6)]}, [house(0, 0)])[0]
+
+
+def test_a_row_counts_only_when_every_home_has_its_record():
+    row = [house(n * 7.5, 0, 7.5, 12, row=4) for n in range(3)]
+    given = {n: [record(area=1200)] for n in range(3)}
+    assert len(facts.certain(given, row)[0]) == 3
+    del given[1]
+    out, left = facts.certain(given, row)
+    assert not out and left["a row that is split in another way"] == 2
+
+
+def test_a_row_is_split_as_the_page_does():
+    homes = facts.outline([90, 2, 0, [500, 500, 300, 100, 0, 1]])
+    assert len(homes) == 4 and abs(signed_area(homes[0])) == pytest.approx(75)
+    assert sorted(round(sum(x for x, _ in h) / 4, 2) for h in homes) == [38.75, 46.25, 53.75, 61.25]
+    assert len(facts.outline([90, 2, 0, [500, 500, 300, 100, 0, 1, 6]])) == 6
+
+
+def test_a_county_from_start_to_finish(tmp_path, monkeypatch, capsys):
+    us, out = tmp_path / "us", tmp_path / "out"
+    us.mkdir()
+    # Two houses in the square north-east of the middle: 10 by 10 m at (100, 100), and one at (200, 100).
+    shapes = [[x, 1000, 100, 0, 0, 100, -100, 0] for x in (1000, 2000)]
+    data = gzip.compress(json.dumps({"b": [[60, 1, 0, s] for s in shapes]}).encode())
+    (us / "00001.pack").write_bytes(data)
+    tiles.write_json(us / "00001.json.gz", {"origin": [40, -100], "squares": {"0_0": [0, len(data)]}})
+    rows = [row(105, 105, BEDS=3), row(150, 105, BEDS=4)]
+    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("cc-zero", "2026-01-02"), lambda at, columns: iter([rows])))
+    facts.county(SETTINGS, "test", "00001", (str(us), str(tmp_path / "raw"), str(out)))
+    about = json.loads(gzip.decompress((out / "00001.facts.json.gz").read_bytes()))
+    assert about["count"] == 1 and about["known"] == {"year": 1, "area": 1, "beds": 1}
+    assert about["source"]["date"] == "2026-01-02" and about["sure"] == "recorded"
+    at, length, homes = about["squares"]["0_0"]
+    piece = json.loads(gzip.decompress((out / "00001.facts.pack").read_bytes()[at : at + length]))
+    assert homes == 1 and piece == {
+        "x": [1050], "y": [1050], "year": [1950], "area": [1500], "beds": [3], "address": ["12 Oak St"]
+    }  # fmt: skip
+    assert "50%" in capsys.readouterr().out
+
+
+def server(rows, most=2, count=None):
+    """A made-up map server that names at most so many row numbers at once."""
+
+    def ask(url, **query):
+        if not query:
+            return {"maxRecordCount": 2, "objectIdField": "ID"}
+        if "returnCountOnly" in query:
+            return {"count": count or len(rows)}
+        if "returnIdsOnly" in query:
+            after = int(query["where"].split(">")[1]) if ">" in query["where"] else 0
+            order = sorted if query.get("orderByFields") == "ID" else list
+            return {"objectIds": [n for n in order(rows) if n > after][:most] or None}
+        assert query["outFields"] == "BUILT"
+        some = [int(n) for n in query["objectIds"].split(",")]
+        return {"features": [{"attributes": {"BUILT": n}, "geometry": {"rings": []}} for n in some if n in rows]}
+
+    return ask
+
+
+def test_a_map_server_is_read_by_row_number_to_the_end(monkeypatch):
+    monkeypatch.setattr(facts, "PAUSE", 0)
+    at = {"address": "https://example.org/0"}
+    monkeypatch.setattr(facts, "ask", server([7, 5, 9, 12, 11]))
+    assert [[r["BUILT"] for r in page] for page in facts.arcgis(at, ["BUILT"])] == [[5, 7], [9, 11], [12]]
+    monkeypatch.setattr(facts, "ask", server([5, 7], count=4))
+    with pytest.raises(RuntimeError, match="4 rows but names only 2"):
+        list(facts.arcgis(at, ["BUILT"]))
+
+
+def test_terms_on_a_page_of_their_own_are_read_there(tmp_path, monkeypatch):
+    s = {**SETTINGS, "licence": "Own terms", "terms_at": "https://example.org/terms", "says": "you may share"}
+    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("", ""), lambda at, columns: iter([[{"A": 1}]])))
+    monkeypatch.setattr(facts, "download", lambda *a, **k: b"<p>Here <b>you</b> may&nbsp;share it</p>")
+    assert list(facts.table(s, {}, [], str(tmp_path / "a"))) == [{"A": 1}]
+    monkeypatch.setattr(facts, "download", lambda *a, **k: b"Ask us first")
+    with pytest.raises(RuntimeError, match="no longer says"):
+        list(facts.table(s, {}, [], str(tmp_path / "b")))
+
+
+def test_homes_on_the_same_outline_are_flats():
+    given, _ = facts.by_land([record(square(0, 0, 40)), record(square(0, 0, 40))], [house(10, 10)])
+    assert facts.certain(given, [house(10, 10)])[0] == {0: ({"year": 1950}, 2, "")}
+
+
+def test_flats_can_be_told_by_a_word_in_the_type():
+    s = {**SETTINGS, "types": None, "flats": "condo"}
+    homes, _ = facts.records([row(0, 0, USE="Condo NL"), row(0, 0, USE="Single"), row(0, 0, USE=None)], s, PROJECTION)
+    assert [h.kind for h in homes] == ["flat", "house", "house"]
+
+
+def test_a_number_of_homes_is_not_about_people():
+    facts.check({**SETTINGS, "columns": {"year": "BUILT", "units": "Occupancy"}})  # Connecticut's word for it
+    with pytest.raises(ValueError, match="people"):
+        facts.check({**SETTINGS, "columns": {"year": "BUILT", "units": "OWNER_OCCUPIED"}})
+
+
+def test_without_a_word_for_the_type_every_record_is_a_house():
+    columns = {k: v for k, v in SETTINGS["columns"].items() if k != "type"}
+    homes, _ = facts.records([row(0, 0)], {**SETTINGS, "types": None, "columns": columns}, PROJECTION)
+    assert homes[0].kind == "house"
+
+
+def test_whole_numbers_are_written_without_a_point():
+    assert json.dumps(facts.read({"BUILT": "1950", "FULL": "2.0", "STYLE": "2 Story"}, SETTINGS)) == (
+        '{"year": 1950, "baths": 2, "storeys": 2}'
+    )

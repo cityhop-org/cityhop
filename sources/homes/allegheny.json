@@ -1,0 +1,58 @@
+{
+ "name": "Allegheny County Office of Property Assessments, through the Western Pennsylvania Regional Data Center",
+ "url": "https://data.wprdc.org/dataset/property-assessments",
+ "licence": "CC0",
+ "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+ "says": "cc-zero",
+ "kind": "ckan",
+ "counties": {
+  "42003": {
+   "address": "https://data.wprdc.org/api/3/action/datastore_search",
+   "package": "property-assessments",
+   "table": "65855e14-549e-4992-b5be-d629afc676fa"
+  }
+ },
+ "places": {
+  "address": "https://data.wprdc.org/api/3/action/datastore_search",
+  "package": "parcel-centroids-in-allegheny-county-with-geographic-identifiers",
+  "table": "3fab7152-3f11-4788-8372-4c33f86ea813",
+  "columns": {
+   "key": "PIN",
+   "lon": "LONG",
+   "lat": "LAT"
+  }
+ },
+ "columns": {
+  "key": "PARID",
+  "address": [
+   "PROPERTYHOUSENUM",
+   "PROPERTYADDRESS"
+  ],
+  "type": "USEDESC",
+  "year": "YEARBLT",
+  "area": "FINISHEDLIVINGAREA",
+  "beds": "BEDROOMS",
+  "baths": "FULLBATHS",
+  "half_baths": "HALFBATHS",
+  "storeys": "STORIES",
+  "wall": "EXTFINISH_DESC"
+ },
+ "types": {
+  "SINGLE FAMILY": "house",
+  "TOWNHOUSE": "house",
+  "ROWHOUSE": "house",
+  "TWO FAMILY": "2",
+  "THREE FAMILY": "3",
+  "FOUR FAMILY": "4",
+  "CONDOMINIUM": "flat"
+ },
+ "walls": {
+  "Brick": "brick",
+  "Frame": "siding",
+  "Masonry FRAME": "brick and siding",
+  "Stone": "stone",
+  "Stucco": "stucco",
+  "Concrete Block": "block"
+ },
+ "added_by": "zackasaurus"
+}
