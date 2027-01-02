@@ -29,6 +29,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
     web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins-file.ts  what the builder wrote down about that, its check and its loader. Only X-ray asks for it
+    web/src/xray-trees.ts  tells real trees from filled-in ones, one by one
     web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
@@ -40,6 +42,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
+    web/src/border-tap.ts  whether a click is on a line
+    web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
+    web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
     web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
@@ -97,6 +102,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/roof-trees.ts  takes trees off roofs that reach over from the next square
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
     web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
     pipeline/decks.py      lifts the deck of a bridge where the map gives a piece of it a height, so far the Golden Gate Bridge
@@ -116,6 +122,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
+    tools/places-check.mjs  opens some 220 places all over the US, those of tools/spots.json, and says where no first picture came
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/three.mjs        makes our copy of three.js, with only the parts the code uses: make three
     tools/bundle.mjs       packs the code for the website: three files for the start, one for second.ts, and one for each part that comes on demand; pipeline/site.py runs it. tools/published.mjs serves the result to measure it

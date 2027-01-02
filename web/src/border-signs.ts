@@ -4,17 +4,19 @@ import type { Kind, Run } from './areas.ts';
 import type { Point, Rider } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { at } from './world.ts';
+import type { Crossed } from './both-sides.ts';
 import { COLOURS, sample } from './border-looks.ts';
+import { el } from './element.ts';
 const NEAR = 170, // metres, on the ground
   FAR = 1300,
   MOST = 3,
   HIGH = 4.4, // metres over the line
-  BESIDE = 36, // metres from the line to where the names are looked up
+  BESIDE = 36, // metres from the line to where the names, and the facts for the panel, are looked up
   STAY = 1.5, // a sign moves only for a place that is this much better
   APART = 130, // pixels
   ROOM = 90; // to a panel, for half of a sign
-const PANELS = ['hud', 'map', 'home', 'layered', 'filter', 'fly', 'go', 'saved'];
-const STYLE = `.end{position:absolute;left:0;top:0;width:max-content;max-width:290px;padding:5px 9px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--panel);font:600 12px/1.35 var(--ui);color:var(--text);text-align:center;white-space:pre-line}
+const PANELS = ['hud', 'map', 'home', 'layered', 'filter', 'fly', 'go', 'saved', 'sides', 'weather'];
+const STYLE = `.end{position:absolute;left:0;top:0;width:max-content;max-width:290px;padding:5px 9px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--panel);font:600 12px/1.35 var(--ui);color:var(--text);text-align:center;white-space:pre-line;letter-spacing:0;text-transform:none;min-height:0;cursor:pointer;pointer-events:auto}.end:is(:hover,:focus-visible){border-color:var(--text);background:var(--bg)}.end span{display:block}
 .end small{display:block;font:inherit;font-weight:400;color:var(--muted)}.end svg{display:block;width:0;min-width:100%;height:4px;margin:4px 0 3px;overflow:visible;stroke:var(--c);stroke-width:2.5}[data-theme=simple] .end svg{stroke:#0f8a63}`;
 export interface Met {
   x: number;
@@ -53,15 +55,20 @@ export function meet(
   }
   return out.sort((a, b) => a.cost - b.cost);
 }
+// A spot on each side of a line: behind it as seen from the rider, and before it.
+export function across(me: Pick<Rider, 'x' | 'y'>, { x, y, nx, ny, kind }: Omit<Met, 'cost'>): Crossed {
+  const side = (me.x - x) * nx + (me.y - y) * ny > 0 ? BESIDE : -BESIDE;
+  return { kind, there: [x - nx * side, y - ny * side], here: [x + nx * side, y + ny * side] };
+}
 function board(kind: Kind, there: string, here: string) {
-  const e = document.createElement('div'),
-    b = document.createElement('div'),
-    s = document.createElement('small');
-  e.className = 'end';
+  const e = el(
+    'button',
+    { type: 'button', className: 'end', title: 'Compare both sides' },
+    el('span', { textContent: there }),
+    sample(kind),
+    el('small', { textContent: here }),
+  );
   e.style.setProperty('--c', COLOURS[kind]);
-  b.textContent = there;
-  s.textContent = here;
-  e.append(b, sample(kind), s);
   return e;
 }
 interface Sign extends Met {
@@ -77,7 +84,8 @@ const around = ({ kind, x, y, nx, ny }: Met): Run => ({
     [x + ny, y - nx],
   ],
 });
-export function signs(root: HTMLElement, cam: T.Camera) {
+// open: shows what is known about both sides.
+export function signs(root: HTMLElement, cam: T.Camera, open: (c: Crossed) => void) {
   const live = new Map<string, Sign>(),
     v = new T.Vector3(),
     style = document.createElement('style');
@@ -98,11 +106,6 @@ export function signs(root: HTMLElement, cam: T.Camera) {
       : p;
   };
   type Names = (there: Point, here: Point, kind: Kind) => [string, string];
-  // What a sign at this place says: behind the line, and on this side of it.
-  const words = (me: Rider, { x, y, nx, ny, kind }: Met, names: Names) => {
-    const side = (me.x - x) * nx + (me.y - y) * ny > 0 ? BESIDE : -BESIDE;
-    return names([x - nx * side, y - ny * side], [x + nx * side, y + ny * side], kind);
-  };
   // Hangs it up, or leaves it where it hangs while that is about as good.
   const hang = (me: Rider, key: string, q: Met, there: string, here: string) => {
     const old = live.get(key),
@@ -110,12 +113,18 @@ export function signs(root: HTMLElement, cam: T.Camera) {
     if (now && now.cost < q.cost * STAY + 6) return;
     const e = old?.e ?? board(q.kind, there, here);
     if (!old) root.append(e);
+    const where = across(me, q);
+    e.onclick = () => {
+      e.blur(); // the space bar is for the ride
+      open(where);
+    };
     live.set(key, { ...q, e, z: over(q) });
   };
   return {
     // names: what lies at two spots, one on each side.
     pick(me: Rider, runs: Run[], names: Names, scale: number) {
       size = scale;
+      const words = ({ there, here, kind }: Crossed) => names(there, here, kind);
       panels = PANELS.flatMap((id) => document.getElementById(id)?.getBoundingClientRect() ?? []);
       const used = new Set<string>(),
         taken: Point[] = [],
@@ -124,7 +133,7 @@ export function signs(root: HTMLElement, cam: T.Camera) {
         if (used.size >= most) break;
         const p = inView(q);
         if (!p || taken.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < APART)) continue;
-        const [there, here] = words(me, q, names),
+        const [there, here] = words(across(me, q)),
           key = [q.kind, there, here].join('|');
         if (!there || !here || used.has(key)) continue;
         used.add(key);

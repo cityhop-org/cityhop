@@ -28,6 +28,7 @@ export const isDistricts: Check<DistrictsFile> = mending(
 );
 // low, high: its grades, such as 'PK' and '8'.
 export interface District extends Area {
+  code: string; // of NCES, as in the list of schools
   low: string;
   high: string;
 }
@@ -40,7 +41,7 @@ export interface Districts {
 }
 // In metres of this page. put: from those of the county.
 export function sorted({ source, url, year, districts }: DistrictsFile, put: (p: Point) => Point): Districts {
-  const all = districts.map(([, name, low, high, rings]): District => {
+  const all = districts.map(([code, name, low, high, rings]): District => {
     const points = rings.map((r) => {
       let x = 0,
         y = 0;
@@ -50,7 +51,7 @@ export function sorted({ source, url, year, districts }: DistrictsFile, put: (p:
         return put([x, y]);
       });
     });
-    return { ...area(name, points), low, high };
+    return { ...area(name, points), code, low, high };
   });
   return { source, url, year, first: all.filter((d) => !(+d.low > 5)), later: all.filter((d) => +d.low > 5) };
 }
