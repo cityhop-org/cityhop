@@ -56,6 +56,7 @@ KINDS = {
     "roofs": "Measured heights",
     "near": "What's nearby",
     "schools": "Schools",
+    "districts": "School districts",
     "gates": "Gates",
     "trees": "Measured trees",
     "ways": "Streets as a network",
