@@ -45,6 +45,8 @@ const SALE = fields({ price: isText, month: isText, unit: isText, doubt: isBoole
     size: isText,
     zip: isText,
     near: orNull(table(between(0, 1e6))),
+    // The walk to each of those along the streets, [seconds, metres], and null where there is none. A kind that is not in it is a guess.
+    walks: orNull(table(orNull(tuple(between(0, 1e5), between(0, 1e6))))),
   };
 const isSavedFacts = fields(PARTS);
 export type SavedFacts = Of<typeof isSavedFacts>;
@@ -61,6 +63,7 @@ export const BLANK: SavedFacts = {
   size: '',
   zip: '',
   near: null,
+  walks: null,
 };
 // One bad fact becomes one that is not known. The home and its note stay.
 const good = (x: unknown) =>

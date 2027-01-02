@@ -2,33 +2,31 @@
 // tools/bundle.mjs: nobody downloads it before the first question. What someone asks stays in here, on their own device.
 import { graphOf, metresFrom, ways } from './route-graph.ts';
 import type { Graph } from './route-graph.ts';
-import { isWays } from './ways-file.ts';
-import type { WaysFile } from './ways-file.ts';
+import { isWaysSquare, partOf } from './ways-file.ts';
+import type { WaysPart } from './ways-file.ts';
 import { saved } from './read.ts';
 import type { Answer, Question, Streets } from './route.ts';
 
-const files = new Map<string, WaysFile | null>();
+const parts = new Map<string, WaysPart | null>();
 let graph: { of: string; g: Graph } | null = null;
-const open = async (b: ArrayBuffer) => {
-  const text = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  return saved(isWays, JSON.parse(text)) ?? null;
-};
+async function open({ zipped, head, i, j }: Streets) {
+  const text = await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),
+    square = saved(isWaysSquare, JSON.parse(text));
+  return square ? partOf(head, [i, j], square) : null;
+}
 function answer(q: Question): Answer {
-  const have = q.counties.flatMap((code) => {
-    const file = files.get(code);
-    return file ? [{ code, file }] : [];
-  });
-  // The line is drawn from the origin of the first county, so without that one there is none.
-  if (have[0]?.code !== q.counties[0]) return { id: q.id, ways: null };
-  const of = have.map((h) => h.code).join();
-  if (graph?.of !== of) graph = { of, g: graphOf(have.map((h) => h.file)) };
+  const have = q.squares.flatMap((name) => parts.get(name) ?? []);
+  // With a hole in the map, a way round would look longer than it is, or not be found.
+  if (!have.length || have.length < q.squares.length) return { id: q.id, ways: null };
+  const of = `${q.origin.join()} ${q.squares.join()}`;
+  if (graph?.of !== of) graph = { of, g: graphOf(have, q.origin) };
   const { g } = graph,
     at = (spot: Question['from']) => metresFrom(g.origin, spot);
   return { id: q.id, ways: ways(g, q.by, at(q.from), q.to.map(at), q.most) };
 }
 const take = async (data: Streets | Question) => {
-  if (data.code !== undefined) {
-    files.set(data.code, await open(data.zipped).catch(() => null));
+  if (data.name !== undefined) {
+    parts.set(data.name, await open(data).catch(() => null));
     return;
   }
   try {
