@@ -18,7 +18,10 @@ body:has(#mine:not([hidden])) #home{visibility:hidden}
 `;
 const NAMES = ['Work', 'Family', 'Other'],
   PAUSE = 350; // milliseconds without typing
-export function myPlacesPanel(button: HTMLElement) {
+let made: ReturnType<typeof build> | null = null;
+// There is one, whoever asks: the home card, or the panel for what shows over homes. button: what opened it first.
+export const myPlacesPanel = (button: HTMLElement) => (made ??= build(button));
+function build(button: HTMLElement) {
   document.head.append(el('style', { textContent: CSS }));
   let kind = NAMES[0],
     turn = 0,

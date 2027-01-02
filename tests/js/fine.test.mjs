@@ -8,6 +8,7 @@ import { FALLBACK, merge } from '../../web/src/config.ts';
 import { VALUES, change, kindOf, swap } from '../../web/src/fine/light.ts';
 import * as extra from '../../web/src/fine/most/index.ts';
 import { LOOKS } from '../../web/src/fine/looks.ts';
+import { mPaint } from '../../web/src/paint.ts';
 import { ground, mBuild, mLeaf, mRoad, mTree } from '../../web/src/materials.ts';
 import { LONG, SLOW, fewer, lately, watch } from '../../web/src/graphics.ts';
 import { copy, strip, wear, wears } from '../../web/src/wardrobe.ts';
@@ -128,4 +129,13 @@ test('how fast it is now is not what it was before the last change', () => {
   for (let i = 0; i < 40; i++) gap[i] = 16;
   assert.equal(lately({ gap, at: 39 }), 16);
   assert.equal(lately({ gap, at: 20 }), 30);
+});
+test('painted walls are walls: they get the same light, and never what plain ones wear by then as well', () => {
+  assert.equal(kindOf(mPaint), 'build');
+  wear(mBuild, 'light', 'high', change(LOOKS.high, 'build', null));
+  wear(mPaint, 'light', 'high', change(LOOKS.high, 'build', null));
+  const count = (m) => shaderOf(m).fragmentShader.split('varying vec3 vFw;').length - 1;
+  assert.deepEqual([count(mBuild), count(mPaint)], [1, 1]);
+  strip('light');
+  assert.deepEqual([count(mBuild), count(mPaint)], [0, 0]);
 });

@@ -10,3 +10,15 @@ export function onlyOnChip(g: T.BufferGeometry, keep: string[] = []) {
     if (a instanceof T.BufferAttribute && !keep.includes(name)) a.onUpload(letGo);
   if (!keep.includes('index')) g.index?.onUpload(letGo);
 }
+// Takes one list of a shape off the chip. The library only does that for a whole shape, and would leave this one until the browser cleans up.
+// So for a moment the shape has nothing but this. The others stay where they are: the library knows them by themselves.
+export function dropList(g: T.BufferGeometry, name: string) {
+  const { attributes, index } = g;
+  if (!(name in attributes)) return;
+  g.attributes = { [name]: attributes[name] };
+  g.index = null;
+  g.dispose();
+  g.attributes = attributes;
+  g.index = index;
+  g.deleteAttribute(name);
+}

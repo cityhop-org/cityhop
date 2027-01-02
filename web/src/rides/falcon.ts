@@ -72,7 +72,8 @@ export function falcon() {
     t = 0;
   return {
     g,
-    move(dt: number, at: Flying & { turn: number }) {
+    // Counts its beats in `gait`, and says how hard they are.
+    move(dt: number, at: Flying & { turn: number }, gait?: { n: number }) {
       const want = wings(at),
         k = Math.min(1, dt * 7);
       fold += (want.fold - fold) * k;
@@ -91,6 +92,8 @@ export function falcon() {
         ? -Math.sin(t) * beat * 0.08
         : Math.abs(Math.sin(t * 1.5)) * Math.min(0.08, Math.abs(at.v) * 0.03);
       body.rotation.z = -at.turn * 0.28;
+      if (gait) gait.n = t / (2 * Math.PI) - 0.25;
+      return beat;
     },
   };
 }

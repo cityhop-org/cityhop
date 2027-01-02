@@ -2,7 +2,7 @@
 // piece goes in where the material has a known line, and tests/js/fine.test.mjs fails when one of those lines is gone.
 import * as T from '../../vendor/three.module.min.js';
 import type { Shader } from '../wardrobe.ts';
-import { mBuild, mLeaf, mRoad, mTree, trustOf } from '../materials.ts';
+import { mLeaf, mRoad, mTree, trustOf, walls } from '../materials.ts';
 import { BUILD, GROUND, ROAD } from './detail.ts';
 import type { Parts } from './parts.ts';
 import type { Extra, Look } from './looks.ts';
@@ -74,7 +74,7 @@ export const reflected = (look: Look, d: string, n: string, near: string) =>
 const kinds = ['build', 'road', 'ground', 'leaf', 'tree', 'thing'] as const;
 export type Kind = (typeof kinds)[number];
 export const kindOf = (m: T.Material): Kind => {
-  if (m === mBuild) return 'build';
+  if (walls.has(m)) return 'build';
   if (m === mRoad) return 'road';
   if (m === mLeaf) return 'leaf';
   if (m === mTree) return 'tree';
