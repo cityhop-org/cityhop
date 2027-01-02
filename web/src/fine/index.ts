@@ -106,6 +106,19 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     v.uMir.value = glass.texture;
     v.uMirC.value.set(glass.at.x, glass.at.y, glass.at.z, 1);
   }
+  // The corners, and what the reflections need to know about the last picture.
+  function shade() {
+    if (!dim) return;
+    R.getDrawingBufferSize(size);
+    dim.size(size.x, size.y);
+    if (earlier) {
+      v.uLast.value = earlier.texture;
+      v.uLastM.value.copy(earlier.seen);
+      v.uNow.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      v.uBack.value.multiplyMatrices(earlier.seen, cam.matrixWorld);
+    }
+    dim.draw(R, cam, things.all);
+  }
   // pose: which drawing of a picture this is, see most/picture.ts. 0 while one rides.
   function before(pose: number) {
     n++;
@@ -120,17 +133,7 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     v.uShade.value = lit ? 1 : 0;
     // Once at night too: the shaders name the maps, and the chip draws nothing with one that was never made.
     if (lit || n === 1) dark?.draw(R, n, pose > 0, cam, v.uSun.value, things.all);
-    if (dim) {
-      R.getDrawingBufferSize(size);
-      dim.size(size.x, size.y);
-      if (earlier) {
-        v.uLast.value = earlier.texture;
-        v.uLastM.value.copy(earlier.seen);
-        v.uNow.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-        v.uBack.value.multiplyMatrices(earlier.seen, cam.matrixWorld);
-      }
-      dim.draw(R, cam, things.all);
-    }
+    shade();
     if (n % 2 === 0 || !glass?.ready) reflect();
     if (dim) v.uCorner.value.set(1 / size.x, 1 / size.y, 1);
   }
