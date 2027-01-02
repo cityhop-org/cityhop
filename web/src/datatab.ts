@@ -6,15 +6,7 @@ import { frames, health } from './frames.ts';
 import { tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { S } from './tile-mesh.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
 export function size(b: number) {
   const few = (v: number) => v.toFixed(v < 10 ? 1 : 0);
   if (b < 1e3) return `${Math.round(b)} B`;

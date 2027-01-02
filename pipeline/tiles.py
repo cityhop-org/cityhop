@@ -28,11 +28,12 @@ ROAD_WIDTH = {
     "unclassified": 8,
     "living_street": 7,
     "service": 4.5,
+    "pedestrian": 6,  # a street that is for feet only
     "footway": 1.8,
     "cycleway": 2.5,
     "path": 1.5,
 }
-PATHS = ("footway", "cycleway", "path")
+PATHS = ("footway", "cycleway", "path", "pedestrian")
 STREET = re.compile(
     r"\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|cir|place|pl|way|trace|trail|terrace|boulevard|blvd|parkway|square|walk|"
     r"row|alley|mews|crossing|close|loop|run|path|point|ridge|glen|cove|landing|commons|plaza)( (north|south|east|west)+| [nsew]{1,2})?$",
@@ -43,6 +44,7 @@ NOT_A_STREET = re.compile(
     r"drive.?(thru|through)|private|aqueduct|campground|loading|car wash|residence",
     re.I,
 )
+LONG = 60  # metres: a covered street shorter than this is a passage through a building
 APRON = 17  # metres: a parking aisle with a row of cars on each side
 
 
@@ -53,6 +55,7 @@ class Road:
     name: str
     highway: str
     aisle: bool = False  # the lane between two rows of parked cars
+    covered: bool = False  # a street for feet with a roof over it, such as Fremont Street
 
 
 @dataclass
@@ -103,15 +106,25 @@ def sort_into_tiles(elements, projection):
                     tile.buildings.append(b)
                     if b.name and b.kind != HOUSE:
                         tile.places.append((*b.centre, b.name, "building"))
-            elif tags.get("highway") in ROAD_WIDTH and tags.get("tunnel") != "yes" and len(points) > 1:
+            elif (
+                tags.get("highway") in ROAD_WIDTH
+                and tags.get("tunnel") != "yes"
+                and len(points) > 1
+                and tags.get("area") != "yes"
+            ):
                 width, name = ROAD_WIDTH[tags["highway"]], tags.get("name", "")
                 if name and width >= 6:
                     streets[name] = halfway(points)
                 elif is_lane(tags):
                     lanes[name] = halfway(points)
+                roofed = (
+                    tags["highway"] == "pedestrian"
+                    and tags.get("covered") == "yes"
+                    and sum(math.dist(a, b) for a, b in zip(points, points[1:])) > LONG
+                )
                 for key, run in runs_by_tile(points):
                     tiles[key].roads.append(
-                        Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle")
+                        Road(run, width, name, tags["highway"], tags.get("service") == "parking_aisle", roofed)
                     )
     for x, y, tags in points_of_interest:
         around = [b for t in neighbours(tiles, *tile_of(x, y)) for b in t.buildings if inside((x, y), b.ring)]
@@ -234,6 +247,18 @@ def encode_tile(tile, i, j, height, trees, props=(), walls={}, homes=(), sold={}
     }
     if shared:  # the homes the public site may show; publish.py puts them in place of v
         data["vp"] = encode_homes(shared, ox, oy)
+    covered = [
+        delta_line(r.points, ox, oy) for r in tile.roads if r.covered and math.dist(r.points[0], r.points[-1]) > 2
+    ]
+    if covered:
+        data["a"] = covered
+    looks = [
+        [n, (b.wall[0] << 16 | b.wall[1] << 8 | b.wall[2]) if b.wall else -1, int(b.glass), int(b.hotel)]
+        for n, b in enumerate(tile.buildings)
+        if b.wall or b.glass or b.hotel
+    ]
+    if looks:
+        data["c"] = looks
     if any(b.year for b in tile.buildings):
         data["y"] = [b.year for b in tile.buildings]
     if sold:  # [building number, floors, [[unit, floor or 0, price in thousands, "2026-07"], ...]]

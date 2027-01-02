@@ -43,6 +43,12 @@ function drop(t: Tile, it: Item, mesh: NonNullable<Item['mesh']>) {
   t.close = (t.close ?? 0) - 1;
   show(t, it, true);
 }
+// Takes a building away altogether, or gives it back: parts.ts draws some in another way.
+export function hide(t: Tile, it: Item, gone: boolean) {
+  if (it.mesh) drop(t, it, it.mesh);
+  it.gone = gone;
+  show(t, it, !gone);
+}
 // Builds the detailed version of a building. False when there is nothing to build.
 function raise(t: Tile, it: Item) {
   const k = new Kit(4096),
@@ -64,7 +70,7 @@ function sift(t: Tile, items: Item[], x: number, y: number, want: Wanted[]) {
   for (const it of items) {
     const d = Math.hypot(it.x - x, it.y - y) - it.reach;
     if (it.mesh && d > DROP) drop(t, it, it.mesh);
-    else if (!it.mesh && d < NEAR) want.push([d, t, it]);
+    else if (!it.mesh && !it.gone && d < NEAR) want.push([d, t, it]);
   }
 }
 

@@ -71,8 +71,9 @@ const isIt = (q: Home, h: SavedHome) => {
   return Math.hypot(x - q.at[0], y - q.at[1]) < SAME || inside(q.P, x - q.t.i * S, y - q.t.j * S);
 };
 export const savedOf = (q: Home) => savedHomes().find((h) => isIt(q, h));
-const ICON = 'M6 4h12v16l-6-4.500L6 20z';
-function ribbon() {
+const ICON =
+  'M12 20.500C7 16.500 3.500 13.300 3.500 9.500A4.500 4.500 0 0 1 12 7.300A4.500 4.500 0 0 1 20.500 9.500C20.500 13.300 17 16.500 12 20.500z';
+function heart() {
   const NS = 'http://www.w3.org/2000/svg',
     s = document.createElementNS(NS, 'svg'),
     p = document.createElementNS(NS, 'path');
@@ -86,7 +87,7 @@ function ribbon() {
 export function saveButton(q: Home) {
   let facts: Facts | null = null;
   const text = el('span'),
-    button = el('button', { type: 'button', className: 'save', disabled: true }, ribbon(), text),
+    button = el('button', { type: 'button', className: 'save', disabled: true }, heart(), text),
     list = el('button', {
       type: 'button',
       className: 'list',
@@ -186,21 +187,19 @@ export async function openSaved(h: SavedHome, go: Go, card: Card) {
   if (street) go(street);
   return card.openAt(x, y, h.flat);
 }
-// On the small map: a small ribbon, like the button that saves a home. The prices there keep clear of it.
-function ribbons(g: CanvasRenderingContext2D, at: Point[], ink: (name: string) => string) {
+// On the small map: a small heart, like the button that saves a home. The prices there keep clear of it.
+function hearts(g: CanvasRenderingContext2D, at: Point[], ink: (name: string) => string) {
   g.fillStyle = ink('text');
   g.strokeStyle = ink('panel');
-  g.lineWidth = 2.5;
+  g.lineWidth = 4;
+  const heart = new Path2D(ICON);
   for (const [x, y] of at) {
-    g.beginPath();
-    g.moveTo(x - 4, y - 6);
-    g.lineTo(x + 4, y - 6);
-    g.lineTo(x + 4, y + 6);
-    g.lineTo(x, y + 2.5);
-    g.lineTo(x - 4, y + 6);
-    g.closePath();
-    g.stroke();
-    g.fill();
+    g.save();
+    g.translate(x - 7.5, y - 7.5);
+    g.scale(0.625, 0.625);
+    g.stroke(heart);
+    g.fill(heart);
+    g.restore();
   }
 }
 // Keeps the count in the top bar and the marks on the small map right.
@@ -216,9 +215,12 @@ export function showSaved() {
     if (!count) return;
     count.hidden = !n;
     count.textContent = String(n);
+    // Without a saved home it would be a sign nobody knows, with an empty list behind it. index.html hides it before the first paint. Once
+    // it is there it stays for this visit, so that taking the last one off the list can be undone.
+    if (n && button) button.hidden = false;
     button?.setAttribute('aria-label', n ? `Saved homes, ${n}` : 'Saved homes');
   };
-  onMap.draw = ribbons;
+  onMap.draw = hearts;
   onMap.homes = () => savedHomes().map((h): Point => toLocal(...h.at));
   onSaved(tell);
   addEventListener('storage', (e) => {

@@ -6,26 +6,18 @@ import type { Answer, Line } from './xray.ts';
 import type { Fact } from './origins.ts';
 import { NEAR, xray } from './xray.ts';
 import { KINDS, shares } from './origins.ts';
-import { rideOn } from './keys.ts';
 import { isCoverage } from './formats.ts';
 import { gz, latency, net } from './net.ts';
 import { county, town } from './town.ts';
 import { frameStrip, summary } from './framestrip.ts';
 import { size } from './sourcepanel.ts';
 import { ui } from './config.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
+import { panel } from './panel.ts';
 // Its looks come with it, so that no start waits for them. Colours and shapes are the variables at the top of style.css.
 const CSS = `
 #debug{--panel:var(--bg);zoom:var(--k,1);position:fixed;z-index:2;right:16px;top:70px;width:340px;max-width:calc(100vw - 32px);max-height:calc((100vh - 150px)/var(--k,1));overflow:auto;padding:0 0 6px;font-size:13px;line-height:1.5}
-#debug h2{margin:0;padding:13px 44px 8px 16px;font:600 16px/1.35 var(--ui);letter-spacing:0;text-transform:none;color:var(--text);outline:0;position:sticky;top:0;z-index:1;background:var(--bg)}#debug h3{margin:0 0 6px;font-size:13px}#debug .x{position:sticky;top:0;float:right;z-index:2;width:40px;min-height:40px}#debug section{scroll-margin-top:46px}#debug section{padding:10px 16px 12px;border-top:1px solid var(--line)}#debug :is(p,ul,dl,dd){margin:0;padding:0;list-style:none}#debug small{display:block;font-size:12px;color:var(--muted)}
+#debug h2{margin:0;padding:13px 48px 8px 16px;font:600 16px/1.35 var(--ui);letter-spacing:0;text-transform:none;color:var(--text);outline:0;position:sticky;top:0;z-index:1;background:var(--bg)}#debug h3{margin:0 0 6px;font-size:13px}#debug section{scroll-margin-top:46px}#debug section{padding:10px 16px 12px;border-top:1px solid var(--line)}#debug :is(p,ul,dl,dd){margin:0;padding:0;list-style:none}#debug small{display:block;font-size:12px;color:var(--muted)}
 #debug .on{display:flex;gap:12px;align-items:center;min-height:40px;cursor:pointer;color:var(--text);font-weight:600}#debug .on small{font-weight:400}
 #debug i{flex:none;display:inline-block;width:12px;height:12px;border-radius:2px}#debug .key{display:grid;grid-template-columns:auto auto;gap:5px 14px;padding:8px 0 6px;color:var(--text)}#debug .key li{display:flex;gap:9px;align-items:center}
 #debug .near{display:grid;gap:9px}#debug .near div{display:flex;justify-content:space-between;gap:10px;color:var(--text)}#debug .bar{display:flex;gap:2px;height:8px;margin:3px 0}#debug .bar i{width:auto;height:100%;min-width:3px;border-radius:0}
@@ -108,7 +100,6 @@ interface Hands {
 export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Hands) {
   document.head.append(el('style', { textContent: CSS }));
   const view = xray(scene, me),
-    title = el('h2', { id: 'debugt', textContent: 'Look inside', tabIndex: -1 }),
     near = el('ul', { className: 'near' }),
     clicked = el('section'),
     strip = el('div', { className: 'pace' }),
@@ -132,20 +123,24 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
   const note = el('small', {
     textContent: 'Buildings have the color of their height. Unknown: the map file does not say where it is from.',
   });
-  const box = el(
-    'aside',
-    { id: 'debug', className: 'p', hidden: true },
-    el('button', {
-      type: 'button',
-      className: 'x',
-      textContent: '\u00d7',
-      title: 'Close',
-      ariaLabel: 'Close the debug panel',
-      onclick: () => {
-        toggle(false);
+  let poll = 0;
+  const { box, toggle } = panel(
+    {
+      id: 'debug',
+      title: 'Look inside',
+      what: 'the debug panel',
+      button,
+      changed(open) {
+        clearInterval(poll);
+        if (!open) {
+          sw.checked = false;
+          void show(false);
+          return;
+        }
+        pulse();
+        poll = setInterval(pulse, 250);
       },
-    }),
-    title,
+    },
     el(
       'section',
       {},
@@ -162,21 +157,11 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
     around,
     el('section', {}, el('h3', { textContent: 'Speed' }), strip, numbers),
   );
-  box.setAttribute('aria-labelledby', 'debugt');
   clicked.setAttribute('aria-live', 'polite');
-  document.getElementById('go')?.after(box);
-  rideOn(box);
-  box.onkeydown = (e) => {
-    if (e.key !== 'Escape') return;
-    toggle(false);
-    button.focus();
-    e.stopPropagation();
-  };
   let dates: Map<string, string> | null = null,
     asking: Promise<void> | null = null,
     answer: Answer | null = null,
     missed = false,
-    poll = 0,
     beat = 0;
   function tell() {
     const hint = missed
@@ -229,20 +214,6 @@ export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Han
     void view.learn(); // a source may have been switched
     view.tidy();
     tally();
-  }
-  function toggle(open = box.hidden) {
-    if (open !== box.hidden) return;
-    box.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    clearInterval(poll);
-    if (!open) {
-      sw.checked = false;
-      void show(false);
-      return;
-    }
-    pulse();
-    poll = setInterval(pulse, 250);
-    title.focus({ preventScroll: true });
   }
   parts();
   return {
