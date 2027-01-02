@@ -1,0 +1,19 @@
+name: flood zones from FEMA
+# Only for the branch data/217-flood-build, which is never merged. Asks FEMA's public map server, one request at a time, and keeps the result
+# as a file of this run. It has no keys and can write nothing.
+on: {push: {branches: [data/217-flood-build]}}
+permissions:
+  contents: read
+concurrency: {group: flood, cancel-in-progress: false}
+jobs:
+  county:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: python3 -m venv .venv && .venv/bin/pip install -q numpy pillow pyshp certifi "urllib3>=2.8.1"
+      - run: .venv/bin/python -u data/fema.py 48201
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: flood-48201, path: out, if-no-files-found: ignore, retention-days: 14}
