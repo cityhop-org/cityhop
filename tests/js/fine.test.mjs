@@ -9,7 +9,7 @@ import { VALUES, change, kindOf, swap } from '../../web/src/fine/light.ts';
 import * as extra from '../../web/src/fine/extra/index.ts';
 import { LOOKS } from '../../web/src/fine/looks.ts';
 import { ground, mBuild, mLeaf, mRoad, mTree } from '../../web/src/materials.ts';
-import { LONG, SLOW, fewer, watch } from '../../web/src/graphics.ts';
+import { LONG, SLOW, fewer, lately, watch } from '../../web/src/graphics.ts';
 import { copy, strip, wear, wears } from '../../web/src/wardrobe.ts';
 const shaderOf = (m) => {
   const s = {
@@ -112,4 +112,10 @@ test('High draws fewer dots when it misses 60 a second, but not for a screen tha
   assert.deepEqual([21, 21, 21, 16.7, 21, 21].map(few), [false, false, true, false, false, false]);
   const thirty = fewer(33.3);
   assert.deepEqual([33.4, 33.4, 33.4, 33.4].map(thirty), [false, false, false, false]);
+});
+test('how fast it is now is not what it was before the last change', () => {
+  const gap = new Float32Array(240).fill(30);
+  for (let i = 0; i < 40; i++) gap[i] = 16;
+  assert.equal(lately({ gap, at: 39 }), 16);
+  assert.equal(lately({ gap, at: 20 }), 30);
 });

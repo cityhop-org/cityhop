@@ -5,7 +5,7 @@ import { levelFor, light } from './device.ts';
 import type { Level } from './device.ts';
 import type { Stage, fine } from './fine/index.ts';
 import type { Look } from './fine/looks.ts';
-import { health } from './frames.ts';
+import { frames, health } from './frames.ts';
 import { offer, say } from './share.ts';
 // Dots for each point of the screen on Normal, at most.
 export const PIXELS = 1.75;
@@ -43,6 +43,14 @@ export function watch(usual: number) {
     return n >= LONG;
   };
 }
+// Ms between two frames, in the middle of the last second or two. health() looks back four seconds and more, and would still see what was before
+// the last change.
+const LAST = 60;
+export function lately(f: Pick<typeof frames, 'gap' | 'at'> = frames) {
+  const n = f.gap.length,
+    last = Array.from({ length: LAST }, (_, i) => f.gap[(f.at - i + n) % n]).sort((a, b) => a - b);
+  return last[LAST >> 1];
+}
 // Before it says so, High draws fewer dots, which nobody sees on a fine screen: a computer without a fan gets slower as it gets warm.
 export const DOTS = [2, 1.75, 1.5];
 const MISSED = 18.5, // ms between two frames: 60 a second was not held
@@ -78,7 +86,7 @@ export function graphics(stage: Stage) {
     const asks = !!below && !told.has(level) && !ui.patient;
     timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      const { typical } = health();
+      const typical = lately();
       if (level === 'high') {
         const ratio = R.getPixelRatio(),
           next = DOTS.find((d) => d < ratio);

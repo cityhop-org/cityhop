@@ -178,6 +178,7 @@ for (const [name, place] of Object.entries(PLACES).filter(
         lap,
         middle: mid(r.gaps),
         slow: mid(r.gaps, 0.99),
+        end: mid(r.gaps.slice(r.gaps.length >> 1)), // the second half alone, after it may have gone down a step
         chip: mid(r.chip),
         chipSlow: mid(r.chip, 0.95),
         code: mid(r.work),
@@ -190,8 +191,8 @@ for (const [name, place] of Object.entries(PLACES).filter(
       };
       rows.push(row);
       console.log(
-        Object.values(row)
-          .map((x) => (typeof x === 'number' ? x.toFixed(1) : x))
+        Object.entries(row)
+          .map(([k, x]) => (typeof x === 'number' ? `${k} ${x.toFixed(1)}` : x))
           .join(' | '),
       );
     }
