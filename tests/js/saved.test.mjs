@@ -190,6 +190,48 @@ test('side by side: a walk is told as on the card, and a guess has its ~', () =>
   assert.deepEqual(said('Park'), ['~1 min drive', '~8 min walk'], 'no way on foot');
   assert.deepEqual(said('Coffee'), ['~3 min walk', '~3 min walk']);
 });
+test('side by side: trips by car come before what is nearby, the quickest is marked, and the text has them', () => {
+  add(home(0, { title: 'A' }), JAN);
+  add(home(1, { title: 'B', near: { park: 100 } }), FEB);
+  const rush = { name: 'Atlanta, GA', usual: 1.3, bad: 2, when: '' },
+    drives = [
+      {
+        name: 'Work',
+        trips: [
+          { drive: { seconds: 1200, metres: 9e3 }, rush },
+          { drive: { seconds: 900, metres: 8e3 }, rush },
+        ],
+      },
+      {
+        name: 'Family',
+        trips: [
+          { drive: { far: true }, rush: null },
+          { drive: undefined, rush: null },
+        ],
+      },
+    ],
+    homes = saved.savedHomes(),
+    rows = compare(homes, drives),
+    row = (label) => rows.find((r) => r.label === label);
+  assert.deepEqual(
+    row('Work, by car').cells.map((c) => [c.text, c.more, c.best]),
+    [
+      ['20 min', 'Rush hour 26\u201340 min', false],
+      ['15 min', 'Rush hour 20\u201330 min', true],
+    ],
+  );
+  assert.deepEqual(
+    row('Family, by car').cells.map((c) => [c.text, c.more]),
+    [
+      ['', 'Too far to work out here'],
+      ['\u2026', ''],
+    ],
+  );
+  const labels = rows.map((r) => r.label);
+  assert.ok(labels.indexOf('Work, by car') < labels.indexOf('Park'));
+  assert.match(asText(homes, drives), /without traffic\.\n[^]*\nWork, by car: 20 min \(Rush hour 26\u201340 min\)/);
+  assert.doesNotMatch(asText(homes), /by car/);
+});
 test('a list from before there were walks keeps all it has', () => {
   add(home(0, { near: { park: 100 } }), JAN);
   const old = JSON.parse(localStorage.getItem(KEY));

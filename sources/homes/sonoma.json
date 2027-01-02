@@ -1,0 +1,38 @@
+{
+ "name": "County of Sonoma, Clerk-Recorder-Assessor",
+ "url": "https://www.arcgis.com/home/item.html?id=4b231e8ffbac47abb9a78296e550ffa1",
+ "licence": "CC BY-SA",
+ "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/us/",
+ "says": "Attribution-ShareAlike",
+ "kind": "arcgis",
+ "date": "2026",
+ "counties": {
+  "06097": {
+   "address": "https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0",
+   "item": "4b231e8ffbac47abb9a78296e550ffa1",
+   "where": "BuildingPrimaryYearBuilt > 1600 AND BuildingPrimaryCount = 1 AND BuildingIsSecondary = 0"
+  }
+ },
+ "columns": {
+  "address": "SitusFormatted1",
+  "type": "UseCodeDescription",
+  "year": "BuildingPrimaryYearBuilt",
+  "area": "BuildingPrimarySize",
+  "beds": "BuildingPrimaryBedRooms",
+  "baths": "BuildingPrimaryBaths",
+  "half_baths": "BuildingPrimaryHalfBaths",
+  "storeys": "BuildingPrimaryStories",
+  "units": "BuildingPrimaryUnitCount"
+ },
+ "types": {
+  "SINGLE FAMILY DWELLING": "house",
+  "RURAL RES/SINGLE RES": "house",
+  "ATTACHED UNIT": "house",
+  "DETACHED UNIT IN A PUD": "house",
+  "DUET": "house",
+  "IRR VINEYD/PREMIUM W/RES": "house",
+  "ONE DUPLEX (ONE STRUCTURE)": "2",
+  "CONDOMINIUM UNIT": "flat"
+ },
+ "added_by": "zackasaurus"
+}

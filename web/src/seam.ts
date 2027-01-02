@@ -206,6 +206,7 @@ class Seam {
         { o } = part;
       this.buildings(o, at, isSame(side.by), fresh.seen);
       this.streets(o, at, fresh.roads);
+      this.covers(o, at);
       this.places(o, at);
       this.trees(o, at, alone ? null : n);
       this.scan(o, at, before);
@@ -239,10 +240,24 @@ class Seam {
         fresh.push(here);
         if (!asIs) now = moved(b, Math.round(dx * 10), Math.round(dy * 10));
       }
+      this.look(o, n);
       this.o.b.push(now);
       this.walls += o.w?.[n] ?? '0';
       this.tops.push(o.roofs?.[n] ?? 0);
     });
+  }
+  // A covered street that crosses the line is whole in both files, so the second one is left out.
+  covers(o: Square, at: (x: number, y: number) => Point) {
+    for (const line of o.a ?? [])
+      for (const Q of runs(un(line).map(([x, y]) => at(x, y)))) {
+        const same = (this.o.a ?? []).some((l) => Q.every(([x, y]) => onLine(un(l), x, y)));
+        if (!same) (this.o.a ??= []).push(toLine(Q));
+      }
+  }
+  // What the map says about the looks of building n goes with it to its new place.
+  look(o: Square, n: number) {
+    const c = o.c?.find((q) => q[0] === n);
+    if (c) (this.o.c ??= []).push([this.o.b.length, c[1], c[2], c[3]]);
   }
   // What only a town of its own knows. Its buildings came first, so they kept their places in the list.
   keep(o: Square) {

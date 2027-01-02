@@ -1,7 +1,7 @@
 // The streets of one or more counties as one network, and the quickest way through it. No page, no three.js and no waiting: route-worker.ts
 // runs it beside the game. The times are without traffic, and the speeds below are estimates: see issue 21.
 import { USE } from './ways-file.ts';
-import type { WaysPart } from './ways-file.ts';
+import type { RoadsPart, WaysPart } from './ways-file.ts';
 import type { Point } from './types.ts';
 
 export type By = 'walk' | 'bike' | 'drive';
@@ -32,6 +32,7 @@ export interface Graph {
   limit: number[];
   road: Uint16Array;
   use: Uint8Array;
+  past: Uint16Array; // 0 in a square. On a main road one more than the crossings it passes, see RoadsPart
   first: Int32Array; // where the list of a crossing begins in `next`
   next: Int32Array; // pieces that meet at a crossing, twice their number, and one more when the crossing is their second end
   cells: Cells;
@@ -51,10 +52,13 @@ export const metresFrom = (origin: Point, spot: Point): Point => {
   return [(s.x - o.x) * o.k, (s.y - o.y) * o.k];
 };
 
+export type Part = WaysPart | RoadsPart;
+const isMain = (f: Part): f is RoadsPart => 'past' in f;
 // What a crossing at the side of a square is known by in every other square that has it.
-function signsOf(f: WaysPart) {
-  const signs = f.edge.map(([node, lat, lon]): [node: number, sign: string] => [node, `${lat},${lon}`]),
-    county = f.origin.join(),
+function signsOf(f: Part) {
+  const signs = f.edge.map(([node, lat, lon]): [node: number, sign: string] => [node, `${lat},${lon}`]);
+  if (isMain(f)) return signs;
+  const county = f.origin.join(),
     [nodes, numbers] = f.seam;
   let node = 0,
     number = 0;
@@ -65,9 +69,38 @@ function signsOf(f: WaysPart) {
   }
   return signs;
 }
+// The crossings of the main roads are also in the squares, at the very same metre. So a trip gets from one to the other.
+class Spots {
+  declare all: Map<string, Map<string, number>>;
+  constructor() {
+    this.all = new Map();
+  }
+  // nodes: what each crossing of this part is called so far, from 1 on, 0 for not yet. first: the number of its first one.
+  meet(f: Part, nodes: Int32Array, first: number) {
+    const county = f.origin.join(),
+      known = this.all.get(county) ?? new Map<string, number>(),
+      apart = new Set<number>();
+    if (isMain(f)) {
+      let n = 0;
+      for (const step of f.apart) apart.add((n += step));
+      this.all.set(county, known);
+    } else if (!known.size) return;
+    let x = 0,
+      y = 0;
+    for (let n = 0; n < nodes.length; n++) {
+      x += f.x[n];
+      y += f.y[n];
+      const spot = `${x},${y}`;
+      if (!isMain(f)) nodes[n] ||= (known.get(spot) ?? -1) + 1;
+      else if (!apart.has(n)) known.set(spot, nodes[n] ? nodes[n] - 1 : first + n);
+    }
+  }
+}
 // One network of these squares, which may be of several counties. A crossing that is in two squares of a county has the same number in both. A
 // street that goes on in the next county has its two ends in the files of both, at the same spot. origin: what the metres count from.
-export function graphOf(files: WaysPart[], origin: Point = files[0].origin): Graph {
+export function graphOf(all: Part[], origin: Point = all[0].origin): Graph {
+  const files = [...all.filter(isMain), ...all.filter((f) => !isMain(f))], // the squares look for the main roads
+    spots = new Spots();
   const nodes = files.reduce((n, f) => n + f.x.length, 0),
     pieces = files.reduce((n, f) => n + f.from.length, 0),
     g: Graph = {
@@ -81,6 +114,7 @@ export function graphOf(files: WaysPart[], origin: Point = files[0].origin): Gra
       limit: [],
       road: new Uint16Array(pieces),
       use: new Uint8Array(pieces),
+      past: new Uint16Array(pieces),
       first: new Int32Array(nodes + 1),
       next: new Int32Array(2 * pieces),
       cells: { west: 0, south: 0, wide: 0, high: 0, first: new Int32Array(1), piece: new Int32Array(0) },
@@ -96,13 +130,14 @@ export function graphOf(files: WaysPart[], origin: Point = files[0].origin): Gra
       dx = (mine.x - o.x) * o.k,
       dy = (mine.y - o.y) * o.k,
       name = new Int32Array(f.x.length), // its number in the whole network
-      county = f.origin.join(),
+      county = (isMain(f) ? 'main ' : '') + f.origin.join(),
       roads = known.get(county) ?? g.kind.length;
     const signs = signsOf(f);
     for (const [node, sign] of signs) {
       const there = border.get(sign);
       if (there !== undefined) name[node] = there + 1;
     }
+    spots.meet(f, name, n);
     for (const [node, sign] of signs) border.set(sign, name[node] ? name[node] - 1 : n + node);
     let x = 0,
       y = 0,
@@ -122,6 +157,7 @@ export function graphOf(files: WaysPart[], origin: Point = files[0].origin): Gra
       g.metres[p] = Math.hypot(g.x[n + at] - g.x[n + to], g.y[n + at] - g.y[n + to]) / zoom + f.more[i];
       g.road[p] = roads + f.road[i];
       g.use[p] = f.use[i];
+      if (isMain(f)) g.past[p] = f.past[i] + 1;
     }
     if (!known.has(county))
       for (const [kind, limit] of f.roads) {
@@ -144,7 +180,7 @@ function link({ a, b, first, next }: Graph) {
     next[at[b[p]]++] = 2 * p + 1;
   }
 }
-function cellsOf({ x, y, a, b }: Graph): Cells {
+function cellsOf({ x, y, a, b, past }: Graph): Cells {
   const west = x.reduce((least, v) => Math.min(least, v), 0),
     south = y.reduce((least, v) => Math.min(least, v), 0),
     wide = Math.floor((x.reduce((most, v) => Math.max(most, v), 0) - west) / CELL) + 1,
@@ -152,6 +188,7 @@ function cellsOf({ x, y, a, b }: Graph): Cells {
     first = new Int32Array(wide * high + 1);
   const each = (f: (cell: number, piece: number) => void) => {
     for (let p = 0; p < a.length; p++) {
+      if (past[p]) continue; // those are drawn as straight lines, so nobody finds their own street by them
       const ax = Math.floor((x[a[p]] - west) / CELL),
         bx = Math.floor((x[b[p]] - west) / CELL),
         ay = Math.floor((y[a[p]] - south) / CELL),
@@ -214,7 +251,9 @@ interface On {
 }
 const FAR = 1000, // metres. Further from any street than this there is no way
   BESIDE = { beside: 25, count: 6 }, // metres. Streets this much further than the closest count too, such as the other side of a divided road
-  AROUND = { beside: 50, count: 40 }; // when those lead nowhere, as in a car park with its exits missing from the map
+  // When those lead nowhere, as in a car park with its exits missing from the map. An airport or a campus can be large, and there one parks
+  // and walks the rest.
+  AROUND = { walk: { beside: 50, count: 40 }, bike: { beside: 50, count: 40 }, drive: { beside: 500, count: 400 } };
 // The pieces in the squares that lie `ring` squares away from the one of this spot.
 function* around({ west, south, wide, high, first, piece }: Cells, [x, y]: Point, ring: number) {
   const ci = Math.floor((x - west) / CELL),
@@ -326,7 +365,7 @@ function costs(g: Graph, by: By, mine: Set<number> | null) {
     const p = entry >> 1,
       use = g.use[p];
     if (!(use & (entry & 1 ? back : ahead)) || (use & own && mine && !mine.has(p))) return Infinity;
-    return g.metres[p] / pace[g.road[p]];
+    return g.metres[p] / pace[g.road[p]] + Math.max(0, g.past[p] - 1) * WAIT[by];
   };
 }
 const share = (cost: number, part: number) => (part ? cost * part : 0); // not NaN for none of a street that is closed
@@ -378,7 +417,7 @@ function search(
   most: number,
   all: boolean,
 ): { found: (Way | null)[]; everywhere: boolean } {
-  const reachOut = all ? AROUND : BESIDE,
+  const reachOut = all ? AROUND[by] : BESIDE,
     begin = near(g, by, from, reachOut),
     goals = to.map((t) => near(g, by, t, reachOut)),
     cost = costs(g, by, all ? null : ownStreets(g, by, [...begin, ...goals.flat()])),

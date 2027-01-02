@@ -9,16 +9,9 @@ import { placeOf } from './files.ts';
 import { age } from './howdata.ts';
 import { LINKS } from './project.ts';
 import { switches } from './sourcepanel.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-    t: K,
-    p: Partial<HTMLElementTagNameMap[K]> = {},
-    ...k: (Node | string | null)[]
-  ): HTMLElementTagNameMap[K] => {
-    const e = Object.assign(document.createElement(t), p);
-    e.append(...k.filter((k) => k !== null));
-    return e;
-  },
-  count = (n: number) => n.toLocaleString('en-US'),
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
+const count = (n: number) => n.toLocaleString('en-US'),
   many = (n: number, unit: string) => `${count(n)} ${n === 1 ? unit.replace(/s\b/, '') : unit}`,
   COUNTY = /^\d{5}$/;
 export const SUGGEST = LINKS.source + '/issues/new?template=source.md';
@@ -305,35 +298,12 @@ export async function coverage(
     location.href = linkTo(code);
   },
 ) {
-  const d = el('dialog', { id: 'covers' }),
-    title = el('h2', { textContent: 'What covers this place', tabIndex: -1, id: 'cot' }),
-    body = el('div', { className: 'in' }, el('p', { textContent: 'Loading' }));
-  d.setAttribute('aria-labelledby', 'cot');
-  d.append(
-    el(
-      'header',
-      {},
-      title,
-      el('button', {
-        type: 'button',
-        textContent: 'Back to the ride',
-        onclick: () => {
-          d.close();
-        },
-      }),
-    ),
-    body,
-  );
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
-  document.body.append(d);
+  const body = el('div', { className: 'in' }, el('p', { textContent: 'Loading' })),
+    { d, show } = dialog({ id: 'covers', title: 'What covers this place' }, [], body);
   let map: ReturnType<typeof usMap> | null = null,
     panel: Awaited<ReturnType<typeof switches>> | null = null;
   const open = () => {
-    if (!d.open) d.showModal();
-    title.focus();
-    d.scrollTop = 0;
+    show();
     map?.paint();
     panel?.update();
   };

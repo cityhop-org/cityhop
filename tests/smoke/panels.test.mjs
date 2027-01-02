@@ -17,6 +17,9 @@ const ROOT = join(import.meta.dirname, '../..'),
     '.css': 'text/css',
   };
 const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-117.2600' };
+// The button for saved homes only shows to someone who saved one. This list is empty again, as it is right after the last one was taken off it.
+const savedOnce = (page) =>
+  page.addInitScript(() => localStorage.setItem('cityhop-homes', '{"v":1,"homes":[],"was":{"at":0}}'));
 // The button, and something that is only there once its window works.
 const WINDOWS = {
   lay: '#layered input[type=checkbox]',
@@ -74,6 +77,7 @@ async function numbersWindow(browser, url) {
       ? r.fulfill({ status: 404 })
       : r.fulfill({ body: typeof body === 'string' ? body : JSON.stringify(body) });
   });
+  await savedOnce(page);
   await page.goto(url);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
   for (const [kind, words] of Object.entries(SAYS)) {
@@ -140,6 +144,7 @@ async function play(t) {
     });
     page.on('request', (r) => asked.push(new URL(r.url()).pathname));
     await before?.(page);
+    await savedOnce(page);
     await page.goto(url + query);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     return { page, errors, asked };
@@ -178,6 +183,90 @@ test('every window opens on the first click', async (t) => {
       assert.deepEqual(errors, [], `${name}: #${button}`);
       await page.close();
     }
+});
+
+// The panels beside the city, which all come from panel.ts.
+const PANELS = { filt: 'filter', lay: 'layered', dbg: 'debug', sky: 'weather', saves: 'saved' };
+test('one panel is open at a time, its X is large, and Escape goes back to the button that opened it', async (t) => {
+  const { browser, url } = await play(t);
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const page = await browser.newPage({ viewport: size }),
+      errors = [],
+      at = `at ${size.width} px`,
+      shown = () => page.evaluate(() => [...document.querySelectorAll('aside:not([hidden])')].map((e) => e.id)),
+      press = (id) => page.evaluate((id) => document.getElementById(id).click(), id),
+      opened = (id) => page.waitForSelector(`#${id}:not([hidden])`, { timeout: 10000 }),
+      // Where its X is, and what is on top there.
+      cross = (id) =>
+        page.evaluate((id) => {
+          const x = document.querySelector(`#${id} .shut`),
+            r = x.getBoundingClientRect(),
+            top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            box = document.getElementById(id).getBoundingClientRect(),
+            title = document.createRange();
+          title.selectNodeContents(document.querySelector(`#${id} h2`));
+          return {
+            // Other things to press that reach under it.
+            under: [...document.querySelectorAll(`#${id} :is(button,input,select,a,label)`)]
+              .filter((e) => e !== x && e.checkVisibility())
+              .filter((e) => {
+                const b = e.getBoundingClientRect();
+                return b.right > r.left + 1 && b.left < r.right - 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+              })
+              .map((e) => e.textContent || e.tagName),
+            size: [r.width, r.height],
+            icon: x.firstElementChild.getBoundingClientRect().width,
+            free: x.contains(top),
+            corner: [box.right - r.right, r.top - box.top],
+            title: r.left - title.getBoundingClientRect().right,
+          };
+        }, id);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await savedOnce(page);
+    await page.goto(`${url}?town=06073&near=32.9935,-117.2600`);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+    for (const [button, id] of Object.entries(PANELS)) {
+      await press(button);
+      await opened(id);
+      assert.deepEqual(await shown(), [id], `only ${id} is open ${at}`);
+      assert.equal(await page.getAttribute(`#${button}`, 'aria-expanded'), 'true');
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H2', `${id} has the focus ${at}`);
+      const x = await cross(id);
+      assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24, `the X of ${id} is ${x.size} ${at}`);
+      assert.ok(x.free, `something lies over the X of ${id} ${at}`);
+      assert.ok(Math.max(...x.corner.map(Math.abs)) <= 2, `the X of ${id} is in the corner ${at}: ${x.corner}`);
+      assert.deepEqual(x.under, [], `the X of ${id} covers something else to press ${at}`);
+      assert.ok(x.title >= 0, `the title of ${id} runs into the X ${at}`);
+      // Scrolled down it is still there.
+      await page.evaluate((id) => document.getElementById(id).scrollTo(0, 1e4), id);
+      assert.ok((await cross(id)).free, `the X of ${id} stays in sight ${at}`);
+    }
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await shown(), [], 'Escape closes it');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'saves');
+    for (const [button, id] of Object.entries(PANELS)) {
+      await press(button);
+      await opened(id);
+      await page.click(`#${id} .shut`);
+      assert.deepEqual(await shown(), [], `the X closes ${id} ${at}`);
+      assert.equal(await page.getAttribute(`#${button}`, 'aria-expanded'), 'false');
+    }
+    // The card about a home has the same X.
+    await page.evaluate(async () => {
+      (await ride.homes()).nearest();
+    });
+    await opened('home');
+    const x = await cross('home');
+    assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24 && x.free, `the X of the card ${at}: ${JSON.stringify(x)}`);
+    assert.deepEqual(x.under, [], `the X of the card covers something else to press ${at}`);
+    await page.click('#home .shut');
+    assert.deepEqual(await shown(), []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
 });
 
 test('time and weather change while riding, are kept, and nothing of the weather is asked for before', async (t) => {

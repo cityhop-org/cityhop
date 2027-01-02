@@ -46,7 +46,9 @@ export const whyNot = (k: Kind) =>
 // Whether the rider is inside a building that is higher than they are.
 const within = () => {
   const feet = (me.h ?? 0) + me.z;
-  return around(tiles, me.x, me.y, me.x, me.y).some((b) => b.top > feet + STEP && inside(b.P, me.x, me.y));
+  return around(tiles, me.x, me.y, me.x, me.y).some(
+    (b) => b.top > feet + STEP && !(b.low && b.low > feet) && inside(b.P, me.x, me.y),
+  );
 };
 export function switches(corner: HTMLElement, arrive: (spot: Spot) => string | undefined) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));

@@ -29,6 +29,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
     web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
     web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins-file.ts  what the builder wrote down about that, its check and its loader. Only X-ray asks for it
+    web/src/xray-trees.ts  tells real trees from filled-in ones, one by one
     web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
@@ -40,6 +42,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
+    web/src/border-tap.ts  whether a click is on a line
+    web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
+    web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
     web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
@@ -51,6 +56,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city
+    web/src/buildings/finish.ts   what a tall building is made of: the map's color and glass first, then a guess
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
     web/src/garden.ts      draws the ones close by. P switches them off
     web/src/places/        those places, one file per family, and car parks (lots.ts)
@@ -93,20 +100,38 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
+    web/src/roof-trees.ts  takes trees off roofs that reach over from the next square
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
+    pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
+    web/src/parts.ts       puts them in place of the plain block, also for clicks and solid walls
+    pipeline/decks.py      lifts the deck of a bridge where the map gives a piece of it a height, so far the Golden Gate Bridge
+    web/src/deck.ts        what makes such a deck a street: its lines, its height for cars and people
+    web/src/parts-file.ts  what is in their file, and the check of it
+    web/src/buildings/part-shapes.ts  draws one part: its walls and its roof
     pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
     tools/ways-check.mjs   looks at those files as the game does, and tries two trips in each
+    tools/roads-check.mjs  the same for the files of roads.py: drives three trips in each county, over them and over all streets
     tools/ways-read.mjs    reads a county's street files whole, for that check and the tests
     web/src/ways-file.ts   what is in those files, and the check for them
     web/src/walks.ts       real walks to what is nearby, and the guess where there are no streets to follow
+    pipeline/roads.py      the main roads of each county in one small file, from the squares of ways.py
+    pipeline/commute.py    where each county is and how much longer the rush hour makes a trip, from sources/rush.csv
+    web/src/my-places.ts   one or two places that matter to someone, kept in their browser only
+    web/src/my-places-panel.ts   where they enter them, and lookup.ts, which finds the spot of an address or a place
+    web/src/own-trips.ts   their place on the home card. It loads the rest only for someone who has entered a place
+    web/src/drive-part.ts  the trips by car on the card, and drive-words.ts, what is said about them
+    web/src/trips.ts       works each trip out once, for the card and for the saved homes
+    web/src/drive.ts       which files a trip needs, and how long it takes. commute-file.ts checks the one for the whole US
     web/src/route.ts       asks how long a trip takes: fetches the squares of streets around it and hands the question to the worker
     web/src/route-worker.ts  the worker, packed on its own, so that nobody downloads it before the first question
     web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
+    tools/places-check.mjs  opens some 220 places all over the US, those of tools/spots.json, and says where no first picture came
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
     tools/three.mjs        makes our copy of three.js, with only the parts the code uses: make three
     tools/bundle.mjs       packs the code for the website: three files for the start, one for second.ts, and one for each part that comes on demand; pipeline/site.py runs it. tools/published.mjs serves the result to measure it
@@ -138,6 +163,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
     web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map
     web/src/page.ts        finds a part of the page
+    web/src/element.ts     el(), the one way to make a piece of the page
+    web/src/panel.ts       what every panel and large window shares: title, X, Escape, focus, one open at a time
     tests/                 python/, js/ and smoke/ (browser)
     web/src/full-address.ts  whether what is typed is a full US address, and where to look for it
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in

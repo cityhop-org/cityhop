@@ -1,16 +1,7 @@
 // The small pieces the home card is made of.
-export type Child = Node | string | false | null | undefined;
-// Children that are empty are left out.
-const full = (k: Child[]) => k.flatMap((c) => (c ? [c] : []));
-export const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: Child[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...full(k));
-  return e;
-};
+import { el } from './element.ts';
+export { el };
+export type { Child } from './element.ts';
 export const away = (textContent: string, href: string, p: Partial<HTMLAnchorElement> = {}) =>
   el('a', { textContent, href, target: '_blank', rel: 'noopener noreferrer', ...p });
 // A button that opens and closes something further down.
