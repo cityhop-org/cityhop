@@ -21,7 +21,7 @@ import numpy as np
 import osmium
 from PIL import Image, ImageDraw
 
-from . import kinds, match, places, relations, sources
+from . import kinds, match, origins, places, relations, sources
 from . import tiles as tile_files
 from .borders import middle
 from .buildings import HOUSE, big_city, classify
@@ -310,6 +310,7 @@ def build(code, county, most=AT_ONCE):
     )
     for part, data in kept.items():
         tile_files.write_json(f"{OUT}/{code}.{part}.json.gz", data)
+    origins.county(code, origins.today(), OUT, raw=RAW)  # where its heights and trees are from, for the X-ray view
     return {
         "code": code,
         "name": f"{county['name']}, {county['state']}",

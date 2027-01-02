@@ -12,6 +12,9 @@ import { at, index, tiles } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { mGlow, mLeaf, mLine, mPool, mRoad, mSold, shared, trustOf } from './materials.ts';
 import { hit, meets } from './homes.ts';
+import { groves } from './xray-trees.ts';
+import { origins } from './origins-file.ts';
+import type { OriginsFile } from './origins-file.ts';
 import { outline } from './home-outline.ts';
 import { wordFor } from './street-objects.ts';
 import { shown } from './gates.ts';
@@ -35,14 +38,15 @@ import {
   seenFacts,
   stripOf,
   treeFacts,
-  treesOf,
+  treeOf,
   typeName,
 } from './origins.ts';
 export const NEAR = 200; // metres, for the shares
 const COLOURS = KINDS.map((k) => new T.Color(k.colour));
 // A little light of its own, so that the colours can still be read at night and in the shade.
 const PAINT = (c: string) => `diffuseColor.rgb=${c};totalEmissiveRadiance=${c}*.16;`;
-function plain(kind: Kind, more: T.MeshLambertMaterialParameters = {}, leafy = false) {
+// picture: for trees of two kinds, see xray-trees.ts. Where it is light a tree is SEEN, elsewhere a GUESS.
+function plain(kind: Kind, more: T.MeshLambertMaterialParameters = {}, leafy = false, picture?: T.Texture) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide, ...more });
   m.onBeforeCompile = (s) => {
     s.uniforms.uKind = { value: COLOURS[kind] };
@@ -54,8 +58,19 @@ function plain(kind: Kind, more: T.MeshLambertMaterialParameters = {}, leafy = f
         '#include <normal_fragment_begin>',
         'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
       );
+    if (!picture) return;
+    Object.assign(s.uniforms, { uSeen: { value: COLOURS[SEEN] }, uReal: { value: picture } });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uReal;flat varying float vReal;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvReal=texture2D(uReal,vec2(instanceMatrix[3].x,-instanceMatrix[3].z)/512.).r;',
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace('uniform vec3 uKind;', 'uniform vec3 uKind,uSeen;flat varying float vReal;')
+      .replace(PAINT('uKind'), `vec3 kt=vReal>.5?uSeen:uKind;${PAINT('kt')}`);
   };
-  m.customProgramCacheKey = () => `xray ${leafy ? 'leaf' : 'plain'}`;
+  m.customProgramCacheKey = () => `xray ${leafy ? 'leaf' : 'plain'} ${picture ? 'two' : 'one'}`;
   return m;
 }
 // Many things in one mesh, each with its kind in the attribute aX. flat: streets, which are darker, so that they stand out from the ground.
@@ -107,7 +122,12 @@ function wetness(t: Tile) {
 }
 const isWet = (t: Tile, x: number, y: number) => t.wet?.[Math.floor(y / 16) * 32 + Math.floor(x / 16)] === 1;
 // What the files say about a square. laser: of the county this page was opened with. null while that is not here yet.
-function known(t: Tile, laser: Record<string, Measured | undefined>, flown?: string): Known | null {
+function known(
+  t: Tile,
+  laser: Record<string, Measured | undefined>,
+  flown?: string,
+  written?: OriginsFile | null,
+): Known | null {
   const key = `${t.i}_${t.j}`,
     first = county ?? '',
     idx = index();
@@ -121,10 +141,9 @@ function known(t: Tile, laser: Record<string, Measured | undefined>, flown?: str
     shot: idx.shots?.[key],
     laser: laser[key],
     flown,
+    origins: written?.squares[key],
   });
 }
-// Where a measured tree stands beside guessed ones, as on a county line, each has its own colour.
-const kindOfTree = (o: T.Object3D, k: Known) => named(o.name)?.kind ?? treesOf(k);
 const isMany = (o: T.Object3D): o is T.InstancedMesh => o instanceof T.InstancedMesh,
   isMesh = (o?: T.Object3D): o is T.Mesh => o instanceof T.Mesh;
 interface Square {
@@ -208,11 +227,13 @@ export function xray(scene: T.Scene, me: Rider) {
     [mSold, hidden],
     [mGlow, hidden],
   ];
-  const coats = new Map(LAID);
+  const coats = new Map(LAID),
+    woods = groves((picture, leafy) => plain(GUESS, leafy ? { map: mLeaf.map, alphaTest: 0.4 } : {}, leafy, picture));
   let n = 0,
     on = false,
     laser: Record<string, Measured | undefined> = {},
     flown: string | undefined,
+    written: OriginsFile | null = null,
     drawnRound: ReturnType<typeof outline> | null = null;
   const wear = (o: T.Mesh | T.LineSegments, m: T.Material) => {
     changed[n] = o;
@@ -233,7 +254,7 @@ export function xray(scene: T.Scene, me: Rider) {
     if (q.wet !== DRY) q.wet.dispose();
   };
   const study = (t: Tile) => {
-    const k = known(t, laser, flown);
+    const k = known(t, laser, flown, written);
     if (!k) return null;
     const q = { k, kinds: Uint8Array.from(t.entries ?? [], (b, i) => heightOf(b, i, k)) };
     mark(t, q);
@@ -252,11 +273,17 @@ export function xray(scene: T.Scene, me: Rider) {
       else if (m instanceof T.MeshLambertMaterial && !shared.has(m)) wear(o, solid[SEEN]); // signs of shops
     }
   };
+  // Where a measured tree stands beside guessed ones, as on a county line, each has its own colour.
+  const tree = (t: Tile, q: Square, o: T.Mesh) => {
+    const leafy = o.material === mLeaf,
+      measured = named(o.name)?.kind,
+      coat = measured === undefined ? woods.coat(t, q.k, leafy) : null;
+    wear(o, coat ?? (leafy ? leaf : solid)[measured ?? treeOf(q.k, false)]);
+  };
   const square = (t: Tile, q: Square) => {
     for (const o of t.g?.children ?? []) laid(t, q, o);
     if (t.close) for (const it of t.items ?? []) if (it.mesh) wear(it.mesh, solid[q.kinds[it.n]]);
-    for (const o of t.trees?.group.children ?? [])
-      if (o instanceof T.Mesh) wear(o, (o.material === mLeaf ? leaf : solid)[kindOfTree(o, q.k)]);
+    for (const o of t.trees?.group.children ?? []) if (isMesh(o)) tree(t, q, o);
   };
   const thing = (o: T.Object3D) => {
     const what = o.visible ? named(o.name) : null;
@@ -335,9 +362,8 @@ export function xray(scene: T.Scene, me: Rider) {
       for (const it of t.items ?? [])
         if (close(t.i * S + it.x, t.j * S + it.y)) all.buildings[heightOf((t.entries ?? [])[it.n], it.n, q.k)]++;
       treesIn(t, (o) => {
-        const tree = kindOfTree(o, q.k);
         each(o, t, (x, y) => {
-          if (close(x, y)) all.trees[tree]++;
+          if (close(x, y)) all.trees[named(o.name)?.kind ?? woods.kind(t, q.k, x, y)]++;
         });
       });
       for (let x = 8; x < S; x += 16)
@@ -363,7 +389,7 @@ export function xray(scene: T.Scene, me: Rider) {
   // The small things and trees a line from the eye meets.
   function pointed(ray: Ray) {
     const best: { far: number; say: (() => Answer) | null } = { far: 120, say: null };
-    const look = (o: T.InstancedMesh, t: Tile | null, say: () => Answer, tree: boolean) => {
+    const look = (o: T.InstancedMesh, t: Tile | null, say: (x: number, y: number) => Answer, tree: boolean) => {
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       const box = o.geometry.boundingBox;
       if (!box) return;
@@ -375,16 +401,16 @@ export function xray(scene: T.Scene, me: Rider) {
           s = tree
             ? Math.min(past(ray, [x, y, z], r * wide * 0.8, top * 0.35, top), past(ray, [x, y, z], slim, 0, top))
             : past(ray, [x, y, z], Math.max(slim, Math.min(r * wide, top * 0.8)), -0.2, top + slim);
-        if (s < best.far) Object.assign(best, { far: s, say });
+        if (s < best.far) Object.assign(best, { far: s, say: () => say(x, y) });
       });
     };
     for (const t of tiles.values()) {
       const q = squares.get(t);
       if (q && nearTo(t, ray.from[0], ray.from[1], best.far))
         treesIn(t, (o) => {
-          const say = () => ({
+          const say = (x: number, y: number) => ({
             title: 'Tree',
-            facts: named(o.name) ? scanTreeFacts(t.flown) : treeFacts(q.k),
+            facts: named(o.name) ? scanTreeFacts(t.flown) : treeFacts(q.k, woods.real(t, q.k, x, y)),
           });
           look(o, t, say, true);
         });
@@ -448,7 +474,7 @@ export function xray(scene: T.Scene, me: Rider) {
     isOn: () => on,
     // Ready once the heights that were measured are here, since without them nothing could be said about a building.
     async learn() {
-      [laser, flown] = await Promise.all([roofs(), scanYear()]);
+      [laser, flown, written] = await Promise.all([roofs(), scanYear(), origins()]);
     },
     show(yes: boolean) {
       on = yes;
@@ -458,11 +484,13 @@ export function xray(scene: T.Scene, me: Rider) {
       unmark();
       for (const q of soils.values()) wash(q);
       soils.clear();
+      woods.clear();
       for (const m of [...solid, ...leaf, line, walls, street, hidden]) m.dispose();
     },
     count,
     // Squares that are gone leave nothing behind.
     tidy() {
+      woods.tidy((t) => tiles.get(`${t.i}_${t.j}`) !== t);
       for (const [m, q] of soils)
         if (tiles.get(`${q.t.i}_${q.t.j}`) !== q.t) {
           wash(q);

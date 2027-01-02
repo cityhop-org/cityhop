@@ -23,10 +23,13 @@ import {
   shares,
   stripOf,
   treeFacts,
+  treeOf,
   treesOf,
 } from '../../web/src/origins.ts';
 import { printOf } from '../../web/src/square.ts';
 import { isRoofsFile } from '../../web/src/formats.ts';
+import { heightIn, isOriginsFile, typeIn } from '../../web/src/origins-file.ts';
+import { groves } from '../../web/src/xray-trees.ts';
 import { past } from '../../web/src/xray.ts';
 import { dated } from '../../web/src/debug-panel.ts';
 import { grow, trees } from '../../web/src/buildings/trees.ts';
@@ -197,4 +200,78 @@ test('the file of a real county says when its scan was made', () => {
   );
   assert.ok(isRoofsFile(file));
   assert.equal(file.flown, '2014');
+});
+
+// Letters as pipeline/origins.py writes them: A plus four times the height plus the type.
+const letter = (height, type) => String.fromCharCode(65 + 4 * height + type),
+  print = printOf(buildings);
+test('what the builder wrote down decides where a height and a type are from', () => {
+  const letters = [letter(1, 1), letter(2, 2), letter(5, 3), letter(4, 1)].join(''),
+    k = knownOf(found({ origins: [letters, 0, print] }));
+  assert.deepEqual(
+    buildings.map((b, n) => heightOf(b, n, k)),
+    [SEEN, MEASURED, GUESS, GUESS],
+  );
+  const facts = buildings.map((b, n) => buildingFacts(b, n, k));
+  assert.equal(say(facts[0], 'Height').by, 'OpenStreetMap');
+  assert.match(say(facts[1], 'Height').by, /city’s list/);
+  assert.match(say(facts[3], 'Height').by, /floors on the map/);
+  assert.deepEqual(
+    facts.map((f) => say(f, 'Type').kind),
+    [SEEN, GUESS, GUESS, SEEN],
+  );
+  assert.equal(say(facts[2], 'Outline').kind, GUESS, 'a roof that we put there');
+  assert.equal(say(facts[0], 'Outline').kind, SEEN);
+});
+test('a scan still wins, and what was written for other buildings counts for nothing', () => {
+  const all = letter(5, 2).repeat(4),
+    scan = knownOf(found({ used: ['roofs'], laser, flown: '2014', origins: [all, 0, print] }));
+  assert.equal(heightOf(house, 0, scan), MEASURED);
+  assert.equal(say(buildingFacts(house, 0, scan), 'Height').date, 'Scanned in 2014');
+  assert.equal(heightOf(buildings[1], 1, scan), GUESS);
+  for (const origins of [
+    [all, 0, 12345],
+    [all.slice(1), 0, print],
+  ])
+    assert.equal(heightOf(house, 0, knownOf(found({ origins }))), UNKNOWN);
+  assert.equal(heightOf(house, 0, knownOf(found({ parts: ['06073', '06059'], origins: [all, 0, print] }))), UNKNOWN);
+});
+test('trees are told apart one by one', () => {
+  const k = knownOf(found({ origins: ['AAAA', 1, print] })),
+    nyc = knownOf(found({ parts: [''], first: '', nyc: true, origins: ['AAAA', 1, print] })),
+    t = { i: 1, j: 2, cells: [3, 4, 50, 60] },
+    made = [],
+    woods = groves((picture, leafy) => {
+      made.push(leafy);
+      return { dispose: () => made.push('gone') };
+    });
+  assert.equal(treeOf(k, true), SEEN);
+  assert.equal(treeOf(k, false), GUESS);
+  assert.equal(woods.kind(t, k, 512 + 7, 1024 + 9), SEEN);
+  assert.equal(woods.kind(t, k, 512 + 101, 1024 + 121), GUESS);
+  assert.ok(woods.coat(t, k, true));
+  assert.equal(woods.coat(t, k, true), woods.coat(t, k, true), 'made once');
+  woods.tidy(() => true);
+  assert.deepEqual(made, [true, 'gone']);
+  // In New York both are seen, in two ways.
+  assert.equal(woods.coat({ i: 0, j: 0, cells: [1, 1] }, nyc, false), null);
+  assert.match(treeFacts(nyc, true)[0].by, /city’s list of trees/);
+  assert.match(treeFacts(nyc, false)[0].by, /aerial photo/);
+  assert.equal(treeFacts(k, true)[0].by, 'OpenStreetMap');
+  assert.equal(treeFacts(k, false)[0].value, 'Filled in');
+  woods.clear();
+});
+test('the files of New York and of a county pass, and each square fits its buildings', () => {
+  const open = (p) => JSON.parse(gunzipSync(readFileSync(new URL(p, import.meta.url)))),
+    nyc = open('../../public-data/nyc/origins.json.gz'),
+    square = open('../../public-data/nyc/0_0.json.gz');
+  assert.ok(isOriginsFile(nyc));
+  assert.ok(isOriginsFile(open('../fixtures/counties/06073.origins.json.gz')));
+  const o = nyc.squares['0_0'];
+  assert.equal(o[0].length, square.b.length);
+  assert.equal(o[2], printOf(square.b));
+  const known = square.b.filter((_, n) => heightIn(o, n) === 1 || heightIn(o, n) === 2).length;
+  assert.ok(known > 0.9 * square.b.length, 'nearly all heights in Manhattan are from somewhere');
+  assert.ok(square.b.every((_, n) => typeIn(o, n) < 4));
+  assert.ok(!isOriginsFile({ trees: ['a', 'b'], squares: { '0_0': ['a', 0, 1] } }), 'a letter nobody knows');
 });

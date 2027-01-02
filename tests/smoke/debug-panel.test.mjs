@@ -75,7 +75,9 @@ test('the debug panel', async (t) => {
           ? join(ROOT, 'web/index.html')
           : path.startsWith('/data/us/')
             ? join(ROOT, 'tests/fixtures/counties', path.slice(9))
-            : join(ROOT, 'web', path);
+            : path.startsWith('/data/')
+              ? join(ROOT, 'public-data', path.slice(6))
+              : join(ROOT, 'web', path);
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
     const all = read(file),
       part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
@@ -96,7 +98,7 @@ test('the debug panel', async (t) => {
     await browser.close();
     server.close();
   });
-  const visit = async (size, still) => {
+  const visit = async (size, still, at = AT) => {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } }),
       asked = [],
       errors = [];
@@ -112,7 +114,7 @@ test('the debug panel', async (t) => {
       window.requestAnimationFrame = (f) => ask(() => f(1e9));
       Math.random = () => 0.5;
     }, still);
-    await page.goto(`http://127.0.0.1:${server.address().port}/${AT}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/${at}`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     return { page, asked, errors };
   };
@@ -206,6 +208,22 @@ test('the debug panel', async (t) => {
     await weather('clear');
     await page.waitForTimeout(6000);
     assert.ok((await differ(page, snowy, await picture(page))) > 20, 'there was snow');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+  await t.test('in New York nearly every height is from somewhere, and a click says from where', async () => {
+    const { page, asked, errors } = await visit([1440, 900], false, '?town=nyc&spot=40.742440,-73.988940,200,12');
+    assert.ok(!asked.some((u) => /origins/.test(u)), 'nobody waits for that file');
+    await page.click('#dbg');
+    await page.click('#debug .on');
+    await page.waitForFunction(() =>
+      /\d% map, photo or record/.test(document.querySelector('#debug .near li')?.textContent),
+    );
+    const share = await page.innerText('#debug .near li');
+    assert.doesNotMatch(share, /100%|[2-9]\d% unknown/, share);
+    await page.mouse.click(740, 250);
+    await page.waitForFunction(() => /Flatiron Building/.test(document.getElementById('debug').textContent));
+    assert.match(await page.innerText('#debug'), /Height: 300 ft\s+Map, photo or record\. OpenStreetMap/);
     assert.deepEqual(errors, []);
     await page.close();
   });

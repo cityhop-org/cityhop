@@ -1,6 +1,8 @@
 // Where each thing in the city comes from, as far as the map files say. Only rules and words, no drawing: xray.ts colours by it and
 // debug-panel.ts shows it. What a file does not record is unknown here too. It is never worked out from how a value looks.
 import type { Building, Measured, Shot } from './formats.ts';
+import type { Origins } from './origins-file.ts';
+import { HEIGHT, TYPE, heightIn, typeIn } from './origins-file.ts';
 import { printOf } from './square.ts';
 // The places of these in KINDS are the numbers that the drawing works with.
 export const MEASURED = 0,
@@ -30,6 +32,7 @@ export interface Known {
   roofs: 'yes' | 'no' | 'unclear'; // and the roof colours
   laser?: Measured;
   flown?: string; // the year of that scan
+  origins?: Origins; // what the builder wrote down about these very buildings and trees
 }
 // What the page has of a square. parts: the codes of the counties it is made of, and first: that of the place this page was opened with, ''
 // for a town of its own. listed: whether that place has this square. used: the sources in it. shot: where its aerial photo lies.
@@ -43,6 +46,7 @@ export interface Found {
   shot?: Shot;
   laser?: Measured;
   flown?: string;
+  origins?: Origins;
 }
 // The same question that square.ts asks before it believes a file: was it made for these very buildings?
 const fits = (b: Building[], n: number, print?: number) =>
@@ -62,7 +66,9 @@ export function knownOf(q: Found): Known | null {
   const own = q.parts.length === 1 && q.parts[0] === q.first,
     scan = own && q.used.includes('roofs');
   if (scan && !q.laser) return null;
-  const k: Known = { own, listed: !q.first, nyc: q.nyc, ...ofPhotos(q, own) };
+  const k: Known = { own, listed: !q.first, nyc: q.nyc, ...ofPhotos(q, own) },
+    o = q.origins;
+  if (own && o && fits(q.buildings, o[0].length, o[2])) k.origins = o;
   if (scan && q.laser && fits(q.buildings, q.laser[0], q.laser[3])) return { ...k, laser: q.laser, flown: q.flown };
   return k;
 }
@@ -82,12 +88,23 @@ const PLACE = 4,
 const FIXED: Record<string, number | undefined> = { canopy: 50, roof: 40 };
 const fixed = (b: Building) => b[1] === PLACE && FIXED[b[4]] === b[0];
 const scanned = (k: Known, n: number) => (k.laser?.[1][n] ?? 0) > 0;
+const OF_HEIGHT: Kind[] = [UNKNOWN, SEEN, MEASURED, MEASURED, GUESS, GUESS],
+  OF_TYPE: Kind[] = [UNKNOWN, SEEN, GUESS, GUESS];
+const heightCode = (k: Known, n: number) => (k.origins ? heightIn(k.origins, n) : HEIGHT.unknown),
+  typeCode = (k: Known, n: number) => (k.origins ? typeIn(k.origins, n) : TYPE.unknown);
 export function heightOf(b: Building, n: number, k: Known): Kind {
   if (scanned(k, n)) return MEASURED;
+  const code = heightCode(k, n);
+  if (code) return OF_HEIGHT[code];
   return fixed(b) ? GUESS : UNKNOWN;
 }
 // Of a square that two counties share, each planted its own side.
 export const treesOf = (k: Known): Kind => (k.own && k.listed ? SEEN : UNKNOWN);
+// The same of one tree. real: it is on the map or on the city's list.
+export function treeOf(k: Known, real: boolean): Kind {
+  if (!k.origins || k.listed) return treesOf(k);
+  return real ? SEEN : GUESS;
+}
 const ofPhoto = { yes: SEEN, no: GUESS, unclear: UNKNOWN } as const;
 export const groundOf = (k: Known): Kind => ofPhoto[k.photo];
 // Strips on the ground lie at heights of their own, see Paint in tile-shape.ts: lawns, drives and painted lines are ours, streets and paths are on the map.
@@ -99,9 +116,18 @@ const length = (m: number, feet: boolean) => (feet ? `${Math.round(m * 3.281)} f
 const SCAN = 'USGS laser scan',
   MAP = 'OpenStreetMap',
   RULE = 'Our rules';
+const HEIGHTS: Record<number, Pick<Fact, 'by' | 'row'> | undefined> = {
+  [HEIGHT.map]: { by: MAP, row: 'map' },
+  [HEIGHT.city]: { by: 'The city’s list of buildings, measured from the air', row: 'towers' },
+  [HEIGHT.laser]: { by: SCAN },
+  [HEIGHT.floors]: { by: 'The floors on the map, times what is usual for one' },
+  [HEIGHT.rule]: { by: `${RULE}, from its size and type` },
+};
 function heightFact(b: Building, n: number, k: Known, feet: boolean): Fact {
   const kind = heightOf(b, n, k),
-    fact = { what: 'Height', value: length(b[0] / 10, feet), kind };
+    fact = { what: 'Height', value: length(b[0] / 10, feet), kind },
+    said = scanned(k, n) ? undefined : HEIGHTS[heightCode(k, n)];
+  if (said) return { ...fact, ...said };
   if (kind === MEASURED) return { ...fact, by: SCAN, date: k.flown && `Scanned in ${k.flown}` };
   if (kind === GUESS) return { ...fact, by: `${RULE}: open roofs like this all get the same height` };
   if (!k.own)
@@ -135,6 +161,12 @@ const ROOFS: Record<Known['roofs'], Omit<Fact, 'what'>> = {
 };
 const WALLS = ['', 'Siding', 'Brick', 'Brick and siding', 'Block', 'Stucco', 'Vinyl', 'Stone'],
   TYPES: Record<number, string | undefined> = { [HOUSE]: 'House', [ROW]: 'Row of townhouses', [SHOP]: 'Shop' };
+const OF_TYPES: Pick<Fact, 'by' | 'row'>[] = [
+  { by: 'Tags on the map or our rules. The file does not say which' },
+  { by: MAP, row: 'map' },
+  { by: `${RULE}, from its size and what stands around it` },
+  { by: RULE },
+];
 export const typeName = (b: Building) =>
   b[1] === PLACE
     ? b[4].charAt(0).toUpperCase() + b[4].slice(1).replaceAll('_', ' ')
@@ -142,19 +174,16 @@ export const typeName = (b: Building) =>
 // Everything we draw of one building, and where we have it from. wall: its digit in the square's w.
 export function buildingFacts(b: Building, n: number, k: Known, { year = 0, wall = 0, feet = true } = {}): Fact[] {
   const out: Fact[] = [
-    { what: 'Outline', value: 'Drawn by hand or traced', kind: SEEN, by: MAP, row: 'map' },
+    typeCode(k, n) === TYPE.added
+      ? { what: 'Outline', value: 'Put here by us', kind: GUESS, by: 'The map has the pumps, and no roof over them' }
+      : { what: 'Outline', value: 'Drawn by hand or traced', kind: SEEN, by: MAP, row: 'map' },
     heightFact(b, n, k, feet),
     roofShape(n, k),
     { what: 'Roof color', ...ROOFS[k.roofs] },
     wall
       ? { what: 'Walls', value: WALLS[wall] ?? 'On record', kind: SEEN, by: 'Tax records' }
       : { what: 'Walls, windows, doors', value: 'Made up', kind: GUESS, by: RULE },
-    {
-      what: 'Type',
-      value: typeName(b),
-      kind: UNKNOWN,
-      by: 'Tags on the map or our rules. The file does not say which',
-    },
+    { what: 'Type', value: typeName(b), kind: OF_TYPE[typeCode(k, n)], ...OF_TYPES[typeCode(k, n)] },
   ];
   if (b[1] === PLACE && b[5]) out.unshift({ what: 'Name', value: b[5], kind: SEEN, by: MAP, row: 'map' });
   if (year) out.push({ what: 'Built', value: String(year), kind: SEEN, by: 'NYC Open Data', row: 'towers' });
@@ -169,7 +198,8 @@ export const scanTreeFacts = (flown?: string): Fact[] => {
     { what: 'Kind of tree', value: 'Tall, slender ones are drawn as pines', kind: GUESS, by: RULE },
   ];
 };
-export const treeFacts = (k: Known): Fact[] => [
+// A county whose builder wrote nothing down yet.
+const treesUnclear = (k: Known): Fact =>
   treesOf(k) === SEEN
     ? {
         what: 'Where it stands',
@@ -185,7 +215,19 @@ export const treeFacts = (k: Known): Fact[] => [
         value: 'About here',
         kind: UNKNOWN,
         by: 'Trees on the map, woods we fill in, and yards we plant. The file does not say which',
-      },
+      };
+// real: as for treeOf.
+function treeSpot(k: Known, real: boolean): Fact {
+  const at = { what: 'Where it stands', value: 'About here', kind: treeOf(k, real) };
+  if (k.listed)
+    return real
+      ? { ...at, by: 'The city’s list of trees', row: 'trees' }
+      : { ...at, by: 'An aerial photo that is dark green here, inside a park', row: 'photo' };
+  if (real) return { ...at, by: MAP, row: 'map' };
+  return { ...at, value: 'Filled in', by: `${RULE}, for woods on the map and the yards of houses` };
+}
+export const treeFacts = (k: Known, real = false): Fact[] => [
+  k.origins ? treeSpot(k, real) : treesUnclear(k),
   { what: 'Size and kind', value: 'Made up', kind: GUESS, by: RULE },
 ];
 const GROUND: Record<Known['photo'], Fact> = {
