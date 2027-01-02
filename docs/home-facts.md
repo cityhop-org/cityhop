@@ -60,13 +60,13 @@ Seventeen sources can be read. Between them they cover 67 million people:
 | [Worcester, MA](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.2 million | "can be freely distributed as long as the metadata entry is not modified or deleted" | year, size, storeys | outline | 2026-12-28 |
 | [Napa County, CA](https://www.arcgis.com/home/item.html?id=eef5363332e04774a6f52dfd40a04062) | 0.1 million | "made available under the Public Domain Dedication and License" | year, size, beds, baths (46%), storeys (33%) | outline | 2027-01-01 |
 
-Made so far, on 2 January 2027, for 39 million people:
+Made so far, on 2 January 2027, for 44 million people:
 
 | Source | Counties | People | Homes in the records | Matched | Buildings | Houses on our map with a fact | Files |
 |---|---|---|---|---|---|---|---|
 | Los Angeles County, CA | 1 of 1 | 9.8 million | 1,920,997 | 84% | 1,482,407 | 63% | 19.4 MB |
+| New Jersey | 21 of 21 | 9.5 million | 2,490,983 | 27% | 673,916 | 66% | 8.3 MB |
 | Maryland | 24 of 24 | 6.3 million | 1,943,040 | 59% | 1,092,121 | 70% | 16.3 MB |
-| New Jersey | 5 of 21 | 3.9 million | 810,198 | 35% | 280,966 | 67% | 3.1 MB |
 | Connecticut | 9 of 9 | 3.7 million | 1,082,794 | 82% | 878,362 | 69% | 15.5 MB |
 | Twin Cities, MN | 7 of 7 | 3.2 million | 947,841 | 49% | 460,249 | 67% | 5.8 MB |
 | Utah | 24 of 24 | 3.1 million | 947,812 | 63% | 597,152 | 69% | 8.2 MB |
@@ -133,6 +133,7 @@ The four sources with terms of their own, Los Angeles County, Florida, New Jerse
 | [New York City, PLUTO](https://data.cityofnewyork.us/d/64uk-42ks) | 8.5 million | city law: open data comes ["without any registration requirement, license requirement or restrictions on their use"](https://nycadmincode.readthedocs.io/t23/c05/index.html) | year, size, floors, point | the page has New York's building years already, in a format of its own. Size would be new |
 | [District of Columbia](https://opendata.dc.gov) | 0.7 million | "licensed under a Creative Commons Attribution 4.0 International License" | year, size, beds, baths, storeys, walls | the table of houses was empty that day. Needs a second table for the position |
 | [Clermont County, OH](https://internal.opendata.clermontauditor.org/d/dh49-9zqk) | 0.2 million | "Public Domain" | year, size, beds, baths, storeys, walls | its column for the position is empty. The other two columns need a conversion we do not have |
+| [Jackson County, OR](https://www.arcgis.com/home/item.html?id=58ae5e6d9699445bad7ad78528785690) | 0.2 million | "CC BY 4.0" | year, outline | its server stopped answering, twice |
 | [Wake County, NC](https://data-wake.opendata.arcgis.com) (Raleigh) | 1.2 million | CC BY 4.0 in the federal catalogue | year and size, as we remember them: not checked | the server does not answer us |
 
 Nothing about homes in it: the statewide parcels of Indiana. The same, with a clear licence: those of Washington ("may be freely used, copied, modified, redistributed") and Virginia (CC0). East Baton Rouge, LA has building outlines in the public domain with height (182,198 of 197,273) and floors (162,087), but a year for only 1,714. That fits [#66](https://github.com/cityhop-org/cityhop/issues/66).
