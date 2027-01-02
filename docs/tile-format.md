@@ -103,25 +103,36 @@ A square in the pack is four lists of whole metres, `[[x, ...], [y, ...], [heigh
 - About 1 in 30 has the middle of its crown over a roadway. Its trunk stands beside it.
 - The trees do not depend on the order of the buildings, so there is no fingerprint (`pipeline/match.py`).
 
-## `ways.json.gz`, streets as a network
+## `ways.pack` and `ways.json.gz`, streets as a network
 
-One per county (`us/<code>.ways.json.gz`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. The home card uses it for walks, and only once it is open. New York has one of its own in `public-data/nyc/ways.json.gz`, which measures from that town's origin. The squares cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
+Two per county (`us/<code>.ways.pack`), made by `pipeline/ways.py` from OpenStreetMap, to work out how long a trip takes. The home card uses them for walks, and only once it is open. The squares for drawing cannot do this: they do not say which streets are one-way, how fast they are or where a tunnel goes.
 
-| Key | Value |
+The pack is the streets in squares of 1024 m glued together, each gzipped on its own. A browser asks for those around a home only: at most about 300 KB with the index, in Los Angeles too. New York uses the files of its county, 36061.
+
+| Key in `ways.json.gz` | Value |
 |---|---|
 | `source`, `url`, `licence`, `updated` | whom to credit, and the date of the OpenStreetMap file |
 | `origin` | `[lat, lon]`, the same as in the county's index |
-| `x`, `y` | crossings and bends in whole metres from the origin, each measured from the one before |
+| `roads` | `[kind, limit]`: a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
+| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `size` | the side of a square in metres |
+| `i`, `j`, `bytes` | the squares in the order of the pack: column and row, each measured from the square before, and how many bytes. They come in blocks, so that neighbours lie close together and need few requests |
+
+| Key in a square | Value |
+|---|---|
+| `x`, `y` | crossings and bends in whole metres from the south-west corner, each measured from the one before |
 | `from`, `to` | the two ends of each piece of street, as positions in `x` and `y`. `from` is measured from the piece before, `to` from `from` |
 | `more` | how many metres a piece is longer than the straight line between its ends |
-| `road`, `roads` | for each piece a position in `roads`: `[kind, limit]`, a position in `kinds` and the speed limit in km/h, 0 when the map does not say |
-| `kinds` | the kinds of way as OpenStreetMap names them, such as `residential`. New ones go at the end |
+| `road` | for each piece a position in `roads` |
 | `use` | who may use a piece, added up: 1 cars from the first end to the second, 2 cars back, 4 and 8 the same for bicycles, 16 feet, 32 cars only to get there and not to drive through, 64 the same for feet and bicycles |
+| `seam` | `[positions, numbers]` of crossings that are in another square of the county too. Both are measured from the one before. A crossing has the same number in all of them |
 | `edge` | `[position, lat, lon]` of places where the next county goes on, in degrees times ten million |
 
-- **Joining two counties.** A street that crosses the border is whole in both files. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
+- **Joining squares.** A piece of street is in the square of its first end, and brings its other end along when that lies in the next one. Equal numbers in `seam` are one crossing.
+- **Joining two counties.** A street that crosses the county line is whole in both. Its two ends are in the `edge` of both, with exactly the same numbers. So find equal pairs and treat them as one crossing. The street is then there twice, which does no harm.
 - A piece ends at each crossing, and where a street bends more than 15 m off the straight line.
-- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries. Counties end at the shore, so a piece of a bridge that is a way of its own, all of it over water, would be missing too. We know of none: the Golden Gate and the Bay Bridge are whole.
+- **Left out:** driveways shorter than 60 m that lead to one house, pieces that hang together with nothing, turns that are not allowed, and ferries.
+- **Bridges over water.** Counties end at the shore, so a bridge, causeway or tunnel with no point on land is in no county's map file: the Seven Mile Bridge, for one. `pipeline/ways.py water` finds those in the map of the whole US, and each county that one of them starts from gets it.
 - A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
 - `limit` leaves out what cannot be. Somebody typed 302 mph.
 
@@ -249,7 +260,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
-| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | refused. A limit that cannot be counts as not known, and a bad `edge` goes |
+| streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | the square is refused, and then the card keeps its guess. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |
 | jobs, storage (checked in `web/src/numbers.ts`, which only loads with its window) | dates and times that exist, counts from 0 | numbers.ts | the run, job or kind goes |

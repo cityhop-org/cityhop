@@ -76,6 +76,8 @@ export async function walksTo(
     to: close.map((g) => place(g.x, g.y)),
     counties: [code, ...next],
     most: MOST,
+    // Someone who walks out and back to the furthest of them in that time never gets further away than this.
+    reach: ((MOST / 60) * PACE + Math.max(...close.map((g) => g.far))) / 2,
   }).catch(() => null);
   if (!found) return null;
   // Without the streets of its county nobody can say that there is no way to a place.
@@ -86,9 +88,13 @@ export async function walksTo(
     }),
   );
 }
-// The one to show: the quickest walk, else the closest in a straight line. goals are the closest first.
+// The one to show: the quickest walk, else the closest in a straight line. What is right here needs no walk.
 export function quickestOf<G extends Goal>(goals: G[], walks: Map<Goal, Walk | null> | null): G {
-  const time = (g: G) => walks?.get(g)?.seconds ?? Infinity,
-    first = goals.reduce((best, g) => (time(g) < time(best) ? g : best));
-  return goals[0].far < HERE ? goals[0] : first;
+  const time = (g: G) => (g.far < HERE ? 0 : (walks?.get(g)?.seconds ?? Infinity));
+  return goals.reduce((best, g) => {
+    const sooner = time(g) - time(best);
+    return sooner < 0 || (!(sooner > 0) && g.far < best.far) ? g : best;
+  });
 }
+// How far that is, to compare two homes by.
+export const wayOf = (far: number, walk?: Walk | null) => walk?.metres ?? far * LONGER;

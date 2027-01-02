@@ -51,11 +51,6 @@ interface Near {
   county: string;
 }
 type Spotted = Pick<Near, 'name' | 'x' | 'y' | 'county'>;
-interface None {
-  kind: string;
-  label: string;
-  far?: undefined;
-}
 // The point of an outline closest to a spot, or the spot itself when it lies inside. The outline is a first point and then steps.
 export function edge(steps: number[], x: number, y: number): Point {
   const p: Point[] = [];
@@ -104,13 +99,55 @@ export function closestFew(data: Pick<NearFile, 'kinds'>, x: number, y: number, 
     return few;
   });
 }
-// The closest one of each kind. Without one: {kind, label}.
-export const closestOf = (data: Pick<NearFile, 'kinds'>, x: number, y: number): (Near | None)[] =>
-  closestFew(data, x, y, 1).map((few, i) => few.at(0) ?? { kind: KINDS[i][0], label: KINDS[i][1] });
-// In words, from the straight line alone: "4 min drive".
-export function timeTo(far: number) {
-  const t = timeOf(far);
-  return t ? `${t.min} min ${t.by}` : 'right here';
+// In words: "4 min walk", and "~4 min walk" when it is a guess.
+export function timeTo(far: number, walk?: Walk | null) {
+  const t = timeOf(far, walk);
+  return t ? `${t.guess ? '~' : ''}${t.min} min ${t.by}` : 'right here';
+}
+// All that is known of what is near a spot. The card and the list of saved homes both go by it, so that they say the same.
+export interface Look {
+  places: NearFile | null;
+  taught: SchoolsFile | null;
+  found: Near[][]; // the closest few of each kind that has any
+  schools: Close[];
+  walks: Map<Goal, Walk | null> | null; // along the streets. null until they are here, and where there are none
+  walked: Promise<void>; // once that is settled
+}
+async function lookNow(x: number, y: number): Promise<Look> {
+  const code = countyAt(x, y),
+    [places, taught] = await Promise.all([fetchPlaces(code), fetchSchools(code)]),
+    schools = taught ? closestSchools(taught, x, y) : [],
+    // The list of schools says more than the map does, so where it is here the school of the map goes.
+    found = (places ? closestFew(places, x, y) : []).filter(
+      (few) => few.length && !(schools.length && few[0].kind === 'school'),
+    ),
+    look: Look = { places, taught, found, schools, walks: null, walked: Promise.resolve() };
+  look.walked = walksTo(code, [x, y], [...found.flat(), ...schools]).then((walks) => {
+    look.walks = walks;
+  });
+  return look;
+}
+let last: { at: string; look: Promise<Look> } | null = null;
+export function lookAround(x: number, y: number): Promise<Look> {
+  const at = `${countyAt(x, y)} ${x} ${y}`;
+  if (last?.at === at) return last.look;
+  const made = { at, look: lookNow(x, y) };
+  last = made;
+  // What did not come is asked for again next time.
+  void made.look.then(async (look) => {
+    await look.walked;
+    if (last === made && !(look.places && look.walks)) last = null;
+  });
+  return made.look;
+}
+// The one of each kind that the card shows: metres in a straight line, and the walk.
+export function shownOf({ found, schools, walks }: Look): [kind: string, far: number, walk?: Walk | null][] {
+  const all: [string, Goal[]][] = found.map((few) => [few[0].kind, few]);
+  if (schools.length) all.push(['school', schools]);
+  return all.map(([kind, goals]) => {
+    const p = quickestOf(goals, walks);
+    return [kind, p.far, walks?.get(p)];
+  });
 }
 // The closest spot on a street, looking at the place: nobody wants to land inside a store. Only squares that are loaded are known.
 export function onStreet(x: number, y: number, far = 250) {
@@ -173,7 +210,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     );
   let from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
   note?.append(how);
-  let walks: Map<Goal, Walk | null> | null = null; // along the streets, once they are here
+  let walks: Look['walks'] = null;
   const again: (() => void)[] = []; // what to draw a second time then
   // Something that is drawn now, and once more in the same place when the walks are here. Who had it in focus keeps it there.
   const live = <E extends HTMLElement>(make: () => E) => {
@@ -296,14 +333,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
       { type: 'button', className: 'fold' },
       icon('school'),
       line('name', 'Schools', line('turn')),
-      live(() =>
-        time(
-          quickestOf(
-            [...found].sort((a, b) => a.far - b.far),
-            walks,
-          ),
-        ),
-      ),
+      live(() => time(quickestOf(found, walks))),
     );
     opener(button, school, (open) => {
       if (!whole) taught = open;
@@ -311,22 +341,24 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     })(whole || taught);
     return el('li', {}, button);
   };
-  // The real walks, once the streets are here. Until then, and where there are none, the guess stays.
-  const walk = async (code: string, source: string, goals: Goal[]) => {
-    walks = await walksTo(code, [x, y], goals);
-    if (!walks) return;
-    how.textContent = ` ${WALKS}${source}`;
-    for (const draw of again) draw();
+  // The guess stands there until the streets are here, and stays where there are none.
+  const settle = async (seen: Look) => {
+    const source = seen.places ? ` Source: OpenStreetMap, ${seen.places.updated}.` : '',
+      tell = () => {
+        how.textContent = walks ? ` ${WALKS}${source}` : source;
+      };
+    tell();
+    if (walks) return;
+    await seen.walked;
+    walks = seen.walks;
+    tell();
+    if (walks) for (const draw of again) draw();
   };
   const load = async () => {
     say.textContent = 'Looking\u2026';
-    const code = countyAt(x, y),
-      [d, all] = await Promise.all([fetchPlaces(code), fetchSchools(code)]),
-      schools = all ? closestSchools(all, x, y) : [],
-      // The list of schools says more than the map does, so where it is here the school of the map goes.
-      found = (d ? closestFew(d, x, y) : []).filter(
-        (few) => few.length && !(schools.length && few[0].kind === 'school'),
-      );
+    const seen = await lookAround(x, y),
+      { taught: all, found, schools } = seen;
+    walks = seen.walks;
     if (!found.length && !schools.length) {
       // On a card about a home, what is not known is left out.
       if (whole) say.textContent = 'There is no list of places for this area yet.';
@@ -347,9 +379,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     }
     list.replaceChildren(...found.map((few) => live(() => long(quickestOf(few, walks)))));
     more.hidden = whole || !found.length;
-    const source = d ? ` Source: OpenStreetMap, ${d.updated}.` : '';
-    how.textContent = source;
-    await walk(code, source, [...found.flat(), ...schools]);
+    await settle(seen);
   };
   void load();
   // more: the button that opens the long list. It goes in the last row of the card.

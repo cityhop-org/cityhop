@@ -2,11 +2,7 @@
 import './fake-canvas.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { quickestOf, timeOf, walksTo } from '../../web/src/walks.ts';
-import { graphOf, metresFrom, ways } from '../../web/src/route-graph.ts';
-import { isWays } from '../../web/src/ways-file.ts';
 
 const goal = (far, county = '') => ({ x: far, y: 0, far, county }),
   place = (x, y) => [x / 1e5, y / 1e5],
@@ -34,7 +30,14 @@ test('only what is close enough to walk to is asked for', async () => {
     [found, asked] = await walk([near, far, here], [minutes(7)]);
   assert.deepEqual([...found], [[near, minutes(7)]]);
   assert.equal(asked.length, 1);
-  assert.deepEqual(asked[0], { by: 'walk', from: [0, 0], to: [[0.005, 0]], counties: ['36029'], most: 3600 });
+  assert.deepEqual(asked[0], {
+    by: 'walk',
+    from: [0, 0],
+    to: [[0.005, 0]],
+    counties: ['36029'],
+    most: 3600,
+    reach: 2650,
+  });
   const [none, silent] = await walk([far, here], []);
   assert.equal(none, null);
   assert.equal(silent.length, 0, 'nothing is fetched for that');
@@ -91,15 +94,6 @@ test('the quickest walk wins, and the closest where nobody knows', () => {
     a,
   );
   const here = goal(3);
+  assert.equal(quickestOf([c, b, a], null), a, 'in any order');
   assert.equal(quickestOf([here, b], new Map([[b, minutes(3)]])), here);
-});
-test('the streets of New York are there: the Empire State Building to Grand Central', () => {
-  const file = JSON.parse(gunzipSync(readFileSync(new URL('../../public-data/nyc/ways.json.gz', import.meta.url))));
-  assert.ok(isWays(file));
-  const index = JSON.parse(gunzipSync(readFileSync(new URL('../../public-data/nyc/index.json.gz', import.meta.url))));
-  assert.deepEqual(file.origin, index.origin, 'both measure from the same place');
-  const g = graphOf([file]),
-    at = (spot) => metresFrom(g.origin, spot),
-    [w] = ways(g, 'walk', at([40.7484, -73.9857]), [at([40.7527, -73.9772])]);
-  assert.ok(w.metres > 850 && w.metres < 1300, `${w.metres} m`);
 });

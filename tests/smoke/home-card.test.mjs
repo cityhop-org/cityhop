@@ -28,6 +28,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       kind = /^\/data\/us\/06073\.(\w+)\.json\.gz$/.exec(path)?.[1];
     asked.push(path);
     if (path.includes(hold.path)) await hold.until;
+    if (path === '/data/us/06073.ways.pack' && made.pack) return res.writeHead(200).end(made.pack);
     if (kind && made[kind]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[kind])));
     const file =
       path === '/'
@@ -378,19 +379,26 @@ test('a click on a house shows a label over it and a card', async (t) => {
       kinds: { grocery: [place(5, 'River Market'), place(2, 'Corner Grocery')], cafe: [place(5, 'River Cafe')] },
     };
     const index = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/counties/06073.json.gz'))));
-    const streets = {
-      origin: index.origin,
-      kinds: ['residential'],
-      roads: [[0, 40]],
-      x: steps(nodes.map((p) => p[0])),
-      y: steps(nodes.map((p) => p[1])),
-      from: steps(pieces.map((p) => p[0])),
-      to: pieces.map(([a, b]) => b - a),
-      more: all(0),
-      road: all(0),
-      use: all(31),
-      edge: [],
-    };
+    // All of it in one square. The worker reads `square`, the page the list that says where it is.
+    const square = {
+        x: steps(nodes.map((p) => p[0] + 1e5)),
+        y: steps(nodes.map((p) => p[1] + 1e5)),
+        from: steps(pieces.map((p) => p[0])),
+        to: pieces.map(([a, b]) => b - a),
+        more: all(0),
+        road: all(0),
+        use: all(31),
+        seam: [[], []],
+        edge: [],
+      },
+      streets = (square) => {
+        made.pack = gzipSync(JSON.stringify(square));
+        made.ways = {
+          ...{ origin: index.origin, kinds: ['residential'], roads: [[0, 40]], size: 1e5 },
+          ...{ i: [-1], j: [-1], bytes: [made.pack.length] },
+        };
+      };
+    assert.ok(Math.max(...nodes.flat()) < 0, 'the house lies south-west of the middle of the county');
     const rows = (page) =>
       page.evaluate(() =>
         [...document.querySelectorAll('#home .quick li')].map((li) => {
@@ -406,7 +414,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       );
     let arrive;
     hold = { path: '.ways.', until: new Promise((ok) => (arrive = ok)) };
-    made.ways = streets;
+    streets(square);
     asked.length = 0;
     const walker = await visit(),
       spot = await stand(walker);
@@ -435,7 +443,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(await walker.textContent('#home .near .why'), /Walks follow the streets/);
     await walker.close();
     // A file that cannot be read: the guess stays, marked as one.
-    made.ways = { ...streets, from: [] };
+    streets({ ...square, from: [] });
     const broken = await visit();
     await broken.mouse.click(...(await stand(broken)));
     await broken.waitForSelector('#home .quick li');
@@ -446,6 +454,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
     );
     await broken.close();
     delete made.ways;
+    delete made.pack;
     delete made.near;
   });
   await t.test('on a phone the card covers at most half, with the label above it', async () => {
