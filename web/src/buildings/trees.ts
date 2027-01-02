@@ -292,9 +292,9 @@ export function grow(
         );
         xy[i * 2] = x;
         xy[i * 2 + 1] = y;
-        col[i * 3] = 0.8 + r2 * 0.5;
-        col[i * 3 + 1] = (0.82 + r * 0.3) * (dusty ? 0.8 : 1);
-        col[i * 3 + 2] = (0.8 + r2 * 0.25) * (dusty ? 1.15 : 1);
+        col[i * 3] = (0.8 + r2 * 0.5) * (dusty ? 0.94 : 1);
+        col[i * 3 + 1] = (0.82 + r * 0.3) * (dusty ? 0.86 : 1);
+        col[i * 3 + 2] = (0.8 + r2 * 0.25) * (dusty ? 0.95 : 1);
       });
       return { kind, n, mat, col, xy };
     });
