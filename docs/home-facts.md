@@ -145,7 +145,7 @@ Counted on 2 January 2027 from the publishers' own lists of columns ([#218](http
 | Worcester | The market value on the January 1 before that tax year began, as the city found it. | City of Worcester: the assessor's job is ["to determine the market value of every parcel of property in the City as of January 1"](https://www.worcesterma.gov/finance/taxes-assessments/valuation-determination), and [for 2027](https://www.worcesterma.gov/finance/document-center/commercial-industrial-expense-form.pdf) that is January 1, 2026 |
 | Florida, not on the card yet | The county's just value. A homestead may be taxed on less. | Florida Department of Revenue, [PT-112](https://floridarevenue.com/property/Documents/pt112.pdf): for homesteads, "the assessed value will never be more than the just value" and rises by at most 3% |
 
-How many buildings of the files of 2 January 2027 got what. One of the 99 files, Rich County, Utah, has no home in it:
+How many buildings of the files of 3 January 2027 got what. One of the 99 files, Rich County, Utah, has no home in it:
 
 | Source | Counties | Buildings | Lot | Value for tax | Tax | KB per county, before and after |
 |---|---|---|---|---|---|---|
@@ -153,7 +153,7 @@ How many buildings of the files of 2 January 2027 got what. One of the 99 files,
 | New Jersey | 21 | 673,916 | 617,537 | 673,587 | 673,474 | 393 to 621 |
 | Maryland | 24 | 1,092,115 | 1,076,489 | 1,088,418 | - | 678 to 898 |
 | Connecticut | 9 | 878,362 | 876,664 | 876,664 | - | 1,717 to 2,225 |
-| Twin Cities, MN | 7 | 460,935 | 458,625 | 241,463 | 241,043 | 823 to 1,099 |
+| Twin Cities, MN | 7 | 460,935 | 458,625 | 241,463 | 92,822 | 823 to 1,042 |
 | Utah | 24 | 597,152 | 591,293 | 596,924 | - | 341 to 438 |
 | San Antonio and Bexar County, TX | 1 | 280,595 | 280,315 | - | - | 3,296 to 3,767 |
 | Portland, OR | 3 | 408,991 | 408,988 | 408,336 | - | 1,772 to 2,263 |
@@ -166,7 +166,7 @@ How many buildings of the files of 2 January 2027 got what. One of the 99 files,
 | Florida | 1 | 16,147 | 16,135 | - | - | 242 to 278 |
 | Worcester, MA | 1 | 30,420 | 30,117 | 30,177 | - | 420 to 543 |
 | Napa County, CA | 1 | 18,128 | 16,354 | 18,121 | - | 318 to 403 |
-| **All** | 99 | 6,509,258 | 6,389,958 | 5,802,036 | 968,946 | 922 to 1,225 |
+| **All** | 99 | 6,509,258 | 6,389,958 | 5,802,036 | 820,725 | 922 to 1,221 |
 
 Denver, Cleveland, Bexar County and two counties of the Twin Cities get only the lot. So does Leon County, Florida: its server is slow, and the value comes with the next download.
 
