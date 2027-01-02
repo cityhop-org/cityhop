@@ -27,8 +27,21 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.ts     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
+    web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
+    web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
+    web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
+    web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
+    web/src/districts.ts   school districts: the file of a county, and which serve a home
+    web/src/district-part.ts  what the home card says about them
+    web/src/border-looks.ts  solid, dashed or dotted, and the colours
+    web/src/border-paint.ts  the same on the ground, and the curtain
+    web/src/border-signs.ts  the names of both sides
+    web/src/border-map.ts  the same lines on the small map
+    web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
     web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
@@ -51,7 +64,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/style.css          the interface look
     web/ui.json            default on-screen setup: edit this for your own copy
     web/src/config.ts      on-screen setup, with each person's own choices on top
-    web/src/settings.ts    the "Customize" window
+    web/src/settings.ts    the "Customize" window, with its first click
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
     web/src/filterpanel.ts the panel for both, built from the list in filter.ts
     web/src/markers.ts     icons and names over places
@@ -69,6 +82,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/addresses.ts   finds a house number: the exact one where a county publishes them, else from the Census ranges
     web/src/streets.ts     suggests addresses anywhere in the US, pipeline/streets.py makes its list
     pipeline/openaddresses.py  exact house numbers from counties that publish them, and which of those may be used
+    pipeline/osm_points.py     the same from OpenStreetMap, for a county whose own list may not be used
+    pipeline/whole_states.py   the same for every county of a state at once, from the descriptions in pipeline/points/
+    pipeline/gdb.py            reads chosen columns of a zipped Esri geodatabase on a server, without saving it
     pipeline/lanes.py      adds named service roads to the search of counties that are already built
     web/src/names.ts       finds places, streets and states anywhere in the US, pipeline/names.py makes its list
     tools/find-check.mjs   checks that about 70 known places are found
@@ -76,13 +92,18 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/howaddress.ts  explains both in How it works
     web/src/buildings/region.ts   how homes usually look in each part of the US
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
-    pipeline/trees.py      single trees from the same scans, for a test area. Not drawn yet
-    pipeline/gates.py      gates across streets and driveways, from OpenStreetMap. Not drawn yet
-    pipeline/ways.py       streets and paths as a network, for how long a trip takes. Not on screen yet
-    web/src/ways-file.ts   what is in that file, and the check for it
-    web/src/route.ts       asks how long a trip takes: fetches the street files and hands the question to the worker. Nothing uses it yet
+    pipeline/trees.py      single trees from the same scans, for a test area
+    web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
+    pipeline/gates.py      gates across streets and driveways, and bollards, from OpenStreetMap
+    web/src/gates.ts       draws those near you and opens them for riders and cars
+    pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
+    tools/ways-check.mjs   looks at those files as the game does, and tries two trips in each
+    tools/ways-read.mjs    reads a county's street files whole, for that check and the tests
+    web/src/ways-file.ts   what is in those files, and the check for them
+    web/src/walks.ts       real walks to what is nearby, and the guess where there are no streets to follow
+    web/src/route.ts       asks how long a trip takes: fetches the squares of streets around it and hands the question to the worker
     web/src/route-worker.ts  the worker, packed on its own, so that nobody downloads it before the first question
-    web/src/route-graph.ts   joins the files of several counties and finds the quickest way. The speeds are in here
+    web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
@@ -101,15 +122,24 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/walls.ts       solid buildings: what stops a rider, and roofs to land on
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
+    web/src/switches.ts    gravity and walls: two buttons, F and R, and what they say
+    web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
     web/src/minimap.ts     the small map: near, city, county
-    web/src/sky.ts         time of day
+    web/src/sky.ts         time of day and weather: sun, light, haze and the colour of the sky
+    web/src/skybutton.ts   the button for both: a sign for what is on, and the time
+    web/src/weatherpanel.ts  its panel, with the slider and the kinds of weather
+    web/src/weather.ts     clouds, wet streets, snow, drops and flakes. Comes when someone picks a weather
+    web/src/zones.ts       what time it is in a county
+    web/src/there.ts       the real time and weather at the place, until someone picks their own. Tests add ?real for it
+    worker/weather.ts      what the weather is there, from the National Weather Service, for everyone within a few miles at once
     web/src/traffic.ts     simulated cars; the driving rules are in traffic-model.ts
     web/src/cars.ts        the shapes of cars, and your own
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
-    web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map, Customize
+    web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map
     web/src/page.ts        finds a part of the page
     tests/                 python/, js/ and smoke/ (browser)
+    web/src/full-address.ts  whether what is typed is a full US address, and where to look for it
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year: whose they are and their colours, and the pins to show of all homes sold
@@ -126,6 +156,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/home-look.ts   how the card looks, loaded with it
     web/src/home-icons.ts  the small grey pictures in the card
     web/src/home-words.ts  what the card and the label say, short enough to read at a glance
+    web/src/home-far.ts    the card of a home far away as one line, with the way back
     web/src/home-label.ts  the label over the roof of that home
     web/src/home-outline.ts  the thin line around it
     web/src/saved.ts       homes someone saved, in their browser only: what is kept, how it is checked, and how many
@@ -140,6 +171,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
     pipeline/tables.py     reads public tables from Socrata, ArcGIS and CKAN, and checks their licence
+    pipeline/facts.py      size, rooms, year built and walls of homes from tax records, one file per county (docs/home-facts.md)
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website
@@ -162,6 +194,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/us_schools.py public and private schools of every county, one file each
     web/src/schools.ts     the closest elementary, middle and high school in the home card. Loaded with the card
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
+    pipeline/us_districts.py  borders of school districts, one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
@@ -201,7 +234,8 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 - **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.ts`. Nothing else has to know it.
 - **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `files.ts`, `ctx` in `tile-shape.ts`, and `part()` in `shapes.ts`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.ts` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.ts`.
-- **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts`.
+- **Anything drawn outside the squares** gets a `name` such as `estimated hedge` or `seen light`, so that the X-ray view knows what it is: see `named()` in `origins.ts`.
+- **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts` and `gates.ts`.
 
 ## Adding a source
 

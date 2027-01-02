@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { wanted } from '../../worker/index.ts';
+import { Weather, kindIn, kindOf, placeIn } from '../../worker/weather.ts';
 const pack = 'map/13089/0123456789.pack',
   env = {
     MAPS: {
@@ -44,6 +45,16 @@ test('street objects are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('gates and real trees are map files too, the trees in pieces', async () => {
+  const env = { MAPS: { get: async (_, o) => ({ body: 'x'.repeat(o?.range.length ?? 1), size: 1000 }) } },
+    ask = async (p, range) =>
+      (await worker.fetch(new Request('https://x.test/us/' + p, { headers: range ? { range } : {} }), env)).status;
+  assert.equal(await ask('gates/13089/0123456789.gates.json.gz'), 200);
+  assert.equal(await ask('trees/13089/0123456789.trees.json.gz'), 200);
+  assert.equal(await ask('trees/13089/0123456789.trees.pack', 'bytes=10-29'), 206);
+  assert.equal(await ask('trees/13089/0123456789.trees.pack'), 416);
+  assert.equal(await ask('gates/13089/0123456789.gates.pack'), 404);
+});
 test('street networks are map files too, and nothing beside them', async () => {
   const env = { MAPS: { get: async () => ({ body: 'x' }) } },
     code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
@@ -81,6 +92,20 @@ test('homes sold are map files too', async () => {
     env = { MAPS: { get: async (k) => (k === key ? { body: 'x' } : null) } };
   assert.equal((await worker.fetch(new Request('https://x.test/us/' + key), env)).status, 200);
 });
+test('facts about homes go out, a pack only in pieces, and no neighbours', async () => {
+  const env = { MAPS: { get: async () => ({ body: 'x', size: 99 }) } },
+    code = async (p, headers = {}) =>
+      (await worker.fetch(new Request('https://x.test/us/' + p, { headers }), env)).status;
+  assert.equal(await code('facts/24031/0123456789.facts.json.gz'), 200);
+  assert.equal(await code('facts/24031/0123456789.facts.pack', { range: 'bytes=0-9' }), 206);
+  assert.equal(await code('facts/24031/0123456789.facts.pack'), 416);
+  for (const p of [
+    'facts/24031/0123456789.facts.json',
+    'facts/24031/done.json',
+    'facts/24031/0123456789.owners.json.gz',
+  ])
+    assert.equal(await code(p), 404);
+});
 test('pieces of the street list can be asked for, and nothing beside them', async () => {
   const key = 'streets/0123456789/cam.json.gz',
     env = { MAPS: { get: async () => ({ body: 'x' }) } },
@@ -103,4 +128,128 @@ test('what the jobs did can be read, for a minute at a time, and nothing beside 
   assert.equal((await ask('status/storage.json')).status, 200);
   for (const p of ['status/', 'status/keys.json', 'status/jobs.json.gz', 'status/../jobs.json'])
     assert.equal((await ask(p)).status, 404, p);
+});
+
+// A stand-in for the weather service: no test asks the real one.
+function service(t, answers) {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    const { hostname, pathname } = new URL(url);
+    assert.equal(hostname, 'api.weather.gov');
+    assert.match(o.headers['user-agent'], /cityhop\.org/);
+    asked.push(pathname);
+    const body = answers[pathname];
+    if (body instanceof Error) throw body;
+    return body ? Response.json(body) : new Response('no', { status: 404 });
+  });
+  return asked;
+}
+const seen = (p, minutes = 20) => ({
+    properties: {
+      timestamp: new Date(Date.now() - minutes * 6e4).toISOString(),
+      stationName: 'Some Airport',
+      temperature: { value: 1.5 },
+      ...p,
+    },
+  }),
+  sky = (amount, ...weather) => ({
+    cloudLayers: [{ amount }],
+    visibility: { value: 1000 },
+    presentWeather: weather.map((w) => ({ weather: w, rawString: w })),
+  }),
+  cell = (spot, stations) => ({
+    [`/points/${spot}`]: { properties: { gridId: 'OKX', gridX: 34, gridY: 41 } },
+    '/gridpoints/OKX/34,41/stations': {
+      features: stations.map((id) => ({ properties: { stationIdentifier: id } })),
+    },
+  }),
+  weather = async (spot) => {
+    const r = await worker.fetch(new Request(`https://x.test/us/weather/${spot}.json?me=1`), {});
+    return { code: r.status, keep: r.headers.get('cache-control'), body: r.status === 200 ? await r.json() : null };
+  };
+test('the weather at a place, from the closest airport that has a fresh word on it', async (t) => {
+  const asked = service(t, {
+    ...cell('40.7,-74', ['D3101', 'KAAA', 'KBBB', 'KCCC']),
+    '/stations/KAAA/observations/latest': seen(sky('CLR'), 300),
+    '/stations/KBBB/observations/latest': seen(sky('OVC', 'snow')),
+  });
+  const r = await weather('40.7,-74.0');
+  assert.equal(r.code, 200);
+  assert.equal(r.keep, 'public, max-age=900');
+  assert.deepEqual({ ...r.body, at: '' }, { kind: 'snow', at: '', station: 'Some Airport', c: 1.5 });
+  assert.deepEqual(asked, [
+    '/points/40.7,-74',
+    '/gridpoints/OKX/34,41/stations',
+    '/stations/KAAA/observations/latest',
+    '/stations/KBBB/observations/latest',
+  ]);
+  await weather('40.7,-74.0');
+  assert.equal(asked.length, 6, 'the stations are looked up once');
+});
+test('without an airport it is the forecast, and without an answer there is none', async (t) => {
+  const hour = (shift) => new Date(Date.now() + shift * 3600e3).toISOString();
+  service(t, {
+    ...cell('61.2,-149.9', []),
+    '/gridpoints/OKX/34,41/forecast/hourly': {
+      properties: {
+        periods: [
+          {
+            startTime: hour(-0.5),
+            endTime: hour(0.5),
+            temperature: 24,
+            temperatureUnit: 'F',
+            shortForecast: 'Light Snow',
+          },
+        ],
+      },
+    },
+  });
+  const r = await weather('61.2,-149.9');
+  assert.equal(r.body.kind, 'snow');
+  assert.equal(r.body.c, -4.4);
+  assert.equal(r.body.station, undefined);
+  const none = await weather('30.0,-90.0');
+  assert.deepEqual([none.code, none.keep, none.body], [200, 'public, max-age=300', { kind: null }]);
+  t.mock.restoreAll();
+  service(t, { '/points/30.1,-90': Error('no network') });
+  assert.deepEqual((await weather('30.1,-90.0')).body, { kind: null });
+});
+test('only places in the US, in steps of 0.1 degree, and no other address', async (t) => {
+  const asked = service(t, {});
+  for (const p of ['51.5,-0.1', '40.71,-74.01', '40.7,-74', '40.7,74.0', '-33.9,-151.2', '48.9,-200.0', '40.7,-74.0/x'])
+    assert.equal((await weather(p)).code, 404, p);
+  assert.equal(placeIn('weather/https://example.com.json'), null);
+  assert.equal((await Weather.fetch(new Request('https://x.test/us/weather/stations.json'))).status, 404);
+  assert.deepEqual(asked, [], 'nobody is asked for those');
+  assert.deepEqual(placeIn('weather/40.7,-74.0.json'), [40.7, -74]);
+});
+test('the answer goes by the cache of its own entrypoint, without what someone added to the address', async () => {
+  const seen = [],
+    loop = { exports: { Weather: { fetch: async (r) => (seen.push(r.url), Response.json({ kind: 'fog' })) } } };
+  await worker.fetch(new Request('https://x.test/us/weather/40.7,-74.0.json?x=1'), {}, loop);
+  assert.deepEqual(seen, ['https://x.test/us/weather/40.7,-74.0.json']);
+});
+test('what a station sees becomes one of five kinds', () => {
+  const of = (p) => kindOf({ ...p }),
+    far = (amount, w) => ({ ...sky(amount, w), visibility: { value: 9000 } });
+  assert.equal(of(sky('OVC', 'rain')), 'rain');
+  assert.equal(of(sky('OVC', 'rain', 'snow')), 'snow');
+  assert.equal(of(sky('OVC', 'fog')), 'fog');
+  assert.equal(of(far('OVC', 'fog_mist')), 'cloudy', 'mist that one can see through');
+  assert.equal(of(far('FEW', 'haze')), 'clear');
+  assert.equal(of(sky('BKN')), 'cloudy');
+  assert.equal(of({}), null);
+  const near = sky('SCT', 'thunderstorms');
+  near.presentWeather[0].inVicinity = true;
+  assert.equal(of(near), 'clear', 'a storm somewhere near');
+  for (const [words, kind] of Object.entries({
+    'Chance Light Snow': 'cloudy',
+    'Light Snow': 'snow',
+    'Rain Showers': 'rain',
+    'Patchy Fog': 'fog',
+    'Partly Sunny': 'clear',
+    'Mostly Cloudy': 'cloudy',
+    Windy: null,
+  }))
+    assert.equal(kindIn(words), kind, words);
 });

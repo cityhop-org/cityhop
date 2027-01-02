@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { CHANNEL } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
@@ -28,6 +28,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
       kind = /^\/data\/us\/06073\.(\w+)\.json\.gz$/.exec(path)?.[1];
     asked.push(path);
     if (path.includes(hold.path)) await hold.until;
+    if (path === '/data/us/06073.ways.pack' && made.pack) return res.writeHead(200).end(made.pack);
+    if (path === '/data/us/06073.facts.pack' && made.piece) return res.writeHead(200).end(made.piece);
     if (kind && made[kind]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[kind])));
     const file =
       path === '/'
@@ -213,8 +215,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
       ];
     });
     assert.equal(bar[0], bar[1], 'the sale has the colour it has in the city');
-    assert.match(await page.textContent('#home .quick'), /Groceries\d+ min/);
-    assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^\d+ minute (walk|drive)$/);
+    assert.match(await page.textContent('#home .quick'), /Groceries~\d+ min/);
+    assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
@@ -224,7 +226,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
   await t.test('School opens the closest ones, with the year and who decides', async () => {
     const line = page.locator('#home .quick button[aria-expanded]'),
       part = page.locator('#home .schools');
-    assert.match(await line.textContent(), /^Schools\d+ min$/);
+    assert.match(await line.textContent(), /^Schools~\d+ min$/);
     assert.ok(!(await part.isVisible()));
     await line.click();
     assert.deepEqual(await part.locator('li .name').allTextContents(), [
@@ -236,7 +238,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       last = part.locator('li').last();
     assert.match(
       await first.locator('button').first().textContent(),
-      /^Elementary K\u20135Elm Elementary8 min423 students \u00b7 15 per teacher$/,
+      /^Elementary K\u20135Elm Elementary~8 min423 students \u00b7 15 per teacher$/,
     );
     assert.match(await last.textContent(), /Private \u00b7 80 students/);
     assert.ok(await part.getByText('Ask the district which one is yours.').isVisible());
@@ -287,9 +289,9 @@ test('a click on a house shows a label over it and a card', async (t) => {
   });
   await t.test('a mark says why, by mouse and by keyboard, and sources open', async () => {
     const mark = page.locator('#home .near .est');
-    assert.equal(await mark.textContent(), 'times are estimates');
+    assert.equal(await mark.textContent(), '~ is a guess');
     await mark.click();
-    assert.match(await page.textContent('#home .near .why'), /Not a route.*OpenStreetMap/);
+    assert.match(await page.textContent('#home .near .why'), /A time with ~ is a guess.*OpenStreetMap/);
     assert.ok(await page.isVisible('#home .near .why'));
     await mark.press('Enter');
     assert.ok(!(await page.isVisible('#home .near .why')));
@@ -347,6 +349,188 @@ test('a click on a house shows a label over it and a card', async (t) => {
       { timeout: 20000 },
     );
     await slow.close();
+  });
+  await t.test('what the tax office wrote down goes on the card, and nothing moves when it comes', async () => {
+    made.piece = gzipSync(
+      JSON.stringify({
+        ...{ x: [Math.round(q.x * 10)], y: [Math.round(q.y * 10)], year: [1956], area: [1556] },
+        ...{ beds: [3], baths: [1.5], storeys: [2], address: ['12 Maple Street'] },
+      }),
+    );
+    made.facts = {
+      source: {
+        ...{ name: 'Maple County', url: 'https://example.org/', licence: 'CC0' },
+        ...{ licence_url: 'https://example.org/cc0', date: '2026-11-12' },
+      },
+      match: 'land',
+      squares: { [q.square]: [0, made.piece.length, 1] },
+    };
+    let arrive;
+    hold = { path: '.facts.pack', until: new Promise((ok) => (arrive = ok)) };
+    asked.length = 0;
+    const home = await visit(),
+      spot = await stand(home),
+      // The whole card, and where its parts are.
+      size = () =>
+        home.evaluate(() =>
+          ['#home .in', '#home .cost', '#homedistrict', '#home .quick'].map((s) => {
+            const { top, height } = document.querySelector(s).getBoundingClientRect();
+            return [s, Math.round(top), Math.round(height)];
+          }),
+        );
+    assert.ok(!asked.some((p) => p.includes('.facts.')), 'the records were fetched before a card was open');
+    await home.mouse.click(...spot);
+    await home.waitForSelector('#home .quick li');
+    await home.waitForFunction(() => document.querySelector('#homet').textContent === '12 Maple St');
+    await home.waitForTimeout(300);
+    const before = await size();
+    assert.equal(await home.textContent('#home .facts'), 'House');
+    arrive();
+    await home.waitForFunction(() => /1956/.test(document.querySelector('#home .facts').textContent), null, {
+      timeout: 10000,
+    });
+    assert.deepEqual(await home.locator('#home .facts li').allTextContents(), [
+      ...['House', 'Built 1956', '3 bed', '1.5 bath', '1,556 sq ft', '2 stories'],
+    ]);
+    assert.deepEqual(await size(), before, 'nothing moves');
+    assert.equal(await home.textContent('#homet'), '12 Maple Street', 'the address of the record');
+    assert.match(await home.textContent('#home .cost'), /^Sold Sep 2025\$412K/, 'the same address is not said twice');
+    await home.click('#home nav button:not(.more)');
+    const source = home.locator('#home .src li', { hasText: 'Maple County' });
+    assert.match(await source.textContent(), /size, stories: Maple County, tax records, Nov 12, 2026, terms: CC0$/);
+    assert.equal(await source.locator('a').last().getAttribute('href'), 'https://example.org/cc0');
+    await home.click('#home .save');
+    await home.waitForSelector('#home .save.on');
+    const list = await home.evaluate(async () => {
+      const [{ asText }, { savedHomes }] = await Promise.all([import('/src/saved-words.ts'), import('/src/saved.ts')]);
+      return asText(savedHomes());
+    });
+    assert.match(list, /\nBuilt: 1956\nSize: 1,556 sq ft\nBedrooms: 3\nBathrooms: 1.5\n/);
+    assert.deepEqual(
+      asked.filter((p) => p.includes('.facts.')),
+      ['/data/us/06073.facts.json.gz', '/data/us/06073.facts.pack'],
+    );
+    await home.close();
+    delete made.facts;
+    delete made.piece;
+    hold = { path: '-', until: null };
+  });
+  await t.test('a walk follows the streets once they are here, and is a guess until then', async () => {
+    // The house on a street, and a river behind it. Over there is the closest grocery store, a long way round. One on this side is further off
+    // in a straight line.
+    const nodes = [
+        [x - 600, y - 15],
+        [x, y - 15],
+        [x + 480, y - 15],
+        [x + 600, y - 15],
+        [x - 100, y + 260],
+        [x, y + 260],
+        [x + 600, y + 1000],
+        [x, y + 1000],
+      ].map((p) => p.map(Math.round)),
+      pieces = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 6],
+        [4, 5],
+        [5, 7],
+        [6, 7],
+      ],
+      steps = (l) => l.map((v, i) => v - (i ? l[i - 1] : 0)),
+      all = (v) => pieces.map(() => v),
+      place = (n, name) => [...nodes[n], name];
+    made.near = {
+      updated: '2026-12-30',
+      kinds: { grocery: [place(5, 'River Market'), place(2, 'Corner Grocery')], cafe: [place(5, 'River Cafe')] },
+    };
+    const index = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/counties/06073.json.gz'))));
+    // All of it in one square. The worker reads `square`, the page the list that says where it is.
+    const square = {
+        x: steps(nodes.map((p) => p[0] + 1e5)),
+        y: steps(nodes.map((p) => p[1] + 1e5)),
+        from: steps(pieces.map((p) => p[0])),
+        to: pieces.map(([a, b]) => b - a),
+        more: all(0),
+        road: all(0),
+        use: all(31),
+        seam: [[], []],
+        edge: [],
+      },
+      streets = (square) => {
+        made.pack = gzipSync(JSON.stringify(square));
+        made.ways = {
+          ...{ origin: index.origin, kinds: ['residential'], roads: [[0, 40]], size: 1e5 },
+          ...{ i: [-1], j: [-1], bytes: [made.pack.length] },
+        };
+      };
+    assert.ok(Math.max(...nodes.flat()) < 0, 'the house lies south-west of the middle of the county');
+    const rows = (page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('#home .quick li')].map((li) => {
+          const { top, height } = li.getBoundingClientRect();
+          return {
+            text: li.textContent,
+            goes: li.querySelector('button')?.title,
+            said: li.querySelector('.time').getAttribute('aria-label'),
+            top,
+            height,
+          };
+        }),
+      );
+    let arrive;
+    hold = { path: '.ways.', until: new Promise((ok) => (arrive = ok)) };
+    streets(square);
+    asked.length = 0;
+    const walker = await visit(),
+      spot = await stand(walker);
+    assert.ok(!asked.some((p) => /\.ways\.|route-worker/.test(p)), 'the streets were fetched before a card was open');
+    await walker.mouse.click(...spot);
+    await walker.waitForSelector('#home .quick li');
+    const before = await rows(walker);
+    assert.match(before[0].text, /^Groceries~\d+ min$/);
+    assert.match(before[0].said, /^about \d+ minute walk$/);
+    assert.equal(before[0].goes, 'Go there: River Market');
+    arrive();
+    await walker.waitForFunction(
+      () => /Groceries6 min/.test(document.querySelector('#home .quick').textContent),
+      null,
+      {
+        timeout: 20000,
+      },
+    );
+    const after = await rows(walker);
+    assert.equal(after[0].said, '6 minute walk');
+    assert.equal(after[0].goes, 'Go there: Corner Grocery', 'the quicker one, not the closer one');
+    assert.match(after[1].said, /^about \d+ minute drive$/, 'too far round to walk');
+    const where = (all) => all.map(({ top, height }) => [top, height]);
+    assert.deepEqual(where(after), where(before), 'nothing moves');
+    await walker.click('#home .save');
+    await walker.waitForSelector('#home .save.on');
+    const list = await walker.evaluate(async () => {
+      const [{ asText }, { savedHomes }] = await Promise.all([import('/src/saved-words.ts'), import('/src/saved.ts')]);
+      return asText(savedHomes());
+    });
+    assert.match(list, /\nGroceries: 6 min walk\n/);
+    const drive = /Coffee: ~(\d+) min drive/.exec(list)?.[1];
+    assert.equal(after[1].said, `about ${drive} minute drive`, 'a saved home says what the card says');
+    await walker.click('#home .near .est');
+    assert.match(await walker.textContent('#home .near .why'), /Walks follow the streets/);
+    await walker.close();
+    // A file that cannot be read: the guess stays, marked as one.
+    streets({ ...square, from: [] });
+    const broken = await visit();
+    await broken.mouse.click(...(await stand(broken)));
+    await broken.waitForSelector('#home .quick li');
+    await broken.waitForTimeout(1500);
+    assert.deepEqual(
+      (await rows(broken)).map((r) => r.text),
+      before.map((r) => r.text),
+    );
+    await broken.close();
+    delete made.ways;
+    delete made.pack;
+    delete made.near;
   });
   await t.test('on a phone the card covers at most half, with the label above it', async () => {
     const phone = await visit(true);

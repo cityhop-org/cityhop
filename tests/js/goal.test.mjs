@@ -18,7 +18,7 @@ test('each step adds to the one before', () => {
 test('what is not built yet says so', () =>
   assert.deepEqual(
     STEPS.filter((s) => s.now).map((s) => s.name),
-    ['Today', 'Real roof colour'],
+    ['Today', 'Real roof color'],
   ));
 test('every step can be drawn from every distance', () => {
   for (let k = 0; k <= LAST; k++)

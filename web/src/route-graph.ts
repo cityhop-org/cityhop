@@ -1,7 +1,7 @@
 // The streets of one or more counties as one network, and the quickest way through it. No page, no three.js and no waiting: route-worker.ts
 // runs it beside the game. The times are without traffic, and the speeds below are estimates: see issue 21.
 import { USE } from './ways-file.ts';
-import type { WaysFile } from './ways-file.ts';
+import type { WaysPart } from './ways-file.ts';
 import type { Point } from './types.ts';
 
 export type By = 'walk' | 'bike' | 'drive';
@@ -51,10 +51,24 @@ export const metresFrom = (origin: Point, spot: Point): Point => {
   return [(s.x - o.x) * o.k, (s.y - o.y) * o.k];
 };
 
-// One network of these files. A street that goes on in the next county has its two ends in both files, at the same spot.
-export function graphOf(files: WaysFile[]): Graph {
-  const origin = files[0].origin,
-    nodes = files.reduce((n, f) => n + f.x.length, 0),
+// What a crossing at the side of a square is known by in every other square that has it.
+function signsOf(f: WaysPart) {
+  const signs = f.edge.map(([node, lat, lon]): [node: number, sign: string] => [node, `${lat},${lon}`]),
+    county = f.origin.join(),
+    [nodes, numbers] = f.seam;
+  let node = 0,
+    number = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    node += nodes[i];
+    number += numbers[i];
+    signs.push([node, `${county}:${number}`]);
+  }
+  return signs;
+}
+// One network of these squares, which may be of several counties. A crossing that is in two squares of a county has the same number in both. A
+// street that goes on in the next county has its two ends in the files of both, at the same spot. origin: what the metres count from.
+export function graphOf(files: WaysPart[], origin: Point = files[0].origin): Graph {
+  const nodes = files.reduce((n, f) => n + f.x.length, 0),
     pieces = files.reduce((n, f) => n + f.from.length, 0),
     g: Graph = {
       origin,
@@ -71,7 +85,8 @@ export function graphOf(files: WaysFile[]): Graph {
       next: new Int32Array(2 * pieces),
       cells: { west: 0, south: 0, wide: 0, high: 0, first: new Int32Array(1), piece: new Int32Array(0) },
     },
-    border = new Map<string, number>(),
+    border = new Map<string, number>(), // crossings by their sign
+    known = new Map<string, number>(), // where the roads of a county begin in `kind`
     o = flat(origin);
   let n = 0,
     p = 0;
@@ -81,13 +96,14 @@ export function graphOf(files: WaysFile[]): Graph {
       dx = (mine.x - o.x) * o.k,
       dy = (mine.y - o.y) * o.k,
       name = new Int32Array(f.x.length), // its number in the whole network
-      roads = g.kind.length;
-    for (const [node, lat, lon] of f.edge) {
-      const spot = `${lat},${lon}`,
-        known = border.get(spot);
-      if (known === undefined) border.set(spot, n + node);
-      else name[node] = known + 1;
+      county = f.origin.join(),
+      roads = known.get(county) ?? g.kind.length;
+    const signs = signsOf(f);
+    for (const [node, sign] of signs) {
+      const there = border.get(sign);
+      if (there !== undefined) name[node] = there + 1;
     }
+    for (const [node, sign] of signs) border.set(sign, name[node] ? name[node] - 1 : n + node);
     let x = 0,
       y = 0,
       at = 0;
@@ -107,10 +123,12 @@ export function graphOf(files: WaysFile[]): Graph {
       g.road[p] = roads + f.road[i];
       g.use[p] = f.use[i];
     }
-    for (const [kind, limit] of f.roads) {
-      g.kind.push(f.kinds[kind]);
-      g.limit.push(limit);
-    }
+    if (!known.has(county))
+      for (const [kind, limit] of f.roads) {
+        g.kind.push(f.kinds[kind]);
+        g.limit.push(limit);
+      }
+    known.set(county, roads);
     n += f.x.length;
   }
   link(g);

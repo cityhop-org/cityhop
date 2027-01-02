@@ -10,6 +10,7 @@ look/
 
 us/
 /sold/
+/facts/
 .envrc
 .env.*
 .dev.vars

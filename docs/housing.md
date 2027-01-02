@@ -103,6 +103,8 @@ Copy a file in `sources/sold/`, fill it in, add a made-up row of it to `tests/fi
 | `slow` | takes more than an hour: only runs when it is named |
 | `credit` | the line to show, when it is more than `source`. `{today}` is the day it was fetched |
 
+Size, rooms and year built come from another kind of record, with an importer and a list of sources of its own: [home-facts.md](home-facts.md).
+
 ## Being a polite guest
 
 One request at a time to a source, a second apart. When a server says it is busy, we wait as long as it asks. Answers are kept in `raw/us/sold/` for 20 days, so a stopped run goes on where it was. Runs are monthly, except for Florida and Illinois: run those by hand, with `make sold ONLY="fl il"`. They take many hours on a slow day, and Florida changes once a year.

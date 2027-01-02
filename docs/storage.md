@@ -13,13 +13,14 @@ addr/06073/c3d4....addr.json.gz      house number ranges, fetched when someone t
 points/13089/d5e6....points.pack      exact house numbers, for counties that publish them, and points.json.gz saying where each street is
 near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "What's nearby", see pipeline/nearby.py
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
+districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
-gates/06073/b7c8....gates.json.gz     gates from OpenStreetMap, not drawn yet
-trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is. Not drawn yet
+gates/06073/b7c8....gates.json.gz     gates and bollards from OpenStreetMap
+trees/13089/d9e0....trees.pack        trees from laser scans, for a test area only, and trees.json.gz saying where each square is
 streets/c93b5213ca/cam.json.gz       every US street starting with "cam", with its counties, zips and lowest and highest number (0 and 0: none known)
-ways/36029/c9d0....ways.json.gz      streets and paths as a network, to work out how long a trip takes. Not used on screen yet
+ways/36029/c9d0....ways.pack         streets and paths as a network, in squares, for walking times, and ways.json.gz saying where each square is
 versions/06.json                     which of these are live, for every county in state 06
 history/06/2027-01-06T0900.json      what versions/06.json said before an update
 status/jobs.json                     the last ten runs of each job, see below
@@ -65,7 +66,7 @@ It opens no second one while the first is open, and closes it when all is well. 
 
 ## What covers what
 
-The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
+The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files> FACTS=<folder with those of make facts>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
 
 - **Whether** a county has a source comes from the live lists above. The game also looks at the live list of the county you are in, so a part that was uploaded since shows at once, as "not counted yet".
 - **How much** is counted in our own files, and only in those with the same fingerprint as the live ones. Otherwise it says so and gives no number.
@@ -74,4 +75,4 @@ The window "What covers this place" in the game reads `web/coverage.json.gz`, wh
 
 A new source is one entry in `SOURCES` in `pipeline/coverage.py`: its name, its part in the live list, how to count it and where its date is. Until a place has it, it shows as planned. The layers of a town show by themselves.
 
-Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md).
+Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md). So are the facts about homes, `facts/<county>/<mark>.facts.pack` and `.facts.json.gz`: see [home facts](home-facts.md).
