@@ -44,7 +44,8 @@ export const ABOUT =
   'The quickest way on the streets of the map, without traffic and without looking for a parking space. Streets without a speed limit on the map get a usual one.';
 export const aboutRush = ({ name, when }: Rush) =>
   `Rush hour is an average for all of ${name.replace(/, [A-Z]{2}$/, '')}, weekdays 6 to 9 and 4 to 7: a usual day, and a bad one. Federal Highway Administration, ${when}.`;
-export const PRIVATE = 'Your places stay in this browser. The link opens Google Maps, which then learns both.';
+export const PRIVATE =
+  'Your places stay in this browser. A click on a trip opens Google Maps with live traffic, which then learns both.';
 // Live traffic is for Google Maps to say. The link needs no key, and nothing is sent before someone clicks it.
 export function mapLink(from: Point, to: Point) {
   const at = (p: Point) => p.map((v) => v.toFixed(5)).join(',');

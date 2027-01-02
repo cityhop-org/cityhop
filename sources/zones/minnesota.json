@@ -1,0 +1,40 @@
+{
+ "name": "Minnesota Department of Education",
+ "url": "https://www.arcgis.com/home/item.html?id=5513825321a54c6d9f0b756d6d277db0",
+ "licence": "Own terms",
+ "licence_url": "https://gisdata.mn.gov/dataset/bdry-school-attendance-areas",
+ "says": "have the right to use them for any purpose",
+ "year": "2025-26",
+ "kind": "arcgis",
+ "states": [
+  "27"
+ ],
+ "note": "Some areas have more than one school. Districts also have magnet and charter schools, and let children in from elsewhere.",
+ "layers": [
+  {
+   "address": "https://services.arcgis.com/GXwOsvnLQI6EDOp7/arcgis/rest/services/Minnesota_School_Attendance_Areas_Current_View/FeatureServer/0",
+   "item": "5513825321a54c6d9f0b756d6d277db0",
+   "zones": [
+    {
+     "level": 0,
+     "name": "elem_name",
+     "many": " & | OR ",
+     "where": "sdprefname"
+    },
+    {
+     "level": 1,
+     "name": "midd_name",
+     "many": " & | OR ",
+     "where": "sdprefname"
+    },
+    {
+     "level": 2,
+     "name": "high_name",
+     "many": " & | OR ",
+     "where": "sdprefname"
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}

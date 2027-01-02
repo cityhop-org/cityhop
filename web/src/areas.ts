@@ -5,10 +5,14 @@ import type { Border, MapFile } from './formats.ts';
 import type { Point } from './types.ts';
 import { awayFrom, unpack } from './county.ts';
 // The same names as their switches in sources.ts. highs: districts that only have high schools, over those for the younger ones. They go with
-// the switch for districts, see switchOf.
-export const KINDS = ['counties', 'districts', 'highs', 'cities', 'zips'] as const;
+// the switch for districts, see switchOf. uppers, middles, firsts: school zones of each level, which share a switch too.
+export const KINDS = ['counties', 'districts', 'highs', 'uppers', 'middles', 'firsts', 'cities', 'zips'] as const;
 export type Kind = (typeof KINDS)[number];
-export const switchOf = (k: Kind) => (k === 'highs' ? 'districts' : k);
+export const isZone = (k: Kind) => k === 'uppers' || k === 'middles' || k === 'firsts';
+export function switchOf(k: Kind) {
+  if (isZone(k)) return 'zones';
+  return k === 'highs' ? 'districts' : k;
+}
 export type Box = [x0: number, y0: number, x1: number, y1: number];
 export interface Area {
   name: string;
@@ -25,6 +29,8 @@ export interface Run {
 const PIECE = 24, // metres, the longest piece
   TWICE = 3, // the same border in two files, or of two neighbours, is rounded to metres
   // Borders of two kinds that are meant to be one differ by this much, because the Census makes each simpler by itself.
+  // Zones of one level come from people who draw each by itself.
+  DRAWN = 12,
   MEANT = 30,
   // How far beside a line to look for what lies there. Farther than MEANT when it is about all kinds at once.
   BESIDE = 4,
@@ -146,6 +152,25 @@ const along = (p: Piece, q: Piece) => {
   // Two kinds were made simpler apart, so a corner of one is often a curve of the other.
   return Math.abs(a * c + b * d) > (p.kind === q.kind ? 0.95 : 0.7) * Math.hypot(a, b) * Math.hypot(c, d);
 };
+// Whether the middle of a piece is on another one. DRAWN is half a piece long, so for zones only what lies beside it counts: what comes after
+// its end is the same line going on.
+function isOn(p: Piece, q: Piece, x: number, y: number) {
+  if (p.kind !== q.kind) return off(q, x, y) < MEANT;
+  if (off(q, x, y) < TWICE) return true;
+  const t = share(q, x, y);
+  return isZone(p.kind) && t >= 0 && t <= 1 && off(q, x, y) < DRAWN;
+}
+// How far along a piece a spot is: 0 at its start, 1 at its end.
+function share({ a, b }: Piece, x: number, y: number) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  return ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1);
+}
+function off(p: Piece, x: number, y: number) {
+  const { a, b } = p,
+    t = Math.max(0, Math.min(1, share(p, x, y)));
+  return Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
+}
 // Pieces by where they are, to find one that lies on another.
 class Laid {
   declare cells: Map<string, Piece[]>;
@@ -170,15 +195,9 @@ class Laid {
     for (let i = -1; i < 2; i++)
       for (let j = -1; j < 2; j++)
         for (const q of this.cells.get(this.cell(x + i * this.size, y + j * this.size)) ?? [])
-          if (along(p, q) && off(q, x, y) < (q.kind === p.kind ? TWICE : MEANT)) return true;
+          if (along(p, q) && isOn(p, q, x, y)) return true;
     return false;
   }
-}
-function off({ a, b }: Piece, x: number, y: number) {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1],
-    t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y);
 }
 // Calls f with each edge of a ring that may reach into a box, and how far along the ring it begins.
 function eachEdge(P: Point[], [x0, y0, x1, y1]: Box, f: (a: Point, b: Point, from: number) => void) {
@@ -270,8 +289,9 @@ function inside({ kind, from, points }: Run, has: (x: number, y: number) => bool
 }
 // Where no area of a kind is, it is outside the other one.
 export const called = (k: Kind, a: Area | null, other: Area | null): string => {
+  if (a && isZone(k)) return `${a.name} zone`;
   if (a) return k === 'zips' ? `Zip ${a.name}` : a.name;
-  if (k === 'highs') return ''; // the district for all grades says it
+  if (k === 'highs' || isZone(k)) return ''; // the district for all grades says it
   return other ? `outside ${called(k, other, null)}` : '';
 };
 // What lies on the two sides of a line, as words, one line for each kind: [there, here]. Each kind that is the same on both sides is left

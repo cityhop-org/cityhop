@@ -87,27 +87,45 @@ export function districts(code: string): Promise<Districts | null> {
   kept.set(code, made);
   return made;
 }
+// How far a place is, and which way.
+export interface Beside<A extends Area> {
+  place: A;
+  far: number;
+  way: string;
+}
 // What to say about a home. other: the nearest district beside its own, within CLOSE.
 export interface Served {
   own: District[];
-  other: { district: District; far: number; way: string } | null;
+  other: Beside<District> | null;
 }
 const CLOSE = 150, // metres. Borders are some metres off, and a family may look at the house next door
   STEP = 5,
   WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
-// Looks around a spot, in all directions, for the first place that has another district.
-export function served({ first, later }: Districts, x: number, y: number): Served {
-  const own = [areaAt(first, x, y), areaAt(later, x, y)],
-    here = own.flatMap((a) => [...first, ...later].find((d) => d === a) ?? []),
-    beside = [...first, ...later].filter((d) => !here.includes(d) && toBorder(d, x, y) < CLOSE);
-  for (let far = STEP; here.length && beside.length && far <= CLOSE; far += STEP)
+// Looks around a spot, in all directions, for the first of some places that it is not in itself. null when none is close.
+export function beside<A extends Area>(all: A[], x: number, y: number): Beside<A> | null {
+  const near = all.filter((a) => toBorder(a, x, y) < CLOSE);
+  for (let far = STEP; near.length && far <= CLOSE; far += STEP)
     for (let n = 0; n < 48; n++) {
       const a = (n * Math.PI) / 24,
-        there = areaAt(beside, x + far * Math.sin(a), y + far * Math.cos(a)),
-        district = beside.find((d) => d === there);
-      if (district) return { own: here, other: { district, far, way: WAYS[Math.round(n / 6) % 8] } };
+        there = areaAt(near, x + far * Math.sin(a), y + far * Math.cos(a)),
+        place = near.find((d) => d === there);
+      if (place) return { place, far, way: WAYS[Math.round(n / 6) % 8] };
     }
-  return { own: here, other: null };
+  return null;
+}
+export function served({ first, later }: Districts, x: number, y: number): Served {
+  const all = [...first, ...later],
+    own = [areaAt(first, x, y), areaAt(later, x, y)].flatMap((a) => all.find((d) => d === a) ?? []);
+  return {
+    own,
+    other: own.length
+      ? beside(
+          all.filter((d) => !own.includes(d)),
+          x,
+          y,
+        )
+      : null,
+  };
 }
 export const distance = (m: number, metric = ui.units !== 'mph') =>
   metric ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${Math.max(50, Math.round((m * 3.281) / 50) * 50)} ft`;
@@ -122,7 +140,7 @@ export function words({ own, other }: Served, year: string) {
     lines: [names.at(0) ?? '', names.at(1) ?? (other ? close : `School year ${year}`)],
     near: other ? `Another ${where}` : '',
     more: other
-      ? `${own.map((d) => d.name).join(' and ')} here. Another school district starts about ${where}: ${other.district.name}. This close to a border, ask the district.`
+      ? `${own.map((d) => d.name).join(' and ')} here. Another school district starts about ${where}: ${other.place.name}. This close to a border, ask the district.`
       : `${own.map((d) => d.name).join(' and ')}. No other district starts within ${distance(CLOSE)}. Which school it is, the district knows.`,
   };
 }

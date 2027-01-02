@@ -1,0 +1,55 @@
+{
+ "name": "Chicago Public Schools, City of Chicago",
+ "url": "https://data.cityofchicago.org/d/mrgk-aswi",
+ "licence": "Own terms",
+ "licence_url": "https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html",
+ "says": "See Terms of Use",
+ "terms": {
+  "read": "2027-01-02",
+  "quote": "Any user of this website providing any software application, or other secondary or derivative application using data supplied at this website shall do the following: Include the following disclaimer",
+  "also": "The City may require a user of this data to terminate any and all display, distribution or other use"
+ },
+ "must_say": "This site provides applications using data that has been modified for use from its original source, www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one’s own risk.",
+ "year": "2026-27",
+ "kind": "socrata",
+ "counties": [
+  "17031"
+ ],
+ "note": "Chicago also has magnet, selective and charter schools, which take children from the whole city.",
+ "layers": [
+  {
+   "address": "https://data.cityofchicago.org/resource/mrgk-aswi.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 0,
+     "name": "short_name",
+     "grades": "boundarygr"
+    }
+   ]
+  },
+  {
+   "address": "https://data.cityofchicago.org/resource/w4ab-2mda.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 1,
+     "name": "school_nam",
+     "grades": "boundarygr"
+    }
+   ]
+  },
+  {
+   "address": "https://data.cityofchicago.org/resource/k39h-k557.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 2,
+     "name": "school_nam",
+     "grades": "boundarygr"
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}

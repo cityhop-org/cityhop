@@ -55,7 +55,16 @@ const LATER = [
   ],
   ...['weather.ts', 'weatherpanel.ts', 'zones.ts', 'there.ts'],
   ...['own-trips.ts', 'my-places.ts', 'drive-part.ts', 'drive.ts', 'trips.ts', 'lookup.ts', 'my-places-panel.ts'],
-  ...['border-lines.ts', 'border-tap.ts', 'both-sides.ts', 'sides-panel.ts', 'districts.ts', 'schools.ts'],
+  ...[
+    'border-lines.ts',
+    'border-tap.ts',
+    'both-sides.ts',
+    'sides-panel.ts',
+    'districts.ts',
+    'schools.ts',
+    'school-zones.ts',
+    'school-part.ts',
+  ],
   ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];

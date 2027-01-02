@@ -373,7 +373,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       // The whole card, and where its parts are.
       size = () =>
         home.evaluate(() =>
-          ['#home .in', '#home .cost', '#homedistrict', '#home .quick'].map((s) => {
+          ['#home .in', '#home .cost', '#homeschool', '#home .quick'].map((s) => {
             const { top, height } = document.querySelector(s).getBoundingClientRect();
             return [s, Math.round(top), Math.round(height)];
           }),
