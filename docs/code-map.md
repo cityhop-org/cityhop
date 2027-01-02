@@ -153,6 +153,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
     web/src/numbers.ts     "Live numbers": people, requests, jobs, storage, counties and version. See docs/live-numbers.md
+    web/src/graphs.ts      its graphs: columns, a line over time, runs of jobs, and the number under the finger
+    web/src/graph-words.ts what they show: days and hours with their names, and the sentence over each
     web/src/here.ts        says "still here" about once a minute, so that people can be counted without knowing who
     web/src/states.ts      the names of the states by their Census code
     worker/people.ts       adds up who is here, and asks Cloudflare how much we use
