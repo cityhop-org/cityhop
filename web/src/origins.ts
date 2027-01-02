@@ -139,16 +139,46 @@ export const typeName = (b: Building) =>
   b[1] === PLACE
     ? b[4].charAt(0).toUpperCase() + b[4].slice(1).replaceAll('_', ' ')
     : (TYPES[b[1]] ?? 'Apartments, offices or other');
+const blockFacts = (b: Building, n: number, k: Known, feet: boolean, wall: number): Fact[] => [
+  heightFact(b, n, k, feet),
+  roofShape(n, k),
+  { what: 'Roof color', ...ROOFS[k.roofs] },
+  wall
+    ? { what: 'Walls', value: WALLS[wall] ?? 'On record', kind: SEEN, by: 'Tax records' }
+    : { what: 'Walls, windows, doors', value: 'Made up', kind: GUESS, by: RULE },
+];
+// A building that is drawn in parts.
+export interface Parts {
+  count: number;
+  guessed: boolean; // a roof of it comes from a rule
+}
+// One that is drawn in parts: what the map says of it, in place of the height, the roof and the walls of a block.
+function partFacts({ count, guessed }: Parts): Fact[] {
+  const seen: Pick<Fact, 'kind' | 'by' | 'row'> = { kind: SEEN, by: MAP, row: 'map' },
+    tip: Fact = { what: 'Point of the roof', value: 'Usual for an obelisk', kind: GUESS, by: RULE };
+  return [
+    { what: 'Shape', value: count > 1 ? `Drawn in ${count} parts` : 'Its outline and height', ...seen },
+    { what: 'Heights and roofs', value: 'As mapped for each part', ...seen },
+    ...(guessed ? [tip] : []),
+    {
+      what: 'Colors',
+      value: 'From the map where it has them, or else made up',
+      kind: UNKNOWN,
+      by: 'The file does not say which',
+    },
+    { what: 'Windows', value: 'Made up', kind: GUESS, by: RULE },
+  ];
+}
 // Everything we draw of one building, and where we have it from. wall: its digit in the square's w.
-export function buildingFacts(b: Building, n: number, k: Known, { year = 0, wall = 0, feet = true } = {}): Fact[] {
+export function buildingFacts(
+  b: Building,
+  n: number,
+  k: Known,
+  { year = 0, wall = 0, feet = true, parts }: { year?: number; wall?: number; feet?: boolean; parts?: Parts } = {},
+): Fact[] {
   const out: Fact[] = [
     { what: 'Outline', value: 'Drawn by hand or traced', kind: SEEN, by: MAP, row: 'map' },
-    heightFact(b, n, k, feet),
-    roofShape(n, k),
-    { what: 'Roof color', ...ROOFS[k.roofs] },
-    wall
-      ? { what: 'Walls', value: WALLS[wall] ?? 'On record', kind: SEEN, by: 'Tax records' }
-      : { what: 'Walls, windows, doors', value: 'Made up', kind: GUESS, by: RULE },
+    ...(parts ? partFacts(parts) : blockFacts(b, n, k, feet, wall)),
     {
       what: 'Type',
       value: typeName(b),

@@ -31,6 +31,8 @@ export const index = (): Index => {
 };
 // The ride begins once the squares this close to you are built, in metres. The rest arrive while you ride.
 export const START = 200;
+// What looks at a new square before anyone sees it.
+export const built: ((t: Tile) => void)[] = [];
 let scene: T.Scene | null = null,
   rider: Rider | null = null,
   busy = 0;
@@ -62,6 +64,7 @@ function buildOne(w: Waiting) {
       if (h) w.o.homes = h;
       w.t.used = w.o.used;
       const g = build(w.t, w.o, w.x, w.made, w.wet);
+      for (const f of built) f(w.t);
       tries.delete(w.k);
       if (w.old) swap(w.k, w.old, w.t);
       scene?.add(g);

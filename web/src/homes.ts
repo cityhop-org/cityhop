@@ -1,7 +1,7 @@
 // Which home was clicked, and what we know about it. No drawing here: home-words.ts makes it short, home-card.ts and home-label.ts show it.
 // Buildings of a square are one mesh, so a click is tested against their outlines and heights instead.
 import type { PricesFile, Sale, SoldFile, TaxRecord, ZipPrice } from './formats.ts';
-import type { Home, Looker, Point, Tile, Vec3 } from './types.ts';
+import type { Home, Looker, Point, Rect, Tile, Vec3 } from './types.ts';
 import { tiles, where } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { inside } from './buildings/footprint.ts';
@@ -61,7 +61,7 @@ export function buildings(t: Tile): Home[] {
   if (!t.H) return [];
   const { entries: b, outlines = [] } = t,
     land = { H: t.H },
-    drawn = t.items && new Set(t.items.map((i) => i.n)),
+    drawn = t.items && new Set(t.items.flatMap((i) => (t.parts?.also.has(i.n) ? [] : [i.n]))),
     list: Home[] = [];
   b.forEach((e, n) => {
     const add = (P: Point[], home: number) => {
@@ -168,10 +168,8 @@ export function whatIs(q: Home): What {
 // A building with the one flat in it that was clicked.
 export const withFlat = (q: Home, flat: Piece | undefined): Home =>
   flat ? { ...q, flat, id: `${q.t.i}_${q.t.j}:${q.n}:${q.home}:${flat.key}` } : q;
-// Where a line from the eye first meets a building, as a share of the way to `to`. Points are [x, y, height] in the square.
-export function meets(q: Home, a: Vec3, d: Vec3) {
-  const top = q.top + (ROOF[q.kind] || 0),
-    lo = q.lo - 1;
+// Where a line from the eye first meets upright walls with a flat top, as metres along it. Points are [x, y, height].
+function meetsWalls(q: Rect & { P: Point[] }, lo: number, top: number, a: Vec3, d: Vec3) {
   let best = Infinity;
   for (let k = 0, n = 0, f = Infinity; k < 2; k++) {
     const lows = [q.x0, q.y0][k],
@@ -202,6 +200,17 @@ export function meets(q: Home, a: Vec3, d: Vec3) {
     if (s > 0 && s < best && w >= 0 && w <= 1 && h >= lo && h <= top) best = s;
   });
   return best;
+}
+// Where it first meets a building. One in parts is met where it is drawn.
+export function meets(q: Home, a: Vec3, d: Vec3) {
+  const parts = q.t.parts?.of.get(q.n);
+  if (!parts) return meetsWalls(q, q.lo - 1, q.top + (ROOF[q.kind] || 0), a, d);
+  const from: Vec3 = [a[0] + q.t.i * S, a[1] + q.t.j * S, a[2]];
+  return Math.min(
+    ...parts.walls.map(({ P, low, top, box: [x0, y0, x1, y1] }) =>
+      meetsWalls({ P, x0, y0, x1, y1 }, low ?? q.lo - 1, top, from, d),
+    ),
+  );
 }
 // The building under a click: `from` and `way` are [x, y, height] in metres from the town's origin, way one metre long.
 // A hill in between hides it. From the street only what is near can be meant, from the air more.

@@ -50,6 +50,7 @@ test('gates and real trees are map files too, the trees in pieces', async () => 
     ask = async (p, range) =>
       (await worker.fetch(new Request('https://x.test/us/' + p, { headers: range ? { range } : {} }), env)).status;
   assert.equal(await ask('gates/13089/0123456789.gates.json.gz'), 200);
+  assert.equal(await ask('parts/13089/0123456789.parts.json.gz'), 200);
   assert.equal(await ask('trees/13089/0123456789.trees.json.gz'), 200);
   assert.equal(await ask('trees/13089/0123456789.trees.pack', 'bytes=10-29'), 206);
   assert.equal(await ask('trees/13089/0123456789.trees.pack'), 416);

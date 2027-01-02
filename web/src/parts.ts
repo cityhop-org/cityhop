@@ -1,0 +1,270 @@
+// Buildings in parts: domes, towers, steps and spires where the map has them, in place of the plain block. The list of a county comes right
+// after the first picture. Squares that are there already change then, the close ones with the block sinking away. Every later one is right
+// from its first moment: world.ts calls built() before it shows a square. Most counties have a few such buildings, and the rest have no file.
+import type { Building } from './formats.ts';
+import type { PartRecord, PartsFile, PartsOf } from './parts-file.ts';
+import type { Shift } from './shift.ts';
+import type { Ground, Item, Point, Tile, Wall } from './types.ts';
+import * as T from '../vendor/three.module.min.js';
+import { counties, onJoin } from './county.ts';
+import { originOf, placeOf } from './files.ts';
+import { gz } from './net.ts';
+import { on, onSource } from './sources.ts';
+import { county, DATA, town } from './town.ts';
+import { built, index, tiles } from './world.ts';
+import { S, hgt, un } from './tile-shape.ts';
+import { mBuild } from './materials.ts';
+import { isSame, put, shiftOf } from './shift.ts';
+import { hide } from './buildings/detail.ts';
+import { counterclockwise, footing } from './buildings/footprint.ts';
+import { Kit, rgb } from './buildings/kit.ts';
+import { drawPart, solidOf } from './buildings/part-shapes.ts';
+import type { Part } from './buildings/part-shapes.ts';
+import { GUESSED, isPartsFile } from './parts-file.ts';
+import { me } from './rider.ts';
+// A building of the file, on this page. to: from metres in its own square to metres in the square of this page with that corner.
+interface Group {
+  of: PartsOf;
+  x: number; // its first corner, in metres of this page
+  y: number;
+  to: (x: number, y: number) => Point;
+}
+const SAME = 0.35, // metres between a corner in this file and in the map, which another county rounds in its own way
+  AROUND = 200, // metres a building can reach from its first corner
+  CLOSE = 900, // within this the old block sinks away, beyond it is just gone
+  SINK = 0.9, // seconds
+  TAR = rgb('#4c4a48'),
+  PLAIN = [0xd2ccc0, 0xc6c1b8, 0xdad5ca].map(rgb), // where the map has no colour
+  WALLS = [0xb9b2a6, 0xcfcac0, 0xa39a8c, 0xc2b8a6].map(rgb),
+  PANES = [0x8fa3ad, 0x7f9a9a, 0x98a2ab].map(rgb);
+const key = (i: number, j: number) => `${i}_${j}`;
+// The groups of a county by the square of this page they may be in.
+export function sorted(d: PartsFile, m: Shift, all = new Map<string, Group[]>()) {
+  const add = (k: string, g: Group) => {
+    const l = all.get(k);
+    if (l) l.push(g);
+    else all.set(k, [g]);
+  };
+  for (const [k, list] of Object.entries(d.squares)) {
+    const [i, j] = k.split('_').map(Number),
+      to = (x: number, y: number) => put(m, i * S + x, j * S + y);
+    for (const of of list) {
+      const [x, y] = of[2] ? of : (of[4].at(0)?.[8] ?? [0, 0]),
+        [X, Y] = to(x / 10, y / 10),
+        g = { of, x: X, y: Y, to };
+      if (isSame(m)) add(k, g);
+      else {
+        // In another county's squares it can be in any square close by, and only one of them has the building.
+        const near = of[2] ? AROUND : 0,
+          keys = [-near, near].flatMap((a) =>
+            [-near, near].map((b) => key(Math.floor((X + a) / S), Math.floor((Y + b) / S))),
+          );
+        for (const q of new Set(keys)) add(q, g);
+      }
+    }
+  }
+  return all;
+}
+// The place in a square's list of the building with this first corner, in metres of the square. -1 when it is not there, or is another by now.
+export function find(b: Building[], x: number, y: number, corners: number) {
+  return b.findIndex(
+    ([, kind, , line]) =>
+      kind !== 2 && line.length === corners * 2 && Math.hypot(line[0] / 10 - x, line[1] / 10 - y) < SAME,
+  );
+}
+const pick = (list: T.Color[], n: number) => list[n % list.length];
+function partOf(r: PartRecord, P: Point[], foot: number, n: number, over: T.Color): Part {
+  const [low, high, top, shape, turn, wall, roof, look] = r,
+    usual = [PLAIN, WALLS, PANES][look & 3] ?? PLAIN;
+  return {
+    P: counterclockwise(P),
+    low: low / 10,
+    high: high / 10,
+    top: top / 10,
+    shape,
+    turn,
+    wall: wall < 0 ? pick(usual, n) : rgb(wall),
+    roof: roof < 0 ? over : rgb(roof),
+    look,
+    foot: low > 5 ? low / 10 : foot,
+    seed: n * 37,
+  };
+}
+// Everything drawn for one square.
+export function design(t: Tile, groups: Group[], ground: Ground) {
+  const k = new Kit(4096),
+    of = new Map<number, { walls: Wall[]; count: number; guessed: boolean }>(),
+    also = new Set<number>(),
+    guess: Point[] = [],
+    alone: Wall[] = [],
+    b = t.entries ?? [],
+    X = t.i * S,
+    Y = t.j * S;
+  for (const g of groups) {
+    const [, , corners, more, records] = g.of,
+      n = corners ? find(b, g.x - X, g.y - Y, corners) : -1;
+    if (corners ? n < 0 || of.has(n) : Math.floor(g.x / S) !== t.i || Math.floor(g.y / S) !== t.j) continue;
+    const lines = records.map((r) =>
+        un(r[8]).map(([x, y]): Point => {
+          const [u, v] = g.to(x, y);
+          return [u - X, v - Y];
+        }),
+      ),
+      own = corners ? un(b[n][3]) : lines[0],
+      { lo, hi } = footing(own, ground),
+      z = (lo + hi) / 2,
+      over = corners ? rgb(b[n][2]).lerp(TAR, 0.1) : null,
+      walls: Wall[] = [];
+    k.frame(0, 0, z, 1, 0);
+    records.forEach((r, i) => {
+      const q = partOf(r, lines[i], lo - z - 0.5, n + 1, over ?? rgb(Math.max(0, r[5]))),
+        from = k.n;
+      drawPart(k, q);
+      if (q.look & GUESSED) guess.push([from, k.n]);
+      for (const s of solidOf(q)) {
+        const P = s.P.map(([x, y]): Point => [x + X, y + Y]),
+          xs = P.map((p) => p[0]),
+          ys = P.map((p) => p[1]);
+        walls.push({
+          P,
+          low: s.low && s.low + z,
+          top: s.top + z,
+          box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+        });
+      }
+    });
+    if (!corners) {
+      alone.push(...walls);
+      continue;
+    }
+    of.set(n, { walls, count: records.length, guessed: records.some((r) => (r[7] & GUESSED) > 0) });
+    for (const [x, y, c] of more) {
+      const [u, v] = g.to(x / 10, y / 10),
+        m = find(b, u - X, v - Y, c);
+      if (m >= 0 && m !== n) also.add(m);
+    }
+  }
+  for (const n of of.keys()) also.delete(n);
+  return { mesh: k.mesh(), of, also, guess, alone };
+}
+// The old block of a building as a mesh of its own, a hair larger so that it hides the new walls until it is gone.
+function ghost(t: Tile, it: Item) {
+  const g = t.far?.geometry,
+    ix = Uint32Array.from(it.keep ?? []);
+  if (!g || !ix.length) return null;
+  const from = ix.reduce((a, b) => Math.min(a, b)),
+    to = ix.reduce((a, b) => Math.max(a, b)) + 1,
+    o = new T.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes))
+    if (name !== 'aX')
+      o.setAttribute(
+        name,
+        new T.BufferAttribute(a.array.slice(from * a.itemSize, to * a.itemSize), a.itemSize, a.normalized),
+      );
+  o.setIndex(
+    new T.BufferAttribute(
+      ix.map((v) => v - from),
+      1,
+    ),
+  );
+  o.computeBoundingBox();
+  return new T.Mesh(o, mBuild);
+}
+interface Sinking {
+  mesh: T.Mesh;
+  age: number;
+}
+export function buildingParts() {
+  const asked = new Set<string>(),
+    sinking: Sinking[] = [];
+  let groups = new Map<string, Group[]>();
+  const sink = (t: Tile, it: Item) => {
+    const mesh = ghost(t, it);
+    if (!mesh) return;
+    t.g?.add(mesh);
+    sinking.push({ mesh, age: 0 });
+  };
+  const put_ = (t: Tile, soft: boolean) => {
+    const list = groups.get(key(t.i, t.j)),
+      { H } = t;
+    if (!list || !H || !t.g || t.parts) return;
+    const d = design(t, list, (x, y) => hgt({ H }, x, y));
+    if (!d.mesh) return;
+    t.parts = { ...d, mesh: d.mesh };
+    t.g.add(d.mesh);
+    t.solids = undefined;
+    t.picks = null;
+    for (const it of t.items ?? [])
+      if (d.of.has(it.n) || d.also.has(it.n)) {
+        hide(t, it, true);
+        if (soft && Math.hypot(t.i * S + it.x - me.x, t.j * S + it.y - me.y) < CLOSE) sink(t, it);
+      }
+  };
+  const take = (t: Tile) => {
+    if (!t.parts) return;
+    t.parts.mesh.removeFromParent();
+    t.parts.mesh.geometry.dispose();
+    t.parts = undefined;
+    t.solids = undefined;
+    t.picks = null;
+    for (const it of t.items ?? []) if (it.gone) hide(t, it, false);
+  };
+  const fetch = async (code: string) => {
+    const u = code ? (await placeOf(code))('parts', 'parts.json.gz') : DATA + 'parts.json.gz';
+    if (!u || (!code && town === 'local')) return;
+    const d = await gz(u, isPartsFile),
+      here = index().origin,
+      from = code === (county ?? '') ? here : await originOf(code);
+    if (!from) return;
+    groups = sorted(d, shiftOf(from, here), groups);
+    for (const t of tiles.values()) {
+      // A square on the line can get more of them from the county next door.
+      if (code !== (county ?? '')) take(t);
+      put_(t, true);
+    }
+  };
+  const bring = () => {
+    if (!on('parts')) return;
+    for (const code of counties())
+      if (!asked.has(code)) {
+        asked.add(code);
+        fetch(code).catch(() => {}); // nearly every county has none, and then the blocks stay
+      }
+  };
+  built.push((t) => {
+    if (on('parts')) put_(t, false);
+  });
+  onJoin(bring);
+  onSource('parts', (yes) => {
+    bring();
+    for (const t of tiles.values())
+      if (yes) put_(t, false);
+      else take(t);
+  });
+  bring();
+  return {
+    step(dt: number) {
+      for (let i = sinking.length - 1; i >= 0; i--) {
+        const s = sinking[i],
+          b = s.mesh.geometry.boundingBox,
+          left = 1 - (s.age += dt) / SINK;
+        if (left <= 0 || !b) {
+          s.mesh.removeFromParent();
+          s.mesh.geometry.dispose();
+          sinking.splice(i, 1);
+          continue;
+        }
+        const up = left * left * (3 - 2 * left),
+          wide = 1.006;
+        s.mesh.scale.set(wide, up, wide);
+        s.mesh.position.set(
+          ((b.min.x + b.max.x) / 2) * (1 - wide),
+          b.min.y * (1 - up),
+          ((b.min.z + b.max.z) / 2) * (1 - wide),
+        );
+      }
+    },
+    count: () => [...tiles.values()].reduce((n, t) => n + (t.parts?.of.size ?? 0), 0), // for the tests
+    sinking: () => sinking.length,
+  };
+}

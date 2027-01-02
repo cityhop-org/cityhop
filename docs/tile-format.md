@@ -85,6 +85,29 @@ One per county (`us/<code>.gates.json.gz`), made by `pipeline/gates.py` from Ope
 
 A gate has no front, so the heading is 0 to 179. The gate itself stands across it. The width is the one on the map, else that of the street as the squares have it. Only gates on ways that are in the squares are in the file, or within 5 m of one.
 
+## `parts.json.gz`, buildings in parts
+
+One per county with such buildings (`us/<code>.parts.json.gz`), and one for New York, made by `pipeline/parts.py` from the outlines that OpenStreetMap calls `building:part`. The game fetches it after the first picture and draws these buildings in place of their block. A page that does not know it loses nothing.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `updated` | as for gates |
+| `shapes` | the names of the roof shapes, by their number |
+| `squares` | `{"i_j": [[x, y, corners, also, parts], ...]}` |
+
+A building is named by what the square itself says of it: `x` and `y` are the first two numbers of its line, `corners` is how many points that line has. So nothing here depends on the order of the list, and a building that changed on the map keeps its block. `also` lists other buildings of the square, in the same way, that are in this one and are not drawn either. `[0, 0, 0, [], parts]` is no building, such as the tower of a bridge.
+
+Each of the `parts` is `[low, high, top, shape, turn, wall, roof, look, line]`:
+
+- `low`, `high` and `top` in dm above the middle of the slope the building stands on: where its walls begin and end, and the top of its roof. A roof that is flat has `top` the same as `high`.
+- `shape`: 0 flat, 1 pyramid or cone, 2 dome, 3 onion, 4 gabled, 5 hipped, 6 skillion, 7 round, 8 mansard. New ones go at the end, and a page draws one it does not know as gabled.
+- `turn` in degrees: for a skillion the way it runs down, clockwise from north, else the ridge, counterclockwise from east.
+- `wall` and `roof`: colours as numbers, from the colour or the material on the map. -1 when it has neither.
+- `look`: 0 plain, 1 with windows, 2 glass. Monuments, churches, towers, tanks and what carries a dome are plain. 4 more when the roof is a rule of ours: the point of an obelisk is a tenth of its height.
+- `line` in dm from the corner of the square, counterclockwise, as for buildings.
+
+What stands inside another part begins at the roof of that one, and no two walls lie in one plane. Houses are left out, and so is a building whose parts would look like the block we draw.
+
 ## `trees.pack` and `trees.json.gz`, trees from laser scans
 
 Two per county (`us/<code>.trees.pack`), for test areas, made by `pipeline/trees.py`. The pack is every square's trees glued together, each gzipped on its own, so a browser asks for the squares near the rider only.
@@ -306,6 +329,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | | a piece has a place in the pack and at least one byte | `exactOf` in files.ts asks for these bytes | the piece goes |
 | exact house numbers: piece | whole steps, equally many of all three. Added up, a number has one to six digits and a place is within 1000 km | `exactStreet` in addresses.ts | the street goes |
 | objects | a type that is in `types`, and four numbers | `near` in street-objects.ts | the object goes |
+| parts | as above, lines of 3 to 2000 points | `design` in parts.ts | the building keeps its block |
 | gates | a type that is in `types`, and a width from 1 to 300 dm | `pose` in gates.ts puts a post or bar for each metre | the gate goes |
 | trees: list | bytes from 1 to 1,000,000 | `scanned` in square.ts asks for them | the square goes, and keeps its estimates |
 | trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |

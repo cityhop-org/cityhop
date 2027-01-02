@@ -91,6 +91,9 @@ ways-check: node ## do those files work in the game? Tries two trips in each
 points-state:   ## the same for every county of a state: make points-state STATE=tx. One is in pipeline/points/. Hours for a large one
 	nice uv run python -m pipeline.whole_states pipeline/points/$(STATE).json
 
+parts:          ## domes, towers and spires, from raw/bulk/osm/us.osm.pbf: every finished county, or COUNTY="11001 29510", or COUNTY=nyc. About a minute for ten counties
+	uv run python -m pipeline.parts $(COUNTY)
+
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
 
