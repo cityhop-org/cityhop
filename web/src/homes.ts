@@ -303,7 +303,7 @@ export const homeAt = (x: number, y: number, far = 45): Home | null => {
   return q ?? null;
 };
 export const homeOf = (P: Point[]) =>
-  [...tiles.values()].flatMap((t) => (t.homes || t.sold ? buildings(t) : [])).find((q) => q.P === P) || null;
+  [...tiles.values()].flatMap((t) => (t.homes || t.sold || t.picks ? buildings(t) : [])).find((q) => q.P === P) || null;
 // The closest known home, those in view before the rest, leaving out the ones already seen.
 export const ahead = (q: Home, me: Looker) => {
   const x = q.at[0] - me.x,

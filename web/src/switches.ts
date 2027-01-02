@@ -11,7 +11,7 @@ import { around, STEP } from './walls.ts';
 import { tiles } from './world.ts';
 // What only matters once they work is here and not in style.css, so that it does not count for the start.
 const CSS = `
-#pull button:focus-visible{background:var(--on);color:var(--on-ink)}#pull .cut,#pull [aria-disabled=true]{color:var(--muted)}#pull .cut path:last-child{stroke:var(--warn)}#pull [aria-disabled=true] svg{opacity:.5}
+#pull button:focus-visible{background:var(--on);color:var(--on-ink)}#pull .cut,#pull [aria-disabled=true]{color:var(--muted)}#pull .cut:not(#snd) path:last-child{stroke:var(--warn)}#pull [aria-disabled=true] svg{opacity:.5}
 /* On a phone. */@media(max-width:700px){#corner #pull{position:fixed;right:12px;bottom:247px;border:1px solid var(--edge);background:var(--panel)}#pull button{width:44px;min-height:44px}#pull button:last-child{border-right:0}#corner #pull svg{width:20px;height:20px;fill:none}}
 /* A finger leaves no mark behind. */@media(hover:hover){#pull button:is(:hover,.cut:hover){background:var(--on);color:var(--on-ink)}}
 `;

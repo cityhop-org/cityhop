@@ -41,6 +41,7 @@ export const RIDES: Ride[] = [
 export const DEFAULT = RIDES.findIndex((r) => r.kind === 'bunny');
 let ride = RIDES[DEFAULT];
 export const kind = () => ride.kind;
+export const topMph = () => ride.mph;
 // z is height above the ground, vz the true vertical speed. See physics.ts.
 // floor is the roof they stand on, in metres above the ground, or 0.
 // held keeps someone who opened a link to a spot in the air up there, until they first move.
@@ -364,6 +365,8 @@ export function jump(n: string) {
   return true;
 }
 const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: reduce)') : null; // Node has none
+// How many steps, hops or beats of the wings there were, and how hard: what is heard has to fit what is seen, see sound/riding.ts.
+export const gait = { n: 0, hard: 1 };
 let slope = 0;
 const inAir = () => me.z - me.floor > 0.3,
   toOne = (v: number) => Math.max(-1, Math.min(1, v));
@@ -464,9 +467,15 @@ function rise(dt: number, list: ReturnType<typeof around>) {
 function animate(dt: number, turn: number) {
   if (rocket.visible) flicker();
   if (ride.kind === 'car') auto.brake(!!keys.b);
-  if (ride.kind === 'feet') swing(dt);
-  if (bunny.visible) bounce(dt);
-  if (bird.g.visible) bird.move(dt, { v: me.v, vz: me.vz, air: inAir(), dive: !!keys.n, turn });
+  if (ride.kind === 'feet') {
+    swing(dt);
+    gait.n = stride / Math.PI + 0.5;
+  }
+  if (bunny.visible) {
+    bounce(dt);
+    gait.n = beat / Math.PI;
+  }
+  if (bird.g.visible) gait.hard = bird.move(dt, { v: me.v, vz: me.vz, air: inAir(), dive: !!keys.n, turn }, gait);
 }
 // How far the front points up: along the hill, or with the fall in the air. On foot and on a roof it stays level.
 function tiltNow() {

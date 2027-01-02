@@ -358,8 +358,10 @@ interface End {
 const quickest = (ends: End[]) => ends.reduce((least, e) => Math.min(least, e.seconds), Infinity);
 // Seconds for a whole piece in one direction, Infinity when it may not be used that way. entry: as in `next`. mine: the private streets that
 // may be used, null for all.
-function costs(g: Graph, by: By, mine: Set<number> | null) {
-  const [ahead, back, own] = MAY[by],
+// turned: for a way that is looked for from its end.
+function costs(g: Graph, by: By, mine: Set<number> | null, turned = false) {
+  const [there, here, own] = MAY[by],
+    [ahead, back] = turned ? [here, there] : [there, here],
     pace = g.kind.map((kind, r) => speed(by, kind, g.limit[r]));
   return (entry: number) => {
     const p = entry >> 1,
@@ -401,11 +403,12 @@ function arrivals(g: Graph, cost: (entry: number) => number, begin: On[], goals:
 // The quickest way from one spot to each of these, null where there is none or it takes longer than `most` seconds. Spots are metres from
 // the origin of the network. Private streets count only near both ends. When no street leads on at all, as on some school grounds, it is
 // looked for again over the private ones and from streets a bit further away. Not for what is only too far: that could jump over a river.
-export function ways(g: Graph, by: By, from: Point, to: Point[], most = Infinity): (Way | null)[] {
-  const { found, everywhere } = search(g, by, from, to, most, false),
+// back: the other way round, from each of these to the spot, with one question for all of them.
+export function ways(g: Graph, by: By, from: Point, to: Point[], most = Infinity, back = false): (Way | null)[] {
+  const { found, everywhere } = search(g, by, from, to, most, false, back),
     rest = to.filter((_, i) => !found[i]);
   if (!rest.length || !everywhere) return found;
-  const more = search(g, by, from, rest, most, true).found[Symbol.iterator]();
+  const more = search(g, by, from, rest, most, true, back).found[Symbol.iterator]();
   return found.map((w) => w ?? more.next().value ?? null);
 }
 // everywhere: whether it looked at every street that can be reached, so that what was not found cannot be.
@@ -416,11 +419,12 @@ function search(
   to: Point[],
   most: number,
   all: boolean,
+  back: boolean,
 ): { found: (Way | null)[]; everywhere: boolean } {
   const reachOut = all ? AROUND[by] : BESIDE,
     begin = near(g, by, from, reachOut),
     goals = to.map((t) => near(g, by, t, reachOut)),
-    cost = costs(g, by, all ? null : ownStreets(g, by, [...begin, ...goals.flat()])),
+    cost = costs(g, by, all ? null : ownStreets(g, by, [...begin, ...goals.flat()]), back),
     { ends, at } = arrivals(g, cost, begin, goals),
     time = new Float64Array(g.x.length).fill(Infinity),
     came = new Int32Array(g.x.length), // the entry of `next` that led here, or -1 - its place in `begin`

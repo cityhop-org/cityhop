@@ -1,10 +1,31 @@
 // A link to exactly where you are, looking the same way: ?town=nyc&spot=latitude,longitude,heading,height. Heading is in
 // whole degrees, clockwise from north. Height is in metres above the ground, and left out when you stand on it.
+import type { Config } from './config.ts';
 import type { Point } from './types.ts';
 import { CEILING } from './physics.ts';
 const DEG = 180 / Math.PI;
 export const spotLink = (id: string, [lat, lon]: Point, a = 0, z = 0) =>
   `?town=${id}&spot=${[lat.toFixed(6), lon.toFixed(6), ((Math.round(a * DEG) % 360) + 360) % 360, ...(z >= 1 ? [Math.round(z)] : [])].join(',')}`;
+// What shows over the homes, for the end of such a link: &show=year&only=year.2000.,within.3. Left out where it is what everybody starts with.
+// A range has both its ends, and nothing for no limit. Places of one's own are never in it, only that it is about them.
+export const choiceLink = ({ show, filter }: Pick<Config, 'show' | 'filter'>) => {
+  const only = Object.entries(filter).map(([k, v]) =>
+    [k, ...(Array.isArray(v) ? v.map((n) => n ?? '') : [v])].join('.'),
+  );
+  return (show === 'sold' ? '' : `&show=${show}`) + (only.length ? `&only=${only.join()}` : '');
+};
+// The same from the address bar, null when the link says nothing of it. config.ts checks each part.
+export function sharedChoice(search: string) {
+  const q = new URLSearchParams(search),
+    only = q.get('only');
+  if (!q.get('show') && !only) return null;
+  const filter = (only ?? '').split(',').flatMap((part): [string, unknown][] => {
+    const [id, ...ends] = part.split('.'),
+      values = ends.map((v) => (v ? +v : null));
+    return ends.every((v) => /^\d{0,7}$/.test(v)) ? [[id, values.length > 1 ? values : values[0]]] : [];
+  });
+  return { show: q.get('show') ?? 'sold', filter: Object.fromEntries(filter) };
+}
 // The spot in the address bar, or null. Anyone can write anything there, so only plain numbers in range count.
 export function sharedSpot(search: string) {
   const t = (new URLSearchParams(search).get('spot') || '').split(','),

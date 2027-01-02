@@ -62,13 +62,15 @@ const nextTo = (boxes: Commute['boxes'], { at, county }: Place, reach: number, c
   county,
   ...codes.filter((c) => c !== county && offBox(at, boxes[c]) <= Math.min(reach, 3000)),
 ];
-// null when it cannot be known: a county has no such files, or they did not come.
-export function driver(source: RoadSource, ask: Finder) {
+// What lies around both ends of a trip and between them.
+interface Net {
+  origin: Point;
+  pieces: Piece[];
+}
+// One question for each distance of ENDS, one after the other. null: a county has no such files, or they did not come.
+function nets(source: RoadSource) {
   const streets = kept(source);
-  return async (home: Place, place: Place): Promise<Drive | null> => {
-    const from = { at: home.at, county: countyOf(home.county) },
-      to = { at: place.at, county: countyOf(place.county) };
-    if (straight(from.at, to.at) > FAR) return { far: true };
+  return async (from: Place, to: Place): Promise<(() => Promise<Net | null>)[] | null> => {
     const { boxes } = await source.national(),
       codes = through(boxes, from, to),
       // A county without the file leaves a hole. That only matters for the two where the trip starts and ends.
@@ -83,17 +85,32 @@ export function driver(source: RoadSource, ask: Finder) {
     if (![from, to].every(({ county }) => roads.some((p) => p.name === `${county}/roads`))) return null;
     // Close together, all streets between the two count: in the country a small road is often the short way. In a town `bytes` ends it earlier.
     const between = Math.min(20000, straight(from.at, to.at) * 0.7);
-    for (const { reach: least, bytes } of ENDS) {
+    return ENDS.map(({ reach: least, bytes }) => async () => {
       const reach = Math.max(least, between),
         ends = await Promise.all(
           [from, to].map((p) => around(streets, nextTo(boxes, p, reach, codes), p.at, reach, bytes)),
         ),
         origin = ends[0].origin,
         pieces = new Map([...roads, ...ends.flatMap((e) => e.pieces)].map((p) => [p.name, p]));
-      if (!origin || ends.some((e) => !e.pieces.length)) return null;
+      return origin && ends.every((e) => e.pieces.length) ? { origin, pieces: [...pieces.values()] } : null;
+    });
+  };
+}
+const settled = ({ at, county }: Place): Place => ({ at, county: countyOf(county) });
+// null when it cannot be known: a county has no such files, or they did not come.
+export function driver(source: RoadSource, ask: Finder) {
+  const between = nets(source);
+  return async (home: Place, place: Place): Promise<Drive | null> => {
+    const from = settled(home),
+      to = settled(place);
+    if (straight(from.at, to.at) > FAR) return { far: true };
+    const all = await between(from, to);
+    if (!all) return null;
+    for (const get of all) {
+      const net = await get();
+      if (!net) return null;
       const found = await ask({
-        pieces: [...pieces.values()],
-        origin,
+        ...net,
         by: 'drive',
         from: from.at,
         to: [to.at],
@@ -104,6 +121,20 @@ export function driver(source: RoadSource, ask: Finder) {
       if (found[0]) return { seconds: found[0].seconds, metres: found[0].metres };
     }
     return { far: false };
+  };
+}
+// The seconds from each of many homes near one spot to a place, in one search that starts at the place. null where there is no way, and for all
+// of them when nobody can know.
+export function driverOfMany(source: RoadSource, ask: Finder) {
+  const between = nets(source);
+  return async (middle: Place, homes: Point[], place: Place): Promise<(number | null)[] | null> => {
+    const from = settled(middle),
+      to = settled(place);
+    if (straight(from.at, to.at) > FAR) return null;
+    const net = await (await between(from, to))?.[0]();
+    if (!net) return null;
+    const found = await ask({ ...net, by: 'drive', from: to.at, to: homes, most: Infinity, back: true });
+    return found?.map((w) => w?.seconds ?? null) ?? null;
   };
 }
 // How much longer the same trip takes in the rush hour: on a usual day and on a bad one. That of the place, for that is where most drive to.
@@ -135,4 +166,6 @@ const roadsOf = (code: string) => {
   got.catch(() => files.delete(code));
   return got;
 };
-export const drive = driver({ ...STREETS, roads: roadsOf, national }, find);
+const ROADS: RoadSource = { ...STREETS, roads: roadsOf, national };
+export const drive = driver(ROADS, find);
+export const driveAll = driverOfMany(ROADS, find);
