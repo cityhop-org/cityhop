@@ -1,13 +1,13 @@
 // Which home was clicked, and what we know about it. No drawing here: home-words.ts makes it short, home-card.ts and home-label.ts show it.
 // Buildings of a square are one mesh, so a click is tested against their outlines and heights instead.
-import type { PricesFile, Sale, SoldFile, TaxRecord, ZipPrice } from './formats.ts';
+import type { PricesFile, Sale, SaleRecord, SoldFile, TaxRecord, ZipPrice } from './formats.ts';
 import type { Home, Looker, Point, Rect, Tile, Vec3 } from './types.ts';
 import { tiles, where } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { inside } from './buildings/footprint.ts';
 import { row } from './buildings/townhouse.ts';
 import { facing, money, when, alike, MANY } from './sold.ts';
-import { passes } from './filter.ts';
+import { colourOf, passes, record } from './filter.ts';
 import { pieceAt, whereabouts } from './flat-card.ts';
 import type { Piece } from './lit-flats.ts';
 import type { HomeRecord } from './home-facts.ts';
@@ -302,7 +302,7 @@ export function nearest(me: Looker, seen = new Set<string>(), far = NEAR): Home 
 export interface Deal {
   price: string; // '' when it is not clear
   month: string;
-  date: string; // the same as "2025-09"
+  colour: string; // for how long ago that was, as in the city
   unit: string;
   count: number; // all sales on record here
   doubt: string; // why the price may not be right
@@ -313,18 +313,20 @@ interface Sold {
   price: number;
   month: string;
   unit?: string;
+  record: SaleRecord;
 }
 function sale(list: Sold[], s = list[0]) {
   const n = alike(list)(s),
     rest = list.length > 1 ? `${list.length} sold here` : '';
   const month = when(s.month),
+    colour = colourOf(s.month, s.record.since.newest),
     count = list.length;
   if (n >= MANY) {
     const doubt = `The records give the same ${money(s.price)} for ${n} homes here, so it may be one price for all of them`;
     return {
       value: `${month}, price not clear`,
       more: `${doubt}. ${rest}`,
-      deal: { price: '', month, date: s.month, unit: '', count, doubt },
+      deal: { price: '', month, colour, unit: '', count, doubt },
     };
   }
   const price = money(s.price),
@@ -333,7 +335,7 @@ function sale(list: Sold[], s = list[0]) {
   return {
     value: `${price}, ${month}`,
     more: [unit, doubt, rest].filter(Boolean).join('. '),
-    deal: { price, month, date: s.month, unit, count, doubt },
+    deal: { price, month, colour, unit, count, doubt },
   };
 }
 // The street in front has numbers of the other kind, odd or even: the sale is of a home on the other side.
@@ -430,6 +432,7 @@ function saleRow(q: Home, s: Sale, sales: Sale[], other: boolean, address: strin
       sales.map((s) => ({
         price: s[2],
         month: s[3],
+        record: record(s),
         unit: sales.length > 1 || !(s[5] === address || agrees(s[5], address)) ? s[5] : '',
       })),
     );
@@ -514,12 +517,18 @@ export interface OneSale {
   name: string; // the unit, or the address
   price: string;
   month: string;
-  date: string;
+  colour: string;
 }
 const allSales = (q: Home): OneSale[] =>
-  (q.flats ?? (q.sales ?? []).filter((s) => holds(q, s)).map((s) => ({ unit: s[5], price: s[2], month: s[3] }))).map(
-    ({ unit, price, month }) => ({ name: unit, price: money(price), month: when(month), date: month }),
-  );
+  (
+    q.flats ??
+    (q.sales ?? []).filter((s) => holds(q, s)).map((s) => ({ unit: s[5], price: s[2], month: s[3], record: record(s) }))
+  ).map(({ unit, price, month, record }) => ({
+    name: unit,
+    price: money(price),
+    month: when(month),
+    colour: colourOf(month, record.since.newest),
+  }));
 function streetOf(q: Home) {
   const street = where({ x: q.at[0], y: q.at[1] });
   return street && `On or near ${street}`;

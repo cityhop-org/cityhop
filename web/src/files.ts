@@ -29,6 +29,7 @@ import {
 } from './formats.ts';
 import type {
   AroundFile,
+  CountySales,
   FindFile,
   Houses,
   Index,
@@ -41,7 +42,6 @@ import type {
   PointsFile,
   PointsSource,
   RoofsFile,
-  Sale,
   ScanFile,
   SchoolsFile,
   Shot,
@@ -139,16 +139,12 @@ const sold = each((code) =>
 );
 export const homes = (code?: string): Promise<SoldFile> => (on('sold') ? sold(code) : Promise.resolve({}));
 // Those in a square, from every county that is here.
-export const sales = (k: string): { sales: Sale[]; newest: string } | null => {
+export const sales = (k: string): CountySales[] | null => {
   if (!on('sold')) return null;
-  const all: Sale[] = [];
-  let newest = '';
-  for (const d of have.values()) {
-    if (!d.squares || !Object.hasOwn(d.squares, k)) continue;
-    all.push(...d.squares[k]);
-    if (d.newest && d.newest > newest) newest = d.newest;
-  }
-  return all.length ? { sales: all, newest } : null;
+  const all: CountySales[] = [];
+  for (const { squares, newest = '' } of have.values())
+    if (squares && Object.hasOwn(squares, k) && squares[k].length) all.push({ sales: squares[k], newest });
+  return all.length ? all : null;
 };
 // {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
 const tops = each((code) =>

@@ -97,20 +97,30 @@ export interface Scan {
   trees: number[];
   flown?: string; // the year of the scan, when all of it is from one
 }
+// The sales of one county in a square. A square on a county line has those of both, each with a newest month of its own.
+export interface CountySales {
+  sales: Sale[];
+  newest: string;
+}
 // The same with what net.ts adds from other files.
 export interface Square extends SquareFile {
   photo?: boolean;
   water?: Water[];
   beside?: Water[]; // the sea in the squares around it, in metres of this one. Not in the file: see besides() in level.ts
   roofs?: unknown[];
-  homes?: { sales: Sale[]; newest: string };
+  homes?: CountySales[];
   used?: string; // which sources are in it, see square.ts
   county?: string; // when it is another one than the page was opened with
   scan?: Scan; // real trees, which stand in place of those in `t`
 }
+// The newest month of a place's sales, as "2025-09", '' when it is not known. One for all its records, so it can still rise while New York loads.
+export interface Since {
+  newest: string;
+}
 // A sale as filter.ts and everything that draws sales sees it. null: this record does not say. Left out: its source never says.
 export interface SaleRecord {
   of: 'sold';
+  since: Since; // what its age counts back from
   price?: number | null;
   month?: string | null;
   home?: number | null;

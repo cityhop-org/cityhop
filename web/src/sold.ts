@@ -7,7 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import { tiles } from './world.ts';
 import { inside } from './buildings/footprint.ts';
 import { homesNear, homesReach } from './sold-homes.ts';
-import { money, passes, colourOf, learn, version, onFilter } from './filter.ts';
+import { money, passes, colourOf, cityRecord, version, onFilter } from './filter.ts';
 import { timed } from './frames.ts';
 export { money };
 const S = 512,
@@ -67,7 +67,7 @@ export function tint<M extends T.Mesh>(mesh: M, how: Lit) {
     c = mesh.geometry.attributes.color;
   for (const { records, from, count } of parts) {
     const r = records.find((r) => passes(r));
-    if (r) ink.set(colourOf(r.month));
+    if (r) ink.set(colourOf(r.month, r.since.newest));
     for (let i = from; i < from + count; i++) {
       const solid = glow ? glow[i] : 1;
       c.setXYZW(i, ink.r, ink.g, ink.b, r ? solid : 0);
@@ -150,13 +150,12 @@ export function soldFloors(t: Tile, entries: Pick<Square, 'b' | 's'>, outlines: 
     for (const [unit, floor, price, month] of sales) {
       let own = floors.get(floor);
       if (!own) floors.set(floor, (own = []));
-      learn(month);
       own.push({
         unit,
         floor,
         price,
         month,
-        record: { of: 'sold', price: count({ price, month }) < MANY ? price : null, month },
+        record: cityRecord(count({ price, month }) < MANY ? price : null, month),
       });
     }
     sold.push({

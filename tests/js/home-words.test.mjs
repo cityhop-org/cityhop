@@ -6,6 +6,7 @@ import { tiles } from '../../web/src/world.ts';
 import { soldHomes } from '../../web/src/sold-homes.ts';
 import { soldFloors } from '../../web/src/sold.ts';
 import { buildings, facts } from '../../web/src/homes.ts';
+import { AGES } from '../../web/src/filter.ts';
 import { words } from '../../web/src/home-words.ts';
 import { place, shorten } from '../../web/src/home-label.ts';
 
@@ -20,7 +21,7 @@ const ZIP = { zip: '00000', prices: { month: '2026-11', zips: { '00000': { value
 function building(kind, { sales, flats, v = [], roads } = {}) {
   const b = [[80, kind, 0, []]],
     t = { i: 0, j: 0, H: new Float32Array(1089).fill(5), entries: b, taxed: v, outlines: [P], roads };
-  if (sales) soldHomes(t, { sales, newest: '2025-09' }, b, [P], () => 5);
+  if (sales) soldHomes(t, [{ sales, newest: '2025-09' }], b, [P], () => 5);
   if (flats) soldFloors(t, { b, s: [[0, 20, flats]] }, [P], () => 5);
   tiles.clear();
   tiles.set('0_0', t);
@@ -34,7 +35,7 @@ test('a home that was sold: its own price, and the zip only as a second', () => 
   assert.deepEqual(w.label, ['12 Maple St', 'Sold $412K, Sep 2025']);
   assert.deepEqual(w.title, { text: '12 Maple St', why: undefined });
   assert.deepEqual(w.prices, [
-    { label: 'Sold Sep 2025', big: '$412K', date: '2025-09', why: undefined },
+    { label: 'Sold Sep 2025', big: '$412K', colour: AGES[0][1], why: undefined },
     { label: 'Typical here', big: '$416K' },
   ]);
   assert.equal(w.note, '');
@@ -119,8 +120,8 @@ test('a building with flats: the newest sale with its unit, and how many', () =>
     ['Condo or co-op'],
   );
   assert.deepEqual(two.sales, [
-    { name: '15A', price: '$1.5M', month: 'Jul 2026', date: '2026-07' },
-    { name: '12', price: '$800K', month: 'Feb 2026', date: '2026-02' },
+    { name: '15A', price: '$1.5M', month: 'Jul 2026', colour: AGES[0][1] },
+    { name: '12', price: '$800K', month: 'Feb 2026', colour: AGES[2][1] },
   ]);
   const same = say(building(0, { flats: [1, 2, 3, 4].map((n) => ['P' + n, n, 55700, '2026-07']) }));
   assert.equal(same.label[1], 'Sold Jul 2026, price not clear');
