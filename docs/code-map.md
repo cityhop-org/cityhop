@@ -60,6 +60,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/appear.ts      lets the houses and trees of a square that comes while you ride rise out of its ground
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/buildings/sheet.ts  the letters and icons of all shop signs, on one picture. signs.ts says which ones a sign has, mSign in materials.ts puts them together
+    web/src/chip.ts        lets go of the numbers of a shape once the graphics chip has them
+    web/src/device.ts      whether this device can do less, and then sees less far
     web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city
     web/src/buildings/finish.ts   what a tall building is made of: the map's color and glass first, then a guess
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
@@ -153,6 +156,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/coverage.ts    "What covers this place", from web/coverage.json.gz, made by pipeline/coverage.py
     web/src/hover.ts       the light outline around the home under the mouse
     web/src/numbers.ts     "Live numbers": people, requests, jobs, storage, counties and version. See docs/live-numbers.md
+    web/src/graphs.ts      its graphs: columns, a line over time, runs of jobs, and the number under the finger
+    web/src/graph-words.ts what they show: days and hours with their names, and the sentence over each
     web/src/here.ts        says "still here" about once a minute, so that people can be counted without knowing who
     web/src/states.ts      the names of the states by their Census code
     worker/people.ts       adds up who is here, and asks Cloudflare how much we use
