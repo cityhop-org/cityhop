@@ -332,10 +332,12 @@ const sky = (hour, weather = 'clear') =>
   );
 const stand = (x, y, a = 0, z = 0) =>
   page.evaluate((to) => Object.assign(window.ride.me, { v: 0, vz: 0, h: null, held: to.z > 0, ...to }), { x, y, a, z });
-// The Strip, from the street and from above, and a neighborhood. Metres from the middle of the county, as its files count.
-const STREET = [-18320, 19440, 0],
-  NIGHT = [-18309, 19560, 100, 0],
-  OVER = [-18309, 19720, 110, 0],
+// Fremont Street, the Strip from above, and a neighborhood. Metres from the middle of the county, as its files count.
+const FREMONT = [-15768, 27132, 2.065],
+  DUSK = 18.2,
+  NIGHTFALL = 19.5,
+  EVENING = [-18309, 19560, 85, 0],
+  OVER = [-18309, 19700, 95, 0],
   HOME = [-34048, 25856],
   PRICE = 715, // in $1000
   ADDRESS = '12 Maple St';
@@ -494,12 +496,25 @@ const SCENES = {
   // The Strip in the evening, when its hotels light up.
   async strip() {
     await vegas();
-    await sky(19.5);
-    await fly(NIGHT);
+    await sky(DUSK);
+    await fly(EVENING);
     await calm();
     Object.assign(mouse, { x: 860, y: 470 });
     say('See a place before you go.', true);
-    await roll(2.3, (t) => fly(NIGHT, OVER, t));
+    await roll(2, (t) => fly(EVENING, OVER, t));
+  },
+  // Under the roof of light over Fremont Street, which is for feet.
+  async hop() {
+    await vegas();
+    await sky(NIGHTFALL);
+    await stand(...FREMONT);
+    await calm();
+    say('Hop down a street');
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.down('w');
+    await roll(2.3);
+    await page.keyboard.up('w');
+    await page.evaluate(() => (window.ride.me.v = 0));
   },
   async address() {
     await vegas();
@@ -519,22 +534,7 @@ const SCENES = {
     await calm();
     await calm();
     mouse.x = -50;
-    await roll(0.8);
-  },
-  async hop() {
-    await vegas();
-    await sky(13);
-    await stand(...STREET);
-    await calm();
-    say('Hop down the street');
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.down('w');
     await roll(0.6);
-    await page.keyboard.down(' ');
-    await roll(0.1);
-    await page.keyboard.up(' ');
-    await roll(0.7);
-    await page.keyboard.up('w');
   },
   async home() {
     await vegas();
@@ -546,7 +546,7 @@ const SCENES = {
     await press();
     await cardOpen();
     say('What it sold for, and how far you walk');
-    await roll(1.2);
+    await roll(1);
   },
   // Opening the schools scrolls the card, so the button to save comes first.
   async save() {
@@ -558,10 +558,14 @@ const SCENES = {
     }
     say('Save it, and compare it with others');
     await click('#home .save', 0.5);
-    await roll(0.6);
+    await roll(0.3);
+    // The first home saved brings a button with the count to the top bar. The pointer shows the way to it.
+    const bar = await page.locator('#saves').boundingBox();
+    if (bar) await glide(bar.x + bar.width / 2, bar.y + bar.height / 2, 0.45);
+    await roll(0.4);
     say('The closest schools');
     await click('#home .near .fold', 0.4);
-    await roll(1);
+    await roll(0.9);
   },
   washington: () => past('?town=11001&spot=38.8899,-77.0150,90,70', 'Washington, DC'),
   stlouis: () => past('?town=29510&spot=38.6247,-90.1775,270,200', 'St. Louis', 90),
@@ -577,7 +581,7 @@ const SCENES = {
     await click('#lay', 0.4);
     await until('the panel', () => !!document.querySelector('#layered:not([hidden]) .pick'));
     await click('#layered .pick button:first-child', 0.3);
-    await roll(0.9);
+    await roll(0.8);
     await click('#layered .pick button:last-child', 0.2);
     await roll(0.5);
     await page.click('#layered .x');
@@ -590,7 +594,7 @@ const SCENES = {
     await click('#sky', 0.4);
     await until('the panel', () => !!document.querySelector('#weather:not([hidden]) .kinds button'));
     await click('#weather .kinds button:nth-child(4)', 0.4); // snow
-    await roll(0.9);
+    await roll(0.8);
     // Takes the time by its handle, from one in the afternoon to eight in the evening.
     const bar = await page.locator('#weather input').boundingBox(),
       at = (hour) => bar.x + (bar.width * hour) / 24,
@@ -625,8 +629,8 @@ const PICTURES = {
   // What stands in for the video until it is there: its first frame.
   async start() {
     await open(VEGAS);
-    await sky(19.5);
-    await fly(NIGHT);
+    await sky(DUSK);
+    await fly(EVENING);
     say('See a place before you go.', true);
   },
   async address() {

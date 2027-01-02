@@ -5,7 +5,7 @@
 <p align="center"><a href="https://cityhop.org"><b>Play now</b></a>, free in your browser. Nothing to install, no account.</p>
 
 <!-- The video goes here, in place of the picture: drop local/video/cityhop.mp4 (make video) into this file in GitHub's editor. Its link has to stand on a line of its own. -->
-<p align="center"><a href="https://cityhop.org"><img src="docs/images/start.jpg" width="800" alt="A bunny above the Strip in Las Vegas at night, with the words: See a place before you go"></a></p>
+<p align="center"><a href="https://cityhop.org"><img src="docs/images/start.jpg" width="800" alt="A bunny above the Strip in Las Vegas at dusk, with the words: See a place before you go"></a></p>
 
 <p align="center">
   <a href="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml"><img src="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
