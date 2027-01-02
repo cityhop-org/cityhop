@@ -107,6 +107,12 @@ test('no file is asked for that is far from the trip, and nothing for one that i
   assert.deepEqual(await silent.drive(HOME, place(34.05, -118.24, '06037')), { far: true });
   assert.deepEqual(silent.asked, []);
 });
+test('a county on the way without a file leaves a hole, and the trip goes around it', async () => {
+  const more = { ...national, boxes: { ...national.boxes, 99999: national.boxes[A] } },
+    { asked, drive } = real({ national: async () => more });
+  assert.ok((await drive(HOME, WORK)).seconds > 0);
+  assert.ok(asked.includes('99999.roads.json.gz'));
+});
 test('without the roads of one of both counties nobody can say', async () => {
   const roads = async (code) => (code === B ? null : new ArrayBuffer(1));
   assert.equal(await real({ roads }).drive(HOME, WORK), null);
@@ -128,7 +134,7 @@ const rush = { name: 'Atlanta, GA', usual: 1.32, bad: 2.13, when: 'July to Septe
 test('a trip in words', () => {
   assert.deepEqual(wordsOf({ drive: { seconds: 1130, metres: 9000 }, rush }), {
     big: '19 min',
-    more: '25\u201340 min in rush hour',
+    more: 'Rush hour 25\u201340 min',
   });
   assert.deepEqual(wordsOf({ drive: { seconds: 1130, metres: 9000 }, rush: null }), { big: '19 min', more: '' });
   assert.equal(wordsOf({ drive: { seconds: 20, metres: 60 }, rush }).big, 'here');
@@ -139,10 +145,10 @@ test('a trip in words', () => {
 });
 test('times from an hour on are in hours', () => {
   assert.deepEqual([59, 60, 80, 125].map(lasting), ['59 min', '1 h', '1 h 20', '2 h 5']);
-  assert.deepEqual(
-    [between(21, 29), between(50, 80), between(7, 7)],
-    ['21\u201329 min', '50 min\u20131 h 20', '7 min'],
-  );
+  assert.deepEqual([between(21, 29), between(50, 80), between(7, 7)], ['21\u201329 min', '50\u201380 min', '7 min']);
+});
+test('long ranges are as short as they go', () => {
+  assert.equal(between(95, 125), '1h35\u20132h05');
 });
 test('it says what the times are, and the link to live traffic holds no more than the two spots', () => {
   assert.match(ABOUT, /without traffic/);

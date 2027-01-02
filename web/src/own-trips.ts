@@ -27,18 +27,29 @@ export function ownTrips() {
     }),
     root = el('div', { className: 'trips near' });
   open.setAttribute('aria-expanded', 'false');
+  // Moving the button takes the focus from it, so it gets that back.
+  const calmly = (change: () => void) => {
+    const had = document.activeElement === open;
+    change();
+    if (had) open.focus({ preventScroll: true });
+  };
   const draw = () => {
     const n = myPlaces().length,
       about = home;
     open.textContent = n ? 'Change your places' : 'How long to work? Add a place';
     root.style.minHeight = n ? `${n * ROW + REST}px` : '';
     if (!n || !about) {
-      root.replaceChildren(open);
+      calmly(() => {
+        root.replaceChildren(open);
+      });
       return;
     }
     import('./drive-part.ts')
       .then((m) => {
-        if (about === home && myPlaces().length) root.replaceChildren(...m.driveParts(about, open));
+        if (about !== home || !myPlaces().length) return;
+        calmly(() => {
+          root.replaceChildren(...m.driveParts(about, open));
+        });
       })
       .catch((e: unknown) => {
         console.warn('The trips did not come', e);
@@ -51,7 +62,7 @@ export function ownTrips() {
     else near?.after(root);
   };
   onMine(() => {
-    place();
+    calmly(place);
     draw();
   });
   return {

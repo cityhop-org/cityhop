@@ -120,7 +120,13 @@ const files = new Map<string, Promise<ArrayBuffer | null>>();
 const roadsOf = (code: string) => {
   const known = files.get(code);
   if (known) return known;
-  const got = fileOf(code, 'roads', 'json.gz').then((u) => (u ? raw(u) : null));
+  // A file that is not there is an answer. One that did not come is not: then the way might look longer than it is.
+  const got = fileOf(code, 'roads', 'json.gz')
+    .then((u) => (u ? raw(u) : null))
+    .catch((e: unknown) => {
+      if (e instanceof Error && / 404$/.test(e.message)) return null;
+      throw e;
+    });
   files.set(code, got);
   got.catch(() => files.delete(code));
   return got;

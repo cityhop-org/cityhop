@@ -21,10 +21,11 @@ export function lasting(min: number) {
     rest = min % 60;
   return rest ? `${h} h ${rest}` : `${h} h`;
 }
-// The same for two, with the unit once where that will do: 21-29 min.
+// The same for two, as short as it goes: 21–29 min, 49–79 min, 1h40–2h05.
 export function between(low: number, high: number) {
+  const short = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
   if (low === high) return lasting(low);
-  return high < 60 ? `${low}\u2013${lasting(high)}` : `${lasting(low)}\u2013${lasting(high)}`;
+  return high < 100 ? `${low}–${high} min` : `${short(low)}–${short(high)}`;
 }
 // big: what stands at the end of the row. more: below the name.
 export function wordsOf({ drive, rush }: Trip): { big: string; more: string } {
@@ -36,7 +37,7 @@ export function wordsOf({ drive, rush }: Trip): { big: string; more: string } {
   const times = (n: number) => minutes(drive.seconds * n);
   return {
     big: lasting(times(1)),
-    more: rush ? `${between(times(rush.usual), times(rush.bad))} in rush hour` : '',
+    more: rush ? `Rush hour ${between(times(rush.usual), times(rush.bad))}` : '',
   };
 }
 export const ABOUT =

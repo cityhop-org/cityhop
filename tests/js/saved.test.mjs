@@ -216,8 +216,8 @@ test('side by side: trips by car come before what is nearby, the quickest is mar
   assert.deepEqual(
     row('Work, by car').cells.map((c) => [c.text, c.more, c.best]),
     [
-      ['20 min', '26\u201340 min in rush hour', false],
-      ['15 min', '20\u201330 min in rush hour', true],
+      ['20 min', 'Rush hour 26\u201340 min', false],
+      ['15 min', 'Rush hour 20\u201330 min', true],
     ],
   );
   assert.deepEqual(
@@ -229,7 +229,7 @@ test('side by side: trips by car come before what is nearby, the quickest is mar
   );
   const labels = rows.map((r) => r.label);
   assert.ok(labels.indexOf('Work, by car') < labels.indexOf('Park'));
-  assert.match(asText(homes, drives), /without traffic\.\n[^]*\nWork, by car: 20 min \(26\u201340 min in rush hour\)/);
+  assert.match(asText(homes, drives), /without traffic\.\n[^]*\nWork, by car: 20 min \(Rush hour 26\u201340 min\)/);
   assert.doesNotMatch(asText(homes), /by car/);
 });
 test('a list from before there were walks keeps all it has', () => {

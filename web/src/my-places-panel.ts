@@ -12,6 +12,8 @@ const CSS = `
 #mine form{padding:12px 18px 0;border-top:1px solid var(--line)}#mine .have+form{margin-top:4px}#mine .what{display:flex;gap:6px;margin-bottom:10px}#mine .what button{flex:1;min-height:40px;padding:0 6px;border-color:var(--line);letter-spacing:0;text-transform:none;font-size:13px}#mine .what [aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}
 #mine input{display:block;width:100%;min-height:42px;padding:0 11px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:none;color:var(--text);font:14px/20px var(--ui)}#mine input::placeholder{color:var(--muted);opacity:1}
 #mine .hits button{display:block;width:100%;min-height:44px;padding:8px 18px;border:0;border-radius:0;background:none;color:var(--text);font:14px/20px var(--ui);letter-spacing:0;text-align:left;text-transform:none}#mine .hits :is(button:hover,button:focus-visible){background:color-mix(in srgb,var(--text) 8%,transparent)}#mine .say{padding:8px 18px 0;min-height:28px}
+/* The card comes back when this is closed. */
+body:has(#mine:not([hidden])) #home{visibility:hidden}
 @media(max-width:700px){#mine{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:calc(80dvh/var(--k,1));padding-bottom:calc(14px + env(safe-area-inset-bottom))}#mine input{font-size:16px}}
 `;
 const NAMES = ['Work', 'Family', 'Other'],
