@@ -64,6 +64,12 @@ def test_houses_all_over_town_with_one_price_are_one_deal(town):
     assert left_out(town, over_town(6, price=387_250)) == {True}, "even when the price looks usual"
 
 
+def test_where_only_the_month_is_known_a_builder_may_have_one_price_all_over_town(town):
+    first = -(DAY.day - 1)
+    assert left_out(town, over_town(6, price=387_250, days=first)) == {False}
+    assert left_out(town, over_town(6, price=2_387_250, days=first)) == {True}
+
+
 def test_new_homes_in_one_street_may_cost_the_same(town):
     assert left_out(town, in_a_row(8, price=449_990)) == {False}
     assert left_out(town, in_a_row(8, price=449_990 * 8)) == {True}
@@ -97,3 +103,7 @@ def test_a_dear_home_stays_among_dear_homes_and_a_slip_of_the_pen_goes(town):
 
 def test_nothing_sold_is_fine():
     assert deals.whole_prices([]) == deals.odd_prices([]) == set()
+
+
+def test_a_very_common_price_is_no_sum_too_large():
+    assert deals.expected(2000, 40_000, 5_000, 90_000, 10**6) > 1 > deals.expected(6, 30, 1, 90_000, 10**6)

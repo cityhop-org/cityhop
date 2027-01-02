@@ -116,15 +116,18 @@ def in_steps(folder, t, where, columns, shape):
 
 
 def between(folder, url, field, first, end, where, columns, shape):
-    """The rows from one number to another. When they are too many for one answer, or for the server, each half is asked for."""
-    try:
-        found = rows_of(folder, url, f"{field} >= {first} AND {field} < {end} AND {where}", columns, shape)
-    except (OSError, RuntimeError, ValueError):
-        found = None
-    if found is not None:
-        return found
-    if end - first < 500:
-        raise RuntimeError(f"{url} does not give rows {first} to {end}")
+    """The rows from one number to another. When they are too many for one answer, or for the server, each half is asked for, and a
+    stopped run that starts again goes to the halves at once."""
+    split = f"{RAW}/{folder}/{first}-{end}.split"
+    if not os.path.exists(split):
+        try:
+            return rows_of(folder, url, f"{field} >= {first} AND {field} < {end} AND {where}", columns, shape)
+        except (OSError, RuntimeError, ValueError):
+            if end - first < 500:
+                raise
+            os.makedirs(os.path.dirname(split), exist_ok=True)
+            with open(split, "w"):
+                pass
     half = (first + end) // 2
     return [
         row for a, b in ((first, half), (half, end)) for row in between(folder, url, field, a, b, where, columns, shape)
@@ -251,7 +254,7 @@ def read(t, folder, wanted, where="1=1", box=None):
 
 def tidy_up():
     """Answers that are too old to be used again."""
-    for path in glob.glob(f"{RAW}/*/*.json.gz"):
+    for path in glob.glob(f"{RAW}/*/*"):
         if time.time() - os.path.getmtime(path) > KEEP * 86400:
             os.remove(path)
 
