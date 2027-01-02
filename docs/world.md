@@ -78,6 +78,8 @@ Each value has `value`, `source` and `sure`. It has `date` when the source gives
 
 `sure` is one of five words: `measured`, `recorded` (an official record), `mapped` (a person drew it), `seen` (read from a street photo) or `estimated`. We use no percentages, because we have nothing to base them on. The same words can colour the X-ray view ([#111](https://github.com/cityhop-org/cityhop/issues/111)).
 
+What each field may hold is written down in [schemas/world/building.schema.json](../schemas/world/building.schema.json). Who can say it:
+
 | Field | Type | Who can say it, best first |
 |---|---|---|
 | `id` | text | section 4 |
@@ -100,7 +102,7 @@ Left out for now: building parts of towers, shops inside, entrances, windows, fl
 
 ## 4. Ids that last
 
-Today we have none for US counties. `cut.py` gives every object a new small number to save memory. City Hall is 1237389116 on OpenStreetMap and 12361148 in our county file. That number shifts when anything before it is added. The guessed roof colour is picked with it, so even the colours shift with a new map.
+Counties cut before this changed have none. `cut.py` gave every object a new small number to save memory. City Hall is 1237389116 on OpenStreetMap and was 12361148 in our county file. That number shifted when anything before it was added. The guessed roof colour is picked with it, so even the colours shifted with a new map. Now only the points get new numbers.
 
 I compared three kinds of id, with the map as it was on 1 January 2024 and 2026 against today. The table says how many old buildings are found again (*measured*, simple outlines only):
 
@@ -159,7 +161,7 @@ An entity mixes sources. With an outline from OpenStreetMap, we treat the whole 
 
 ## 7. One schema for every language
 
-**Recommendation: JSON Schema, in a new folder `schema/`.** It is a text file that says which fields exist and what they may hold. Python, TypeScript and Rust all have tools for it.
+**Recommendation: JSON Schema, in a new folder `schemas/world/`.** It is a text file that says which fields exist and what they may hold. Python, TypeScript and Rust all have tools for it.
 
 **(a) The long form**
 
@@ -213,8 +215,8 @@ Each step is one pull request.
 
 | | Step | Test that proves it |
 |---|---|---|
-| 1 | Keep the map's own ids in `cut.py`: renumber only the points | The same building has the same id after the map gets a new one before it |
-| 2 | `schema/` with buildings, and City Hall as the example | Python writes it, TypeScript reads it, both refuse broken ones |
+| 1 | Done: keep the map's own ids in `cut.py` and renumber only the points | The same building has the same id after the map gets a new one before it |
+| 2 | Done: `schemas/world/` with buildings, and City Hall as the example | Python writes it, TypeScript reads it, both refuse broken ones |
 | 3 | `county.py` makes entities, and squares from those | Every square of Solana Beach is the same, byte for byte |
 | 4 | Laser heights become observations with an id. The `roofs` file is made from them at each build | Add a building, build again: all other heights are still there |
 | 5 | The list of what each source allows | The uploader refuses a file with a source that says no |
@@ -224,15 +226,21 @@ The same bytes mean the same pictures and the same speed. We still run `make gol
 
 Step 1 is the exception. Guessed roof colours are picked with the id, so they change once, in places without aerial photos. After that they stay. It is a step of its own, so nothing else can hide in that change.
 
+What step 1 showed (*measured*):
+
+- **Memory.** osmium keeps a bit for every way number there is, for each county in a pass. All 159 counties of Georgia at once asked for 34 GB instead of 5. So `cut.py` takes 25 counties at a time: 5 to 7 GB, also for California and Texas.
+- **The guessed colour decided more than the colour.** A light roof meant "not townhouses", also when we had made it up. A new id would have turned some flats into townhouses by chance. Now a made-up colour decides nothing. That changes the kind of about 1 in 2,000 buildings, once.
+- **Two buildings with one number.** The second part of relation 123 was 124, which could be another building, and then it got that one's tags. It is `r123/2` now.
+
 Roads, places, trees and street objects follow one at a time, each with its own issue.
 
 ## 10. Which folder may depend on which
 
 | Folder | May depend on |
 |---|---|
-| `schema/` (new) | nothing |
-| `pipeline/` | `schema/`, and `web/` as today |
-| `web/` | nothing new. It does not read `schema/` |
+| `schemas/` | nothing |
+| `pipeline/` | `schemas/`, and `web/` as today |
+| `web/` | nothing new. It does not read `schemas/` |
 | `worker/` | nothing |
 | `tools/`, `tests/` | everything |
 

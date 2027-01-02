@@ -1,7 +1,7 @@
 // The label over the home whose card is open: address and price above the roof, with a thin line down to it. It keeps its size, stays
 // inside the part of the window that is free, and hides while the home is behind the rider. It is SVG because that takes its place as
 // numbers, so moving it every frame makes no text and no objects.
-import type { Home } from './types.ts';
+import type { Home, Vec3 } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { S } from './tile-mesh.ts';
 import { chosen } from './listings.ts';
@@ -53,6 +53,16 @@ const corners = (w: number, h: number, l = 9) =>
   ]
     .map(([x, y, a, b]) => `M${x + a * l} ${y}H${x}V${y + b * l}`)
     .join('');
+const sloping = (q: Home) => q.kind === 1 || q.kind === 2;
+// Where its line ends: in the middle of the roof, or on the flat that was clicked.
+function tipOf(q: Home): Vec3 {
+  const x = (q.x0 + q.x1) / 2,
+    y = (q.y0 + q.y1) / 2;
+  if (!q.flat) return [x, y, q.top + (sloping(q) ? TIP : 0)];
+  const [walls] = q.flat.paths,
+    at = walls.closed ? [x, y] : walls.points[walls.points.length >> 1];
+  return [at[0], at[1], q.flat.high];
+}
 export function homeLabel(root: HTMLElement, cam: T.Camera, card: HTMLElement) {
   const svg = part('svg', 'over'),
     under = part('line', 'under'),
@@ -67,6 +77,7 @@ export function homeLabel(root: HTMLElement, cam: T.Camera, card: HTMLElement) {
     spot: Spot = { x: 0, y: 0, line: false },
     free: Free = { left: 0, top: 0, right: 0, bottom: 0 };
   let home: Home | null = null,
+    tip: Vec3 = [0, 0, 0],
     said: readonly [string, string] = ['', ''],
     wide = 0,
     tall = 0,
@@ -135,6 +146,13 @@ export function homeLabel(root: HTMLElement, cam: T.Camera, card: HTMLElement) {
     v.y = ((1 - v.y) / 2) * innerHeight;
     return v.z < 1;
   };
+  // The highest spot on the screen of its roof, whose middle is at y.
+  const roofOf = (q: Home, y: number) => {
+    let high = y;
+    if (sloping(q) && see(q, tip[0], tip[1], q.top + ROOF)) high = v.y;
+    for (let i = 0; i < 4; i++) if (see(q, i & 1 ? q.x0 : q.x1, i & 2 ? q.y0 : q.y1, q.top)) high = Math.min(high, v.y);
+    return high;
+  };
   const end = (e: SVGLineElement, x: number, y: number, X: number, Y: number) => {
     e.x1.baseVal.value = x;
     e.y1.baseVal.value = y;
@@ -144,6 +162,7 @@ export function homeLabel(root: HTMLElement, cam: T.Camera, card: HTMLElement) {
   return {
     say(q: Home, words: readonly [string, string]) {
       home = chosen.home = q;
+      tip = tipOf(q);
       said = words;
       draw();
     },
@@ -155,19 +174,13 @@ export function homeLabel(root: HTMLElement, cam: T.Camera, card: HTMLElement) {
     move() {
       const q = home;
       if (!q) return;
-      const sloping = q.kind === 1 || q.kind === 2,
-        cx = (q.x0 + q.x1) / 2,
-        cy = (q.y0 + q.y1) / 2;
-      if (!q.t.g?.parent || !see(q, cx, cy, q.top + (sloping ? TIP : 0))) {
+      if (!q.t.g?.parent || !see(q, ...tip)) {
         show(false);
         return;
       }
       const x = v.x,
-        y = v.y;
-      let high = y;
-      if (sloping && see(q, cx, cy, q.top + ROOF)) high = v.y;
-      for (let i = 0; i < 4; i++)
-        if (see(q, i & 1 ? q.x0 : q.x1, i & 2 ? q.y0 : q.y1, q.top)) high = Math.min(high, v.y);
+        y = v.y,
+        high = q.flat ? y : roofOf(q, y);
       place(spot, x, y, high, wide, tall, free);
       at.setTranslate(spot.x, spot.y);
       const Y = spot.line ? y : spot.y,

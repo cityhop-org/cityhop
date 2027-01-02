@@ -14,7 +14,7 @@ from made_up_town import elements, projection, rect, way
 from osmium.osm.mutable import Node, Way
 from PIL import Image
 
-from pipeline import around, borders, county, gazetteer, lanes, match, photos, tiles, us
+from pipeline import around, borders, county, cut, gazetteer, lanes, match, photos, tiles, us
 from pipeline.geo import TILE
 
 
@@ -48,7 +48,7 @@ def write_map(path, also=()):
     with osmium.SimpleWriter(str(path)) as w:
         for o in sorted(nodes, key=lambda o: o.id):
             w.add_node(o)
-        for o in ways:
+        for o in sorted(ways, key=lambda o: o.id):
             w.add_way(o)
 
 
@@ -158,6 +158,64 @@ def test_a_named_service_road_is_found_and_a_driveway_is_not(usa):
     )
     assert lanes.county(("01001", "us")) == ("01001", 2, len(built)) and path.read_bytes() == built
     assert lanes.county(("01001", "us")) == ("01001", 0, 0)
+
+
+FLATS = {
+    "building": "apartments",
+    "name": "The Elms",
+    "building__levels": "3",
+}  # as long and narrow as a row of townhouses
+
+
+def buildings_of(usa):
+    """{square: its buildings} of the finished county."""
+    keys = unpack(usa / "us/01001.json.gz")["squares"]
+    return dict(match.buildings("us", "01001", keys))
+
+
+def test_a_building_keeps_its_id_when_the_map_gets_a_new_one_before_it(usa):
+    """Cut from the same country twice, the second time with one more building that has a lower number."""
+    write_shapes(
+        borders.STATES,
+        ["STATEFP", "GEOID", "NAME", "STUSPS"],
+        [(("01", "01", "Alabama", "AL"), [corner(*p) for p in rect(-1000, -1000, 4000, 2000)])],
+    )
+    (usa / "raw/us/pbf").mkdir()
+    elms = way(900, rect(300, 100, 50, 12), **FLATS)
+    found = []
+    for also in ([elms], [elms, way(500, rect(300, 200, 12, 12), building="house")]):
+        for old in (usa / "raw/us/pbf/us.osm.pbf", usa / "raw/us/states/01.done"):
+            old.unlink(missing_ok=True)
+        write_map(usa / "raw/us/pbf/us.osm.pbf", also)
+        cut.main()
+        elements = county.read("raw/us/counties/01001.osm.pbf")
+        county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+        found.append(({e["id"]: e for e in elements if e["type"] == "way"}, buildings_of(usa)["0_0"]))
+        points = [n for o in osmium.FileProcessor("raw/us/counties/01001.osm.pbf") if o.is_way() for n in o.nodes]
+        assert max(n.ref for n in points) < 1000, "points have small numbers, which osmium needs"
+    (before, squares), (after, more) = found
+    assert before.keys() == {1, 2, 3, 4, 5, 6, 8, 9, 20, 21, 900} and after.keys() == before.keys() | {500}
+    assert all(after[i] == e for i, e in before.items())
+    assert len(more) == len(squares) + 1 and all(b in more for b in squares), "and with the id, its colour"
+
+
+def test_another_id_changes_the_colour_of_a_roof_and_nothing_else(usa):
+    """Once a made-up light roof said "not townhouses", so the id decided what a building was."""
+    seen = []
+    for n in range(900, 900 + len(county.FLAT)):
+        (usa / "raw/us/counties/01001.osm.pbf").unlink()
+        write_map(usa / "raw/us/counties/01001.osm.pbf", [way(n, rect(300, 100, 50, 12), **FLATS)])
+        county.build("01001", borders.read(borders.COUNTIES, "NAMELSAD")["01001"])
+        seen.append(buildings_of(usa)["0_0"])
+    plain = [[b[:2] + b[3:] for b in s] for s in seen]
+    assert all(s == plain[0] for s in plain) and [90, 4] in [b[:2] for b in plain[0]]
+    assert len({str(s) for s in seen}) == len(county.FLAT)
+
+
+def test_a_part_of_a_relation_is_not_the_outline_with_the_same_number():
+    roof = lambda n, kind=0: county.made_up(type("B", (), {"id": n, "kind": kind}))
+    assert roof("r123") == roof(123) and roof("r123/2") == roof(124), "the colours they had before"
+    assert {roof(n, 1) for n in range(50)} == set(county.ROOFS)
 
 
 def test_building_twice_gives_the_same_bytes(usa):
@@ -420,14 +478,14 @@ def test_a_tidal_river_can_be_drawn_as_sea(tmp_path, monkeypatch):
     w = shapefile.Writer(**parts)
     for name in ("MTFCC", "FULLNAME"):
         w.field(name, "C", 40)
-    for name in ("East Riv", "The Pond"):
+    for kind, name in (("H2051", "Upper New York Bay"), ("H3010", ""), ("H2030", "The Pond")):
         w.poly([[(0, 0), (0, 1), (1, 1), (0, 0)]])
-        w.record("H3010", name)
+        w.record(kind, name)
     w.close()
     (tmp_path / "water").mkdir()
     with zipfile.ZipFile(tmp_path / "water/00001.zip", "w") as z:
         for k, f in parts.items():
             z.writestr(f"a.{k}", f.getvalue())
     monkeypatch.setattr(water, "RAW", str(tmp_path))
-    assert [sea for sea, _ in water.areas("00001", {"East Riv"})] == [True, False]
-    assert [sea for sea, _ in water.areas("00001")] == [False, False]
+    assert [sea for sea, _ in water.areas("00001", water.TIDAL)] == [True, True, False]
+    assert [sea for sea, _ in water.areas("00001")] == [False] * 3, "elsewhere a stream may run down a hill"

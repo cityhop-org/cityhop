@@ -21,7 +21,7 @@ import time
 import numpy as np
 import osmium
 
-from . import tiles
+from . import records, tiles
 from .geo import Projection
 
 SOURCE, FOUND = "raw/bulk/osm/us.osm.pbf", "raw/near.osm.pbf"
@@ -302,4 +302,5 @@ def main(names, us=US, out=None, source=SOURCE, found=FOUND):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    with records.job("near", newest=lambda files: records.inside(files[:1], lambda d: d["updated"])):
+        main(sys.argv[1:])

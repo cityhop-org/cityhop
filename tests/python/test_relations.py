@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pipeline import relations
 
 RING = [[0, 0], [0, 2], [2, 2], [2, 0], [0, 0]]
@@ -15,7 +17,7 @@ def test_a_courtyard_stays_open_and_a_light_shaft_does_not():
     shaft = [[1.5, 1.5], [1.5, 1.50001], [1.50001, 1.5], [1.5, 1.5]]
     [w] = relations.ways(feature(21, "Polygon", [RING, COURT, shaft], building="yes", name="Town Hall"))
     line = [(p["lon"], p["lat"]) for p in w["geometry"]]
-    assert w["id"] == 10 and w["tags"]["name"] == "Town Hall" and line[0] == line[-1] and len(line) == 4 + 4 + 2 + 1
+    assert w["id"] == "r10" and w["tags"]["name"] == "Town Hall" and line[0] == line[-1] and len(line) == 4 + 4 + 2 + 1
     assert (
         abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(line, line[1:]))) / 2 == 3
     )  # 2 x 2 less the 1 x 1 courtyard
@@ -34,6 +36,7 @@ def test_only_the_largest_part_has_the_name():
     parts = relations.ways(
         feature(21, "MultiPolygon", [[SMALL], [RING]], building="hospital", name="General", height="30")
     )
+    assert [p["id"] for p in parts] == ["r10", "r10/2"], "10 alone is a simple outline, and 11 another relation"
     assert [p["tags"] for p in parts] == [
         {"building": "hospital", "name": "General", "height": "30"},
         {"building": "hospital", "height": "30"},
@@ -50,8 +53,11 @@ def test_a_building_the_county_already_has_is_not_added_twice(tmp_path, monkeypa
         "tags": {"building": "yes"},
         "geometry": found[0]["geometry"][2:] + found[0]["geometry"][1:3],
     }
-    assert [w["id"] for w in relations.of("08031", [turned, {"type": "node", "tags": {}}])] == [15]
+    assert [w["id"] for w in relations.of("08031", [turned, {"type": "node", "tags": {}}])] == ["r15"]
     assert relations.of("99999", []) == []
+    (tmp_path / "08031.jsonl").write_text(json.dumps({**found[0], "id": 10}) + "\n")
+    with pytest.raises(RuntimeError, match="pipeline.relations"):
+        relations.of("08031", [])
 
 
 def test_pieces_from_the_map_server_are_joined_in_any_direction():
@@ -75,7 +81,7 @@ def test_pieces_from_the_map_server_are_joined_in_any_direction():
     }
     node = {"type": "node", "id": 1, "tags": {"building": "yes"}}
     kept, joined = relations.flat([whole, broken, node])
-    assert kept is node and joined["tags"]["name"] == "Terminal" and joined["id"] == 7
+    assert kept is node and joined["tags"]["name"] == "Terminal" and joined["id"] == "r7"
     assert relations.corners(joined) == {(0, 0), (2, 0), (2, 2), (0, 2), (1, 1), (1.5, 1), (1, 1.5)}
     assert len(relations.flat([{**joined, "id": 1}, whole])) == 1
 
