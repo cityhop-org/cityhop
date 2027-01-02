@@ -66,7 +66,7 @@ It opens no second one while the first is open, and closes it when all is well. 
 
 ## What covers what
 
-The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
+The window "What covers this place" in the game reads `web/coverage.json.gz`, which `make coverage SOLD=<folder with the homes sold files> FACTS=<folder with those of make facts>` writes. Run it after an upload and commit the file. The first run reads every county and takes about two minutes, later ones only what changed.
 
 - **Whether** a county has a source comes from the live lists above. The game also looks at the live list of the county you are in, so a part that was uploaded since shows at once, as "not counted yet".
 - **How much** is counted in our own files, and only in those with the same fingerprint as the live ones. Otherwise it says so and gives no number.
@@ -75,4 +75,4 @@ The window "What covers this place" in the game reads `web/coverage.json.gz`, wh
 
 A new source is one entry in `SOURCES` in `pipeline/coverage.py`: its name, its part in the live list, how to count it and where its date is. Until a place has it, it shows as planned. The layers of a town show by themselves.
 
-Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md).
+Homes sold are a further part, `sold/<county>/<mark>.sold.json.gz`, fetched and uploaded on their own: see [housing data](housing.md). So are the facts about homes, `facts/<county>/<mark>.facts.pack` and `.facts.json.gz`: see [home facts](home-facts.md).

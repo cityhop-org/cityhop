@@ -1,7 +1,10 @@
 // Serves the US counties from R2, on the same address as the game. Everything else is a plain file and never gets here.
+// The one other thing is the weather, see weather.ts.
+import { Weather, placeIn } from './weather.ts';
+export { Weather };
 // Only these kinds of map file can be asked for: no listing, no history, nothing else that may be in the bucket.
 const KEY =
-  /^(status\/(jobs|storage)\.json|versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|points\/\d{5}\/[0-9a-f]{10}\.points\.(pack|json\.gz)|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|roofs\/\d{5}\/[0-9a-f]{10}\.roofs\.json\.gz|gates\/\d{5}\/[0-9a-f]{10}\.gates\.json\.gz|trees\/\d{5}\/[0-9a-f]{10}\.trees\.(pack|json\.gz)|near\/\d{5}\/[0-9a-f]{10}\.near\.json\.gz|schools\/\d{5}\/[0-9a-f]{10}\.schools\.json\.gz|ways\/\d{5}\/[0-9a-f]{10}\.ways\.(pack|json\.gz)|districts\/\d{5}\/[0-9a-f]{10}\.districts\.json\.gz|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
+  /^(status\/(jobs|storage)\.json|versions\/\d{2}\.json|(streets|names)\/[0-9a-f]{10}\/[a-z0-9_]{3,24}\.json\.gz|map\/\d{5}\/[0-9a-f]{10}\.(pack|json\.gz)|photo\/\d{5}\/[0-9a-f]{10}\.photo\.(pack|json\.gz)|addr\/\d{5}\/[0-9a-f]{10}\.addr\.json\.gz|points\/\d{5}\/[0-9a-f]{10}\.points\.(pack|json\.gz)|water\/\d{5}\/[0-9a-f]{10}\.water\.json\.gz|sold\/\d{5}\/[0-9a-f]{10}\.sold\.json\.gz|objects\/\d{5}\/[0-9a-f]{10}\.objects\.json\.gz|roofs\/\d{5}\/[0-9a-f]{10}\.roofs\.json\.gz|gates\/\d{5}\/[0-9a-f]{10}\.gates\.json\.gz|trees\/\d{5}\/[0-9a-f]{10}\.trees\.(pack|json\.gz)|near\/\d{5}\/[0-9a-f]{10}\.near\.json\.gz|schools\/\d{5}\/[0-9a-f]{10}\.schools\.json\.gz|ways\/\d{5}\/[0-9a-f]{10}\.ways\.(pack|json\.gz)|districts\/\d{5}\/[0-9a-f]{10}\.districts\.json\.gz|facts\/\d{5}\/[0-9a-f]{10}\.facts\.(pack|json\.gz)|find\/\d{5}\/[0-9a-f]{10}\.find\.json\.gz|around\/\d{5}\/[0-9a-f]{10}\.around\.json\.gz)$/;
 const BIGGEST = 4e6; // bytes in one answer from a pack; a square is a few KB
 
 // The little we need of a bucket. range: only these bytes.
@@ -23,10 +26,16 @@ export function wanted(header: string | null, size: number): Range | null {
   return length > 0 && length <= BIGGEST ? { offset, length } : null;
 }
 
+// What Cloudflare gives us of ourselves: the same Worker, by way of the cache of an entrypoint.
+interface Loop {
+  exports?: { Weather?: { fetch: (r: Request) => Promise<Response> } };
+}
 export default {
-  async fetch(request: Request, env: { MAPS: Bucket }): Promise<Response> {
+  async fetch(request: Request, env: { MAPS: Bucket }, loop?: Loop): Promise<Response> {
     const key = new URL(request.url).pathname.slice('/us/'.length);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
+    // A clean address: anything after a question mark would get round the cache.
+    if (placeIn(key)) return (loop?.exports?.Weather ?? Weather).fetch(new Request(new URL(`/us/${key}`, request.url)));
     if (!KEY.test(key)) return new Response('Not found', { status: 404 });
     const headers = {
       'cache-control': /^(versions|status)\//.test(key) ? 'public, max-age=60' : 'public, max-age=31536000, immutable',

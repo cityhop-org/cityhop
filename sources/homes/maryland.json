@@ -1,0 +1,131 @@
+{
+ "name": "Maryland SDAT and Maryland Department of Planning",
+ "url": "https://opendata.maryland.gov/d/ed4q-f8tm",
+ "licence": "Public domain",
+ "licence_url": "https://opendata.maryland.gov/d/ed4q-f8tm",
+ "says": "Public Domain",
+ "kind": "socrata",
+ "table": {
+  "address": "https://opendata.maryland.gov/resource/ed4q-f8tm.json"
+ },
+ "counties": {
+  "24001": {
+   "where": "jurisdiction_code_mdp_field_jurscode='ALLE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24003": {
+   "where": "jurisdiction_code_mdp_field_jurscode='ANNE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24005": {
+   "where": "jurisdiction_code_mdp_field_jurscode='BACO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24510": {
+   "where": "jurisdiction_code_mdp_field_jurscode='BACI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24009": {
+   "where": "jurisdiction_code_mdp_field_jurscode='CALV' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24011": {
+   "where": "jurisdiction_code_mdp_field_jurscode='CARO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24013": {
+   "where": "jurisdiction_code_mdp_field_jurscode='CARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24015": {
+   "where": "jurisdiction_code_mdp_field_jurscode='CECI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24017": {
+   "where": "jurisdiction_code_mdp_field_jurscode='CHAR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24019": {
+   "where": "jurisdiction_code_mdp_field_jurscode='DORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24021": {
+   "where": "jurisdiction_code_mdp_field_jurscode='FRED' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24023": {
+   "where": "jurisdiction_code_mdp_field_jurscode='GARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24025": {
+   "where": "jurisdiction_code_mdp_field_jurscode='HARF' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24027": {
+   "where": "jurisdiction_code_mdp_field_jurscode='HOWA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24029": {
+   "where": "jurisdiction_code_mdp_field_jurscode='KENT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24031": {
+   "where": "jurisdiction_code_mdp_field_jurscode='MONT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24033": {
+   "where": "jurisdiction_code_mdp_field_jurscode='PRIN' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24035": {
+   "where": "jurisdiction_code_mdp_field_jurscode='QUEE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24037": {
+   "where": "jurisdiction_code_mdp_field_jurscode='STMA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24039": {
+   "where": "jurisdiction_code_mdp_field_jurscode='SOME' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24041": {
+   "where": "jurisdiction_code_mdp_field_jurscode='TALB' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24043": {
+   "where": "jurisdiction_code_mdp_field_jurscode='WASH' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24045": {
+   "where": "jurisdiction_code_mdp_field_jurscode='WICO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  },
+  "24047": {
+   "where": "jurisdiction_code_mdp_field_jurscode='WORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+  }
+ },
+ "columns": {
+  "lon": "mdp_longitude_mdp_field_digxcord_converted_to_wgs84",
+  "lat": "mdp_latitude_mdp_field_digycord_converted_to_wgs84",
+  "address": "mdp_street_address_mdp_field_address",
+  "type": "additional_c_a_m_a_data_dwelling_type_mdp_field_strubldg_sdat_field_265",
+  "year": "c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235",
+  "area": "c_a_m_a_system_data_structure_area_sq_ft_mdp_field_sqftstrc_sdat_field_241",
+  "storeys": "additional_c_a_m_a_data_building_style_code_and_description_mdp_field_strustyl_descstyl_sdat_field_264",
+  "wall": "additional_c_a_m_a_data_dwelling_construction_code_mdp_field_strucnst_sdat_field_263",
+  "units": "c_a_m_a_system_data_number_of_dwelling_units_mdp_field_bldg_units_sdat_field_239"
+ },
+ "types": {
+  "DWEL Standard Unit (0001)": "house",
+  "DWEL Center Unit (0003)": "house",
+  "DWEL End Unit (0002)": "house",
+  "DWEL Split Foyer (0004)": "house",
+  "DWEL Split Level (0005)": "house",
+  "DWEL Mobile Home (0006)": "house",
+  "DWEL Rental Dwelling (0013)": "house",
+  "DWEL Condominium Townhouse (0007)": "flat",
+  "DWEL Condominium Garden Unit (0008)": "flat",
+  "DWEL Condominium High Rise (0009)": "flat",
+  "DWEL Condominium Studio (0011)": "flat"
+ },
+ "storeys": "(\\d+)( 1/2)? Story",
+ "walls": {
+  "Siding (001)": "siding",
+  "Frame (002)": "siding",
+  "Wood Shingle (003)": "siding",
+  "Asbestos Shingle (004)": "siding",
+  "Stucco (005)": "stucco",
+  "Block (006)": "block",
+  "Brick (007)": "brick",
+  "Stone (008)": "stone",
+  "1/2 Brick Siding (009)": "brick and siding",
+  "1/2 Brick Frame (010)": "brick and siding",
+  "Wood (101)": "siding",
+  "Stucco (103)": "stucco",
+  "Vinyl (105)": "vinyl",
+  "Brick Veneer (106)": "brick",
+  "Face Brick (107)": "brick",
+  "Com Brick (108)": "brick",
+  "Stone (110)": "stone",
+  "Block (112)": "block"
+ },
+ "added_by": "zackasaurus"
+}

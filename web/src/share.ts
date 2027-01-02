@@ -44,7 +44,7 @@ const message = () => document.getElementById('said'),
     message()?.replaceChildren();
   };
 // A short message. With a link, it stays until closed: one to copy by hand, or with a label one to follow.
-export function say(text: string, url?: string, label?: string) {
+export function say(text: string, url?: string, label?: string, ms = 6000) {
   clearTimeout(timer);
   const box = message(),
     p = document.createElement('p');
@@ -53,7 +53,7 @@ export function say(text: string, url?: string, label?: string) {
   box.replaceChildren(p);
   box.classList.add('on');
   if (!url) {
-    timer = setTimeout(hide, 6000);
+    timer = setTimeout(hide, ms);
     return;
   }
   if (label) {

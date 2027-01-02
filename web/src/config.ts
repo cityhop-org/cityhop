@@ -52,6 +52,7 @@ export interface Config {
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
+  real: boolean; // the time and the weather there now, until someone picks their own
 }
 export const FALLBACK: Config = {
   theme: 'simple',
@@ -99,74 +100,9 @@ export const FALLBACK: Config = {
   off: ['districts', 'cities', 'zips'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
+  real: true,
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
-export const PRESETS: Record<string, Partial<Config>> = {
-  Everything: {
-    hud: 'full',
-    markers: 'names',
-    distance: 400,
-    types: {
-      food: true,
-      coffee: true,
-      shop: true,
-      fuel: true,
-      bank: true,
-      health: true,
-      civic: true,
-      home: true,
-      building: true,
-    },
-    listings: true,
-    links: true,
-    traffic: true,
-    pedestrians: true,
-    minimap: true,
-    compass: true,
-    position: true,
-    speed: true,
-    data: true,
-  },
-  'House hunting': {
-    hud: 'full',
-    prices: true,
-    minimap: true,
-    compass: true,
-    markers: 'near',
-    distance: 250,
-    types: {
-      food: true,
-      coffee: true,
-      shop: true,
-      fuel: false,
-      bank: false,
-      health: true,
-      civic: true,
-      home: true,
-      building: false,
-    },
-    listings: true,
-    links: true,
-    traffic: true,
-    pedestrians: true,
-    position: true,
-    speed: false,
-    data: false,
-  },
-  'Just ride': {
-    hud: 'off',
-    minimap: false,
-    compass: false,
-    markers: 'off',
-    listings: false,
-    links: false,
-    traffic: true,
-    pedestrians: true,
-    position: false,
-    speed: true,
-    data: false,
-  },
-};
 const isLimit = (x: unknown): x is number | null => orNull(isNumber)(x) && (x === null || Number.isFinite(x)),
   isRange = tuple(isLimit, isLimit);
 export function tidy(f: unknown): Chosen {
@@ -232,9 +168,13 @@ export function merge(base: Config, extra: unknown): Config {
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
+    real: yes('real', base.real),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };
 }
+// Whether a time or a weather was picked by hand, from before there was a real one.
+const picked = ({ hour, weather }: Record<string, unknown>) =>
+  (hour !== undefined && hour !== 13) || (weather !== undefined && weather !== 'clear');
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
 // districts, most of them off at first.
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
@@ -250,6 +190,7 @@ const saved = (): unknown => {
   if (!isObject(s)) return s;
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
+  if (s.real === undefined && picked(s)) s.real = false;
   const v = isNumber(s.v) ? s.v : 0;
   if (Array.isArray(s.off)) s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []));
   return s;

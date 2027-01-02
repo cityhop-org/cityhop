@@ -17,6 +17,8 @@ export interface Source {
   what: string;
   from: string;
   url?: string;
+  terms?: [text: string, href: string];
+  credit?: string;
 }
 export interface Words {
   title: Said;
@@ -61,15 +63,22 @@ function pricesOf(f: Facts, own: Price | null): Price[] {
       ];
   return all.filter((p) => p.big);
 }
-// What is known of the home itself, in the order people ask for it. What is not known is left out.
+// What is known of the home itself, in the order people ask for it. What is not known is left out. Rooms of several homes together say so.
+const all = (v: string, what: string) => v.replace(/^(\S+)/, `$1 ${what}`),
+  SHORT: Record<string, (v: string) => string> = {
+    'Year built': (v) => `Built ${v}`,
+    Bedrooms: (v) => all(v, 'bed'),
+    Bathrooms: (v) => all(v, 'bath'),
+    Size: (v) => v,
+    Stories: (v) => `${v} ${v === '1' ? 'story' : 'stories'}`,
+  };
 function factsOf(f: Facts): Said[] {
-  const row = (label: string) => f.rows.find((r) => r.label === label),
-    year = row('Year built'),
-    beds = row('Bedrooms'),
-    rest = f.rows.filter((r) => !r.deal && r !== year && r !== beds);
+  const rest = f.rows.filter((r) => !r.deal && !Object.hasOwn(SHORT, r.label));
   return [
-    ...(year ? [{ text: `Built ${year.value}` }] : []),
-    ...(beds ? [{ text: `${beds.value} bed` }] : []),
+    ...Object.entries(SHORT).flatMap(([label, short]) => {
+      const row = f.rows.find((r) => r.label === label);
+      return row ? [{ text: short(row.value) }] : [];
+    }),
     ...rest.map((r) => ({ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) })),
   ];
 }
@@ -80,17 +89,25 @@ function sourcesOf(f: Facts): Source[] {
     { what: 'nearby', from: MAP },
     ...(f.address ? [{ what: 'address', from: f.source }] : []),
     { what: 'kind', from: f.what.source ?? MAP },
-    ...f.rows.map((r) => ({ what: r.label.toLowerCase(), from: r.source, url: r.url })),
+    ...f.rows.map((r) => ({
+      what: r.label.toLowerCase(),
+      from: r.source,
+      url: r.url,
+      terms: r.terms,
+      credit: r.credit,
+    })),
     ...(f.typical ? [{ what: 'typical prices', from: f.typical.source }] : []),
   ];
-  const by = new Map<string, { what: string[]; url?: string }>();
-  for (const { what, from, url } of all) {
+  const by = new Map<string, Omit<Source, 'what' | 'from'> & { what: string[] }>();
+  for (const { what, from, url, terms, credit } of all) {
     const s = by.get(from) ?? { what: [] };
     if (!s.what.includes(what)) s.what.push(what);
     s.url ??= url;
+    if (terms) s.terms ??= terms;
+    if (credit) s.credit ??= credit;
     by.set(from, s);
   }
-  return [...by].map(([from, { what, url }]) => ({ from, what: upper(what.join(', ')), url }));
+  return [...by].map(([from, { what, ...more }]) => ({ from, what: upper(what.join(', ')), ...more }));
 }
 function kindOf({ what }: Facts): Said {
   const { word = 'Building', guess, why: reason = 'an estimate', source = MAP } = what;

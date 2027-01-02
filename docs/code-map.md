@@ -34,6 +34,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
+    web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
     web/src/districts.ts   school districts: the file of a county, and which serve a home
     web/src/district-part.ts  what the home card says about them
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
@@ -63,7 +64,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/style.css          the interface look
     web/ui.json            default on-screen setup: edit this for your own copy
     web/src/config.ts      on-screen setup, with each person's own choices on top
-    web/src/settings.ts    the "Customize" window
+    web/src/settings.ts    the "Customize" window, with its first click
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
     web/src/filterpanel.ts the panel for both, built from the list in filter.ts
     web/src/markers.ts     icons and names over places
@@ -127,12 +128,15 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/weatherpanel.ts  its panel, with the slider and the kinds of weather
     web/src/weather.ts     clouds, wet streets, snow, drops and flakes. Comes when someone picks a weather
     web/src/zones.ts       what time it is in a county
+    web/src/there.ts       the real time and weather at the place, until someone picks their own. Tests add ?real for it
+    worker/weather.ts      what the weather is there, from the National Weather Service, for everyone within a few miles at once
     web/src/traffic.ts     simulated cars; the driving rules are in traffic-model.ts
     web/src/cars.ts        the shapes of cars, and your own
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
-    web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map, Customize
+    web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map
     web/src/page.ts        finds a part of the page
     tests/                 python/, js/ and smoke/ (browser)
+    web/src/full-address.ts  whether what is typed is a full US address, and where to look for it
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it
     web/src/sold.ts        New York flats sold in the last year: whose they are and their colours, and the pins to show of all homes sold
@@ -163,6 +167,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/towers.py     New York's measured heights, building years and stepped towers
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
+    pipeline/facts.py      size, rooms, year built and walls of homes from tax records, one file per county (docs/home-facts.md)
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website

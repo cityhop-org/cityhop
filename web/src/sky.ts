@@ -32,6 +32,12 @@ const AIR = {
     ...{ wet: 0, snow: 0, rain: 0, flakes: 0 },
   },
 } satisfies Record<Weather, Record<string, number | string>>;
+// What is on the screen. sun: the hour the sun of the game stands at, see there.ts.
+export interface Shown {
+  hour: number;
+  sun: number;
+  weather: Weather;
+}
 const PARTS = ['grey', 'sun', 'sky', 'near', 'far', 'lit', 'wet', 'snow', 'rain', 'flakes'] as const;
 // As it is at this moment, which is between two kinds while one turns into the other.
 export type Air = Record<(typeof PARTS)[number], number>;

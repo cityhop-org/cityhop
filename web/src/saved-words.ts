@@ -84,6 +84,7 @@ export function compare(homes: readonly SavedHome[]): Line[] {
       row('Built', (f) => cell(f.built)),
       row('Size', (f) => cell(f.size)),
       row('Bedrooms', (f) => cell(f.beds)),
+      row('Bathrooms', (f) => cell(f.baths)),
     ],
     NEAR.map(near),
     [
