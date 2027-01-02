@@ -122,14 +122,19 @@ test('graphics up and down again', async (t) => {
   await page.waitForFunction(() => document.getElementById('credit').textContent.includes('Street lights'));
   await settle(page);
   assert.equal(fine(), 0, 'Normal fetches nothing of it');
-  // Shadows and reflections also look at what is behind the rider, which then goes to the chip. So everything has been in sight first.
+  // Shadows and reflections also look at what is behind the rider and above, which then goes to the chip. So everything has been in sight first.
   for (let i = 1; i <= 8; i++) {
     await page.evaluate((a) => (ride.me.a += a), Math.PI / 4);
     await page.waitForTimeout(200);
   }
   await settle(page);
   const before = await picture(page),
-    had = await chip();
+    first = await chip();
+  await pick(page, 'High');
+  await pick(page, 'Normal');
+  const had = await chip();
+  // At most the signs of the garden, which nobody had looked at yet: a picture of 512 by 512.
+  assert.ok(had.bytes - first.bytes < 2.5e6, `${first.bytes} bytes on the chip became ${had.bytes}`);
   for (const name of ['High', 'Ultra', 'High']) {
     await pick(page, name);
     const now = await picture(page);

@@ -25,8 +25,8 @@ export const LOOKS = {
     farther: 0,
   },
   ultra: {
-    pixels: 2.5,
-    over: 1.25,
+    pixels: 2,
+    over: 1,
     shadows: 4096,
     reach: [22, 80, 300, 1200],
     corners: 2,

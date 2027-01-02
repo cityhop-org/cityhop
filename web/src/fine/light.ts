@@ -41,7 +41,7 @@ float sunlit(vec3 P,vec3 N,float off){if(uShade<=0.)return 1.;float nl=dot(N,uSu
 ${Array.from(
   { length: n },
   (_, i) =>
-    `q=(uSM[${i}]*vec4(P+N*(uDot[${i}]*(1.2+2.*(1.-abs(nl)))+off),1.)).xyz;e=max(abs(q.x-.5),abs(q.y-.5));if(e<.49){float w=left*(1.-smoothstep(.43,.49,e));k-=w*(1.-taps(uS${i},q));left-=w;if(left<.01)return k;}`,
+    `q=(uSM[${i}]*vec4(P+N*(uDot[${i}]*(1.2+2.*(1.-abs(nl)))+off),1.)).xyz;e=max(abs(q.x-.5),abs(q.y-.5));if(e<.49&&q.z<1.){float w=left*(1.-smoothstep(.43,.49,e));k-=w*(1.-taps(uS${i},q));left-=w;if(left<.01)return k;}`,
 ).join('\n')}
 return k;}`;
 const CORNER = `uniform sampler2D uAo;uniform vec3 uCorner;

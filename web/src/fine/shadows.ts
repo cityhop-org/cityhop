@@ -36,7 +36,7 @@ export function shadows(size: number, reach: readonly number[]) {
       y = middle.dot(up);
     middle.addScaledVector(right, Math.round(x / dot) * dot - x).addScaledVector(up, Math.round(y / dot) * dot - y);
     const back = Math.min(MOST, HIGH / Math.max(0.05, sun.y)) + m.r;
-    m.cam.far = back + m.r * 2;
+    m.cam.far = back + m.r * 4;
     m.cam.updateProjectionMatrix();
     m.cam.position.copy(middle).addScaledVector(sun, back);
     m.cam.lookAt(middle);
