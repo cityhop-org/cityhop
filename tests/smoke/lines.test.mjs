@@ -34,6 +34,8 @@ const server = createServer((req, res) => {
     asked.push(path);
     if (online && path === '/us/versions/08.json') return res.writeHead(200).end(JSON.stringify(online));
     if (broken(path)) return res.writeHead(503).end();
+    const piece = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    if (Buffer.isBuffer(made[path])) return res.writeHead(206).end(made[path].subarray(+piece[1], +piece[2] + 1));
     if (made[path]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[path])));
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
     const type = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' };
@@ -316,6 +318,141 @@ test('a click on a line or its sign shows both sides, each with its own facts', 
   for (const k of Object.keys(made)) delete made[k];
   assert.deepEqual(errors, []);
   await page.close();
+});
+// Tax records for every home on the page, each in the file and the metres of its own county.
+async function taxed(page, year) {
+  const spots = await page.evaluate(async () => {
+    const { buildings } = await import('/src/homes.ts'),
+      { toLatLon, toLocal } = await import('/src/geo.ts'),
+      { countyAt } = await import('/src/county.ts'),
+      { originOf } = await import('/src/files.ts'),
+      out = {};
+    for (const q of [...ride.tiles.values()].flatMap((t) => buildings(t))) {
+      const code = countyAt(...q.at),
+        origin = await originOf(code);
+      if (!origin) continue;
+      const [x, y] = toLocal(...toLatLon(...q.at), origin),
+        [i, j] = [x, y].map((v) => Math.floor(v / 512));
+      ((out[code] ??= {})[`${i}_${j}`] ??= []).push([x - i * 512, y - j * 512]);
+    }
+    return out;
+  });
+  for (const [code, squares] of Object.entries(spots)) {
+    if (!year[code]) continue;
+    const packs = [],
+      index = {};
+    let to = 0;
+    for (const [k, list] of Object.entries(squares)) {
+      const pack = gzipSync(
+        JSON.stringify({
+          x: list.map((p) => Math.round(p[0] * 10)),
+          y: list.map((p) => Math.round(p[1] * 10)),
+          year: list.map(() => year[code]),
+          address: list.map(() => '1 Made Up Street'),
+        }),
+      );
+      packs.push(pack);
+      index[k] = [to, pack.length, list.length];
+      to += pack.length;
+    }
+    made[`/data/us/${code}.facts.pack`] = Buffer.concat(packs);
+    made[`/data/us/${code}.facts.json.gz`] = {
+      source: {
+        ...{ name: `Office of ${code}`, url: 'https://example.org/', licence: 'CC0' },
+        ...{ licence_url: 'https://example.org/cc0', date: '2026' },
+      },
+      match: 'land',
+      squares: index,
+    };
+  }
+}
+// How many buildings are dark blue, as homes from 2015 on, pale yellow, as those before 1940, or grey, on each side of the line.
+const dyed = (page, line) =>
+  page.evaluate(async (line) => {
+    const { inkAt } = await import('/src/over-homes.ts'),
+      { mPaint } = await import('/src/paint.ts'),
+      sides = { west: { old: 0, young: 0, grey: 0 }, east: { old: 0, young: 0, grey: 0 } };
+    for (const t of ride.tiles.values())
+      for (const it of t.items ?? []) {
+        const x = t.i * 512 + it.x,
+          ink = inkAt(t, it.n);
+        if ((it.mesh ?? t.far)?.material !== mPaint || Math.abs(x - line) < 30) continue;
+        if (Math.hypot(x - ride.me.x, t.j * 512 + it.y - ride.me.y) > 450) continue;
+        sides[x < line ? 'west' : 'east'][ink ? (ink[2] > ink[0] ? 'young' : 'old') : 'grey']++;
+      }
+    return sides;
+  }, line);
+async function dyedAs(page, line, fits, what) {
+  let sides = {};
+  for (let n = 0; n < 100; n++) {
+    sides = await dyed(page, line);
+    if (fits(sides)) return;
+    await page.waitForTimeout(300);
+  }
+  assert.fail(`${what}: ${JSON.stringify(sides)}`);
+}
+test('what shows over homes goes on over the line, and a county without the records says so', async (t) => {
+  t.after(() => {
+    for (const k of Object.keys(made)) delete made[k];
+  });
+  const first = await visit(DENVER),
+    line = (await first.evaluate(() => ride.me.x)) - 275;
+  await until(first, () =>
+    [...ride.tiles.values()].some((q) => q.i * 512 + 512 < ride.me.x - 500 && q.outlines?.length),
+  );
+  await settled(first);
+  // Everything in Denver is from 1924, and in Jefferson County from 2016.
+  await taxed(first, { '08031': 1924, '08059': 2016 });
+  await first.close();
+  const cross = async (page) => {
+      await until(page, () => !document.getElementById('overkey')?.hidden);
+      await settled(page);
+      await turn(page, 270, 25);
+      await titled(page, 'Jefferson County');
+      await turn(page, 270, 0);
+      await settled(page);
+    },
+    key = (page) => page.textContent('#overkey'),
+    YEARS = /^Year built.*Before 1940.*2015 on.*Not known$/;
+  const page = await visit(DENVER + '&show=year');
+  await cross(page);
+  await dyedAs(
+    page,
+    line,
+    ({ west, east }) => west.young > 20 && !west.old && east.old > 20 && !east.young,
+    'each side by the records of its own county',
+  );
+  assert.match(await key(page), YEARS);
+  await page.click('#filt');
+  await until(page, () => document.querySelector('#filter [value=year]')?.disabled === false);
+  assert.deepEqual(errors, []);
+  await page.close();
+  // The same ride, but the next county has no such records.
+  for (const k of Object.keys(made)) if (k.includes('08059')) delete made[k];
+  const other = await visit(DENVER + '&show=year');
+  await until(other, () => /Not known$/.test(document.getElementById('overkey')?.textContent ?? ''));
+  await cross(other);
+  await until(other, () => /No open tax records here yet$/.test(document.getElementById('overkey').textContent));
+  await dyedAs(
+    other,
+    line,
+    ({ west, east }) => west.grey > 20 && !west.old && !west.young && east.old > 20,
+    'grey where nobody knows, and the homes behind keep their color',
+  );
+  await other.click('#filt');
+  await until(other, () =>
+    /No open tax records here yet/.test(
+      document.querySelector('#filter .pick:has([value=year]) small')?.textContent ?? '',
+    ),
+  );
+  await other.click('#filter .shut');
+  // Back in Denver they are known again.
+  await turn(other, 90, 25);
+  await titled(other, 'Denver');
+  await turn(other, 90, 0);
+  await until(other, () => /Not known$/.test(document.getElementById('overkey').textContent));
+  assert.deepEqual(errors, []);
+  await other.close();
 });
 // The card of the home closest to this row, so many metres east of a line.
 const openHome = (page, line, far) =>

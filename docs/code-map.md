@@ -82,7 +82,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/config.ts      on-screen setup, with each person's own choices on top
     web/src/settings.ts    the "Customize" window, with its first click
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
-    web/src/filterpanel.ts the panel for both, built from the list in filter.ts
+    web/src/filterpanel.ts the panel for what shows over homes, built from the lists in lenses.ts and filter.ts
+    web/src/lenses.ts      what can show over homes, one at a time: names, steps and colors
+    web/src/over-need.ts   which of them shows now, and whether the next three are needed. Everybody has this one
+    web/src/over-homes.ts  keeps the squares colored by it, with the labels and the legend. Loaded with the first choice that needs it
+    web/src/home-lens.ts   finds the value of each home for it, and what a place has no data for
+    web/src/paint.ts       puts the colors on the meshes that stand, and takes them off again
     web/src/markers.ts     icons and names over places
     web/src/datatab.ts     the live Data tab: disk, network, graphics memory
     web/src/stack.ts       "Build a street": the sources piling up, one by one
@@ -168,6 +173,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
     web/src/switches.ts    gravity and walls: two buttons, F and R, and what they say
+    web/src/sound-switch.ts  sound on or off: the button and the key V. Waits for the first click, and loads nothing before
+    web/src/sound/         every sound, made by the browser itself: live.ts (volume, background, clicks), sound.ts (all together),
+                           riding.ts (wind, steps, engines), places.ts (cars, birds, water, people, rain), around.ts (what is near),
+                           ears.ts (distance and side), desk.ts (the parts of Web Audio), noise.ts
     web/src/tips.ts        the tooltip of every button that has a title
     web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
