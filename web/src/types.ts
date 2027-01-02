@@ -28,6 +28,7 @@ export interface Segment {
   dy: number;
   l2: number;
   w: number;
+  walk?: number; // metres beyond its edge that a sidewalk takes, where we draw one
 }
 // The middle of a marked bay in a car park, the way it looks, away from the aisle, and whether it ends its row.
 export type Stall = [x: number, y: number, ox: number, oy: number, end: boolean];

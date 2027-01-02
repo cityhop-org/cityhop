@@ -25,7 +25,7 @@ export interface Words {
   prices: Price[]; // one or two
   note: string; // that they are not of this home
   facts: Said[]; // a new one only needs its place in factsOf
-  sidewalk: string; // of its street. "not known" is said too, and '' is for a map that was never asked
+  sidewalk: string; // of its street: yes or no, and '' where the map does not say
   sales: OneSale[]; // all those in the building, when there is more than one
   sources: Source[];
   label: [title: string, line: string];
@@ -83,6 +83,8 @@ function factsOf(f: Facts): Said[] {
     ...rest.map((r) => ({ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) })),
   ];
 }
+// Most streets have no word about it on the map. Then the card leaves it out.
+const walkable = ({ sidewalk }: Facts) => (sidewalk && sidewalk !== 'not known' ? `Sidewalk: ${sidewalk}` : '');
 // One line for each source, with everything that came from it.
 function sourcesOf(f: Facts): Source[] {
   const all: Source[] = [
@@ -97,7 +99,7 @@ function sourcesOf(f: Facts): Source[] {
       terms: r.terms,
       credit: r.credit,
     })),
-    ...(f.sidewalk && f.sidewalk !== 'not known' ? [{ what: 'sidewalk', from: MAP }] : []),
+    ...(walkable(f) ? [{ what: 'sidewalk', from: MAP }] : []),
     ...(f.typical ? [{ what: 'typical prices', from: f.typical.source }] : []),
   ];
   const by = new Map<string, Omit<Source, 'what' | 'from'> & { what: string[] }>();
@@ -145,7 +147,7 @@ export function words(f: Facts): Words {
     prices,
     note: !own && prices.length ? `in this zip, not this ${/house$/i.test(kind.text) ? 'house' : 'building'}` : '',
     facts,
-    sidewalk: f.sidewalk ? `Sidewalk: ${f.sidewalk}` : '',
+    sidewalk: walkable(f),
     sales: f.sales.length > 1 ? f.sales : [],
     sources: sourcesOf(f),
     label: [title.text + (title.why ? MARK : ''), labelLine(f, last?.deal, kind)],

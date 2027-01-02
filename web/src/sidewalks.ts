@@ -24,6 +24,8 @@ const OFF = 1.05;
 // The sidewalks to draw along a street w metres wide. One that is a path of its own is among the paths already.
 export const sidewalksOf = (P: Point[], w: number, code?: string) =>
   sidesOf(code).flatMap((side, n) => (side === YES ? [beside(P, (n ? -1 : 1) * (w / 2 + OFF))] : []));
+// How far one reaches behind the edge of its street, and 0 where none is drawn: what stands at the curb stands behind it.
+export const reachOf = (code?: string) => (sidesOf(code).includes(YES) ? OFF + WIDE / 2 : 0);
 export type Answer = 'yes' | 'no' | 'not known';
 export function answerOf(code?: string): Answer {
   const sides = sidesOf(code);

@@ -24,7 +24,7 @@ import { hasSea } from './water.ts';
 import { level } from './level.ts';
 import { pieces, planted, row } from './planting.ts';
 import { freeFor, stood } from './real-trees.ts';
-import { WIDE, beside, sidewalksOf } from './sidewalks.ts';
+import { WIDE, beside, reachOf, sidewalksOf } from './sidewalks.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
 export type Sent = Omit<Square, 'p'>;
 // The heights of a square: 33 x 33, 16 m apart.
@@ -189,6 +189,12 @@ function arches(o: Sent, outlines: (Point[] | null)[]) {
 const TALL = 300; // decimetres
 // What stands along a covered street looks at it, as at any other street.
 const walked = (o: Sent): Segment[] => pieces((o.a ?? []).map((l): [Point[], number] => [un(l), 12]));
+// The pieces of a street, which know how far its sidewalk reaches.
+const withWalk = (pieces: Segment[], code?: string) => {
+  const walk = reachOf(code);
+  if (walk) for (const s of pieces) s.walk = walk;
+  return pieces;
+};
 // What buildings need to know about their tile, and what they ask it to lay on the ground.
 export function plans(t: Heights, o: Sent) {
   const drives: Site['drives'] = [],
@@ -199,11 +205,12 @@ export function plans(t: Heights, o: Sent) {
     aisles: Segment[] = [],
     parked: Point[][] = [];
   // path: 1 is for feet, 2 is a parking aisle
-  for (const [w, n, path, d] of o.r) {
+  for (const [at, [w, n, path, d]] of o.r.entries()) {
     if (path === 1) continue;
-    const P = un(d);
+    const P = un(d),
+      code = o.sw?.[at];
     if (path === 2) parked.push(P);
-    for (const s of segments(P, w / 10)) {
+    for (const s of withWalk(segments(P, w / 10), code)) {
       (w >= 70 && (o.names[n] || w >= 80) ? streets : lanes).push(s);
       if (path === 2) aisles.push(s);
     }

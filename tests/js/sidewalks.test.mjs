@@ -2,12 +2,15 @@
 import './fake-canvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { answerOf, beside, sidesOf, sidewalksOf } from '../../web/src/sidewalks.ts';
 import { sidewalkOf } from '../../web/src/home-sidewalk.ts';
 import { isSquare } from '../../web/src/formats.ts';
 import { saved } from '../../web/src/read.ts';
 import { merge } from '../../web/src/seam.ts';
-import { shape } from '../../web/src/tile-shape.ts';
+import { heights, plans, shape } from '../../web/src/tile-shape.ts';
+import { nearest } from '../../web/src/buildings/footprint.ts';
 
 const EAST = [0, 1000, 5120, 0], // a street along y = 100
   square = (more = {}) => ({
@@ -120,4 +123,28 @@ test('the card tells of the street in front, and leaves it out where the map was
   assert.equal(say(tile(0)), null);
   const empty = { i: 0, j: 0, walkways: { r: [], names: [], sw: '' } };
   assert.equal(say(empty, [500, 101], [empty, tile(1, 'a')]), 'yes', 'its street is in the next square');
+});
+test('a mailbox stands behind a drawn sidewalk, and not on it', () => {
+  const o = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/houses.json.gz', import.meta.url)))),
+    both = o.r.map(() => 'a').join(''), // a sidewalk on both sides of every street
+    // How far each mailbox is from the edge of the street closest to it.
+    off = (sw) => {
+      const { ctx, plan } = plans({ H: heights(o) }, { ...o, sw });
+      return o.b.flatMap((_, n) => {
+        const at = plan(n)?.spec.mail,
+          r = at && nearest([...ctx.streets, ...ctx.lanes], at[0], at[1], 15);
+        return r ? [r.d - r.w / 2] : [];
+      });
+    },
+    plain = off(undefined),
+    walked = off(both);
+  assert.ok(plain.length > 20 && walked.length > plain.length * 0.8, `${plain.length} and ${walked.length} mailboxes`);
+  assert.ok(
+    plain.some((d) => d < 1.85),
+    'they stand at the curb otherwise',
+  );
+  assert.deepEqual(
+    walked.filter((d) => d < 1.85),
+    [],
+  );
 });

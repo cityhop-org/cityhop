@@ -136,7 +136,7 @@ test('tax records give short facts, and the tax value says what it is', () => {
   assert.match(w.facts[3].why, /Not an asking price/);
   assert.deepEqual(w.label, ['7 Oak Ln', 'House']);
 });
-test('the sidewalk of the street: yes, no, and not known said as plainly', () => {
+test('the sidewalk of the street: yes or no, and nothing where the map does not say', () => {
   const said = (sw) => {
     const q = building(1);
     if (sw !== undefined) q.t.walkways = { r: [[80, 0, 0, [0, 900, 5120, 0]]], names: ['Made-up Street'], sw };
@@ -145,7 +145,7 @@ test('the sidewalk of the street: yes, no, and not known said as plainly', () =>
   };
   assert.deepEqual(said('a'), ['Sidewalk: yes', true]);
   assert.deepEqual(said('5'), ['Sidewalk: no', true]);
-  assert.deepEqual(said(''), ['Sidewalk: not known', false]);
+  assert.deepEqual(said(''), ['', false]);
   assert.deepEqual(said(), ['', false], 'a map from before anyone asked');
 });
 test('the label stands above the roof, and stays inside the free part of the window', () => {
