@@ -22,10 +22,11 @@ const RAD = Math.PI / 180,
   DEGREE = 111195, // metres
   FAR = 250e3, // metres in a straight line
   COUNTIES = 14, // at most
-  // First the streets close by, and when no way is found those further around: in the country the next main road can be far.
+  // First the streets close by, and while no way is found those further around: in the country the next main road can be far.
   ENDS = [
     { reach: 3000, bytes: 130e3 },
     { reach: 12000, bytes: 260e3 },
+    { reach: 40000, bytes: 500e3 },
   ];
 // Metres from one spot to another, good enough for a few hundred kilometres.
 const flatten = ([lat, lon]: Point, [a, b]: Point): Point => [
@@ -80,8 +81,11 @@ export function driver(source: RoadSource, ask: Finder) {
         )
       ).flatMap((p) => p ?? []);
     if (![from, to].every(({ county }) => roads.some((p) => p.name === `${county}/roads`))) return null;
-    for (const { reach, bytes } of ENDS) {
-      const ends = await Promise.all(
+    // Close together, all streets between the two count: in the country a small road is often the short way. In a town `bytes` ends it earlier.
+    const between = Math.min(20000, straight(from.at, to.at) * 0.7);
+    for (const { reach: least, bytes } of ENDS) {
+      const reach = Math.max(least, between),
+        ends = await Promise.all(
           [from, to].map((p) => around(streets, nextTo(boxes, p, reach, codes), p.at, reach, bytes)),
         ),
         origin = ends[0].origin,

@@ -56,13 +56,17 @@ export function ownTrips() {
       });
   };
   // Above what is nearby once there are trips, and below it while there is only the button.
-  const place = () => {
-    const near = root.parentElement?.querySelector<HTMLElement>(':scope>.near:not(.trips,#homedistrict)');
-    if (myPlaces().length) near?.before(root);
-    else near?.after(root);
+  let near: HTMLElement | null = null;
+  const place = (part = near) => {
+    near = part;
+    if (!near?.parentElement) return;
+    if (myPlaces().length) near.before(root);
+    else near.after(root);
   };
   onMine(() => {
-    calmly(place);
+    calmly(() => {
+      place();
+    });
     draw();
   });
   return {

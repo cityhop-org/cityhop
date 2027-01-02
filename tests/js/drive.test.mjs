@@ -152,6 +152,35 @@ test('a place among streets that lead nowhere is reached from a bit further off,
     way = await real({}, ask).drive({ at: origin, county: from }, { at: place, county: to });
   assert.ok(way?.metres > 3200 && way.metres < 3500, JSON.stringify(way));
 });
+// Of 9,146 trips in all counties 341 took too long and 174 had no way: in the country the small road between two places was left out.
+test('small streets half way count when both places are close together, and far ones when there is no way', async () => {
+  const origin = [38, -99],
+    at = (km) => [38, -99 + (km * 1000) / (111195 * Math.cos((38 * Math.PI) / 180))],
+    squares = [0, 8, 16, 30], // km east of the home
+    asked = [],
+    { drive } = real(
+      {
+        national: async () => ({ ...national, boxes: { 20135: [-10100, 3700, -9800, 3900] } }),
+        roads: async () => new ArrayBuffer(0),
+        index: async () => ({
+          origin,
+          kinds: [],
+          roads: [],
+          size: 1000,
+          i: squares.map((v, n) => v - (squares[n - 1] ?? 0)),
+          j: squares.map(() => 0),
+          bytes: squares.map(() => 1000),
+        }),
+      },
+      async ({ pieces }) => {
+        asked.push(pieces.flatMap((p) => p.square?.i ?? []).sort((a, b) => a - b));
+        return [null];
+      },
+    ),
+    home = { at: origin, county: '20135' };
+  assert.deepEqual(await drive(home, { at: at(16), county: '20135' }), { far: false });
+  assert.deepEqual(asked, [[0, 8, 16], [0, 8, 16], squares]);
+});
 test('without the roads of one of both counties nobody can say', async () => {
   const roads = async (code) => (code === B ? null : new ArrayBuffer(1));
   assert.equal(await real({ roads }).drive(HOME, WORK), null);

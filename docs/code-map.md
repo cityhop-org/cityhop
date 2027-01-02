@@ -113,6 +113,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/gates.ts       draws those near you and opens them for riders and cars
     pipeline/ways.py       streets and paths as a network, for how long a trip takes, in squares
     tools/ways-check.mjs   looks at those files as the game does, and tries two trips in each
+    tools/roads-check.mjs  the same for the files of roads.py: drives three trips in each county, over them and over all streets
     tools/ways-read.mjs    reads a county's street files whole, for that check and the tests
     web/src/ways-file.ts   what is in those files, and the check for them
     web/src/walks.ts       real walks to what is nearby, and the guess where there are no streets to follow

@@ -272,7 +272,7 @@ export function homeCard(
       ),
       sources,
     );
-    trips.place();
+    trips.place(around?.root);
     if (on === 'homet') document.getElementById('homet')?.focus();
     onRoof = w.label;
     if (!far.folded()) label.say(q, onRoof);
