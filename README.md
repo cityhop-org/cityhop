@@ -4,8 +4,8 @@
 
 <p align="center"><a href="https://cityhop.org"><b>Play now</b></a>, free in your browser. Nothing to install, no account.</p>
 
-<!-- The video goes here, in place of the picture: drop local/video/cityhop.mp4 (make video) into this file in GitHub's editor. Its link has to stand on a line of its own. -->
-<p align="center"><a href="https://cityhop.org"><img src="docs/images/start.jpg" width="800" alt="A bunny above the Strip in Las Vegas at dusk, with the words: Get a feel for a place before you go"></a></p>
+<!-- Short reels cut from the video that `make video` records: WebP, 30 pictures a second, 2 to 6 seconds. -->
+<p align="center"><a href="https://cityhop.org"><img src="docs/images/ride.webp" width="800" alt="Hopping through Las Vegas at night, past the Capitol in Washington, DC, and the Golden Gate Bridge, with the words: Get a feel for a place before you go"></a></p>
 
 <p align="center">
   <a href="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml"><img src="https://github.com/cityhop-org/cityhop/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
@@ -16,13 +16,13 @@
 
 | | |
 |---|---|
-| ![The search box with an address in Las Vegas typed in New York](docs/images/address.jpg) | **Look up an address.** Or a street, a place, a town or a zip code, anywhere in the US. You land in front of it, and can walk, ride or fly on from there, also over the county line. |
-| ![New York with the floors lit where an apartment was sold](docs/images/sold.jpg) | **See what homes sold for.** Real sales from public records, in 243 counties and Manhattan so far, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
-| ![The card of an example home, with the time to work and the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, and the closest schools with their grades and sizes. Add the place where you work, and it says how long the drive is. In 100 counties and New York it also names the schools the home is zoned for. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
-| ![The panel with map layers beside a park in New York](docs/images/layers.jpg) | **Switch map layers on and off.** See what each source adds, and which ones this place has. |
-| ![A street in New York in the rain, and the panel for time and weather](docs/images/weather.jpg) | **Change the time and the weather.** You start with the real local time and weather. Then see it at night, in rain, snow or fog. |
+| ![An address in Las Vegas is typed into the search box, and the ride goes on in front of it](docs/images/address.webp) | **Look up an address.** Or a street, a place, a town or a zip code, anywhere in the US. You land in front of it, and can walk, ride or fly on from there, also over the county line. |
+| ![Flying over a street in Denver with the prices of homes that sold](docs/images/sold.webp) | **See what homes sold for.** Real sales from public records, in 243 counties and Manhattan so far, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
+| ![The card of an example home opens, with the time to work and the closest shops, parks and schools, and it is saved](docs/images/nearby.webp) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, and the closest schools with their grades and sizes. Add the place where you work, and it says how long the drive is. In 100 counties and New York it also names the schools the home is zoned for. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
+| ![Map layers go off and on again around the Flatiron Building in New York](docs/images/layers.webp) | **Switch map layers on and off.** See what each source adds, and which ones this place has. |
+| ![New York from day to a night with snow](docs/images/weather.webp) | **Change the time and the weather.** You start with the real local time and weather. Then see it at night, in rain, snow or fog. |
 
-The sales in these pictures are real, without the number of the apartment. The home on the card is only an example.
+The sales in these reels are real, and none of them says which home it was. The home on the card is only an example.
 
 ## How we choose
 
