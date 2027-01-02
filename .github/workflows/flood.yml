@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - run: python3 -m venv .venv && .venv/bin/pip install -q numpy pillow pyshp certifi "urllib3>=2.8.1"
+      - run: python3 -m venv .venv && .venv/bin/pip install -q "boto3>=1.45.11" "certifi>=2026.11.20" numpy "osmium>=4.4.0" pillow "pyshp>=3.2.1" "urllib3>=2.8.1"
       - run: .venv/bin/python -u data/fema.py 48201
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
