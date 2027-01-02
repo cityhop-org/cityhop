@@ -2,7 +2,7 @@ PORT ?= 8932
 TOWN ?= local/town.json
 
 # Every command here, found by its name, so that two new ones don't clash in one long line. Files such as node_modules are not.
-.PHONY: points-state $(shell sed -n 's/^\([a-z][a-z-]*\):.*/\1/p' $(firstword $(MAKEFILE_LIST)))
+.PHONY: $(shell sed -n 's/^\([a-z][a-z-]*\):.*/\1/p' $(firstword $(MAKEFILE_LIST)))
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
