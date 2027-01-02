@@ -4,6 +4,8 @@ import type { Packed, Shape } from './tile-shape.ts';
 import type { Ground, Item, Place, Point, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { ground, mRoad, mBuild, mLine, mPool } from './materials.ts';
+import { county } from './town.ts';
+import { isDry } from './buildings/region.ts';
 import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
@@ -96,6 +98,7 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
+const dryIn = (o: Square) => isDry(o.county ?? county);
 // d: the square's shape when a worker has made it. tex: the picture of the ground.
 export function build(
   t: Tile,
@@ -118,7 +121,7 @@ export function build(
   t.H = H;
   t.sea = d.sea;
   t.wet = coarse(wet);
-  add(d.ground, ground(tex, wet?.texture), -2); // ground first, then roads, then everything else
+  add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
   const items: Item[] = (t.items = []);
   for (let i = 0, a = d.items; i < a.length; i += 6)

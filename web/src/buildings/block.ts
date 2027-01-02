@@ -6,6 +6,8 @@ import * as T from '../../vendor/three.module.min.js';
 import { K, paved } from '../materials.ts';
 import { officeBays } from './bays.ts';
 import { counterclockwise, footing, inside, nearest } from './footprint.ts';
+import { finishOf } from './finish.ts';
+import type { Facts } from './finish.ts';
 import { here } from './region.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
 import type { Kit, Opening, Paint, Plane } from './kit.ts';
@@ -13,6 +15,7 @@ import { BOARD, boardWidth } from './signs.ts';
 import type { SignBoard } from './signs.ts';
 import { typeOf } from '../place-types.ts';
 
+type Look = Pick<Facts, 'colour' | 'glass' | 'hotel'>;
 const WALL = ['#b9b2a6', '#a7836c', '#cfcac0', '#9aa3a8'].map(rgb),
   CITY = ['#7d4a3a', '#8f6350', '#6b4a40', '#b7a58a', '#a39a8c', '#9c5a45', '#c2b8a6', '#85786c'].map(rgb),
   GLASS = ['#8fa3ad', '#7f9a9a', '#a9a08f', '#98a2ab', '#b3aa9b'].map(rgb),
@@ -72,19 +75,30 @@ export interface Block {
   glassTop: number;
   plant: number;
   floors: number;
+  style: number;
+  glow: T.Color | null; // the light along its edges at night
+  screen: T.Color | null;
 }
 // What it looks at around it. letters: plain letters for signs, no boards.
-export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'lanes' | 'levels'> {
+export interface Around extends Pick<Site, 'ground' | 'aisles' | 'streets' | 'lanes' | 'levels' | 'looks'> {
   letters?: boolean;
 }
 
-// What the walls are made of: glass for towers, brick or plaster for shops, and for the rest what is usual around here.
+// What the walls are made of: glass for towers, brick or plaster for shops, and for the rest what is usual around here. Where the map knows
+// more, and for the hotels of a casino city, finish.ts has the last word.
 function walling(S: Pick<Block, 'shop' | 'tower'>, r: () => number, k: number): Paint {
   const plaster = (here?.stucco ?? 0) > 0.5;
   if (S.tower) return [GLASS[(r() * GLASS.length) | 0], K.OFFICE];
   if (S.shop) return SHOPWALL[plaster ? 1 + 2 * ((r() * 3) | 0) : (r() * SHOPWALL.length) | 0];
   if (plaster) return [PALEWALL[k % 5], K.OFFICE];
   return [paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
+}
+// The same with what the map says about this very building.
+function dressed(S: Pick<Block, 'shop' | 'tower'>, r: () => number, key: number, height: number, known?: Look) {
+  const [color, skin] = walling(S, r, key);
+  if (S.shop || !known) return { color, skin, style: S.tower ? 1 : 0, glow: null, screen: null };
+  const { wall, kind, style, glow, screen } = finishOf({ seed: (key * 0.618) % 1, height, ...known });
+  return { color: wall, skin: kind, style, glow, screen };
 }
 // How straight the middle m of wall i looks at a road: 1 is straight at it, more is at the car park of a shop.
 function facing(W: Plane, m: Vec3, i: number, shop: boolean, tile: Around) {
@@ -224,7 +238,8 @@ export function plan(
     reach = Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))),
     band = BAND[(r() * 3) | 0],
     tower = !shop && H > 24,
-    [color, skin] = walling({ shop, tower }, r, (roofRgb + n * 7) % 997),
+    key = (roofRgb + n * 7) % 997,
+    { color, skin, style, glow, screen } = dressed({ shop, tower }, r, key, H, tile.looks?.get(n)),
     awn = AWNING[(r() * 4) | 0],
     awning = r() < 0.55 ? awn : null,
     a = reach * 0.22;
@@ -247,6 +262,9 @@ export function plan(
     color,
     kind: skin,
     glassTop: H > 4.4 ? 3 : Math.max(2.2, H - 1.5),
+    style,
+    glow,
+    screen,
     floors: tile.levels?.get(n) ?? Math.max(1, Math.floor(H / 3.8 + 0.3)),
     // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
     plant: H > 16 && CORNERS_AND_MIDDLE.every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7)) ? a : 0,
@@ -307,7 +325,7 @@ function drawOfficeWall(k: Kit, S: Block, e: Edge, near: boolean) {
     return;
   }
   for (let f = 0; f < n; f++) {
-    k.ink(S.color, K.OFFICE, (e.seed + f * 37) & 255, 0, S.tower ? 1 : 0);
+    k.ink(S.color, K.OFFICE, (e.seed + f * 37) & 255, 0, S.style);
     wallQuad(k, W, 0, l, f * fh, (f + 1) * fh, 0, 0, 0, cols, 1);
   }
   if (near) drawBands(k, S, e, n, cols);
@@ -317,6 +335,22 @@ function drawOfficeWall(k: Kit, S: Block, e: Edge, near: boolean) {
   board(k, W, 0, l, h - 0.75, h + 0.75, 0.18);
 }
 
+// A line of light along the top of the walls, a wider one on a tower, and up its corners.
+function drawGlow(k: Kit, S: Block, glow: T.Color) {
+  const high = S.tower ? Math.min(3.2, 0.8 + S.H * 0.018) : 0.55;
+  k.ink(glow, K.NEON, 210, S.tower ? 1 : 0);
+  for (const { W, l } of S.edges) {
+    if (l < 2) continue;
+    wallQuad(k, W, 0, l, S.H - 0.3 - high, S.H - 0.3, 0.2);
+    if (S.screen && l > 24 && S.H > 6) {
+      // A bright panel now and then, with nothing on it: what it says would be somebody's name.
+      k.ink(S.screen, K.NEON, 190, 0);
+      for (let s = 9; s + 11 < l; s += 38) wallQuad(k, W, s, s + 11, S.H * 0.42, S.H * 0.8, 0.22);
+      k.ink(glow, K.NEON, 210, 0);
+    }
+    if (S.tower && l > 9) for (const s of [0, l - 0.7]) wallQuad(k, W, s, s + 0.7, S.H * 0.12, S.H - high, 0.2);
+  }
+}
 export function draw(k: Kit, S: Block, near: boolean) {
   const { H, P } = S;
   k.frame(0, 0, S.z, 1, 0);
@@ -328,6 +362,7 @@ export function draw(k: Kit, S: Block, near: boolean) {
       board(k, e.W, -0.05, e.l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
     }
   }
+  if (S.glow) drawGlow(k, S, S.glow);
   // Roof sits a little below the wall tops, which leaves a parapet.
   const rh = H - Math.min(0.5, H * 0.1),
     pts = P.map((q) => new T.Vector2(q[0], q[1]));

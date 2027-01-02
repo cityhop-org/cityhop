@@ -2,7 +2,7 @@
 // touches nothing outside, so it can run in a worker (worker.ts) or, where there is none, right here. tile-mesh.ts turns the result
 // into meshes.
 import type { Draw, Kit } from './buildings/kit.ts';
-import type { Line, Square } from './formats.ts';
+import type { Building, Line, Square } from './formats.ts';
 import type { SignBoard } from './buildings/signs.ts';
 import type { Grown } from './buildings/trees.ts';
 import type { Pool } from './places/index.ts';
@@ -15,9 +15,9 @@ import * as block from './buildings/block.ts';
 import * as place from './places/index.ts';
 import { lots } from './places/lots.ts';
 import { grow } from './buildings/trees.ts';
-import { shapeIn } from './buildings/region.ts';
+import { here, isCasino, shapeIn } from './buildings/region.ts';
 import { farShape } from './buildings/detail.ts';
-import { inside } from './buildings/footprint.ts';
+import { area, inside } from './buildings/footprint.ts';
 import { overlap, withSigns } from './buildings/overlap.ts';
 import { hasSea } from './water.ts';
 import { level } from './level.ts';
@@ -175,6 +175,26 @@ const built = <S extends Planned>(spec: S | null, draw: (k: Kit, spec: S, near: 
       draw(k, spec, near);
     },
   };
+const TALL = 300; // decimetres
+// In a casino city the map often names one building of a hotel. What stands close to it and is tall or very wide belongs to it. That is a guess.
+const BESIDE = 130, // metres
+  WIDE = 4500; // square metres
+function resorts(looks: NonNullable<Site['looks']>, all: Building[], outlines: (Point[] | null)[]) {
+  const middle = (P: Point[]): Point => [
+      P.reduce((s, q) => s + q[0], 0) / P.length,
+      P.reduce((s, q) => s + q[1], 0) / P.length,
+    ],
+    hotels = [...looks].flatMap(([n, l]) => {
+      const P = outlines[n];
+      return l.hotel && P?.length ? [middle(P)] : [];
+    });
+  outlines.forEach((P, n) => {
+    if (!P?.length || looks.has(n) || all[n][1] === 1 || all[n][1] === 3) return;
+    const [x, y] = middle(P);
+    if (all[n][0] < TALL && Math.abs(area(P)) < WIDE) return;
+    if (hotels.some((h) => Math.hypot(h[0] - x, h[1] - y) < BESIDE)) looks.set(n, { glass: false, hotel: true });
+  });
+}
 // What buildings need to know about their tile, and what they ask it to lay on the ground.
 export function plans(t: Heights, o: Sent) {
   const drives: Site['drives'] = [],
@@ -215,6 +235,12 @@ export function plans(t: Heights, o: Sent) {
     entries: o.b,
     walls: o.w,
     roofs: o.roofs,
+    looks: new Map(
+      o.c?.map(([n, colour, glass, hotel]) => [
+        n,
+        { colour: colour < 0 ? undefined : colour, glass: !!glass, hotel: !!hotel },
+      ]),
+    ),
     levels: new Map(o.s?.map(([n, floors]) => [n, floors])),
     outlines,
     streets,
@@ -230,6 +256,7 @@ export function plans(t: Heights, o: Sent) {
       return false;
     },
   };
+  if (ctx.looks && isCasino(o.county)) resorts(ctx.looks, o.b, outlines);
   const { buried, outline, signs } = overlap(o.b, outlines, ctx.ground);
   // One building's plan is the same whether it is made with the others or alone, so the detail near a rider can be made from it later.
   const plan = (n: number): Built | null => {
@@ -239,8 +266,10 @@ export function plans(t: Heights, o: Sent) {
       b = other ? withSigns(o.b[n], other) : o.b[n],
       P = outline.get(n) ?? outlines[n];
     if (!P) return built(townhouse.plan(b, n, ctx), townhouse.draw);
+    // A hotel as high as a tower is one: its walls and its light are in finish.ts.
     if (b[1] === place.PLACE) {
-      const q = built(place.plan(P, b, n, ctx), place.draw);
+      const q =
+        b[4] === 'hotel' && b[0] > TALL && ctx.looks?.has(n) ? null : built(place.plan(P, b, n, ctx), place.draw);
       if (q) return q;
     } else if (b[1] === 1) {
       const h = house.plan(P, b, n, ctx),
@@ -286,7 +315,8 @@ const ASPHALT = new T.Color('#55585b'),
   CONCRETE = new T.Color('#b9b4a8'),
   YELLOW = new T.Color('#d9ac2e'),
   WHITE = new T.Color('#e8e8e4'),
-  GRASS = new T.Color('#6a7547');
+  GRASS = new T.Color('#6a7547'),
+  GRAVEL = new T.Color('#a08d72');
 // What is painted on the ground, layer over layer. up: how high a layer lies, which is also the order they are drawn in.
 class Paint {
   declare road: Geo;
@@ -391,7 +421,7 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     if (path === 1) paint.strip(un(d), w / 10, CONCRETE, 0.1);
     else paintRoad(paint, un(d), w);
   }
-  for (const [a, b, w] of lawns) paint.strip([a, b], w, GRASS, 0.07);
+  for (const [a, b, w] of lawns) paint.strip([a, b], w, here?.dry ? GRAVEL : GRASS, 0.07);
   for (const [P, w] of drives) paint.strip(P, w, CONCRETE, 0.11);
   const spots = new Uint8Array(65536),
     busy = (x: number, y: number) => {

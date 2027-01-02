@@ -11,13 +11,13 @@ import { row } from './buildings/townhouse.ts';
 import { PLANTS } from './planting.ts';
 import { K, mBuild, mLeaf, mTree, shared } from './materials.ts';
 import { Kit, rgb } from './buildings/kit.ts';
-import { nearTree, farTree } from './buildings/trees.ts';
+import { nearTree, farTree, palm } from './buildings/trees.ts';
 import { on, onSource } from './sources.ts';
 import { model as street, near as found, paint as signs } from './street-objects.ts';
 
 // Trees have a second, simpler model for further away.
-type Kind = Plant | 'bloomFar' | 'pineFar';
-const FAR: Partial<Record<Plant, Kind>> = { bloom: 'bloomFar', pine: 'pineFar' },
+type Kind = Plant | 'bloomFar' | 'pineFar' | 'palmFar';
+const FAR: Partial<Record<Plant, Kind>> = { bloom: 'bloomFar', pine: 'pineFar', palm: 'palmFar' },
   isCar = (kind: Kind) => kind === 'sedan' || kind === 'suv',
   corners = (shape: Line) => {
     const { L, F, world } = row(shape);
@@ -43,6 +43,9 @@ export const KINDS: Record<Kind, [reach: number, most: number]> = {
   pineFar: [330, 500],
   streetlight: [260, 120],
   stopsign: [130, 60],
+  palm: [90, 80],
+  palmFar: [420, 500],
+  blockwall: [420, 3500],
 };
 const ALL: Kind[] = [
   'bed',
@@ -58,6 +61,9 @@ const ALL: Kind[] = [
   'pineFar',
   'streetlight',
   'stopsign',
+  'palm',
+  'palmFar',
+  'blockwall',
 ];
 const HIGH = 180,
   STEP = 10,
@@ -108,6 +114,7 @@ export function shade(outlines: (Point[] | null)[], ground: Ground) {
 const GREEN = rgb('#4b6632'),
   SOIL = rgb('#6b4a35'),
   KERB = rgb('#c3beb2'),
+  BLOCKS = rgb('#b9a288'),
   BLACK = rgb('#1d2023');
 // The shapes and colours of traffic.ts.
 interface Cars {
@@ -162,6 +169,13 @@ const DRAW: Record<string, ((k: Kit) => void) | undefined> = {
     for (let i = 1; i < 11; i++)
       k.tri(D[0], D[i], D[i + 1], [D[0][0], D[0][1], D[i][0], D[i][1], D[i + 1][0], D[i + 1][1]]);
   },
+  // One metre long, and stretched to fit.
+  blockwall(k) {
+    k.ink(BLOCKS, K.STUCCO);
+    k.box(-0.5, 0.5, -0.1, 0.1, -0.5, 1.72);
+    k.shade(0.9);
+    k.box(-0.5, 0.5, -0.14, 0.14, 1.72, 1.8, true);
+  },
   lamp(k) {
     k.ink(BLACK);
     k.box(-0.14, 0.14, -0.14, 0.14, -0.3, 0.5);
@@ -188,6 +202,8 @@ const TREES: Partial<Record<Kind, () => [T.BufferGeometry, T.Material]>> = {
   bloomFar: () => [farTree('bloom', 1), mTree],
   pine: () => [nearTree('pine', 110, 0.34, 0.05, 0.06), mLeaf],
   pineFar: () => [farTree('pine', 1, 0.06), mTree],
+  palm: () => [palm(true), mLeaf],
+  palmFar: () => [palm(false), mTree],
 };
 const BLOSSOM = ['#ffffff', '#ffe9f2', '#f5b8d2', '#e58bb4', '#ffffff'].map(rgb);
 
@@ -198,6 +214,8 @@ const REAL: Partial<Record<Kind, [apart: number, kinds: string[]]>> = {
 };
 const size = (kind: Kind, z: number): Vec3 => {
   if (kind.startsWith('pine')) return [3 + z * 1.5, 20 + z * 9, 3 + z * 1.5];
+  if (kind.startsWith('palm')) return [1.9 + z * 0.6, 6.5 + z * 8, 1.9 + z * 0.6];
+  if (kind === 'blockwall') return [z + 0.1, 1, 1];
   if (kind.startsWith('bloom')) return [1.7 + z * 0.9, 4.2 + z * 2, 1.7 + z * 0.9];
   return kind === 'hedge' ? [1, z, 1] : [z, z, z];
 };
@@ -218,6 +236,8 @@ function paintIn(tint: T.Color, kind: Kind, r: number, cars: T.Color[]) {
     case 'hedge':
     case 'shrub':
       return tint.setRGB(0.8 + r * 0.5, 0.85 + r * 0.3, 0.8);
+    case 'blockwall':
+      return tint.setRGB(0.88 + r * 0.24, 0.86 + r * 0.2, 0.84 + r * 0.14);
     case 'pine':
     case 'pineFar':
       return tint.setRGB(0.8 + r * 0.4, 0.85 + r * 0.25, 0.8);

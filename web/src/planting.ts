@@ -5,7 +5,7 @@
 import type { Opening, Plane } from './buildings/kit.ts';
 import type { Scan } from './formats.ts';
 import type { Planned } from './tile-shape.ts';
-import type { Point, Segment, Site, Stall } from './types.ts';
+import type { Point, Rect, Segment, Site, Stall } from './types.ts';
 import { at } from './buildings/kit.ts';
 import { nearest, inside } from './buildings/footprint.ts';
 import { here } from './buildings/region.ts';
@@ -24,6 +24,8 @@ export const PLANTS = [
   'pine',
   'streetlight',
   'stopsign',
+  'palm',
+  'blockwall',
 ] as const;
 export type Plant = (typeof PLANTS)[number];
 // Six numbers for each thing: x, y, ground, turn, size and tint.
@@ -46,6 +48,7 @@ export interface Grounds {
   H?: number;
   N?: { ux: number; uy: number; L: number; D: number };
   homes?: unknown[];
+  yard?: Rect; // a house in a desert: its own walls in its own metres, for the walls around its yard
   shop?: boolean;
   edges?: { W: Plane; l: number; front?: boolean; ops: Opening[] }[];
   beds?: Bed[];
@@ -145,16 +148,23 @@ function plantBed({ out, free }: Yard, { W, l, front, no }: Bed) {
     if (no.some(([p, q]) => a > p - 0.6 && a < q + 0.6) || !free(x, y, 0.6)) continue;
     const run = dice(W.x + Math.floor(i / 5) * 7, W.y, 1);
     if (!front && run < 0.45) continue;
+    if (here?.dry) {
+      // Gravel, and now and then something that lives on little water.
+      if (dice(x, y, 6) < 0.3) out.shrub.push([x, y, dice(x, y) * 6, 0.7 + 0.5 * dice(x, y, 1), dice(x, y, 2)]);
+      continue;
+    }
     out.bed.push([x, y, turn, 1, 0]);
     if (run < 0.78) out.hedge.push([x, y, turn, 0.85 + 0.2 * dice(W.x, W.y), dice(W.x, W.y, 2)]);
     else out.shrub.push([x, y, dice(x, y) * 6, 0.8 + 0.4 * dice(x, y, 1), dice(x, y, 2)]);
   }
 }
-// Flowering trees before the front of a small office.
+// The small tree of a garden: a flowering one, or in a desert a palm.
+const inYard = () => (here?.dry ? 'palm' : 'bloom');
+// Flowering trees before the front of a small office, or palms.
 function treesBefore({ tree }: Yard, { W, l }: Bed) {
   for (const a of [1, l - 1, ...(l > 30 ? [l / 2] : [])]) {
     const [x, y] = at(W, a, 0, 6.6);
-    if (dice(x, y, 7) < 0.75) tree('bloom', x, y, 1);
+    if (dice(x, y, 7) < 0.75) tree(inYard(), x, y, 1);
   }
 }
 // The ground behind a building: which way it lies, how far its back wall is from the middle, and half the width.
@@ -169,7 +179,7 @@ function treesAround({ tree }: Yard, s: Planned, cx: number, cy: number, south: 
   if (home && dice(cx, cy, 8) < 0.3) {
     const fx = home[1],
       fy = -home[0];
-    tree('bloom', cx + fx * (d + 3) - fy * 4, cy + fy * (d + 3) + fx * 4, 1.2);
+    tree(inYard(), cx + fx * (d + 3) - fy * 4, cy + fy * (d + 3) + fx * 4, 1.2);
   }
   const back = south && !s.homes && (home || s.beds) ? behind(s, home, d) : undefined;
   if (!back) return;
@@ -196,7 +206,46 @@ function laneLamps({ out, free }: Yard, lanes: Segment[], s: Planned, cx: number
     }
   }
 }
-function plantAround(yard: Yard, lanes: Segment[], s: Planned, south: boolean) {
+// Walls of concrete blocks around the back yard of a house, as nearly every one in a desert town has. No map has them. Halfway to the next house,
+// or a usual distance out, from a third of the way along its side to behind it. free keeps them off streets, drives and buildings.
+const PIECE = 4;
+function blockWalls({ out, free }: Yard, solid: Around['solid'], { x, y, u, yard }: Planned) {
+  if (x === undefined || y === undefined || !u || !yard) return;
+  const { x0, x1, y0, y1 } = yard,
+    world = (a: number, b: number): Point => [x + a * u[0] - b * u[1], y + a * u[1] + b * u[0]],
+    mid = (y0 + y1) / 2,
+    // How far the next building is that way, halved.
+    room = (a: number, b: number, dx: number, dy: number, most: number) => {
+      for (let d = 1.2; d < most * 2; d += 0.6)
+        if (solid(...world(a + dx * d, b + dy * d))) return Math.max(0.6, d / 2);
+      return most;
+    },
+    left = x0 - room(x0, mid, -1, 0, 2.2),
+    right = x1 + room(x1, mid, 1, 0, 2.2),
+    back = y1 + room((x0 + x1) / 2, y1, 0, 1, 7.5),
+    front = y0 + (y1 - y0) * 0.35,
+    run = (a: Point, b: Point) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        n = Math.max(1, Math.round(l / PIECE));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n,
+          [p, q] = world(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t),
+          turn = Math.atan2(u[1], u[0]) + Math.atan2(b[1] - a[1], b[0] - a[0]),
+          // A neighbour has put it here already.
+          there = out.blockwall.some(
+            (w) => Math.hypot(w[0] - p, w[1] - q) < PIECE * 0.6 && Math.abs(Math.sin(w[2] - turn)) < 0.4,
+          );
+        if (!there && free(p, q, 0.3)) out.blockwall.push([p, q, turn, l / n, dice(x, y, 11)]);
+      }
+    };
+  run([left, front], [left, back]);
+  run([left, back], [right, back]);
+  run([right, back], [right, front]);
+  run([x0, front], [left, front]);
+  run([x1, front], [right, front]);
+}
+function plantAround(yard: Yard, c: Pick<Around, 'lanes' | 'solid'>, s: Planned, south: boolean) {
+  const { lanes } = c;
   const cx = s.cx ?? s.x,
     cy = s.cy ?? s.y;
   if (cx === undefined || cy === undefined) return;
@@ -205,11 +254,13 @@ function plantAround(yard: Yard, lanes: Segment[], s: Planned, south: boolean) {
     if (b.front && s.beds) treesBefore(yard, b);
   }
   treesAround(yard, s, cx, cy, south);
+  if (here?.dry) blockWalls(yard, c.solid, s);
   if (s.beds) laneLamps(yard, lanes, s, cx, cy);
 }
 // Car parks: a planted island at the end of a row, cars in about four stalls of ten.
 function fillStalls(out: Plan, stalls: Stall[], city: boolean, scan?: Scan) {
-  const taken: Point[] = [],
+  const small = inYard(),
+    taken: Point[] = [],
     room = (x: number, y: number, ox: number, oy: number) =>
       !taken.some((q) => {
         const a = x - q[0],
@@ -224,7 +275,7 @@ function fillStalls(out: Plan, stalls: Stall[], city: boolean, scan?: Scan) {
       out.island.push([x, y, Math.atan2(oy, ox), 1, 0]);
       const k = dice(x, y, 1);
       if (k < 0.3) out.lamp.push([x, y, 0, 1.25, 0]);
-      else if (k < 0.75 && !looked(scan, x, y)) out.bloom.push([x, y, k * 9, 0.1 + k * 0.5, dice(x, y, 5)]);
+      else if (k < 0.75 && !looked(scan, x, y)) out[small].push([x, y, k * 9, 0.1 + k * 0.5, dice(x, y, 5)]);
       else out.shrub.push([x, y, 0, 1.2, k]);
     }
   for (const [x, y, ox, oy, end] of stalls) {
@@ -253,6 +304,8 @@ export function plan(
       pine: [],
       streetlight: [],
       stopsign: [],
+      palm: [],
+      blockwall: [],
     },
     off = offWays(c),
     free = freeGround(c, specs, off),
@@ -266,7 +319,7 @@ export function plan(
     },
     stalls = (c.stalls || []).filter(([x, y, ox, oy]) => [-1.7, 0, 1.7].every((d) => off(x + ox * d, y + oy * d, 0.7)));
   if (!city) {
-    for (const s of specs) plantAround(yard, c.lanes, s, south);
+    for (const s of specs) plantAround(yard, c, s, south);
     streets(c.roads || [], free, out);
   }
   fillStalls(out, stalls, city, scan);

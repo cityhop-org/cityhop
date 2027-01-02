@@ -3,12 +3,14 @@
 import * as T from '../../vendor/three.module.min.js';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
+import { here } from './region.ts';
 import type { Ground, Vec3 } from '../types.ts';
 
 // The last two are those of a laser scan, kept apart from the guessed ones.
-type Kind = 'oak' | 'pine' | 'crown' | 'slender';
+// palm is a guess, fan one that a scan measured.
+type Kind = 'oak' | 'pine' | 'palm' | 'crown' | 'slender' | 'fan';
 // Also the small flowering tree of garden.ts.
-type Look = Exclude<Kind, 'slender'> | 'bloom';
+type Look = Exclude<Kind, 'slender' | 'palm' | 'fan'> | 'bloom';
 type Blob = [x: number, y: number, z: number, radius: number, height: number];
 // A shape while it is made: corners, normals, colours, places on the leaf picture, and triangles.
 interface Draft {
@@ -174,6 +176,39 @@ export function farTree(kind: Look, detail: number, trunk = 0.085) {
   lump(G, oak ? [0, 0.66, 0, 1.02, 0.33] : [0, 0.75, 0, 0.72, 0.24], CROWN[kind], detail, 1.15, 0.24);
   return done(G);
 }
+// A palm: a thin trunk, old leaves hanging below the top, and fronds that rise and then bend down. near: with each frond in three pieces.
+export function palm(near: boolean) {
+  const G = start(),
+    r = rng(3),
+    LEAF = rgb('#6f8748'),
+    DEAD = rgb('#9a7d55');
+  limb(G, [0, 0, 0], [0.04, 0.93, 0.02], 0.11, 0.075, rgb('#8d7a64'), near ? 7 : 4);
+  limb(G, [0.04, 0.8, 0.02], [0.04, 0.93, 0.02], 0.13, 0.3, DEAD, near ? 7 : 4);
+  const fronds = near ? 26 : 11,
+    bends = near ? [0, 0.38, 0.72, 1] : [0, 0.55, 1];
+  for (let i = 0; i < fronds; i++) {
+    const a = i * 2.39996 + r() * 0.3,
+      up = near ? 1 - (i / fronds) * 1.5 : 0.7 - (i / fronds) * 1.1,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      wide = near ? 0.17 : 0.3,
+      k = 0.75 + r() * 0.45,
+      n = G.p.length / 3;
+    bends.forEach((t, j) => {
+      const out = t * (0.72 + 0.28 * (1 - Math.abs(up))),
+        h = 0.93 + 0.1 * (up * t - t * t * (0.62 + 0.3 * up)),
+        w = wide * Math.sin(0.35 + t * 2.5) * (j === bends.length - 1 ? 0.25 : 1);
+      for (const side of [-1, 1]) {
+        G.p.push(0.04 + c * out - s * w * side, h - Math.abs(w) * 0.05, 0.02 + s * out + c * w * side);
+        G.n.push(c * 0.4, 0.9, s * 0.4);
+        G.c.push(LEAF.r * k, LEAF.g * k, LEAF.b * k);
+        G.u.push(0.02, 0.02);
+      }
+      if (j) G.i.push(n + j * 2 - 2, n + j * 2 - 1, n + j * 2, n + j * 2, n + j * 2 - 1, n + j * 2 + 1);
+    });
+  }
+  return done(G);
+}
 // As heavy as the one above, in four lumps: seen from the air, a wood of single ones looks like eggs.
 const LUMPS: Blob[] = [
   [0, 0.72, 0, 0.78, 0.27],
@@ -194,10 +229,17 @@ const PINES: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeomet
   farTree('pine', 1),
   farTree('pine', 0),
 ];
+const PALMS: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry] = [
+  palm(true),
+  palm(false),
+  palm(false),
+];
 const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: PINES,
   slender: PINES,
+  palm: PALMS,
+  fan: PALMS,
   crown: [nearTree('crown', 185, 0.4, 0.08), farCrown(), farTree('oak', 0)],
 };
 
@@ -211,11 +253,35 @@ interface One {
   r2: number;
 }
 // How far the leaves of a shape reach, over the radius it is drawn with.
-const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1 };
+const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1, palm: 1, fan: 0.95 };
 const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2: ((x * 13 + y * 7) % 17) / 17 });
 // A laser scan does not say what kind a tree is. This guesses a pine where it is tall and slender.
-const kindOf = (h: number, width: number, r: number): Kind =>
-  h > 11 && h > width * (1.5 + r * 1.3) ? 'slender' : 'crown';
+// In a desert nearly everything tall and narrow is a palm.
+const kindOf = (h: number, width: number, r: number): Kind => {
+  if (here?.dry) return h > 5 && width < 7 && h > width * (1.25 + r * 0.5) ? 'fan' : 'crown';
+  return h > 11 && h > width * (1.5 + r * 1.3) ? 'slender' : 'crown';
+};
+// A tree that only the map or a photo hints at, in cell a, b of 2 m.
+function guessed(a: number, b: number): One & { kind: Kind } {
+  const x = a * 2 + 1,
+    y = b * 2 + 1,
+    mix = (a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100,
+    { r, r2 } = dice(x, y);
+  if (here?.dry)
+    return mix < 55
+      ? { kind: 'palm', x, y, w: 1.8 + r * 0.6, h: 7 + r * 9, r, r2 }
+      : { kind: 'oak', x, y, w: 2 + r * 1.4, h: 4.5 + r * 3.5, r, r2 };
+  const kind = mix < 28 ? 'pine' : 'oak';
+  return {
+    kind,
+    x,
+    y,
+    w: (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1),
+    h: (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
+    r,
+    r2,
+  };
+}
 // Where each tree stands, how large it is and its colour, as numbers. cells: estimated ones. real: x, y, height and width of measured ones.
 export function grow(
   cells: number[],
@@ -228,18 +294,13 @@ export function grow(
     up = new T.Vector3(0, 1, 0),
     v = new T.Vector3(),
     s = new T.Vector3(),
-    kinds: Record<Kind, One[]> = { oak: [], pine: [], crown: [], slender: [] };
+    kinds: Record<Kind, One[]> = { oak: [], pine: [], palm: [], crown: [], slender: [], fan: [] };
   for (let i = 0; i + 1 < cells.length; i += 2) {
     const a = cells[i],
       b = cells[i + 1];
     if (blocked(a, b)) continue;
-    const kind = (a * 31 + b * 17 + (a >> 4) * 7 + (b >> 4) * 5) % 100 < 28 ? 'pine' : 'oak',
-      x = a * 2 + 1,
-      y = b * 2 + 1,
-      { r, r2 } = dice(x, y),
-      h = (9 + r * 11) * (kind === 'pine' ? 1.25 : 1),
-      w = (2.8 + r * 2.3) * (kind === 'pine' ? 0.85 : 1.1);
-    kinds[kind].push({ x, y, w, h, r, r2 });
+    const g = guessed(a, b);
+    kinds[g.kind].push(g);
   }
   for (let i = 0; i + 3 < real.length; i += 4) {
     const [x, y, h, width] = real.slice(i, i + 4),
@@ -247,7 +308,7 @@ export function grow(
       kind = kindOf(h, width, r);
     kinds[kind].push({ x, y, w: width / 2 / WIDER[kind], h, r, r2 });
   }
-  return (['oak', 'pine', 'crown', 'slender'] as const)
+  return (['oak', 'pine', 'palm', 'crown', 'slender', 'fan'] as const)
     .filter((kind) => kinds[kind].length)
     .map((kind) => {
       const list = kinds[kind],
@@ -270,7 +331,7 @@ export function grow(
     });
 }
 // For the X-ray view, see named() in origins.ts. What is known of the others depends on their square.
-const nameOf = (kind: Kind) => (kind === 'crown' || kind === 'slender' ? 'measured tree' : '');
+const nameOf = (kind: Kind) => (kind === 'crown' || kind === 'slender' || kind === 'fan' ? 'measured tree' : '');
 // Returns {group, update(x, y)}: update moves trees between the near and far sets as the rider moves.
 export function trees(grown: Grown[]): Trees {
   const group = new T.Group(),

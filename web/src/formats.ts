@@ -71,6 +71,8 @@ export type Where = [at: number, shapes: number, painted: number];
 // Where its aerial photo lies: first byte, bytes of roof colours, bytes of picture.
 export type Shot = [at: number, colours: number, picture: number, print?: number];
 
+// What the map says about the looks of a building: its place in `b`, its walls as 0xRRGGBB or -1, 1 for glass, 1 for a hotel or casino.
+export type Looks = [building: number, colour: number, glass: number, hotel: number];
 // One square of 512 m, as it comes from the file.
 export interface SquareFile {
   base: number;
@@ -81,6 +83,7 @@ export interface SquareFile {
   p: Sign[];
   t: number[];
   w?: string;
+  c?: Looks[];
   y?: number[];
   s?: FlatSales[];
   v?: TaxRecord[];
@@ -173,6 +176,12 @@ const isProp: Check<[type: string, x: number, y: number, heading: number, width:
   isNumber,
   isNumber,
 );
+const isLooks: Check<Looks> = tuple(
+  isCount,
+  (x: unknown): x is number => x === -1 || isColour(x),
+  oneOf(0, 1),
+  oneOf(0, 1),
+);
 const isSquareParts: Check<SquareFile> = fields({
   base: isNumber,
   h: isNumbers,
@@ -182,6 +191,7 @@ const isSquareParts: Check<SquareFile> = fields({
   p: isSigns,
   t: isTrees,
   w: maybe(isString),
+  c: maybe(list(isLooks)),
   y: maybe(isNumbers),
   s: maybe(list(isFlats)),
   v: maybe(list(isTax)),
@@ -197,7 +207,8 @@ function isGround({ base, h }: SquareFile) {
   return h.length === POINTS;
 }
 // Lists that go by a building's place have one thing for each, and what points at a building or a name finds it.
-const agrees = ({ b, r, names, w, y, s }: SquareFile) =>
+const agrees = ({ b, r, names, w, c, y, s }: SquareFile) =>
+  (c === undefined || c.every(([n]) => n < b.length)) &&
   (w === undefined || w.length === b.length) &&
   (y === undefined || y.length === b.length) &&
   (s === undefined || s.every(([n]) => n < b.length)) &&
@@ -225,6 +236,7 @@ const mendSquare: Mend = (x) => {
     count = x.b.length,
     fits = (v: unknown) => (isString(v) || isNumbers(v)) && v.length === count,
     here = (v: unknown): v is FlatSales => isFlats(v) && v[0] < count,
+    looks = (v: unknown): v is Looks => isLooks(v) && v[0] < count,
     some = (is: Check<unknown>, v: unknown) => (Array.isArray(v) ? sift(is)(v) : undefined);
   // '' is the name of a road without one.
   const nameless = names.includes('') ? names.indexOf('') : names.length,
@@ -237,6 +249,7 @@ const mendSquare: Mend = (x) => {
     p: some(isSign, x.p) ?? [],
     t: isTrees(x.t) ? x.t : [],
     w: fits(x.w) ? x.w : undefined,
+    c: some(looks, x.c),
     y: fits(x.y) ? x.y : undefined,
     s: some(here, x.s),
     v: some(isTax, x.v),
