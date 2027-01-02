@@ -117,9 +117,8 @@ def kind_of(row, t):
 def rows(s):
     """Sales since so many months ago. Some places publish late, so more is asked for than is used."""
     days = round((s["months"] + s.get("late", 0)) * 30.44)
-    since = (s.get("since") or "{column} > '{first}'").format(
-        first=datetime.date.today() - datetime.timedelta(days=days), column=s["columns"]["date"]
-    )
+    first = (datetime.date.today() - datetime.timedelta(days=days)).replace(day=1)  # tomorrow's question is the same
+    since = (s.get("since") or "{column} > '{first}'").format(first=first, column=s["columns"]["date"])
     return tables.read(s, s["name"], wanted(s), f"({s.get('where', '1=1')}) AND {since}")
 
 
