@@ -48,7 +48,13 @@ export function cornerLinks(root: HTMLElement, links = LINKS) {
       p.setAttribute('d', ICON[k][1]);
       s.append(p);
       t.textContent = SHORT[k];
-      Object.assign(a, { href: links[k], title: NAME[k], target: '_blank', rel: 'noopener noreferrer' });
+      Object.assign(a, {
+        href: links[k],
+        title: NAME[k],
+        ariaLabel: SHORT[k],
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      });
       a.append(s, t);
       root.append(a);
     }
