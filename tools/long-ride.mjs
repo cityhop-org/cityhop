@@ -4,7 +4,8 @@
 // it stands still and waits for everything around it, so the same squares are there every time. What is kept then must be the same too: the
 // first lap may fill caches, every later one may add nothing. Exit code 1 when it does, or with --phone when a limit in tools/phone-limits.json
 // is passed.
-// --phone imitates one: a small screen, a processor four times slower than this one and the network of a phone. The graphics chip stays ours.
+// --phone imitates one: a small screen, a processor four times slower than this one and the network of a phone. The graphics chip stays ours,
+// and Chrome slows long work four times but the short work of a frame less than twice: a real phone is slower than the frames shown here.
 // --data: folders with counties, in the order in which they are searched. Without it us/. New York's own map is in the repository.
 // --of: rides through the code of another checkout, to compare with.
 // Counts and bytes say the most: they are nearly the same on every machine. Times are only shown.
