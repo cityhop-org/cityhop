@@ -31,7 +31,7 @@ test('a home has one district for the young and one for high school, or one for 
 test('another district is only mentioned when it is close, with how far and which way', () => {
   assert.equal(served(d, 500, 500).other, null);
   const east = served(d, 910, 500).other;
-  assert.equal(east.district.name, 'Elm Elementary District');
+  assert.equal(east.place.name, 'Elm Elementary District');
   assert.equal(east.way, 'east');
   assert.ok(east.far >= 90 && east.far <= 95);
   assert.equal(served(d, 500, 960).other.way, 'north');

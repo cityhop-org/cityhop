@@ -1,0 +1,57 @@
+{
+ "name": "New York City Department of Education",
+ "url": "https://data.cityofnewyork.us/d/cmjf-yawu",
+ "licence": "Own terms",
+ "licence_url": "https://nycadmincode.readthedocs.io/t23/c05/index.html",
+ "terms_at": "https://nycadmincode.readthedocs.io/t23/c05/index.html",
+ "says": "without any registration requirement, license requirement or restrictions on their use",
+ "year": "2024-25",
+ "kind": "socrata",
+ "counties": [
+  "36005",
+  "36047",
+  "36061",
+  "36081",
+  "36085"
+ ],
+ "note": "In New York nearly every high school and many middle schools are by choice, and so are some elementary schools.",
+ "layers": [
+  {
+   "address": "https://data.cityofnewyork.us/resource/cmjf-yawu.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 0,
+     "number": "dbn",
+     "label": "label",
+     "choice": "remarks"
+    }
+   ]
+  },
+  {
+   "address": "https://data.cityofnewyork.us/resource/t26j-jbq7.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 1,
+     "number": "dbn",
+     "label": "label",
+     "choice": "remarks"
+    }
+   ]
+  },
+  {
+   "address": "https://data.cityofnewyork.us/resource/ruu9-egea.json",
+   "shape": "the_geom",
+   "zones": [
+    {
+     "level": 2,
+     "number": "dbn",
+     "label": "label",
+     "choice": "remarks"
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}

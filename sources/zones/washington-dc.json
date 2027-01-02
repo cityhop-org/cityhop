@@ -1,0 +1,46 @@
+{
+ "name": "District of Columbia Public Schools, DC GIS",
+ "url": "https://www.arcgis.com/home/item.html?id=dddddabc2ae24acc82f756c76b81d2ec",
+ "licence": "CC BY",
+ "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+ "says": "Creative Commons Attribution 4.0",
+ "year": "2024-25",
+ "kind": "arcgis",
+ "counties": [
+  "11001"
+ ],
+ "note": "Nearly half of the public school children in Washington go to a charter school, which has no zone, and many go to a school of their choice.",
+ "layers": [
+  {
+   "address": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Education_WebMercator/MapServer/19",
+   "item": "dddddabc2ae24acc82f756c76b81d2ec",
+   "zones": [
+    {
+     "level": 0,
+     "name": "NAME"
+    }
+   ]
+  },
+  {
+   "address": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Education_WebMercator/MapServer/17",
+   "item": "60a00fbc7b2c4721bd284addf9123718",
+   "zones": [
+    {
+     "level": 1,
+     "name": "NAME"
+    }
+   ]
+  },
+  {
+   "address": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Education_WebMercator/MapServer/15",
+   "item": "d2e0486155144b6d8e11e12469a64b1c",
+   "zones": [
+    {
+     "level": 2,
+     "name": "NAME"
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}
