@@ -166,10 +166,11 @@ def test_records_go_up_once_and_keep_those_that_are_there():
     store = Bucket()
     records.put("sold", RUN)
     assert records.send(store, at=NOW) == 1 and not glob.glob("raw/records/*")
-    records.put("water", RUN)
+    by_hand = {**RUN, "next": None}
+    records.put("water", by_hand)
     records.send(store, at=NOW)
     jobs = {j["id"]: j for j in json.loads(store[records.KEY])["jobs"]}
-    assert jobs["sold"]["runs"] == jobs["water"]["runs"] == [RUN] and jobs["names"]["runs"] == []
+    assert jobs["sold"]["runs"] == [RUN] and jobs["water"]["runs"] == [by_hand] and jobs["names"]["runs"] == []
     assert jobs["sold"]["where"] == "On GitHub" and jobs["water"]["where"] == "By hand"
     store.order = ()
     assert records.send(store, at=NOW) == 0 and not store.order, "nothing new, nothing sent"
@@ -206,7 +207,7 @@ def test_what_is_wrong_with_a_job():
     assert wrong("sold", RUN, at=late - datetime.timedelta(days=1)) == ""
     assert "newest data is from 2023" in wrong("sold", {**RUN, "newest": "2023"})
     assert "newest data is from 2023" in wrong("sold", {**RUN, "newest": None}, {**RUN, "newest": "2023"})
-    assert wrong("water", {**FAILED, "newest": None}) == "", "a person saw that themselves"
+    assert wrong("water", {**FAILED, "newest": None, "next": None}) == "", "a person saw that themselves"
 
 
 class GitHub:
@@ -216,11 +217,17 @@ class GitHub:
     def __call__(self, *args, text=None):
         if args[1] == "list":
             return json.dumps(
-                [{"number": n, "title": t, "author": {"login": who}} for n, (t, who) in enumerate(self.issues, 1)]
+                [
+                    {"number": n, "title": t, "author": {"login": who}, "body": body}
+                    for n, (t, who, *body) in enumerate(self.issues, 1)
+                    for body in ["".join(body)]
+                ]
             )
         self.did.append((*args[1:3], text))
         if args[1] == "create":
-            self.issues.append((args[3], "app/github-actions"))
+            self.issues.append((args[3], "app/github-actions", text))
+        if args[1] == "edit":
+            self.issues[int(args[2]) - 1] = (*self.issues[int(args[2]) - 1][:2], text)
 
 
 TITLE = "Data job needs a look: Homes sold"
@@ -236,6 +243,31 @@ def test_one_issue_that_opens_once_and_closes_when_it_works_again():
     assert len(hub.did) == 1, "knowing nothing is no reason to close it"
     records.tell({"sold": [RUN]}, NOW, hub)
     assert [d[:2] for d in hub.did[1:]] == [("close", "2")], "and not the one somebody else wrote"
+
+
+def test_an_open_issue_is_brought_up_to_date_and_no_second_one_opens():
+    hub = GitHub()
+    records.tell({"schools": [FAILED]}, NOW, hub, "https://x.test/1", {"schools"})
+    records.tell({"schools": [FAILED]}, NOW, hub, "https://x.test/2", {"schools"})
+    assert [d[0] for d in hub.did] == ["create"] and "the workflow data jobs, with the name schools" in hub.did[0][2]
+    records.tell({"schools": [{**FAILED, "reason": records.OLD}]}, NOW, hub, "https://x.test/3", {"schools"})
+    (what, number, text) = hub.did[1]
+    assert (
+        (what, number) == ("edit", "1") and records.OLD in text and "https://x.test/3" in text and len(hub.issues) == 1
+    )
+
+
+def test_a_job_of_the_daily_workflow_is_known_by_its_next_day():
+    by_hand = {**RUN, "start": "2027-01-15T00:00:00Z", "next": None}
+    wrong = lambda *runs, at: " ".join(records.troubles("schools", list(runs), at))
+    day = lambda month, n: datetime.datetime(2027, month, n, tzinfo=datetime.UTC)
+    assert "did not work" in wrong(FAILED, at=day(1, 20)) and not wrong({**FAILED, "next": None}, at=day(1, 20))
+    assert "should have run on 2027-02-08" in wrong(by_hand, RUN, at=day(2, 12)), (
+        "a run by hand before that day changes nothing"
+    )
+    assert not wrong({**by_hand, "start": "2027-02-09T00:00:00Z"}, RUN, at=day(2, 12)), "one after it does"
+    where = lambda *runs: {j["id"]: j["where"] for j in records.public({"schools": list(runs)}, NOW)["jobs"]}["schools"]
+    assert where() == where(by_hand) == records.HAND and where(RUN) == records.GITHUB
 
 
 def test_the_check_on_github_adds_its_own_run_to_the_public_list(monkeypatch):

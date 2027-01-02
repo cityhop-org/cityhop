@@ -16,7 +16,7 @@ import urllib.request
 
 import numpy as np
 
-from . import gdb, sources, tiles
+from . import gdb, records, sources, tiles
 from . import openaddresses as oa
 from .around import inside
 
@@ -50,6 +50,7 @@ def pages(layer, folder):
             "page": min(found.get("maxRecordCount") or 1000, 2000),
             "first": int(ends["min"]),
             "last": int(ends["max"]),
+            "edited": (found.get("editingInfo") or {}).get("dataLastEditDate"),
         }
         with open(kept, "w") as f:
             json.dump(about, f)
@@ -131,6 +132,26 @@ def split(found, borders, folder):
     return count
 
 
+def edited(layer, folder, page):
+    """The day the points last changed: as the server said when its pages were fetched, or the publisher's page, or else the settings.
+    page: what is behind "terms"."""
+    day = lambda ms: time.strftime("%Y-%m-%d", time.gmtime(ms / 1000))
+    if os.path.exists(f"{folder}/about.json"):
+        with open(f"{folder}/about.json") as f:
+            if at := json.load(f).get("edited"):
+                return day(at)
+        if records.is_date(page.get("publication_date")):
+            return page["publication_date"]
+        if isinstance(page.get("modified"), int):
+            return day(page["modified"])
+    return layer["edited"]
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py."""
+    state(f"pipeline/points/{part}.json")
+
+
 def state(path):
     """Writes the two files of every county of a state."""
     with open("raw/us/counties.json") as f:
@@ -140,22 +161,23 @@ def state(path):
     kind, link = oa.licence(layer)
     if not kind:
         sys.exit(f"{path}: {link}")
-    said = words(json.loads(sources.download(urllib.request.Request(layer["terms"], headers=oa.AGENT)))).replace(
-        "_", " "
-    )
+    page = json.loads(sources.download(urllib.request.Request(layer["terms"], headers=oa.AGENT)))
+    said = words(page).replace("_", " ")
     if oa.REFUSED.search(said) or not oa.confirmed({"terms": said}):
-        sys.exit(f"{path}: the publisher's own page names no licence that allows sharing. It says: {said[:400]}")
+        raise records.Refused(
+            records.LICENCE,
+            f"{path}: the publisher's own page names no licence that allows sharing. It says: {said[:400]}",
+        )
     print(f"The publisher's page says: {said}", flush=True)
     mine, folder = {c: v for c, v in borders.items() if v["state"] == short}, f"{oa.RAW}/{short.lower()}"
     rows = streamed(layer) if layer["conform"].get("format") == "gdb" else pages(layer, folder)
     count = split(rows, mine, f"{folder}/counties")
+    changed = edited(layer, folder, page if isinstance(page, dict) else {})
     print(f"{sum(count.values())} rows, {count['']} of them in no county of the state", flush=True)
     for code in sorted(c for c in count if c):
         name = f"{folder}/counties/{code}.jsonl"
         with open(name) as f:
-            oa.write(
-                code, [json.loads(line) for line in f], oa.source_of(layer, kind, link, layer["edited"], mine[code])
-            )
+            oa.write(code, [json.loads(line) for line in f], oa.source_of(layer, kind, link, changed, mine[code]))
         os.remove(name)
     os.rmdir(f"{folder}/counties")
 

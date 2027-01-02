@@ -13,6 +13,7 @@ import itertools
 import json
 import math
 import os
+import shutil
 
 from . import records, tiles
 from .ways import CAR, CAR_BACK, CAR_PRIVATE, CREDIT, curve, steps
@@ -119,6 +120,28 @@ def build(code, us="us", out="us"):
     os.replace(f"{path}.part", path)
     print(f"{code}: {len(made['x'])} crossings, {len(made['to'])} pieces, {size / 1e3:.0f} KB", flush=True)
     return index["updated"]
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py: only the counties whose streets are newer than their main roads. The files of the others stay as they are live."""
+    from . import jobs
+
+    todo = []
+    for code in codes:
+        if "ways" not in now[code]:
+            continue
+        with gzip.open(f"us/{code}.ways.json.gz") as f:
+            updated = json.load(f)["updated"]
+        if "roads" in now[code] and jobs.before("roads", code, now, "roads.json.gz")["updated"] >= updated:
+            shutil.copy(f"{jobs.BEFORE}/{code}.roads.json.gz", f"us/{code}.roads.json.gz")
+        else:
+            todo.append(code)
+    print(f"{len(todo)} counties have newer streets", flush=True)
+    for code in todo:
+        pack = f"us/{code}.ways.pack"
+        jobs.take(f"ways/{code}/{now[code]['ways']}.ways.pack", pack)
+        build(code)
+        os.remove(pack)  # all of them together are 1.4 GB
 
 
 if __name__ == "__main__":

@@ -17,3 +17,7 @@ us/
 .coverage
 local/
 golden-out/
+/made/
+/notes/
+/before/
+/done/

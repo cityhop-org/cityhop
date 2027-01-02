@@ -1,5 +1,6 @@
 """Downloads, each kept in the raw folder and fetched only once."""
 
+import http.client
 import io
 import json
 import math
@@ -26,16 +27,14 @@ CERTIFICATES = ssl.create_default_context(cafile=certifi.where())  # macOS's own
 
 
 PAGE = 50000  # rows of New York open data in one request
-BUSY = {429, 503}  # "too many requests" and "try again later"
+BUSY = {429, 502, 503, 504}  # "too many requests" and "try again later", also from a machine in between
+AGENT = {"User-Agent": "open-data-fetch/1.0"}
 
 
 def download(url, data=None, timeout=60, tries=4):
-    """The file at url. When the server says it is busy, waits as long as it asks for, up to two minutes, and tries again."""
-    request = (
-        url
-        if isinstance(url, urllib.request.Request)
-        else urllib.request.Request(url, data, {"User-Agent": "osm-prototype/0.1"})
-    )
+    """The file at url. When the server says it is busy, waits as long as it asks for, up to two minutes, and tries again. Also when the
+    connection broke."""
+    request = url if isinstance(url, urllib.request.Request) else urllib.request.Request(url, data, AGENT)
     for attempt in range(1, tries + 1):
         try:
             return urllib.request.urlopen(request, timeout=timeout, context=CERTIFICATES).read()
@@ -44,6 +43,21 @@ def download(url, data=None, timeout=60, tries=4):
                 raise
             asked = error.headers.get("Retry-After") or ""
             time.sleep(min(int(asked) if asked.isdigit() else 5 * 3 ** (attempt - 1), 120))
+        except (OSError, http.client.HTTPException):
+            if attempt == tries:
+                raise
+            time.sleep(5 * 3 ** (attempt - 1))
+
+
+def exists(url):
+    """Whether there is such a file, without fetching it. The Census answers 401 for tables that are not out yet."""
+    try:
+        download(urllib.request.Request(url, headers=AGENT, method="HEAD"))
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 404):
+            return False
+        raise
+    return True
 
 
 def fetch_image(url, path):

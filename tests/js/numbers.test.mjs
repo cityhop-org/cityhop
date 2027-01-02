@@ -19,7 +19,7 @@ const run = {
 test('a job is well, failed, late, or its data is old', () => {
   const state = (o, day = '2027-01-20') => stateOf({ ...job, ...o }, at(day));
   assert.deepEqual(state({}), { word: 'Worked', bad: false, why: [] });
-  assert.deepEqual(state({ runs: [] }), { word: 'No record yet', bad: false, why: [] });
+  assert.deepEqual(state({ runs: [] }), { word: 'Not recorded', bad: false, why: [] });
   const failed = state({ runs: [{ ...run, ok: false, reason: 'a source did not answer' }, run] });
   assert.deepEqual(failed, { word: 'Did not work', bad: true, why: ['A source did not answer'] });
   assert.equal(state({}, '2027-02-11').bad, false, 'GitHub may take three days');

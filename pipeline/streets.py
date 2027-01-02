@@ -126,6 +126,12 @@ def main(args=()):
     print(
         f"{mark}: {len(names)} street names, {without} streets without numbers, in {len(files)} counties, {len(out)} files, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB"
     )
+    return mark
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py. Returns the name of the list."""
+    return main()
 
 
 if __name__ == "__main__":

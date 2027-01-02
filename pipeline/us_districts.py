@@ -17,7 +17,7 @@ import zipfile
 import numpy as np
 import shapefile
 
-from . import records, tiles
+from . import records, sources, tiles
 from .around import Counties, box, inside
 from .geo import Projection
 from .minimap import line
@@ -27,6 +27,7 @@ from .us_schools import tidy
 YEAR = "2025-26"
 # A new year has a new name: https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries
 URL = "https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL26_SY2526.zip"
+LATER = "https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL{b}_SY{a}{b}.zip"  # the next year
 RAW, US, TOWN = "raw/us/districts", "us", "public-data/nyc"
 ERROR = 5  # metres. The source itself is off by about as much
 SPECK = 2000  # square metres. A smaller piece of a district, or hole in it, is a slip of the pen
@@ -195,6 +196,19 @@ def fetch(folder=RAW):
         zipfile.ZipFile(path + ".part").close()  # refuse an error page
         os.replace(path + ".part", path)
     return path
+
+
+def edition():
+    """The year in which the newest school year that is out began. From then on this program uses that one: the names of the files count on."""
+    global YEAR, URL
+    while sources.exists(url := LATER.format(a=int(YEAR[:4]) % 100 + 1, b=int(YEAR[:4]) % 100 + 2)):
+        YEAR, URL = f"{int(YEAR[:4]) + 1}-{int(YEAR[:4]) % 100 + 2}", url
+    return YEAR[:4]
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py."""
+    main([*codes, "nyc"])
 
 
 def main(names=(), out=US, us=US, folder=RAW):

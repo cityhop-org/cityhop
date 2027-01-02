@@ -82,6 +82,8 @@ JOBS = {
 
 # Why a job did not work, in the only words that are ever published.
 LOOKS_WRONG = "the new data looked wrong beside the old"
+OLD = "the new data was older than what is live"
+NEWER = "a newer edition is out, and the code has to be told about it"
 LICENCE = "the source changed its licence"
 TOO_LARGE = "storage would grow past our limit"
 KEY_FOUND = "a file looked as if it held a key"
@@ -99,6 +101,8 @@ CUT_OFF = "it ended before it could say why"
 LATER_STEP = "a later step failed"
 WORDS = {
     LOOKS_WRONG,
+    OLD,
+    NEWER,
     LICENCE,
     TOO_LARGE,
     KEY_FOUND,
@@ -326,12 +330,17 @@ def add(runs, more):
     return {k: sorted(v, key=lambda r: r["start"], reverse=True)[:KEEP] for k, v in out.items()}
 
 
+def planned(name, runs):
+    """Whether GitHub starts it. The jobs of jobs.py have no cron of their own: their last run says when the next one is, if it was no run by hand."""
+    return bool(JOBS[name]["cron"] or runs and runs[0]["next"])
+
+
 def public(runs, at):
     jobs = [
         {
             "id": k,
             "name": j["name"],
-            "where": GITHUB if j["cron"] else HAND,
+            "where": GITHUB if j["cron"] or planned(k, runs.get(k)) else HAND,
             "old_after": j["old_after"],
             "runs": runs.get(k, []),
         }
@@ -389,10 +398,12 @@ def troubles(name, runs, at):
     if not runs:
         return None
     j, last, out = JOBS[name], runs[0], []
-    if j["cron"] and not last["ok"]:
+    # A run by hand in between is no reason to forget when GitHub should have started it.
+    due = next((r["next"] for r in runs if r["next"]), None)
+    if planned(name, runs) and not last["ok"]:
         out.append(f"The run of {last['start'][:10]} did not work: {last['reason']}.")
-    if j["cron"] and last["next"] and at.date() > last_day(last["next"]) + datetime.timedelta(days=PATIENCE):
-        out.append(f"It should have run on {last['next']}, and did not.")
+    if due and last["start"][:10] < due and at.date() > last_day(due) + datetime.timedelta(days=PATIENCE):
+        out.append(f"It should have run on {due}, and did not.")
     newest = next((r["newest"] for r in runs if r["newest"]), None)
     if j["old_after"] and newest and (at.date() - last_day(newest)).days > j["old_after"]:
         out.append(f"Its newest data is from {newest}. It should be at most {j['old_after']} days old.")
@@ -403,19 +414,42 @@ def gh(*args, text=None):
     return subprocess.run(["gh", *args], input=text, capture_output=True, text=True, check=True).stdout
 
 
-def tell(runs, at, gh=gh, log=""):
-    """One open issue for each job in trouble, closed when it is well again. A job we know nothing about is left as it is."""
-    found = json.loads(gh("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title,author"))
+def log():
+    """Where the log of this run on GitHub is."""
+    return "{}/{}/actions/runs/{}".format(
+        *(os.environ.get(f"GITHUB_{k}", "") for k in ("SERVER_URL", "REPOSITORY", "RUN_ID"))
+    )
+
+
+def tell(runs, at, gh=gh, log="", mine=()):
+    """One open issue for each job in trouble, brought up to date when its trouble changes, and closed when it is well again. A job we know
+    nothing about is left as it is. mine: the jobs of jobs.py that ran just now."""
+    found = json.loads(gh("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title,author,body"))
     # Anyone can open an issue with our title. Only our own count.
     ours = [(i["title"], i["number"]) for i in found if i["author"].get("login") == "app/github-actions"]
+    said = {i["number"]: i.get("body") or "" for i in found}
     for name, j in JOBS.items():
         wrong, title = troubles(name, runs.get(name), at), f"Data job needs a look: {j['name']}"
         numbers = [str(n) for t, n in ours if t == title]
+        how = (
+            j["how"]
+            if j["cron"] or not planned(name, runs.get(name))
+            else f"the workflow data jobs, with the name {name}"
+        )
+        lines = [
+            *(wrong or []),
+            "",
+            f"Run again: {how}.",
+            *([f"What it said: {log}"] if log and (not mine or name in mine) else []),
+        ]
+        lines += ["", "This issue closes by itself when a later check finds all well. See docs/storage.md."]
         if wrong and not numbers:
-            lines = [*wrong, "", f"Run again: {j['how']}.", *([f"What it said: {log}"] if log else [])]
-            lines += ["", "This issue closes by itself when a later check finds all well. See docs/storage.md."]
             gh("issue", "create", "--title", title, "--label", "data", "--body-file", "-", text="\n".join(lines))
             print("opened:", title)
+        for n in numbers if wrong else []:
+            if not all(line in said[int(n)] for line in wrong):
+                gh("issue", "edit", n, "--body-file", "-", text="\n".join(lines))
+                print("brought up to date:", title)
         if wrong == []:
             for n in numbers:
                 gh("issue", "close", n, "--comment", "It works again." + (f" {log}" if log else ""))
@@ -440,12 +474,8 @@ def main(args):
 
         print(send(sync.R2(), results, at), "records sent")
     elif args[:1] == ["tell"]:
-        e = os.environ
-        log = "{}/{}/actions/runs/{}".format(
-            *(e.get(f"GITHUB_{k}", "") for k in ("SERVER_URL", "REPOSITORY", "RUN_ID"))
-        )
         runs = add(read(live()), [(name, run) for _, name, run in waiting()])
-        tell(settle(runs, results, at), at, log=log)
+        tell(settle(runs, results, at), at, log=log())
     else:
         sys.exit(__doc__)
 

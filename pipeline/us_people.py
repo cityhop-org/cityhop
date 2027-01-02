@@ -20,7 +20,7 @@ import zipfile
 import numpy as np
 import shapefile
 
-from . import records, tiles
+from . import records, sources, tiles
 from .geo import Projection
 from .minimap import line
 from .sources import download
@@ -133,7 +133,7 @@ def same_labels(path):
         rows = [r.rstrip("\n").split("|") for r in f]
     found = {r[3]: r[4] for r in rows if len(r) > 4}
     if moved := [f"{k} is {found.get(k)!r}, not {v!r}" for k, v in CALLED.items() if found.get(k) != v]:
-        raise ValueError("The Census changed its columns: " + "; ".join(moved))
+        raise records.Trouble(records.NEWER, "The Census changed its columns: " + "; ".join(moved))
 
 
 def total(row, columns):
@@ -227,16 +227,19 @@ def fetch(year=YEAR, folder=RAW):
     folder = f"{folder}/{year}"
     os.makedirs(folder, exist_ok=True)
     names = sorted({t for t, *_ in [*SHARES.values(), *MEDIANS.values(), *ETHNICITY.values()]})
-    want = {t: (f"{folder}/{t}.dat", TABLES.format(y=year, t=t)) for t in names}
-    want["labels"] = (f"{folder}/shells.txt", LABELS.format(y=year))
+    want = {
+        "labels": (f"{folder}/shells.txt", LABELS.format(y=year))
+    }  # first, and looked at before the large ones come
+    want |= {t: (f"{folder}/{t}.dat", TABLES.format(y=year, t=t)) for t in names}
     want["tracts"] = (f"{folder}/tracts.zip", TRACTS.format(y=year))
-    for path, url in want.values():
+    for name, (path, url) in want.items():
         if not os.path.exists(path):
             print("downloading", url, flush=True)
             with open(path + ".part", "wb") as f:
                 f.write(download(url, timeout=900))
             os.replace(path + ".part", path)
-    same_labels(want["labels"][0])
+        if name == "labels":
+            same_labels(path)
     return {t: want[t][0] for t in names}, want["tracts"][0]
 
 
@@ -246,6 +249,20 @@ def town_box(index):
     return [*(at.min(0) * tiles.TILE), *((at.max(0) + 1) * tiles.TILE)]
 
 
+def edition():
+    """The last of the five years of the newest tables that are out. From then on this program uses those. same_labels() stops it when a
+    column means something else in them."""
+    global YEAR
+    while sources.exists(TABLES.format(y=YEAR + 1, t="b25003")) and sources.exists(TRACTS.format(y=YEAR + 1)):
+        YEAR += 1
+    return str(YEAR)
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py."""
+    main([*codes, "nyc"])
+
+
 def main(names=(), out=US, us=US, folder=RAW, go_on=False):
     start = time.time()
     with open("raw/us/counties.json") as f:
@@ -253,7 +270,7 @@ def main(names=(), out=US, us=US, folder=RAW, go_on=False):
     names = list(names) or sorted(os.path.basename(p)[:5] for p in glob.glob(f"{us}/?????.json.gz"))
     if go_on:
         names = [n for n in names if not os.path.exists(f"{out}/{n}.ethnicity.json.gz")]
-    paths, shapes = fetch(folder=folder)
+    paths, shapes = fetch(YEAR, folder)
     tables = {t: read(p) for t, p in paths.items()}
     print(f"read {len(tables)} tables, {time.time() - start:.0f} s", flush=True)
     found = outlines(shapes)
@@ -273,7 +290,7 @@ def main(names=(), out=US, us=US, folder=RAW, go_on=False):
         if not tracts:
             none.append(name)
             continue
-        files = of(tables, {c: known[c] for c in codes}, tracts, projection)
+        files = of(tables, {c: known[c] for c in codes}, tracts, projection, YEAR)
         for kind, d in zip(("people", "ethnicity"), files):
             path = f"{TOWN if out == US else out}/{kind}.json.gz" if town else f"{out}/{name}.{kind}.json.gz"
             sizes.append((tiles.write_json(path, d), name, kind))

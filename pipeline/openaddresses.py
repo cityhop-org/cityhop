@@ -35,7 +35,7 @@ from . import records, sources, tiles
 from .geo import Projection
 
 RAW, US, OUT = "raw/us/openaddresses", "us", "us"
-AGENT = {"User-Agent": "open-data-fetch/1.0"}
+AGENT = sources.AGENT
 PAUSE = 0.5  # seconds between two requests
 TOGETHER = 300  # metres: the same number on the same street closer than this is one address with several flats
 LETTERS = 3  # pieces of the pack go by this many first letters, as in the list of US streets

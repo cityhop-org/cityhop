@@ -103,8 +103,9 @@ def rows_of(s, at, folder):
             page = download(urllib.request.Request(s["terms_at"], headers=AGENT), timeout=60)
             said = facts.words(page.decode("utf-8", "replace"))
         if s["says"].lower() not in said.lower():
-            raise RuntimeError(
-                f"{s['name']}: the source no longer says {s['says']!r} about its terms but {said[:300]!r}"
+            raise records.Trouble(
+                records.LICENCE,
+                f"{s['name']}: the source no longer says {s['says']!r} about its terms but {said[:300]!r}",
             )
         names = columns(at) + ([at["shape"]] if "shape" in at else [])
         rows = [r for page in (whole if s["kind"] == "arcgis" else read)(at, names) for r in page]
@@ -331,6 +332,21 @@ def main(names=(), out=US, us=US, folder=RAW):
     os.makedirs(out, exist_ok=True)
     names = list(names) or sorted(os.path.basename(p)[:-5] for p in glob.glob(f"{SOURCES}/*.json"))
     return {n: make(n, counties, out, us, folder) for n in names}
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py. Stops when the publisher changed its map after the school year we write beside it: it may be the next one."""
+    path = f"{SOURCES}/{part}.json"
+    with open(path) as f:
+        year = json.load(f)["year"]
+    made = main([part])[part]
+    with gzip.open(f"{US}/{made[0][1]}.zones.json.gz") as f:
+        changed = json.load(f)["changed"]
+    if changed >= f"{int(year[:4]) + 1}-07":
+        raise records.Trouble(
+            records.NEWER,
+            f"{part}: the map changed on {changed}, after the school year {year}. Look which year it is of",
+        )
 
 
 def newest():

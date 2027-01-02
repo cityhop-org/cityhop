@@ -115,7 +115,7 @@ def wanted(columns):
 
 
 def get(url, **query):
-    time.sleep(PAUSE)
+    time.sleep(2 * PAUSE)  # the servers of Socrata ask programs for a second
     url = f"{url}?{urllib.parse.urlencode(query)}" if query else url
     return json.loads(download(urllib.request.Request(url, headers=AGENT), timeout=180))
 
@@ -267,8 +267,9 @@ def table(s, at, columns, folder):
         if "terms_at" in s:  # the page with the publisher's own terms, which the table only links to
             said = words(download(urllib.request.Request(s["terms_at"], headers=AGENT), timeout=60).decode())
         if s["says"].lower() not in said.lower():
-            raise RuntimeError(
-                f"{s['name']}: the source no longer says {s['says']!r} about its licence but {said[:300]!r}"
+            raise records.Trouble(
+                records.LICENCE,
+                f"{s['name']}: the source no longer says {s['says']!r} about its licence but {said[:300]!r}",
             )
         n = kept(folder, changed)
         for page in read(at, columns, folder, n):
@@ -684,6 +685,16 @@ def county(s, name, code, folders):
         f"largest {lengths[-1] / 1e3:.1f} KB, index {small / 1e3:.0f} KB. Left out: {dict(left.most_common())}",
         flush=True,
     )
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py, which has everything in one folder."""
+    path = f"sources/homes/{part}.json"
+    with open(path) as f:
+        s = json.load(f)
+    check(s, path)
+    for code in codes:
+        county(s, part, code, (US, RAW, US))
 
 
 def ready(folder):

@@ -84,7 +84,7 @@ def test_a_column_with_another_meaning_stops_the_builder(tmp_path):
     path.write_text("\n".join(lines))
     us_people.same_labels(path)
     path.write_text("\n".join(lines).replace("Moved in 2023 or later", "Moved in 2025 or later"))
-    with pytest.raises(ValueError, match="B25038_003"):
+    with pytest.raises(records.Trouble, match="B25038_003"):
         us_people.same_labels(path)
 
 

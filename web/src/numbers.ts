@@ -138,7 +138,7 @@ export interface State {
 // The same rules as troubles() in records.py, but a failure by hand shows here too.
 export function stateOf(job: Job, now = Date.now()): State {
   const last = job.runs.at(0);
-  if (!last) return { word: 'No record yet', bad: false, why: [] };
+  if (!last) return { word: 'Not recorded', bad: false, why: [] };
   const newest = job.runs.find((r) => r.newest)?.newest,
     found: [word: string, why: string][] = [];
   if (!last.ok) found.push(['Did not work', sentence(last.reason ?? 'we do not know why')]);
@@ -439,7 +439,7 @@ function jobsPart(got: Got<Of<typeof isJobs>>) {
     ),
     ...jobsGraph(got.jobs),
     table(['Job', 'State', 'Last run', 'Changed', 'Newest data', 'Next run'], shown),
-    ...(silent.length ? [el('p', { className: 'per', textContent: `No record yet: ${silent.join(', ')}.` })] : []),
+    ...(silent.length ? [el('p', { className: 'per', textContent: `Not recorded: ${silent.join(', ')}.` })] : []),
   );
 }
 function storedPart(got: Got<Of<typeof isStored>>) {

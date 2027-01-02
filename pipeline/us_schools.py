@@ -20,7 +20,7 @@ import zipfile
 
 import numpy as np
 
-from . import nearby, records, tiles
+from . import nearby, records, sources, tiles
 from .geo import Projection
 from .sources import download
 
@@ -279,6 +279,24 @@ def fetch(folder=RAW):
                 f.write(data)
             os.replace(path + ".part", path)
             time.sleep(PAUSE)
+
+
+def edition():
+    """The year in which the school year of these files began. Stops when a newer list is out: the names of the files hold the day on which
+    each was made, and the private survey names its columns after the year, so somebody has to write the new ones down here."""
+    a, b = int(YEARS["public"][2:4]) + 1, int(YEARS["private"][2:4]) + 2
+    later = [
+        f"{NCES}/programs/edge/data/EDGE_GEOCODE_PUBLICSCH_{a}{a + 1}.zip",
+        f"{NCES}/surveys/pss/zip/pss{b}{b + 1}_pu_csv.zip",
+    ]
+    if out := [url for url in later if sources.exists(url)]:
+        raise records.Trouble(records.NEWER, f"Newer files are out: {', '.join(out)}. Change YEARS and FILES")
+    return YEARS["public"][:4]
+
+
+def scheduled(codes, part, now):
+    """For pipeline/jobs.py."""
+    main([*codes, "nyc"])
 
 
 def main(names=(), out=US, us=US, folder=RAW):

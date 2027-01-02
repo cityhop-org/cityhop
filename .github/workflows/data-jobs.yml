@@ -1,0 +1,165 @@
+name: data jobs
+# The light data jobs run by themselves: docs/data-jobs.md. Which ones there are and when each is due is in one list, JOBS in
+# pipeline/jobs.py, so this looks every morning and mostly finds nothing to do.
+#   plan    what is due today
+#   fetch   fetches, builds and checks, each part on a machine of its own. No key
+#   upload  has the storage key and runs nothing but our own upload, from main
+#   review  files that live in this repository go to a branch for a person to look at
+#   tell    one issue for each job in trouble
+# Nothing runs by itself and nothing is uploaded before the repository variable DATA_JOBS is "on". Started by hand without it, a job is
+# only tried: its files can be downloaded from the page of the run.
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+    inputs:
+      job: {description: "Which job, such as zones. See docs/data-jobs.md", required: true, type: string}
+permissions:
+  contents: read
+concurrency: data-jobs
+jobs:
+  plan:
+    if: github.repository == 'cityhop-org/cityhop' && github.ref == 'refs/heads/main' && (vars.DATA_JOBS == 'on' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: {jobs: "${{ steps.plan.outputs.jobs }}"}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - id: plan
+        env:
+          ONLY: ${{ inputs.job }}
+        run: |
+          set -o pipefail
+          jobs=$(python3 -m pipeline.jobs plan "$ONLY" | tail -1)
+          echo "jobs=$jobs" | tee -a "$GITHUB_OUTPUT"
+  fetch:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    name: fetch ${{ matrix.job }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      JOB: ${{ matrix.job }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version-file: .nvmrc}     # the search box's own code spells the street names
+      - run: pip install uv==0.11.17 && uv sync --locked
+      # What earlier tries of this month have downloaded, so that a new one goes on from there.
+      - run: echo "MONTH=$(date +%Y-%m)" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: raw/us
+          key: raw-${{ matrix.job }}-${{ matrix.part }}-${{ env.MONTH }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: raw-${{ matrix.job }}-${{ matrix.part }}-${{ env.MONTH }}-
+      - name: Fetch, build and check
+        env:
+          ANYWAY: ${{ github.event_name == 'workflow_dispatch' && 'yes' || '' }}
+        timeout-minutes: 330     # so that there is time left to keep what came
+        run: uv run --locked python -m pipeline.jobs build "$JOB" "$PART" ${ANYWAY:+--anyway}
+      - if: always()
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: raw/us
+          key: raw-${{ matrix.job }}-${{ matrix.part }}-${{ env.MONTH }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: "made-${{ matrix.job }}-${{ matrix.part }}", path: made/, retention-days: 14, if-no-files-found: error, overwrite: true}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: "note-${{ matrix.job }}-${{ matrix.part }}", path: notes/, retention-days: 30, if-no-files-found: ignore, overwrite: true}
+  upload:
+    needs: [plan, fetch]
+    # Also when a part failed: the others go up, and the record of the failure too.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.jobs != '[]' && github.ref == 'refs/heads/main' && vars.DATA_JOBS == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: map-storage
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version-file: .nvmrc}     # the game's own checks look at some of the files before and after
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {pattern: made-*, path: made/, merge-multiple: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {pattern: note-*, path: notes/, merge-multiple: true}
+      - run: pip install uv==0.11.17 && uv sync --locked
+      - name: gitleaks, which looks for keys in the files before they are public
+        run: |
+          curl -fsSLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          sudo tar xzf gitleaks.tar.gz -C /usr/local/bin gitleaks && rm gitleaks.tar.gz
+      - run: uv run --locked python -m pipeline.jobs upload "$JOBS"
+        env:
+          JOBS: ${{ needs.plan.outputs.jobs }}
+          R2_ACCOUNT: ${{ secrets.R2_ACCOUNT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: done, path: done/, retention-days: 30, if-no-files-found: ignore, overwrite: true}
+  # The search list of streets is named in web/us-places.json.gz, and New York's files are in public-data/. Both are part of the website,
+  # so a person opens the pull request, as with the monthly update. Only after the files they name are in storage.
+  review:
+    needs: [plan, upload]
+    if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), needs.upload.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write, issues: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {pattern: made-*, path: made/, merge-multiple: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {name: done, path: done/}
+      - run: python3 -m pipeline.jobs review "$JOBS"
+        env:
+          JOBS: ${{ needs.plan.outputs.jobs }}
+      - name: Push them to a branch and ask for a review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: ${{ needs.plan.outputs.jobs }}
+        run: |
+          if [ -z "$(git status --porcelain web/us-places.json.gz public-data/nyc)" ]; then echo "Nothing for the website"; exit 0; fi
+          names=$(python3 -c 'import json, os; print("-".join(sorted({j["job"] for j in json.loads(os.environ["JOBS"])})))')
+          branch="update/data-$names"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add web/us-places.json.gz public-data/nyc
+          git commit -qm "New data: $names"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$branch"
+          { echo "A data job made new files that are part of the website:"; echo; git show --stat --format= HEAD | sed 's/^/    /'; echo;
+            echo "**[Review and open the pull request](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)**. It goes live when you merge it. Everything else of this job is live already. Close this issue to skip it."; } > body.md
+          title="New data for the website: $names"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --limit 1000 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$open" ]; then gh issue edit "$open" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label data --body-file body.md; fi
+  # Every morning, also when nothing was due: then it notices jobs that are late and data that got old.
+  tell:
+    needs: [plan, fetch, upload]
+    if: ${{ always() && needs.plan.result != 'skipped' && github.ref == 'refs/heads/main' && vars.DATA_JOBS == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: tell
+    permissions: {contents: read, issues: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true      # on a day without a job there is none
+        with: {name: done, path: done/}
+      - run: python3 -m pipeline.jobs tell "$JOBS"
+        env:
+          JOBS: ${{ needs.plan.outputs.jobs }}
+          GH_TOKEN: ${{ github.token }}
