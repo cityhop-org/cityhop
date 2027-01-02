@@ -19,6 +19,8 @@ export const AREAS: [color: string, ink: string][] = [
   ['#00b894', '#0a0a0a'],
   ['#a8306a', '#fff'],
 ];
+// Of the swatch for homes without a value, which turn grey, see paint.ts.
+export const OTHERS = '#c9c9c9';
 export interface Step {
   color: string;
   ink: string;

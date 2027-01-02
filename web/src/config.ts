@@ -231,10 +231,22 @@ export async function loadConfig() {
   ui = merge(defaults, saved());
   tell();
 }
+// What a shared link chose for this visit, in place of the own choice, which comes back with the next one. Who chooses here keeps that instead.
+type Lent = Pick<Config, 'show' | 'filter' | 'listings'>;
+let own: Lent | null = null;
+export function lend(change: { show: unknown; filter: unknown }) {
+  const { show, filter, listings } = ui;
+  own ??= { show, filter, listings };
+  ui = merge({ ...ui, show: 'sold' }, { ...change, listings: true });
+  tell();
+}
+// What shows over homes at the start, before anybody chose.
+export const firstChoice = (): Lent => ({ show: defaults.show, filter: defaults.filter, listings: defaults.listings });
 export function setConfig(change: Partial<Config>) {
+  if ('show' in change || 'filter' in change || 'listings' in change) own = null;
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 6 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, ...own, v: 6 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }
@@ -247,6 +259,7 @@ export function resetConfig() {
     // storage may be full or switched off: the choice then lasts for this visit
   }
   ui = defaults;
+  own = null;
   tell();
 }
 export const onConfig = (f: (ui: Config) => void) => {
