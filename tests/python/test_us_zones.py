@@ -252,3 +252,32 @@ def test_the_hole_of_a_zone_is_no_part_of_it():
     assert len(zones) == 1 and list(zones[0]["shapes"]) == [0, 1]
     s = {"name": "x", "url": "u", "licence": "CC0", "licence_url": "l", "year": "2026-27", "note": ""}
     assert us_zones.believable(us_zones.of(s, zones, "", HERE), "x") == []
+
+
+def test_words_for_the_kind_of_school_must_not_contradict():
+    """Cambridge Primary was taken for Cambridge Intermediate, because its grades are more like those of a usual elementary school."""
+    zone = [square(0, 0, 0.01, 0.01)]
+    primary, inter = school("Oak Primary School", "PK-2", 1, 1), school("Oak Intermediate School", "3-5", 2, 2)
+    find = lambda name, level, *schools: (listed(*schools).find(name, "", level, "", zone) or {}).get("name")
+    assert find("Oak Primary", 0, primary, inter) == "Oak Primary School"
+    assert find("Oak Primary", 0, inter) is None, "the name without a place, and not the other school"
+    assert find("Oak Intermediate", 0, primary, inter) == "Oak Intermediate School"
+    assert find("Oak", 0, primary, inter) is None, "nobody knows which"
+    assert find("Oak", 0, inter) == "Oak Intermediate School", "there is only one"
+    assert find("Oak Junior High", 1, school("Oak Senior High", "7-12", 1, 1)) is None
+    assert find("Oak Junior High", 1, school("Oak Middle", "6-8", 1, 1)) == "Oak Middle"
+    assert find("Oak", 2, school("Oak Jr./Sr. High School", "7-12", 1, 1)) == "Oak Jr./Sr. High School"
+
+
+def test_the_school_has_to_teach_the_grades_of_the_zone():
+    zone = [square(0, 0, 0.01, 0.01)]
+    find = lambda level, *schools: (listed(*schools).find("Oak", "", level, "", zone) or {}).get("name")
+    middle, art = school("Oak Middle", "5-8", 1, 1), school("Oak Elementary Arts Magnet", "PK-4", 2, 2)
+    assert find(0, middle, art) == "Oak Elementary Arts Magnet", "as in Rockford: the first has one grade of it"
+    assert find(0, middle) is None
+    assert find(1, school("Oak High School", "7-12", 1, 1)) == "Oak High School", "where no middle school is"
+    small = school("Oak Intermediate", "4-6", 1, 1)
+    assert find(1, small) == "Oak Intermediate"
+    assert find(1, small, school("Oak Junior High", "7-8", 2, 2)) == "Oak Junior High"
+    assert find(1, small, school("Oak High School", "7-12", 2, 2)) is None, "one has grade 6, the other 7 and 8"
+    assert find(1, school("Oak Middle", "5-6", 1, 1), school("Oak Secondary", "7-12", 2, 2)) is None, "the same"

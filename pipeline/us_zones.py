@@ -46,6 +46,19 @@ PLAIN = set(
     "elementary elem el school sch schools es hs ms middle mid high intermediate inter junior jr senior sr".split()
 )
 PLAIN |= set("secondary sec primary public the of and for at ps is jhs".split())
+# Some of them say which grades. Two that are not the same must be in ALIKE to mean one school.
+KINDS = {w: kind for kind, words in {
+    "primary": "primary",
+    "elementary": "elementary elem el es",
+    "intermediate": "intermediate inter",
+    "middle": "middle mid ms",
+    "junior": "junior jr jhs",
+    "high": "high senior sr hs",
+    "secondary": "secondary sec",
+}.items() for w in words.split()}  # fmt: skip
+ALIKE = {"primary elementary", "intermediate middle", "intermediate junior", "middle junior", "middle secondary", "junior secondary", "high secondary"}  # fmt: skip
+ON_LEVEL = [{"primary", "elementary", "intermediate"}, {"intermediate", "middle", "junior", "secondary"}, {"high", "secondary"}]  # fmt: skip
+PLAINLY = [{"primary", "elementary"}, {"middle", "junior"}, {"high"}]
 # A zone called King is not for King David Kalakaua Middle School: of a name that is only such a word, nothing may be left over.
 TITLES = set(
     "king queen prince princess governor president mayor general admiral saint st new north south east west le la lake".split()
@@ -173,6 +186,18 @@ def key(name):
     return [w.lstrip("0") or w for w in joined if w not in PLAIN]
 
 
+def kinds(name):
+    """What a name says about the grades: 'Cambridge Primary' is {primary}, 'South Junior High' {junior}, 'Fairmont Jr./Sr. High' both."""
+    words = re.findall(r"[a-z0-9]+", name.lower())
+    found = {KINDS[w] for w in words if w in KINDS}
+    return found - {"high"} if "junior" in found and not {"senior", "sr"} & set(words) else found
+
+
+def alike(one, other):
+    """Whether what two names say can be true of one school. One that says nothing is no contradiction."""
+    return not one or not other or any(a == b or {f"{a} {b}", f"{b} {a}"} & ALIKE for a in one for b in other)
+
+
 def office(name):
     """The words that say which district it is: 'Detroit Lakes Public School Dist.' and '... District' are the same."""
     return frozenset(re.findall(r"[a-z0-9]+", name.lower())) - OFFICE
@@ -228,18 +253,33 @@ class Schools:
                 continue
             if not span_ or span_[0] > USUAL[level][1] or span_[1] < USUAL[level][0]:
                 continue
+            # its name is that of another level, and it shares only one of several grades with the zone
+            off = thin = False
+            if not number:
+                if not alike(kinds(name), kinds(s["name"])):
+                    continue
+                off = bool(kinds(s["name"])) and not kinds(s["name"]) & ON_LEVEL[level]
+                both = min(high, span_[1]) - max(low if taught or level else 0, span_[0]) + 1  # kindergarten counts
+                thin = both < min(2, high - low + 1, span_[1] - span_[0] + 1)
+                if off and thin:
+                    continue
             if number:
                 fits = s["county"] == BOROUGHS[number[2]] and s["key"][:1] == want
             else:
                 fits = set(want) <= set(s["key"]) if loose else want == s["key"]
             if fits and (number or away(s["at"], rings) <= NEAR):
-                found.append(
-                    (len(s["key"]) - len(want) if not number else 0, abs(span_[0] - low) + abs(span_[1] - high), s)
-                )
-        found.sort(key=lambda f: f[:2])
-        if not found or len(found) > 1 and found[0][:2] == found[1][:2]:
+                more = len(s["key"]) - len(want) if not number else 0
+                # Of two that fit, such as a primary and an intermediate school, only grades the source itself gives can decide.
+                closer = abs(span_[0] - low) + abs(span_[1] - high) if taught or number else 0
+                found.append((more, off, closer, thin, s))
+        found.sort(key=lambda f: f[:4])
+        if not found or len(found) > 1 and found[0][:4] == found[1][:4]:
             return None
-        return found[0][2]
+        # One has grade 6 and another the rest: then only one that is called a middle school or a junior high is meant.
+        split = any(f[3] for f in found if f[0] == found[0][0]) and len(found) > 1
+        if split and (found[0][3] or not kinds(found[0][4]["name"]) & PLAINLY[level]):
+            return None
+        return found[0][4]
 
 
 def schools_of(codes, us, districts=()):
