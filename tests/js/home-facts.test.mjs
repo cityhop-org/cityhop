@@ -178,7 +178,8 @@ test('over the county line the record is found in the file of that county, which
 // Lot, value for tax and tax came later (#218): an older file has none of them, and an older page does not ask.
 const money = { lot: [6210, 65300], worth: [412000, 90000], tax: [5120, 0] },
   once = { years: { worth: 2026, tax: 2025 }, note: 'The estimate of the county.' };
-test('the lot stands beside the size, and the value for tax behind a click, with its year and called what it is', () => {
+test('the lot stands beside the size, and the value for tax behind a click, with its year and called what it is', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-02') }); // or these years get old
   const w = say(record(money, once));
   assert.match(line(w), /1,556 sq ft \u00b7 6,210 sq ft lot$/);
   assert.deepEqual(w.more, [
@@ -218,4 +219,14 @@ test('an older file is read as before, and a strange new field does not lose the
   assert.ok(!isPiece(piece({ lot: [1] })) && !isPiece(piece({ worth: ['1', 2] })));
   const f = saved(isFacts, file({ years: 'x', note: 5, lot: 1 }));
   assert.deepEqual([f.years, f.note, f.lot, f.match], [undefined, undefined, undefined, 'land']);
+});
+test('a number that is more than three years old says so', () => {
+  const of = (back) => {
+    const year = new Date().getFullYear() - back;
+    return say(record(money, { years: { worth: year, tax: year } })).more.slice(1);
+  };
+  assert.ok(of(3).every((s) => !/old/i.test(s)));
+  const [worth, tax] = of(4);
+  assert.match(worth, /: \$412K\. Old number\. Not an asking price\.$/);
+  assert.match(tax, /: \$5,120\. Old number\.$/);
 });

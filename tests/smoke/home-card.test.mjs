@@ -368,6 +368,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
     await slow.close();
   });
   await t.test('what the tax office wrote down goes on the card, and nothing moves when it comes', async () => {
+    const year = new Date().getFullYear();
     made.piece = gzipSync(
       JSON.stringify({
         ...{ x: [Math.round(q.x * 10)], y: [Math.round(q.y * 10)], year: [1956], area: [1556] },
@@ -376,7 +377,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       }),
     );
     made.facts = {
-      ...{ years: { worth: 2026, tax: 2025 }, note: 'The estimate of the county.' },
+      ...{ years: { worth: year, tax: year - 1 }, note: 'The estimate of the county.' },
       source: {
         ...{ name: 'Maple County', url: 'https://example.org/', licence: 'CC0' },
         ...{ licence_url: 'https://example.org/cc0', date: '2026-11-12' },
@@ -418,9 +419,9 @@ test('a click on a house shows a label over it and a card', async (t) => {
     await home.click('#home .facts button:has-text("More")');
     assert.deepEqual(await more.locator('li').allTextContents(), [
       '2 stories',
-      'Value for property tax, 2026: $412K. Not an asking price.',
+      `Value for property tax, ${year}: $412K. Not an asking price.`,
       'The estimate of the county.',
-      'Property tax, 2025: $5,120.',
+      `Property tax, ${year - 1}: $5,120.`,
     ]);
     await home.click('#home .facts button:has-text("More")');
     assert.deepEqual(await size(), before, 'closed, it is as it was');

@@ -490,8 +490,8 @@ def test_money_needs_a_year_and_a_note():
 def test_a_year_that_is_said_for_the_whole_source_counts_only_while_it_is_true():
     s = money(years={"worth": 2026, "until": "2027-06-30"})
     fresh, old = record(worth=412_000), record(worth=412_000, year=1956)
-    facts.dated([fresh], s, "2027-01-01")
-    facts.dated([old], s, "2027-07-02")
+    facts.dated([fresh], s, "2027-01-01", "2027-01-02")
+    facts.dated([old], s, "2027-07-02", "2027-07-02")
     assert fresh.values == {"year": 1950, "worth": 412_000, "worth_year": 2026}
     assert old.values == {"year": 1956}
 
@@ -546,3 +546,19 @@ def test_columns_added_later_are_asked_for_alone_and_only_a_row_that_is_the_same
     tiles.write_json(f"{folder}/more/00000.json.gz", [{address: "5 MAPLE ST", "LOT": n} for n in range(100)])
     with pytest.raises(RuntimeError, match="has changed"):
         list(facts.whole(s, {}, folder))
+
+
+@pytest.mark.parametrize(
+    ("values", "kept"),
+    [
+        ({"worth": 412_000, "worth_year": 2021}, True),
+        ({"worth": 412_000, "worth_year": 2020}, False),
+        ({"worth": 412_000, "worth_year": 2027}, True),
+        ({"tax": 5120, "tax_year": 2026}, True),
+        ({"tax": 5120, "tax_year": 2027}, False),
+    ],
+)
+def test_old_money_and_a_tax_that_may_only_be_proposed_are_left_out(values, kept):
+    home = record(**values)
+    facts.dated([home], money(), "2026-12-30", "2027-01-02")
+    assert home.values == {"year": 1950, **(values if kept else {})}

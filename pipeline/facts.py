@@ -71,6 +71,7 @@ CREDIT = (
 )  # goes with every file. credit: the exact words a source asks for
 VALUES = ("year", "area", "beds", "baths", "storeys", "wall", "lot", "worth", "tax")
 DATED = ("worth", "tax")  # money, which says nothing without its year
+OLDEST = 2021  # money of an earlier year is no use to anyone who looks for a home
 ACRE = 43_560  # square feet
 FOOT = 0.3048**2  # square metres in a square foot
 ROW = 2  # the kind of a row of townhouses in a square
@@ -488,15 +489,17 @@ def measure(values, rings, s, left):
         left["(only the lot) does not fit the outline of the land"] += 1
 
 
-def dated(homes, s, changed):
-    """Give money the year it is of, where the source says that once for all of it. `until` is when that stops being true."""
+def dated(homes, s, changed, fetched):
+    """Give money the year it is of, where the source says that once for all of it. `until` is when that stops being true. Money of a year
+    long gone is left out, and so is the tax of a year that had not ended at the download: it may only be proposed."""
     years = s.get("years", {})
     good = years.get("from", "") <= changed <= years.get("until", "9999")
     for h in homes:
         for k in DATED:
             if f"{k}_year" not in h.values and k in years and good:
                 h.values[f"{k}_year"] = years[k]
-            if (k in h.values) != (f"{k}_year" in h.values):
+            year = h.values.get(f"{k}_year", 0)
+            if k not in h.values or year < OLDEST or (k == "tax" and year >= int(fetched[:4])):
                 h.values.pop(k, None)
                 h.values.pop(f"{k}_year", None)
 
@@ -793,7 +796,7 @@ def county(s, name, code, folders, kept_only=False):
     homes, left = homes_in(whole(s, at, folder, kept_only), s, projection, places)
     with open(f"{folder}/done.json") as f:
         run = json.load(f)
-    dated(homes, s, run["changed"] or run["fetched"])
+    dated(homes, s, run["changed"] or run["fetched"], run["fetched"])
     found = buildings(us, code)
     given, why = give(homes, found)
     matched, more = certain(given, found)

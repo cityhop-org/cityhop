@@ -37,6 +37,6 @@
   "ONE DUPLEX (ONE STRUCTURE)": "2",
   "CONDOMINIUM UNIT": "flat"
  },
- "note": "In California this starts at the price of the last sale and rises by at most 2% a year, so it is often far below the market.",
+ "note": "In California this starts at the market value when a home changes owners or is built, and then mostly rises by at most 2% a year.",
  "added_by": "zackasaurus"
 }

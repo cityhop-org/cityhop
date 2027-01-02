@@ -116,6 +116,6 @@
   "worth_year": "CURRENT_ASOF"
  },
  "lot_in": "acres",
- "note": "The county's estimate of the market value. Tax is paid on a part of it.",
+ "note": "The market value in the county's records. A home somebody lives in all year may be taxed on 55% of it.",
  "added_by": "zackasaurus"
 }

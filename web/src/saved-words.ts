@@ -6,6 +6,7 @@ import { wayOf } from './walks.ts';
 import type { Walk } from './walks.ts';
 import type { Trip } from './drive-words.ts';
 import { wordsOf } from './drive-words.ts';
+import { isOld } from './home-words.ts';
 export const UNKNOWN = 'Unknown',
   SALE = 'Last sale';
 // A place that matters to someone, and the trips by car to it, one for each home.
@@ -44,7 +45,7 @@ function mark(cells: Cell[], values: (number | null)[]) {
 // "$412K, 2026": the year stands below. None is marked as the lowest, since each county counts in its own way.
 const dated = (text: string) => {
   const [, much = '', year = ''] = /^(.+), (\d{4})$/.exec(text) ?? [];
-  return cell(much, year);
+  return cell(much, year && isOld(+year) ? `${year}, old number` : year);
 };
 const sale = ({ sale: s }: SavedFacts) => {
   if (!s) return cell('');

@@ -230,6 +230,6 @@
   "008": "house"
  },
  "lot_from": "outline",
- "note": "The county's estimate of the market value. Long-time owners may pay tax on less.",
+ "note": "The county's just value. A homestead may be taxed on less.",
  "added_by": "zackasaurus"
 }

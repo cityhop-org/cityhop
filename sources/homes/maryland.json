@@ -222,6 +222,6 @@
   "A": "acres",
   "S": "sqft"
  },
- "note": "The state's estimate of the market value, made every three years.",
+ "note": "The market value as the state assessed it, which it does every three years.",
  "added_by": "zackasaurus"
 }

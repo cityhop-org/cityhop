@@ -96,13 +96,16 @@ function factsOf(f: Facts): Said[] {
   ];
 }
 // Money with its year, called what it is: someone could take the value for a price.
+// Said in plain words when it is more than three years back.
+export const isOld = (year = 0) => new Date().getFullYear() - year > 3;
+const aged = (year?: number) => (isOld(year) ? ' Old number.' : '');
 function moreOf(f: Facts): string[] {
   const [worth, tax, lot] = [rowOf(f, WORTH), rowOf(f, TAX), rowOf(f, 'Lot')];
   return [
     ...shortOf(f, hidden(f)),
-    ...(worth ? [`${WORTH}, ${worth.year}: ${worth.value}. Not an asking price.`] : []),
+    ...(worth ? [`${WORTH}, ${worth.year}: ${worth.value}.${aged(worth.year)} Not an asking price.`] : []),
     ...(worth?.more ? [worth.more] : []),
-    ...(tax ? [`${TAX}, ${tax.year}: ${tax.value}.`] : []),
+    ...(tax ? [`${TAX}, ${tax.year}: ${tax.value}.${aged(tax.year)}`] : []),
     ...((worth ?? tax) && lot?.more ? [`${lot.more}.`] : []),
   ];
 }
