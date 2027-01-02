@@ -167,7 +167,7 @@ The button beside the search box opens one panel. In it one thing is chosen that
 
 - **Only homes and places, never people.** Nothing about who lives somewhere may color, label, filter or sort homes: no age, family, income, race or ethnicity. That would steer people, which fair housing law is about. `tests/js/over-homes.test.mjs` looks at the words of every choice and filter.
 - **A choice is one entry** in `LENSES` in `web/src/lenses.ts`, and a line in `say()` in `web/src/home-lens.ts` that finds the value of a home. What a place has no data for can't be picked and says why, see `missing()` there.
-- **Painted homes.** The homes themselves take the color, and what is not known or filtered out turns pale grey (`web/src/paint.ts`). It writes over the colors in the meshes that stand, 3 ms a frame, and keeps the own ones. So no square is built again and nothing more is drawn. Homes sold keep their glow.
+- **Painted homes.** The homes themselves take the color, and what is not known or filtered out turns pale grey (`web/src/paint.ts`). The meshes that stand get one more list, a color for each corner, and a second version of the material of buildings reads it, 3 ms a frame. So no square is built again and nothing more is drawn. Homes sold keep their glow.
 - **At most eight labels,** the nearest homes that are not hidden. For areas it is one label for each.
 - **Over a county line** each home goes by the records of its own county. Where the county someone is in has none, the legend says so, and the homes behind keep their color.
 - **The colors** of a scale go from light to dark, so that the lightness alone tells the steps apart. Four others are for areas, and two areas side by side never share one.

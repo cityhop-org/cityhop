@@ -87,7 +87,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/over-need.ts   which of them shows now, and whether the next three are needed. Everybody has this one
     web/src/over-homes.ts  keeps the squares colored by it, with the labels and the legend. Loaded with the first choice that needs it
     web/src/home-lens.ts   finds the value of each home for it, and what a place has no data for
-    web/src/paint.ts       writes the colors into the meshes that stand, and takes them off again
+    web/src/paint.ts       puts the colors on the meshes that stand, and takes them off again
     web/src/markers.ts     icons and names over places
     web/src/datatab.ts     the live Data tab: disk, network, graphics memory
     web/src/stack.ts       "Build a street": the sources piling up, one by one

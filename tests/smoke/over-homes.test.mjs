@@ -130,25 +130,40 @@ test('what shows over homes', async (t) => {
   );
   await bare.close();
   const page = await open(first, DENVER);
-  // The colors of all buildings as one number, and which meshes they are in. Close to the rider each has a mesh that comes and goes.
-  const city = () =>
-    page.evaluate(() =>
-      [...ride.tiles.values()].flatMap((q) => {
-        const g = q.far?.geometry;
-        return g ? [[g.uuid, g.attributes.color.array.reduce((h, v) => (Math.imul(h, 31) + v) | 0, 7)]] : [];
+  // The mesh of each square, and whether it wears other colors.
+  const cityOf = (page) =>
+      page.evaluate(async () => {
+        const { mPaint } = await import('/src/paint.ts');
+        return [...ride.tiles.values()].flatMap((q) =>
+          q.far ? [[q.far.geometry.uuid, q.far.material === mPaint]] : [],
+        );
       }),
-    );
-  const colored = (was) =>
-    page.waitForFunction(
-      (old) =>
-        [...ride.tiles.values()].some((q) => {
-          const g = q.far?.geometry,
-            had = old.find(([id]) => id === g?.uuid);
-          return had && g.attributes.color.array.reduce((h, v) => (Math.imul(h, 31) + v) | 0, 7) !== had[1];
-        }),
-      was,
-      { timeout: 20000 },
-    );
+    city = () => cityOf(page),
+    // Waits until all of them do, or none does.
+    wearing = async (page, yes) => {
+      for (let n = 0; n < 100; n++) {
+        const all = await cityOf(page);
+        if (all.length && all.every((c) => c[1] === yes)) return;
+        await page.waitForTimeout(200);
+      }
+      assert.fail(`not every square ${yes ? 'is colored' : 'has its own colors'}`);
+    },
+    // How much of the picture is the pale yellow of the oldest homes, in thousandths. What counts in the end is what one sees.
+    yellow = async (page) => {
+      const png = (await page.screenshot()).toString('base64');
+      return page.evaluate(async (png) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
+          picture = await createImageBitmap(new Blob([bytes])),
+          c = new OffscreenCanvas(picture.width, picture.height),
+          g = c.getContext('2d');
+        g.drawImage(picture, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4)
+          if (d[i] > 150 && d[i + 1] > 150 && d[i] - d[i + 2] > 45 && Math.abs(d[i] - d[i + 1]) < 25) n++;
+        return Math.round((n * 4000) / d.length);
+      }, png);
+    };
   const ids = (list) => list.map((c) => c[0]),
     pick = (name) => page.getByRole('radio', { name, exact: false }),
     badge = () => page.locator('#filt b'),
@@ -167,13 +182,16 @@ test('what shows over homes', async (t) => {
   });
   await t.test('a choice colors the same meshes, with a legend and labels', async () => {
     await pick('Year built').check();
-    await colored(start);
+    await wearing(page, true);
     assert.deepEqual(ids(await city()).toSorted(), ids(start).toSorted(), 'no square was built again');
     assert.equal(await badge().textContent(), '1');
     assert.equal(await page.getAttribute('#filt', 'aria-label'), 'What shows over homes, 1 changed');
     await page.click('#filter .shut');
     assert.match(await page.textContent('#overkey'), /^Year built.*Before 1940.*2015 on.*Not known$/);
     await page.evaluate(() => Object.assign(ride.me, { z: 60, vz: 0, held: true }));
+    await page.waitForTimeout(1500); // the houses close by are made with more detail now, and take their color too
+    const much = await yellow(page);
+    assert.ok(much > 40, `${much} thousandths of the picture are yellow`);
     await page.waitForFunction(() => document.querySelectorAll('.pin.over').length > 0, null, { timeout: 20000 });
     const labels = await page.locator('.pin.over b').allTextContents();
     assert.ok(labels.length <= 8 && labels.every((l) => /^(1924|2016)$/.test(l)), labels.join());
@@ -212,19 +230,11 @@ test('what shows over homes', async (t) => {
     assert.equal(await badge().textContent(), '2');
   });
   await t.test('back to the start gives the city its own colors back', async () => {
-    await page.waitForFunction(() => document.querySelectorAll('.pin').length >= 0 && !ride.stats().missing);
-    await page.waitForTimeout(1500);
-    const painted = await city();
+    await wearing(page, true);
     await page.click('#filt');
     await page.getByRole('button', { name: 'Back to the start' }).click();
-    await colored(painted);
-    await page.waitForTimeout(1000);
-    // More squares may have come by now, but those of the start are all there, to the last corner.
-    const now = (await city()).map((c) => c[1]);
-    assert.deepEqual(
-      start.filter((c) => !now.includes(c[1])),
-      [],
-    );
+    await wearing(page, false);
+    assert.ok(await page.evaluate(() => [...ride.tiles.values()].every((q) => !q.far?.geometry.attributes.aP)));
     assert.equal(await badge().isVisible(), false);
     assert.ok(await page.locator('#overkey').isHidden());
   });
@@ -239,6 +249,22 @@ test('what shows over homes', async (t) => {
     await theirs.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     assert.equal(await theirs.locator('#filt b').isVisible(), false);
     await other.close();
+  });
+  await t.test('a phone colors them too', async () => {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
+      there = await open(phone, DENVER);
+    await there.evaluate(() => Object.assign(ride.me, { z: 60, vz: 0, held: true }));
+    await there.waitForTimeout(1500);
+    const before = await yellow(there);
+    await there.tap('#filt');
+    await there.waitForFunction(() => document.querySelector('#filter [value=year]')?.disabled === false);
+    await there.getByRole('radio', { name: 'Year built' }).check();
+    await there.tap('#filter .shut');
+    await wearing(there, true);
+    await there.waitForTimeout(500);
+    const after = await yellow(there);
+    assert.ok(after > before + 30, `${before} and then ${after} thousandths are yellow`);
+    await phone.close();
   });
   await t.test('a place without records says why, and offers what it has', async () => {
     const other = await visit(),

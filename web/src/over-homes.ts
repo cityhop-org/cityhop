@@ -97,6 +97,8 @@ function* dress(t: Tile, show: Show, stamp: string): Generator<undefined, void> 
   const areas = labels.filter((l) => l.said.area);
   worn.set(t, { stamp, coat, labels: areas.length ? [] : labels, areas: middles(areas) });
 }
+// The color of a building now, by its place in the list of its square. For the tests.
+export const inkAt = (t: Tile, n: number) => worn.get(t)?.coat?.of(n);
 // What is being done to a square, and what for.
 interface Job {
   t: Tile;
@@ -273,7 +275,7 @@ export function overHomes() {
   });
   raised.tell = (t: Tile, it: Item) => {
     const coat = worn.get(t)?.coat;
-    if (coat) paintItem(it, coat);
+    if (coat) paintItem(t, it, coat);
   };
   onConfig((u) => {
     const show = lensNow();

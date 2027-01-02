@@ -368,17 +368,17 @@ async function taxed(page, year) {
 }
 // How many buildings are dark blue, as homes from 2015 on, pale yellow, as those before 1940, or grey, on each side of the line.
 const dyed = (page, line) =>
-  page.evaluate((line) => {
-    const sides = { west: { old: 0, young: 0, grey: 0 }, east: { old: 0, young: 0, grey: 0 } };
+  page.evaluate(async (line) => {
+    const { inkAt } = await import('/src/over-homes.ts'),
+      { mPaint } = await import('/src/paint.ts'),
+      sides = { west: { old: 0, young: 0, grey: 0 }, east: { old: 0, young: 0, grey: 0 } };
     for (const t of ride.tiles.values())
       for (const it of t.items ?? []) {
-        const g = it.mesh?.geometry ?? t.far?.geometry,
-          v = it.mesh ? 0 : g?.index.array[it.start],
-          x = t.i * 512 + it.x;
-        if (v === undefined || it.gone || Math.hypot(x - ride.me.x, t.j * 512 + it.y - ride.me.y) > 450) continue;
-        const [r, gr, b] = g.attributes.color.array.subarray(v * 4, v * 4 + 3),
-          kind = r === gr && gr === b ? 'grey' : b > r + 40 ? 'young' : r > b + 30 ? 'old' : '';
-        if (kind && Math.abs(x - line) > 30) sides[x < line ? 'west' : 'east'][kind]++;
+        const x = t.i * 512 + it.x,
+          ink = inkAt(t, it.n);
+        if ((it.mesh ?? t.far)?.material !== mPaint || Math.abs(x - line) < 30) continue;
+        if (Math.hypot(x - ride.me.x, t.j * 512 + it.y - ride.me.y) > 450) continue;
+        sides[x < line ? 'west' : 'east'][ink ? (ink[2] > ink[0] ? 'young' : 'old') : 'grey']++;
       }
     return sides;
   }, line);

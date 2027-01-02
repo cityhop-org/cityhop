@@ -9,8 +9,9 @@ import { whyNot } from '../../web/src/filterpanel.ts';
 import { known, lookUp, passing, say } from '../../web/src/home-lens.ts';
 import { AREAS, LENSES, lensOf, spread, stepOf } from '../../web/src/lenses.ts';
 import { lensNeeded, showing } from '../../web/src/over-need.ts';
-import { dye, inkOf, paintItem, paintTile, unpaint } from '../../web/src/paint.ts';
+import { inkOf, mPaint, paintItem, paintTile, unpaint } from '../../web/src/paint.ts';
 import { choiceLink, sharedChoice } from '../../web/src/share.ts';
+import { mBuild } from '../../web/src/materials.ts';
 import { tiles } from '../../web/src/world.ts';
 import * as T from '../../web/vendor/three.module.min.js';
 
@@ -51,21 +52,17 @@ test('two areas beside each other never have the same color', () => {
     for (const [b, m] of at) if (a !== b && Math.abs(a - b) < 4) assert.notEqual(n, m, `${a} and ${b}`);
   }
 });
-// Two buildings of four corners each. Close to the rider the second has a mesh of its own.
+// A mesh as it stands: the numbers of its shape are on the graphics chip, and the page has only how many there are.
 const mesh = (corners) => {
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(corners * 3), 3));
-  g.setAttribute(
-    'color',
-    new T.BufferAttribute(
-      Uint8Array.from({ length: corners * 4 }, (_, i) => (i * 37) % 256),
-      4,
-      true,
-    ),
-  );
-  return { geometry: g };
+  for (const [name, n] of Object.entries({ position: 3, color: 4 })) {
+    const a = new T.BufferAttribute(new Uint8Array(corners * n), n);
+    a.array = a.array.slice(0, 0);
+    g.setAttribute(name, a);
+  }
+  return new T.Mesh(g, mBuild);
 };
-test('colors are written into the meshes that stand, and come off again to the last bit', () => {
+test('colors go on the meshes that stand, without a copy of their shape, and come off again', () => {
   const far = mesh(8),
     own = mesh(4);
   far.geometry.setIndex(new T.BufferAttribute(Uint32Array.from([0, 1, 2, 0, 2, 3, 0, 0, 0, 0, 0, 0]), 1));
@@ -77,32 +74,42 @@ test('colors are written into the meshes that stand, and come off again to the l
         { n: 1, start: 6, count: 6, mesh: own, keep: Uint32Array.from([4, 5, 6, 4, 6, 7]) },
       ],
     },
-    { color, position } = far.geometry.attributes,
-    before = [color.array.slice(), own.geometry.attributes.color.array.slice()],
+    { position } = far.geometry.attributes,
     blue = inkOf('#2466ae'),
-    coat = { of: (n) => (n ? blue : null), row: () => undefined };
-  for (const _ of paintTile(t, coat));
-  const grey = [...color.array.slice(0, 3)],
-    dyed = [...color.array.slice(16, 19)];
-  assert.ok(grey[0] === grey[1] && grey[1] === grey[2], 'without a value it is grey');
-  assert.ok(dyed[2] > dyed[1] && dyed[1] > dyed[0], 'with one it is blue');
-  assert.notDeepEqual(own.geometry.attributes.color.array, before[1], 'the one close by too');
-  assert.equal(far.geometry.attributes.position, position);
-  const once = color.array.slice();
-  for (const _ of paintTile(t, coat));
-  paintItem(t.items[1], coat);
-  assert.deepEqual(color.array, once, 'a second time changes nothing');
+    coat = { of: (n) => (n ? blue : null), row: () => undefined },
+    paint = () => {
+      for (const _ of paintTile(t, coat));
+    },
+    list = (m) => m.geometry.attributes.aP.array;
+  paint();
+  assert.deepEqual([far.material, own.material], [mPaint, mPaint]);
+  assert.equal(far.geometry.attributes.position, position, 'the shape is the same one');
+  assert.deepEqual([...list(far).slice(0, 4)], [0, 0, 0, 0], 'no value, no color: the material makes it grey');
+  for (const four of [list(far).slice(16, 20), list(own).slice(0, 4)]) {
+    assert.ok(four[2] > four[1] && four[1] > four[0], 'blue');
+    assert.equal(four[3], 255);
+  }
+  const { aP } = far.geometry.attributes;
+  aP.onUploadCallback();
+  assert.equal(aP.array.length, 0, 'on the chip it is enough');
+  paint();
+  assert.equal(far.geometry.attributes.aP, aP, 'the next choice uses the same memory');
+  assert.equal(aP.array.length, 32);
   unpaint(t);
-  assert.deepEqual([color.array, own.geometry.attributes.color.array], before);
+  assert.deepEqual([far.material, own.material], [mBuild, mBuild]);
+  assert.ok(!far.geometry.attributes.aP && !own.geometry.attributes.aP);
 });
-test('a dyed wall keeps its light and dark', () => {
-  const own = Uint8Array.from([60, 60, 60, 255, 220, 220, 220, 255]),
-    out = own.slice(),
-    ink = inkOf('#3aa6bd');
-  dye(own, out, 0, ink);
-  dye(own, out, 4, ink);
-  assert.ok(out[5] > out[1] + 20);
-  assert.equal(out[3], 255);
+test('in a row of townhouses each home has its own color', () => {
+  const m = mesh(8),
+    draw = (k) => [10, 11, 30, 31, 12, 32, 13, 33].forEach((x) => k.vert(x, 5, 0, 0, 0)),
+    it = { n: 0, start: 0, count: 0, mesh: m },
+    spot = (x, hex) => ({ x, y: 5, ink: hex && inkOf(hex) });
+  paintItem({ design: () => ({ draw }) }, it, { of: () => null, row: () => [spot(11, '#2466ae'), spot(31, null)] });
+  const a = m.geometry.attributes.aP.array;
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, v) => a[v * 4 + 3]),
+    [255, 255, 0, 0, 255, 0, 255, 0],
+  );
 });
 const square = (x, y, s) => [
   [x, y],
