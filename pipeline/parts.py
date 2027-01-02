@@ -139,6 +139,7 @@ HIGHER = 4  # metres between two parts that make it worth drawing them
 GAP = 0.15  # share of a building that no part covers before its own block fills it
 ABOVE = 10  # metres: a part that belongs to no building has to be this high, such as the tower of a bridge
 BEHIND = 0.3  # metres between two walls that would lie in one plane
+HEAVY = 250_000  # bytes of one county's file
 TIP = 0.1  # of an obelisk is its point
 
 
@@ -377,8 +378,12 @@ def seen(parts):
         x, y = (p.box[0] + p.box[2]) / 2, (p.box[1] + p.box[3]) / 2
         inner = spots(p.line, 7) + [(a + (x - a) * 0.03, b + (y - b) * 0.03) for a, b in p.line]
         for q in sorted(out, key=lambda q: q.low):
-            if q.low <= p.low + 0.1 and q.high > p.low and sum(map(q.holds, inner)) >= 0.97 * len(inner):
+            if q.high <= p.low or q.low >= p.top or sum(map(q.holds, inner)) < 0.97 * len(inner):
+                continue
+            if q.low <= p.low + 0.1:
                 p.low = q.high
+            elif p.shape == "flat" and p.top <= q.high:  # a column below something larger, which hides the rest of it
+                p.high = p.top = q.low
         if p.top - p.low > 0.2:
             p.high = max(p.high, p.low)
             clear(p, out)
@@ -707,6 +712,23 @@ def lines(path):
         return [json.loads(line) for line in f]
 
 
+def light(chosen, limit=HEAVY):
+    """What fits in a file of this size: everyone who comes near the county loads all of it. Where people have drawn thousands of small
+    buildings in parts, the tiny pieces go first, and then the lowest buildings stay blocks."""
+
+    def size(c):
+        return len(gzip.compress(json.dumps([*c.values()], separators=(",", ":")).encode()))
+
+    if size(chosen) <= limit:
+        return chosen
+    chosen, least = {k: [g if not g[2] else brief(g) for g in groups] for k, groups in chosen.items()}, 0
+    while size(chosen) > limit:
+        least += 10
+        high = {k: [g for g in groups if not g[2] or max(p[2] for p in g[4]) >= least] for k, groups in chosen.items()}
+        chosen = {k: groups for k, groups in high.items() if groups}
+    return chosen
+
+
 def county(code, updated, us="us", out=None):
     with gzip.open(f"{us}/{code}.json.gz") as f:
         index = json.load(f)
@@ -718,6 +740,7 @@ def county(code, updated, us="us", out=None):
     for square, deck in lifted(decks_in(us, code), projection).items():
         chosen.setdefault(square, []).append(deck)
     chosen = {k: g for k, g in chosen.items() if f"{k[0]}_{k[1]}" in index["squares"]}
+    chosen = light(chosen)
     if chosen:
         write(f"{out or us}/{code}.parts.json.gz", chosen, updated)
     return chosen
