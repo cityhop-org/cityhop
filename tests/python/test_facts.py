@@ -526,13 +526,16 @@ def test_columns_added_later_are_asked_for_alone_and_only_a_row_that_is_the_same
     monkeypatch.setitem(facts.READERS, SETTINGS["kind"], (lambda at: (SETTINGS["says"], ""), read))
     s = {**SETTINGS, "columns": {**c, "lot": "LOT"}}
     rows = list(facts.whole(s, {}, folder))
-    assert [r.get("LOT") for r in rows[:5]] == [5000, 5001, 5002, None, 5004]
-    assert rows[7]["rings"] == [[7]]
+    found = {r["rings"][0][0]: r.get("LOT") for r in rows}
+    assert found == {n: None if n == 3 else 5000 + n for n in range(100)}
     assert list(facts.whole(s, {}, folder)) == rows and len(asked) == 1, "kept after that"
     assert asked[0][0] and "LOT" in asked[0][1] and len(asked[0][1]) < len(facts.wanted(c)) + 1
     assert "LOT" not in next(facts.whole(s, {}, f"{tmp_path}/01001", kept_only=True))
     with open(f"{folder}/more/done.json") as f:
         assert json.load(f)["pages"] == 1
-    tiles.write_json(f"{folder}/more/00000.json.gz", new[::-1])
+    tiles.write_json(f"{folder}/more/00000.json.gz", [*new[50:], *new[:50]])
+    moved = {r[address]: r.get("LOT") for r in facts.whole(s, {}, folder)}
+    assert moved == {r[address]: r.get("LOT") for r in rows}, "in another order, an address still finds its own"
+    tiles.write_json(f"{folder}/more/00000.json.gz", [{address: "5 MAPLE ST", "LOT": n} for n in range(100)])
     with pytest.raises(RuntimeError, match="has changed"):
         list(facts.whole(s, {}, folder))

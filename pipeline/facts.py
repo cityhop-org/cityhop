@@ -303,8 +303,8 @@ def table(s, at, columns, folder):
 
 def whole(s, at, folder, kept_only=False):
     """The rows of a county with every column of its settings. A column that was added after the download is asked for alone, without the
-    outlines, which are nearly all of it, and kept in `more`. Its rows come in the same order. The address and the kind are asked for again,
-    to be sure of that: a row where they differ gets nothing. kept_only: for a slow server, do without them."""
+    outlines, which are nearly all of it, and kept in `more`. Its rows mostly come in the same order. The address and the kind are asked for
+    again, to be sure of that, and a row that is not found for certain gets nothing. kept_only: for a slow server, do without them."""
     c = s["columns"]
     asked = wanted(c)
     done = f"{folder}/done.json"
@@ -322,15 +322,25 @@ def whole(s, at, folder, kept_only=False):
         return
     same = [k for k in wanted({k: c[k] for k in ("address", "type") if k in c}) if k not in added]
     more = table(s, {**at, "bare": True}, [*same, *added], f"{folder}/more")
-    rows = strange = 0
-    for row, new in itertools.zip_longest(table(s, at, asked, folder), more, fillvalue={}):
-        rows += 1
-        if not row or any(row.get(k) != new.get(k) for k in same):
-            strange += 1
+    of = lambda row: tuple(row.get(k) for k in same)
+    give = lambda row, new: {**row, **{k: new.get(k) for k in added}}
+    rows, old, late = 0, [], []
+    for row, new in itertools.zip_longest(table(s, at, asked, folder), more):
+        rows += row is not None
+        if row and new and of(row) == of(new):
+            yield give(row, new)
         else:
-            row = {**row, **{k: new.get(k) for k in added}}
-        if row:
-            yield row
+            old += [row] if row else []
+            late += [new] if new else []
+    # The rest came in another order. An address that is there once in both is the same home.
+    often = collections.Counter(map(of, old))
+    by, count = {of(new): new for new in late}, collections.Counter(map(of, late))
+    strange = 0
+    for row in old:
+        k = of(row)
+        sure = any(k) and often[k] == count[k] == 1
+        strange += not sure
+        yield give(row, by[k]) if sure else row
     print(f"{folder}: {', '.join(added)} added to {rows - strange:,} of {rows:,} rows", flush=True)
     if strange > 0.02 * rows:
         raise RuntimeError(
