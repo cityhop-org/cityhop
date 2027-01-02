@@ -37,7 +37,9 @@ const night = { value: 0 };
 // 1 when the estimated details close by are on, see garden.ts: then bricks differ more, walls are darker at the foot, and asphalt is unevenly worn.
 export const rich = { value: 1 };
 export const mBuild = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-mBuild.onBeforeCompile = (s) => {
+// What makes a plain shader one for walls. By itself, so that another version of the material begins with this and not with what weather.ts or
+// fine/ have put on mBuild by then: they put it on that one too.
+export const wallShader = (s: Parameters<T.Material['onBeforeCompile']>[0]) => {
   s.uniforms.uNight = night;
   s.uniforms.uRich = rich;
   s.vertexShader = s.vertexShader
@@ -93,6 +95,9 @@ outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
 #include <opaque_fragment>`,
     );
 };
+mBuild.onBeforeCompile = wallShader;
+// All versions of it, for those two to know them by.
+export const walls = new Set<T.Material>([mBuild]);
 // Shop signs. Each is two triangles, and the shader puts the board, its edge, the icon and the letters on them, in the pixels the sign is
 // thought to have: 72 high. which: the letters of all signs of a square, one after another, as places on the sheet.
 // aInk: the colour, and where the icon is or 0 for plain letters without a board. aLine: the first letter, how many, how wide each is here and on

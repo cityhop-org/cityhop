@@ -2,6 +2,7 @@
 // each person's own choices are kept in their browser and win over the defaults.
 import { isBoolean, isNumber, isObject, isString, oneOf, orNull, parsed, tuple } from './read.ts';
 import type { Check, Of } from './read.ts';
+import { LEVELS, firstLevel, light } from './device.ts';
 const KEY = 'city-ride-ui',
   listeners: ((ui: Config) => void)[] = [];
 const isTheme = oneOf('simple', 'terminal'),
@@ -9,6 +10,7 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
+  isGraphics = oneOf(...LEVELS),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic'),
   isShow = oneOf(
     'sold',
@@ -61,6 +63,8 @@ export interface Config {
   data: boolean;
   units: Of<typeof isUnits>;
   scale: number;
+  graphics: Of<typeof isGraphics>;
+  patient: boolean; // does not want to hear that it is slow
   layers: string[]; // '+id' or '-id': switched on or off by hand
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
@@ -114,11 +118,13 @@ export const FALLBACK: Config = {
   data: true,
   units: 'mph',
   scale: 1,
+  graphics: firstLevel(light),
+  patient: false,
   layers: [],
   over: ['sold'],
   show: 'sold',
   filter: {},
-  off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
+  off: ['districts', 'zones', 'cities', 'zips', 'flood', 'fire'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
   sound: false,
@@ -185,6 +191,8 @@ export function merge(base: Config, extra: unknown): Config {
     speed: yes('speed', base.speed),
     data: yes('data', base.data),
     units: own(isUnits, x.units, base.units),
+    graphics: own(isGraphics, x.graphics, base.graphics),
+    patient: yes('patient', base.patient),
     scale: within('scale', base.scale, 0.8, 1.6, 1),
     layers: only(isString, x.layers, base.layers)
       .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
@@ -205,8 +213,15 @@ export function merge(base: Config, extra: unknown): Config {
 // Whether a time or a weather was picked by hand, from before there was a real one.
 const picked = ({ hour, weather }: Record<string, unknown>) =>
   (hour !== undefined && hour !== 13) || (weather !== undefined && weather !== 'clear');
+// What was not there yet when someone chose, and is off at first.
+const since = (v: number) => [
+  ...(v < 4 ? ['cities', 'zips'] : []),
+  ...(v < 5 ? ['districts'] : []),
+  ...(v < 6 ? ['zones'] : []),
+  ...(v < 7 ? ['flood', 'fire'] : []),
+];
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
-// districts, and since 6 of school zones, most of them off at first.
+// districts, since 6 of school zones, and since 7 flood zones and wildfire, most of them off at first.
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
 // gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
 const saved = (): unknown => {
@@ -221,9 +236,7 @@ const saved = (): unknown => {
   if (!s.v && isNumber(s.air) && s.air <= 134) s.air = 268;
   if (!(isNumber(s.v) && s.v >= 3)) delete s.hud;
   if (s.real === undefined && picked(s)) s.real = false;
-  const v = isNumber(s.v) ? s.v : 0;
-  if (Array.isArray(s.off))
-    s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []), ...(v < 6 ? ['zones'] : []));
+  if (Array.isArray(s.off)) s.off.push(...since(isNumber(s.v) ? s.v : 0));
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
@@ -258,7 +271,7 @@ export function setConfig(change: Partial<Config>) {
   if ('show' in change || 'filter' in change || 'listings' in change) own = null;
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, ...own, v: 6 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, ...own, v: 7 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }

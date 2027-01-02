@@ -11,6 +11,7 @@ import { shapes } from './shapes.ts';
 import { mask } from './water.ts';
 import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
+import { more } from './more.ts';
 import { timed } from './frames.ts';
 import { light } from './device.ts';
 import * as T from '../vendor/three.module.min.js';
@@ -287,7 +288,7 @@ function wanted(me: Rider, far: number) {
   });
   for (const [k, i, j] of idx.at) {
     const d = offWay(me, i, j);
-    if (d >= VIEW - SOON + far || tiles.has(k)) continue;
+    if (d >= VIEW + more.view - SOON + far || tiles.has(k)) continue;
     if (!early(k)) want.push([d, k, i, j, rank(me, i, j)]);
     else if (d < START) held++;
   }
@@ -328,7 +329,9 @@ export function stream(me: Rider, begin = true) {
   sharpen(me);
   const ready = !later && close.every((t) => t.g) && (close.length || (!want.length && !busy));
   if (begin && !world.firstMs && ready) start();
-  for (const [k, t] of tiles) if (offWay(me, t.i, t.j) > VIEW + KEEP + far) drop(k, t);
+  for (const [k, t] of tiles)
+    if (offWay(me, t.i, t.j) > VIEW + more.view + (more.tidy ? -SOON : KEEP) + far) drop(k, t);
+  more.tidy = false;
 }
 // Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.
 let helping = false;

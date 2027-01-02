@@ -225,7 +225,7 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
   await until(page, () => !Object.keys(ride.borders()).length);
   assert.equal(await sign(), '');
   const off = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).off);
-  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'zips', 'zones']);
+  assert.deepEqual((await off()).sort(), ['cities', 'counties', 'districts', 'fire', 'flood', 'zips', 'zones']);
   for (const id of ['districts', 'cities', 'zips']) {
     await page.click(`#lay-${id}`);
     await until(page, (id) => Object.keys(ride.borders()).join() === id, id);
@@ -606,6 +606,151 @@ test('school zones: the card names the schools, warns near a border, and the lin
   await page.click('#lay-zones');
   await until(page, () => !ride.borders()?.middles);
   assert.ok(!asked.some((p) => /08059\.zones/.test(p)), 'nobody asks for a file that is not there');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('flood and wildfire: one line on the card, what it means behind it, and two layers with a legend', async (t) => {
+  // Made-up zones in the metres of Denver's file: AE from 15 m east of a house on, and west of that 100 m of zone X with moderate risk.
+  // The squares of the fire map are medium, and very high from 700 m east of the county line on.
+  const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
+    [x, y] = start.map(Math.round),
+    about = {
+      source: 'Made-up maps',
+      url: 'https://example.org/',
+      licence: 'CC0',
+      licence_url: 'https://example.org/cc0',
+    },
+    flood = '/data/us/08031.flood.json.gz',
+    fire = '/data/us/08031.fire.json.gz';
+  made[fire] = {
+    ...about,
+    ...{ made: '2024', land: '2022', cell: 240, x: x - 2400, y: y + 2400 },
+    rows: Array(20).fill('2'.repeat(13) + '4'.repeat(7)),
+  };
+  const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
+  online = { '08031': { ...files, flood: 'mark', fire: 'mark' }, '08059': { ...files, flood: 'mark' } };
+  t.after(() => {
+    for (const k of [flood, fire, '/data/us/08059.flood.json.gz']) delete made[k];
+    online = null;
+  });
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275,
+    says = () => page.evaluate(() => document.querySelector('#homerisk button')?.textContent ?? ''),
+    // Says what was there instead.
+    opened = async (re) => {
+      for (let n = 0; n < 100 && !re.test(await says()); n++) await page.waitForTimeout(100);
+      assert.match(await says(), re);
+    };
+  await settled(page);
+  const edge =
+    Math.round(
+      await page.evaluate(
+        async ([x, y]) => {
+          const { buildings } = await import('/src/homes.ts'),
+            off = (q) => Math.hypot(q.at[0] - x, q.at[1] - y);
+          return [...ride.tiles.values()]
+            .flatMap((t) => buildings(t))
+            .filter((q) => q.kind === 1)
+            .sort((a, b) => off(a) - off(b))[0].at[0];
+        },
+        [line + 160, y],
+      ),
+    ) + 15;
+  made[flood] = {
+    ...about,
+    published: '2026-03-04',
+    mapped: 'all',
+    error: 5,
+    zones: [
+      [1, 'AE', [0, 1]],
+      [3, 'X', [0, 2]],
+    ],
+    lines: [
+      [edge, y - 2000, 0, 4000],
+      [edge, y + 2000, 2000, 0, 0, -4000, -2000, 0],
+      [edge, y + 2000, -100, 0, 0, -4000, 100, 0],
+    ],
+  };
+  made['/data/us/08059.flood.json.gz'] = { ...made[flood], mapped: 'none', zones: [], lines: [] };
+  assert.ok(!asked.some((p) => /\.(flood|fire)\./.test(p)), 'nothing is asked for before someone wants it');
+  let go;
+  await page.route('**/*flood.json.gz', async (route) => {
+    await new Promise((ok) => (go = ok));
+    await route.continue();
+  });
+  await openHome(page, line, 300);
+  await opened(/^Flood and wildfire/);
+  await page.waitForTimeout(1500);
+  const before = await layoutOf(page, 'homerisk');
+  assert.ok(before[0] <= 28, `one line, not ${before[0]}`);
+  go();
+  await opened(/^Flood (zone )?AE/);
+  assert.match(await says(), /, (wild)?fire (medium|up) to very high$/);
+  assert.deepEqual(await layoutOf(page, 'homerisk'), before, 'nothing moved');
+  const cut = await page.evaluate(() => {
+    const e = document.querySelector('#homerisk .says');
+    return e.scrollWidth > e.clientWidth;
+  });
+  assert.ok(!cut, 'no word is cut off');
+  await page.unroute('**/*flood.json.gz');
+  const button = page.locator('#homerisk button'),
+    more = page.locator('#homerisk .more-risk');
+  assert.ok(!(await more.isVisible()));
+  await button.press('Enter');
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  assert.match(
+    await more.innerText(),
+    /1% chance.*Homes outside a flood zone flood too.*Made-up maps, as of Mar 4, 2026.*official map.*40th and the 70th percentile.*Within half a mile it is very high.*not made for single homes.*end of 2022.*not a promise and not advice/s,
+  );
+  assert.match(
+    await more.locator('a', { hasText: 'official map' }).getAttribute('href'),
+    /^https:\/\/msc\.fema\.gov\//,
+  );
+  await button.press('Enter');
+  // Just outside AE, and then in a county without a digital map: neither may read as safe.
+  await openHome(page, line, 160);
+  await opened(/^Flood (zone X |X )?near AE, /);
+  await both(page, line, 'seen from Denver');
+  await openHome(page, line, -300);
+  await opened(/^No digital flood map$/);
+  await button.press('Enter');
+  assert.match(await more.innerText(), /says nothing about the risk.*no wildfire map of this county yet/s);
+  await page.keyboard.press('Escape');
+  // The layers are off at first. Then they are on the ground and on the small map, with a legend below it.
+  assert.equal(await page.evaluate(() => ride.risks?.() ?? null), null);
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 300);
+  await page.click('#lay');
+  await page.click('#lay-flood');
+  await until(page, () => ride.risks?.()?.corners > 0);
+  const key = page.locator('#map .risk-key');
+  // Only what is drawn near here, and in full beside the switches.
+  await until(page, () => /moderate/.test(document.querySelector('#map .risk-key')?.textContent ?? ''));
+  assert.match(await key.textContent(), /^Flood *high *moderate.*not \u201cno risk\u201d$/s);
+  assert.match(await page.textContent('#layered .risk-key'), /High.*with waves.*Moderate.*Behind a levee.*not mapped/s);
+  assert.doesNotMatch(await key.textContent(), /Wildfire/);
+  await page.click('#lay-fire');
+  await until(page, () => /Wildfire/.test(document.querySelector('#map .risk-key')?.textContent ?? ''));
+  await until(page, () => ride.risks().painted === 'flood fire');
+  // The small map grows with it, and still covers nothing of the readout: small and large, in two heights of a window.
+  await page.click('#layered .x');
+  for (const height of [800, 720]) {
+    await page.setViewportSize({ width: 1280, height });
+    for (let n = 0; n < 2; n++) {
+      const [end, top, lines] = await page.evaluate(() => [
+        document.getElementById('hud').getBoundingClientRect().bottom,
+        document.getElementById('map').getBoundingClientRect().top,
+        [...document.querySelectorAll('#map .risk-key > ul')].map((e) => e.offsetHeight),
+      ]);
+      assert.ok(top >= end, `the map begins at ${top}, the readout ends at ${end}, in ${height}`);
+      assert.ok(lines.length === 2 && lines.every((l) => l <= 36), `at most two rows for a layer: ${lines}`);
+      await page.click('#mapx');
+    }
+  }
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.click('#lay');
+  await page.click('#lay-flood');
+  await page.click('#lay-fire');
+  await until(page, () => document.querySelector('#map .risk-key') === null && ride.risks().corners === 0);
   assert.deepEqual(errors, []);
   await page.close();
 });

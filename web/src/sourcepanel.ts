@@ -4,7 +4,8 @@ import { net } from './net.ts';
 import { objects, sourcesHere, sourcesMissing } from './files.ts';
 import { me } from './rider.ts';
 import { onConfig } from './config.ts';
-import { on, turn, bones, everything } from './sources.ts';
+import { BURNED, FLOODED, legend } from './risk-paint.ts';
+import { SHADES, on, turn, bones, everything } from './sources.ts';
 import type { Source } from './sources.ts';
 import { onJoin } from './county.ts';
 import { KINDS, switchOf } from './areas.ts';
@@ -58,9 +59,14 @@ export async function switches(open: () => boolean, name = 'src-') {
   let rows = (await sourcesHere()).map(rowOf);
   // The lines have a part of their own, first: they are about the whole picture.
   const all = el('ul', { className: 'sources' }),
-    lines = el('ul', { className: 'sources' });
+    lines = el('ul', { className: 'sources' }),
+    shades = el('ul', { className: 'sources' });
+  const risky = el('h3', { textContent: 'Flood and wildfire' }),
+    key = el('div'); // what the patterns mean, in full, once one of them is on
   const fill = () => {
-    all.replaceChildren(...rows.filter((r) => !r.s.line).map((r) => r.li));
+    all.replaceChildren(...rows.filter((r) => !r.s.line && !r.s.shade).map((r) => r.li));
+    shades.replaceChildren(...rows.filter((r) => r.s.shade).map((r) => r.li));
+    risky.hidden = shades.hidden = key.hidden = !shades.childElementCount;
     lines.replaceChildren(...rows.filter((r) => r.s.line).map((r) => r.li));
   };
   fill();
@@ -73,6 +79,15 @@ export async function switches(open: () => boolean, name = 'src-') {
     }
     const own = rows.filter((r) => !r.s.base);
     note.textContent = `${own.filter((r) => on(r.s.id)).length} of ${own.length} on. What is off is not downloaded. P switches all small street details at once.`;
+    const shown = SHADES.filter((id) => on(id) && rows.some((r) => r.s.id === id)).join(' ');
+    if (key.dataset.shown !== shown) {
+      key.dataset.shown = shown;
+      key.replaceChildren(
+        ...(shown
+          ? [legend(shown.includes('flood') ? FLOODED : null, shown.includes('fire') ? BURNED : null, false)]
+          : []),
+      );
+    }
     for (const r of rows) {
       r.i.checked = on(r.s.id);
       if (!r.s.line) r.n.textContent = size(net.by[r.s.id]);
@@ -110,6 +125,9 @@ export async function switches(open: () => boolean, name = 'src-') {
       ),
       el('h3', { textContent: 'Lines where areas end' }),
       lines,
+      risky,
+      shades,
+      key,
       el('h3', { textContent: 'What the city is made of' }),
       all,
     ),

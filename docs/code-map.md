@@ -45,6 +45,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
+    web/src/risk-part.ts   flood zone and wildfire of a home, as one line on its card, and what they mean
+    web/src/risk-words.ts  the ways to say both in one line, from long to short
+    web/src/risk-files.ts  their two files for a county, and what they say about a spot
+    web/src/risk-kinds.ts  the words for each zone and class, and how each looks
+    web/src/risk-layer.ts  both as layers on the ground and on the small map
+    web/src/risk-paint.ts  draws their patterns and the legend
     web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
     web/src/people.ts      who lives around a home, from the Census: the file of a county, and the numbers in words
     web/src/people-part.ts that as a part of the home card: one line, the table behind it, and the switch for race and ethnicity
@@ -81,6 +87,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/ui.json            default on-screen setup: edit this for your own copy
     web/src/config.ts      on-screen setup, with each person's own choices on top
     web/src/settings.ts    the "Customize" window, with its first click
+    web/src/graphics.ts    the graphics setting: fetches High and Ultra when picked, and offers a step down when they are slow
+    web/src/fine/          what those add: looks.ts has their numbers, index.ts draws each frame, light.ts and detail.ts change the materials,
+                           shadows.ts, corners.ts, mirror.ts, heaven.ts and glow.ts make shadows, darker corners, reflections, the sky and the glow
+    web/src/fine/extra/    what only Ultra needs: what is really there in glass, depth in walls, wind in the leaves
+    web/src/more.ts        how much farther one sees on the higher settings
+    web/src/wardrobe.ts    changes to a material's shader that come and go, for those and for the weather
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
     web/src/filterpanel.ts the panel for what shows over homes, built from the lists in lenses.ts and filter.ts
     web/src/lenses.ts      what can show over homes, one at a time: names, steps and colors
@@ -149,6 +161,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here
     pipeline/water.py, addresses.py, photos.py   the extra parts of a county
     tools/golden.mjs       compares the look with the approved pictures in tests/golden/ (docs/golden.md)
+    tools/graphics.mjs     pictures and cost of each graphics setting, or of one part of it, at the same spots
     tools/perf.mjs         fails when the game gets heavier than tools/perf-limits.json allows
     tools/places-check.mjs  opens some 220 places all over the US, those of tools/spots.json, and says where no first picture came
     tools/cut_places.py    cuts the pieces of counties that the tests use, from tools/places.json and tools/lines.json
@@ -261,6 +274,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
     pipeline/us_people.py  who lives around a home, by census tract: two small files per county, see around-here.md
     sources/zones/         one settings file per publisher of school zones, see school-zones.md
+    pipeline/us_flood.py   flood zones of FEMA, one file per county, see flood-and-fire.md
+    sources/flood/         one settings file per server that hands out FEMA's flood zones
+    pipeline/us_fire.py    wildfire risk from the US Forest Service, one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

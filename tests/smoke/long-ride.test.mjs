@@ -91,19 +91,23 @@ test('pictures and shop signs around Times Square take little of the graphics ch
   await page.addInitScript(countGpu);
   await page.goto(`${site.url}${TIMES}`);
   await stands(page);
-  for (const turn of [1, 2, 3, 4, 5]) {
+  // A shape is let go when it was drawn, so look around until all that are shown were. One that is hidden has never been on the chip.
+  const look = () =>
+    page.evaluate(() => {
+      let twice = 0,
+        shops = 0;
+      for (const t of ride.tiles.values()) {
+        if (t.signs) shops++;
+        if (t.far?.visible) twice += t.far.geometry.attributes.position.array.byteLength;
+      }
+      return { pictures: window.gpu.pictureBytes / 1e6, twice, shops };
+    });
+  let seen;
+  for (let turn = 1; turn <= 5 || (seen.twice && turn <= 60); turn++) {
     await page.evaluate((a) => (ride.me.a = a), turn * 1.26);
     await page.waitForTimeout(400);
+    seen = await look();
   }
-  const seen = await page.evaluate(() => {
-    let twice = 0,
-      shops = 0;
-    for (const t of ride.tiles.values()) {
-      if (t.signs) shops++;
-      twice += t.far?.geometry.attributes.position.array.byteLength ?? 0;
-    }
-    return { pictures: window.gpu.pictureBytes / 1e6, twice, shops };
-  });
   await page.close();
   assert.ok(seen.shops > 5, 'there are shops here');
   assert.ok(seen.pictures < 30, `the pictures take ${Math.round(seen.pictures)} MB`);
@@ -117,9 +121,17 @@ test('a telephone keeps fewer squares than a desktop, from the ground and from t
     await stands(page);
     for (const z of [0, 120]) {
       await page.evaluate((z) => Object.assign(ride.me, { z, held: true }), z);
-      await page.waitForTimeout(1500);
-      await stands(page);
-      out.push(await page.evaluate(() => ride.tiles.size));
+      // On a slow machine squares are still being asked for: count when none has come or gone for two seconds.
+      let size = -1,
+        calm = 0;
+      for (let n = 0; n < 120 && calm < 4; n++) {
+        await page.waitForTimeout(500);
+        await stands(page);
+        const now = await page.evaluate(() => ride.tiles.size);
+        calm = now === size ? calm + 1 : 0;
+        size = now;
+      }
+      out.push(size);
     }
     await page.close();
     return out;

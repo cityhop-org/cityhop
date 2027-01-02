@@ -4,7 +4,7 @@ import type { Border, MapFile, SaleRecord } from './formats.ts';
 import type { Point, Tile } from './types.ts';
 import type { Box } from './map-labels.ts';
 import type { Over } from './config.ts';
-import type { borderMap } from './border-map.ts';
+import type { Paint, borderMap } from './border-map.ts';
 import { ui, setConfig, onConfig, OVER } from './config.ts';
 import { homes, schools, smallMap } from './files.ts';
 import { counties, countyAt, now, onEnter, unpack } from './county.ts';
@@ -181,6 +181,7 @@ const overlap = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] &&
 export const onMap = {
   homes: (): Point[] => [],
   draw: (_g: CanvasRenderingContext2D, _at: Point[], _ink: (name: string) => string) => {},
+  shade: (_g: CanvasRenderingContext2D, _p: Paint) => {}, // flood zones and wildfire, from risk-layer.ts
 };
 // borders: draws them over the streets, once they are here. See border-map.ts.
 export async function minimap(
@@ -689,6 +690,7 @@ export async function minimap(
     g.clearRect(0, 0, w, h);
     drawGround();
     flat();
+    onMap.shade(g, { w, h, r, v });
     borders()?.draw(g, { w, h, r, v });
     const [X, Y] = px(me.x, me.y);
     drawDots(X, Y);

@@ -1,6 +1,7 @@
 // Trees: leafy cards near the rider, simple lumps further out. Broadleaf trees and pines, and for the real ones of a laser scan, which are often
 // large and stand close together, a fuller broadleaf crown.
 import * as T from '../../vendor/three.module.min.js';
+import { more } from '../more.ts';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
 import { extra, here } from './region.ts';
@@ -349,7 +350,8 @@ export function trees(grown: Grown[]): Trees {
   // The trees of a set within 90 m go to the near ones, the rest to the far ones.
   const split = (S: Stand, x: number, y: number) => {
     const hit: number[] = [];
-    for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
+    for (let i = 0; i < S.n; i++)
+      if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < more.leaves ** 2) hit.push(i);
     if (S.N && S.N.instanceMatrix.count < hit.length) clear(S, S.N);
     if (!S.N && hit.length) {
       S.N = new T.InstancedMesh(shapeOf(S.kind)[0], mLeaf, Math.min(S.n, hit.length + 60));

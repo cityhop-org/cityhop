@@ -2,7 +2,9 @@
 // the light and the haze are in sky.ts. Loaded when someone picks a weather. In clear weather every material is as it was, so that costs nothing.
 import * as T from '../vendor/three.module.min.js';
 import type { Air } from './sky.ts';
-import { mBuild, mGlow, mHere, mLeaf, mPool, mRoad, mSold, mTree, paved, trustOf } from './materials.ts';
+import { copy, isMesh, like, nextFrame, rehearse, sameShader, strip, wear, wears } from './wardrobe.ts';
+import type { Shader } from './wardrobe.ts';
+import { mGlow, mHere, mLeaf, mPool, mRoad, mSold, mTree, paved, trustOf, walls } from './materials.ts';
 const wet = { value: 0 },
   snow = { value: 0 },
   haze = { value: new T.Color() },
@@ -46,62 +48,8 @@ if(uWet+uSnow>0.){vec3 wUp=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float up=dot(nonPe
 const SHINE = `vec3 own=gl_FragColor.rgb;
 #include <fog_fragment>
 gl_FragColor.rgb=mix(gl_FragColor.rgb,own,.4);`;
-type Shader = Parameters<T.Material['onBeforeCompile']>[0];
-// Gives a material its weather, and takes it off again: the shader it had is kept, so going back takes no time.
-function wardrobe() {
-  const worn = new Map<T.Material, () => void>();
-  function wear(m: T.Material, name: string, change: (s: Shader) => void) {
-    if (worn.has(m)) return;
-    const shaped: { onBeforeCompile: (s: Shader, r: T.WebGLRenderer) => void } = m,
-      before = shaped.onBeforeCompile,
-      key = m.customProgramCacheKey();
-    m.onBeforeCompile = (s, r) => {
-      before(s, r);
-      change(s);
-    };
-    m.customProgramCacheKey = () => `${key} in the weather: ${name}`;
-    m.needsUpdate = true;
-    const gone = () => worn.delete(m);
-    m.addEventListener('dispose', gone);
-    worn.set(m, () => {
-      m.removeEventListener('dispose', gone);
-      m.onBeforeCompile = before;
-      m.customProgramCacheKey = () => key;
-      m.needsUpdate = true;
-    });
-  }
-  return {
-    wear,
-    on: (m: T.Material) => worn.has(m),
-    strip() {
-      for (const off of worn.values()) off();
-      worn.clear();
-    },
-  };
-}
-const isMesh = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh;
-// A mesh like this one with another material, only there so that its shader can be made.
-function like(o: T.Mesh, m: T.Material | T.Material[]) {
-  const many = o instanceof T.InstancedMesh,
-    twin = many ? new T.InstancedMesh(o.geometry, m, 1) : new T.Mesh(o.geometry, m);
-  twin.scale.setScalar(0);
-  twin.frustumCulled = false;
-  if (many && o.instanceColor && twin instanceof T.InstancedMesh)
-    twin.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3);
-  return twin;
-}
-// Materials that say the same here have the same shader, so one stand-in is enough for them.
-const sameShader = (m: T.Material, o: T.Mesh) =>
-  [
-    m.customProgramCacheKey(),
-    ...[m.type, m.side, m.vertexColors, m.transparent, m.alphaTest > 0, m.blending, m.depthWrite],
-    m instanceof T.MeshLambertMaterial && [!!m.map, !!m.emissiveMap, m.flatShading],
-    o instanceof T.InstancedMesh && (o.instanceColor ? 'tinted' : 'many'),
-    Object.keys(o.geometry.attributes).sort(),
-  ].join();
-const nextFrame = () => new Promise(requestAnimationFrame);
 const kindOf = (m: T.Material): Kind => {
-  if (m === mBuild) return 'build';
+  if (walls.has(m)) return 'build';
   if (m === mRoad) return 'road';
   if (m === mLeaf || m === mTree) return 'tree';
   return trustOf(m) ? 'ground' : 'thing';
@@ -227,8 +175,7 @@ export function weather(
   air: Air,
   own: T.Object3D,
 ) {
-  const clothes = wardrobe(),
-    over = clouds(),
+  const over = clouds(),
     few = phone() ? 0.35 : 1,
     drops = calm() ? [] : [falling('rain', Math.round(4200 * few)), falling('flakes', Math.round(5200 * few))],
     dry = new Set<T.Object3D>(),
@@ -257,36 +204,24 @@ export function weather(
     return all;
   };
   const put = (m: T.Material, as = m) => {
-    if (SOLD.includes(as)) clothes.wear(m, 'sold', shine);
-    else clothes.wear(m, kindOf(as), inWeather(kindOf(as)));
+    if (SOLD.includes(as)) wear(m, 'weather', 'the weather: sold', shine);
+    else wear(m, 'weather', `the weather: ${kindOf(as)}`, inWeather(kindOf(as)));
   };
   const dress = () => {
     for (const m of wearers(have === 2).keys()) put(m);
   };
-  // New shaders take the graphics chip up to a second in all, and the ride would stand still for it. So each is made for a stand-in first,
-  // beside the ride, and drawn once where nobody sees it: some of the work is only done then. The open panel asks for it, see main.ts.
+  // The open panel asks for it, see main.ts.
   async function make() {
     const jobs: T.Mesh[] = here ? [] : [over.mesh, ...drops.map((d) => d.mesh)].map((m) => like(m, m.material));
     for (const [m, o] of wearers(true)) {
       const same = sameShader(m, o);
-      if (tried.has(same) || clothes.on(m)) continue;
+      if (tried.has(same) || wears(m, 'weather')) continue;
       tried.add(same);
-      const twin = m.clone(),
-        key = m.customProgramCacheKey(),
-        shaped: { onBeforeCompile: (s: Shader, r: T.WebGLRenderer) => void } = m;
-      twin.onBeforeCompile = shaped.onBeforeCompile;
-      twin.customProgramCacheKey = () => key;
+      const twin = copy(m);
       put(twin, m);
       jobs.push(like(o, twin));
     }
-    const group = new T.Group();
-    if (jobs.length) await R.compileAsync(group.add(...jobs), cam, scene);
-    for (const job of jobs) {
-      scene.add(job);
-      await nextFrame();
-      await nextFrame();
-      scene.remove(job);
-    }
+    await rehearse(jobs, R, cam, scene);
     if (!here) scene.add(over.mesh, ...drops.map((d) => d.mesh));
     here = true;
   }
@@ -311,7 +246,7 @@ export function weather(
     const want = air.wet + air.snow > 0 ? 2 : Math.ceil(air.grey);
     if (want > have) void sew(want);
     else if (want < have && wet.value < 0.01 && snow.value < 0.01) {
-      clothes.strip();
+      strip('weather');
       have = frame = 0;
       wet.value = snow.value = 0;
     } else if (have && frame++ % AGAIN === 0) dress();

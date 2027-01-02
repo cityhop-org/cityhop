@@ -1,0 +1,20 @@
+{
+ "name": "FEMA National Flood Hazard Layer, copy of MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+ "url": "https://www.mass.gov/info-details/massgis-data-fema-national-flood-hazard-layer",
+ "licence": "Public domain",
+ "licence_url": "https://www.mass.gov/info-details/massgis-data-fema-national-flood-hazard-layer",
+ "says": "may be used by anyone for their purposes",
+ "published": "2025-07-18",
+ "dated": "published by FEMA as of July 18, 2025",
+ "states": [
+  "25"
+ ],
+ "address": "https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/FEMA/FEMA_National_Flood_Hazard_Layer/MapServer/0",
+ "item": "47de376fc6264c4ab2c25db6994aefc5",
+ "columns": {
+  "map": "DFIRM_ID",
+  "zone": "FLD_ZONE",
+  "kind": "ZONE_SUBTY"
+ },
+ "added_by": "zackasaurus"
+}

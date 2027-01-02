@@ -4,6 +4,7 @@
 // rider.ts. It is made piece by piece, one for each square, a few each frame. Loaded after the first picture.
 import type { Point, Rider, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
+import { more } from './more.ts';
 import { VIEW, coming, groundOf, plain, reach } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { ground, paved, trustOf } from './materials.ts';
@@ -379,7 +380,7 @@ export function horizon(scene: T.Scene, tiles: Map<string, Tile>) {
   };
   // Looks which squares are missing now, and gives each a piece.
   const find = (me: Pick<Rider, 'x' | 'y' | 'z'>) => {
-    const missing = absent(tiles, me.x, me.y, VIEW + reach(me.z) + MOVE).slice(0, MOST),
+    const missing = absent(tiles, me.x, me.y, VIEW + more.view + reach(me.z) + MOVE).slice(0, MOST),
       left = new Set(missing.map(([i, j]) => key(i, j)));
     let any = false;
     for (const s of slots) {

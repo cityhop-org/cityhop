@@ -4,6 +4,7 @@ import { ui, setConfig, resetConfig, onConfig } from './config.ts';
 import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
 import { el } from './element.ts';
+import { CHOICES } from './graphics.ts';
 import { dialog } from './panel.ts';
 // The settings that hold this kind of value.
 type Having<V> = { [K in keyof Config]: Config[K] extends V ? K : never }[keyof Config];
@@ -118,6 +119,19 @@ export function settings() {
     sync.push(() => (s.value = String(ui[k])));
     return el('label', {}, el('span', { textContent: text }), s);
   };
+  // One of a few, each with a sentence that says what it does.
+  const pick = <K extends Having<string>>(k: K, options: { id: Config[K]; name: string; about: string }[]) =>
+    options.map(({ id, name, about }) => {
+      const i: HTMLInputElement = el('input', {
+        type: 'radio',
+        name: k,
+        onchange: () => {
+          put(k, id);
+        },
+      });
+      sync.push(() => (i.checked = ui[k] === id));
+      return el('label', { className: 'grade' }, i, el('span', {}, el('b', { textContent: name }), about));
+    });
   const group = (t: string, ...k: Node[]) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
   const { show } = dialog(
     { id: 'custom', title: 'Customize' },
@@ -156,6 +170,7 @@ export function settings() {
           ['km/h', 'km/h'],
         ]),
       ),
+      group('Graphics', ...pick('graphics', CHOICES)),
       group(
         'Places',
         choose('markers', 'Show as', [

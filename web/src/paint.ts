@@ -4,9 +4,9 @@
 // The page has no copy of a mesh that is on the graphics chip, see chip.ts, and this needs none.
 import type { Item, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
-import { onlyOnChip } from './chip.ts';
+import { dropList, onlyOnChip } from './chip.ts';
 import { Kit } from './buildings/kit.ts';
-import { mBuild, shared } from './materials.ts';
+import { mBuild, shared, wallShader, walls } from './materials.ts';
 // Red, green and blue as the meshes have them: 0 to 255, the root of the light. See Kit in buildings/kit.ts.
 export type Ink = readonly [r: number, g: number, b: number];
 interface Spot {
@@ -27,8 +27,8 @@ export function inkOf(hex: string): Ink {
 }
 // The fourth number of a corner says whether it has a color. l: how light the wall is by itself.
 export const mPaint = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-mPaint.onBeforeCompile = (s, r) => {
-  mBuild.onBeforeCompile(s, r);
+mPaint.onBeforeCompile = (s) => {
+  wallShader(s);
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 aP;flat varying vec4 vP;')
     .replace('#include <color_vertex>', '#include <color_vertex>\nvP=aP;');
@@ -40,6 +40,7 @@ mPaint.onBeforeCompile = (s, r) => {
 };
 mPaint.customProgramCacheKey = () => 'painted homes';
 shared.add(mPaint);
+walls.add(mPaint);
 const closest = (row: Spot[], x: number, y: number) => {
   let best = row[0],
     far = Infinity;
@@ -143,6 +144,6 @@ export function unpaint(t: Tile) {
   for (const mesh of [t.far, ...(t.items ?? []).map((it) => it.mesh)]) {
     if (mesh?.material !== mPaint) continue;
     mesh.material = mBuild;
-    mesh.geometry.deleteAttribute('aP');
+    dropList(mesh.geometry, 'aP');
   }
 }

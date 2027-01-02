@@ -37,6 +37,7 @@ Useful first, then fast, then realistic.
 | **Streets and buildings** | Streets and outlines, in every county. Domes, towers and some bridges in their real shape, in 16 counties so far | Windows, doors and walls. Many heights and building types |
 | **Addresses** | Exact in 420 counties so far, such as the one around Las Vegas | Elsewhere, to within a few houses |
 | **Homes sold** | Public records: more than 1.2 million sales in 243 counties, and apartments in Manhattan | Which side of a floor an apartment is on |
+| **Flood and wildfire risk** | FEMA's flood zones in Massachusetts so far, and wildfire classes of the US Forest Service in 18 counties. Made for areas, not for one home | Nothing is guessed: what is not mapped says so |
 | **A home's year and size** | Tax records, in 98 counties so far. Beds and baths in 15 of them | Not shown elsewhere |
 | **Typical prices** | By zip code and area, nearly everywhere | They say little about one home |
 | **Time to work** | The quickest way by car on real streets | Rush hour: an average for the whole metro area |

@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { setNight } from './materials.ts';
 import { HAZE, VIEW, reach } from './world.ts';
+import { more } from './more.ts';
 import type { Weather } from './config.ts';
 import type { Rider } from './types.ts';
 const C = (c: string) => new T.Color(c),
@@ -49,7 +50,8 @@ export function sky(scene: T.Scene) {
     back = day.clone(),
     fog = new T.Fog('#b9d3e6', HAZE, VIEW),
     air: Air = { ...AIR.clear },
-    cloud = C(AIR.clear.colour);
+    cloud = C(AIR.clear.colour),
+    now = { up: 1, low: 0 }; // how high the sun is, and how close to the horizon, from 0 to 1
   let hour = 13,
     from: Air = { ...air },
     was = cloud.clone(),
@@ -64,6 +66,7 @@ export function sky(scene: T.Scene) {
     const e = Math.sin(((h - 6) / 12) * Math.PI),
       up = Math.min(1, Math.max(0, (e + 0.12) / 0.4)),
       low = Math.max(0, 1 - Math.abs(e) / 0.28);
+    Object.assign(now, { up, low });
     sun.position.set(Math.cos(((h - 6) / 12) * Math.PI), Math.max(0.08, e), 0.35);
     sun.intensity = 2.2 * up * air.sun;
     sun.color.copy(lerp(C('#fff1d6'), C('#ff9a55'), low));
@@ -85,6 +88,8 @@ export function sky(scene: T.Scene) {
   };
   return {
     air,
+    now,
+    sun,
     setTime,
     // atOnce: before the first picture there is nothing to turn from.
     setWeather(w: Weather, atOnce: boolean) {
@@ -97,8 +102,8 @@ export function sky(scene: T.Scene) {
     follow(me: Rider, dt: number) {
       if (turned < 1) turn(turned + dt / TURN);
       const far = reach(me.z);
-      fog.far = (VIEW + far * 0.95) * air.far;
-      fog.near = (HAZE + far * 0.6) * air.near;
+      fog.far = (VIEW + more.view + far * 0.95) * air.far;
+      fog.near = (HAZE + more.view * 0.5 + far * 0.6) * air.near;
       const h = (me.h ?? 300) + me.z;
       lamp.position.set(me.x, h + 1.6, -me.y);
       lamp.target.position.set(me.x + Math.sin(me.a) * 20, h - 0.5 - me.z * 0.3, -(me.y + Math.cos(me.a) * 20));

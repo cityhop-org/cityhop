@@ -10,6 +10,7 @@ import { isOriginsFile } from '../web/src/origins-file.ts';
 import { isPartsFile } from '../web/src/parts-file.ts';
 import { isEthnicity, isPeople } from '../web/src/people.ts';
 import { saved } from '../web/src/read.ts';
+import { isFire, isFlood } from '../web/src/risk-files.ts';
 import { isZones } from '../web/src/school-zones.ts';
 import { isRoads, isWaysIndex, isWaysSquare } from '../web/src/ways-file.ts';
 
@@ -32,6 +33,8 @@ const KINDS = {
   schools: [f.isSchools],
   districts: [isDistricts],
   zones: [isZones],
+  flood: [isFlood],
+  fire: [isFire],
   people: [isPeople],
   ethnicity: [isEthnicity],
   gates: [f.isGates],
