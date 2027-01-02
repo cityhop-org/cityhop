@@ -2,6 +2,7 @@
 // question leaves this device: only the street files of the counties are asked for. See issue 21.
 import { placeOf } from './files.ts';
 import { raw } from './net.ts';
+import { DATA, town } from './town.ts';
 import type { By, Way } from './route-graph.ts';
 import type { Point } from './types.ts';
 
@@ -96,9 +97,12 @@ export function router(fetchFile: (code: string) => Promise<ArrayBuffer | null>,
     return answer;
   };
 }
+// '' is a town of its own, such as New York.
+const ofTown = town === 'local' ? null : DATA + 'ways.json.gz',
+  fileFor = async (code: string) => (code ? (await placeOf(code))('ways', 'ways.json.gz') : ofTown);
 export const route = router(
   async (code) => {
-    const u = (await placeOf(code))('ways', 'ways.json.gz');
+    const u = await fileFor(code);
     return u ? raw(u) : null;
   },
   () => new Worker(new URL('./route-worker.ts', import.meta.url), { type: 'module' }),
