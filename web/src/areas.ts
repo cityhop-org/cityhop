@@ -3,7 +3,7 @@
 // border is cut into short pieces, and a piece that lies on one that is already there is left out. The first kind in KINDS wins.
 import type { Border, MapFile } from './formats.ts';
 import type { Point } from './types.ts';
-import { awayFrom, unpack } from './county.ts';
+import { awayFrom, counties, countyAt, now, unpack } from './county.ts';
 // The same names as their switches in sources.ts. highs: districts that only have high schools, over those for the younger ones. They go with
 // the switch for districts, see switchOf. uppers, middles, firsts: school zones of each level, which share a switch too.
 export const KINDS = ['counties', 'districts', 'highs', 'uppers', 'middles', 'firsts', 'cities', 'zips'] as const;
@@ -65,6 +65,18 @@ export function joined(lists: Area[][]) {
   const all: Area[] = [];
   for (const l of lists) for (const a of l) add(all, a);
   return all;
+}
+// A county whose land is this close, in metres, is asked for its towns, zip codes and school districts too.
+const BEYOND = 1500;
+// Which counties' files are needed: that of the one the rider is in, and of those whose land is close.
+export function countiesNear({ x, y }: { x: number; y: number }) {
+  const have = counties(),
+    here = now.county ?? '';
+  if (have.length < 2) return [here];
+  const out = new Set([here]);
+  for (let i = 0; i < 8; i++)
+    out.add(countyAt(x + BEYOND * Math.sin((i * Math.PI) / 4), y + BEYOND * Math.cos((i * Math.PI) / 4)));
+  return [...out].filter((c) => have.includes(c));
 }
 // The areas of some small maps, one for each county that is near, and zip codes as index.json.gz has them.
 export function gather(maps: MapFile[], zips: Record<string, number[][]>, on: (k: Kind) => boolean): Areas {

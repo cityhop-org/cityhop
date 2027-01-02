@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { KINDS, area, areaAt, countyName, dividing, gather, sides } from '../../web/src/areas.ts';
-import { crossing, sentence } from '../../web/src/crossing.ts';
 import { meet } from '../../web/src/border-signs.ts';
 const all = () => true,
   box = (name, x0, y0, x1, y1) =>
@@ -98,74 +97,6 @@ test('the real borders of Denver: one line for the county and the city, which ar
   assert.ok(twice.length < 20, `${twice.length} points of a second line`);
 });
 
-const ride = (path, on = all, step = 5) => {
-  const said = [];
-  let t = 0;
-  const c = crossing(
-    (s) => said.push(s),
-    () => t,
-  );
-  path.forEach(([x, y], i) => {
-    const [a, b] = path[i - 1] ?? [x, y],
-      n = i ? Math.ceil(Math.hypot(x - a, y - b) / step) : 1;
-    for (let s = 1; s <= n; s++) {
-      t += 250;
-      c.look({ x: a + ((x - a) * s) / n, y: b + ((y - b) * s) / n }, made, on);
-    }
-  });
-  return said;
-};
-test('crossing is said once, in one sentence, and once more on the way back', () => {
-  assert.deepEqual(
-    ride(
-      [
-        [-200, 100],
-        [200, 100],
-      ],
-      (k) => k === 'counties',
-    ),
-    ['Now in Elm County'],
-  );
-  const there = ride([
-    [-200, 500],
-    [200, 500],
-  ]);
-  assert.equal(there.at(-1), 'Now in Elm County, outside Acorn');
-  assert.ok(there.length <= 2);
-  assert.deepEqual(
-    ride(
-      [
-        [-200, 100],
-        [60, 100],
-        [-200, 100],
-      ],
-      (k) => k === 'counties',
-    ),
-    ['Now in Elm County', 'Now in Oak County'],
-  );
-});
-test('a street along the line says nothing, nor does a search that lands over there', () => {
-  const zigzag = Array.from({ length: 20 }, (_, i) => [i % 2 ? 8 : -8, 20 + i * 40]);
-  assert.deepEqual(
-    ride(zigzag, (k) => k === 'counties'),
-    [],
-  );
-  assert.deepEqual(
-    ride(
-      [
-        [-900, 100],
-        [900, 100],
-      ],
-      all,
-      1e4,
-    ),
-    [],
-  );
-});
-test('a sentence goes from small to large', () => {
-  assert.equal(sentence(['Zip 00002', 'Acorn', 'Oak County']), 'Now in Zip 00002, Acorn, Oak County');
-  assert.equal(sentence(['outside Acorn']), 'Now outside Acorn');
-});
 test('the sign hangs where the way ahead meets the line', () => {
   const runs = dividing(made, wide, (k) => k === 'counties'),
     [best] = meet({ x: -50, y: 300, a: Math.PI / 2 }, runs, 170);

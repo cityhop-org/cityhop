@@ -1,59 +1,63 @@
-// "Now in DeKalb County": said once when the rider goes over a border, and not when a search or a click on the map puts them somewhere else.
-import type { Area, Areas, Kind } from './areas.ts';
-import { KINDS, areaAt, called, toBorder } from './areas.ts';
-const OVER = 12, // metres past a border. Else a street along it would say it again and again
-  TOGETHER = 7000, // ms. Two borders that were meant to be one are crossed one after the other, and are one message
-  JUMP = 250; // metres between two looks, which nobody rides
-const outside = (w: string) => w.startsWith('outside');
-// From the smallest to the largest, as in an address.
-export function sentence(words: string[]) {
-  const all = [...words.filter((w) => !outside(w)), ...words.filter(outside)];
-  return `Now ${outside(all[0]) ? '' : 'in '}${all.join(', ')}`;
+// When to say "Now in Hoboken, Hudson County, NJ": once for everything that changed at a border, and not when a search or a click on the map
+// puts the rider somewhere else. No page and no map here: new-place.ts tells it the names, and shows what comes back.
+const QUIET = 3000, // ms after such a jump: the county of the new spot is known a little later
+  SETTLE = 900, // ms. Borders that were meant to be one are crossed one after the other, and are one message
+  HOLD = 3800, // ms before the next one, so that each can be read
+  AGAIN = 5 * 60e3; // ms. Someone who was just there knows it
+// Names of where the rider is. '' where there is none, such as outside any city, and null while it is not known.
+export interface Names {
+  state: string | null;
+  county: string | null;
+  city: string | null;
+  school: string | null; // a zone or a district
 }
-interface Spot {
-  x: number;
-  y: number;
+export interface Message {
+  name: string;
+  place: string; // what it lies in
+  large: boolean; // a city, a county or a state, and not only another school
+  text: string; // all of it as one sentence
 }
-export function crossing(say: (text: string) => void, clock = () => performance.now()) {
-  const where = new Map<Kind, Area | null>(),
-    words = new Map<Kind, string>();
-  let last: Spot | null = null,
+const KINDS = ['state', 'county', 'city', 'school'] as const;
+type Kind = (typeof KINDS)[number];
+// From small to large, as in an address. short: the state's two letters, which do unless the state is new too.
+export function message(names: Names, short: string, news: ReadonlySet<Kind>): Message {
+  const { city, county, school, state } = names,
+    large = news.has('state') || news.has('county') || news.has('city'),
+    full = news.has('state') || !news.has('city') ? state : short,
+    all = large ? [news.has('city') ? city : '', county, full] : [school],
+    [name = '', ...rest] = all.flatMap((n) => n || []);
+  return { name, place: rest.join(', '), large, text: `Now in ${[name, ...rest].join(', ')}` };
+}
+// Called a few times a second. Gives a message back when it is time to say it.
+export function crossing(clock = () => performance.now()) {
+  const here: Names = { state: null, county: null, city: null, school: null },
+    left = new Map<string, number>(), // when the rider left a place they know
+    news = new Set<Kind>();
+  let quiet = 0,
+    since = 0,
     said = -Infinity;
-  // Whether the rider came into another area of this kind.
-  const entered = (k: Kind, areas: Areas, { x, y }: Spot, jumped: boolean) => {
-    const a = areaAt(areas[k], x, y),
-      was = where.get(k) ?? null;
-    if (jumped || !where.has(k)) {
-      where.set(k, a);
-      return false;
-    }
-    const edge = a ?? was;
-    if (a?.name === was?.name || !edge || toBorder(edge, x, y) < OVER) return false;
-    where.set(k, a);
-    // No county at all is open water, or one that is not known yet.
-    if (k === 'counties' && !a) return false;
-    const name = called(k, a, was);
-    words.set(k, name);
-    return name !== '';
+  const change = (k: Kind, to: string | null, t: number) => {
+    const was = here[k];
+    if (to === was) return;
+    here[k] = to;
+    // One that was not said yet is as new as before.
+    if (was && !news.has(k)) left.set(`${k} ${was}`, t);
+    news.delete(k);
+    if (!to || was === null || t < quiet || t - (left.get(`${k} ${to}`) ?? -Infinity) < AGAIN) return;
+    if (!news.size) since = t;
+    news.add(k);
   };
-  return {
-    // What it knew is of other areas now.
-    forget() {
-      last = null;
-    },
-    look({ x, y }: Spot, areas: Areas, on: (k: Kind) => boolean) {
-      const jumped = !last || Math.hypot(x - last.x, y - last.y) > JUMP,
-        t = clock();
-      last = { x, y };
-      if (t - said > TOGETHER) words.clear();
-      let news = false;
-      for (const k of KINDS) {
-        if (!on(k)) where.delete(k);
-        else if (entered(k, areas, last, jumped)) news = true;
-      }
-      if (!news) return;
-      said = t;
-      say(sentence([...KINDS].reverse().flatMap((k) => words.get(k) || [])));
-    },
+  return (names: Names, short: string, jumped: boolean): Message | null => {
+    const t = clock();
+    if (jumped) {
+      quiet = t + QUIET;
+      news.clear();
+    }
+    for (const k of KINDS) change(k, names[k], t);
+    if (!news.size || t - since < SETTLE || t - said < HOLD) return null;
+    const m = message(here, short, news);
+    news.clear();
+    said = t;
+    return m;
   };
 }

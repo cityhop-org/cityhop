@@ -9,6 +9,7 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
+  isEntering = oneOf('all', 'line', 'large', 'none'),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
@@ -53,6 +54,7 @@ export interface Config {
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
   real: boolean; // the time and the weather there now, until someone picks their own
+  entering: Of<typeof isEntering>; // the line that says where you are, and the large message, see new-place.ts
   ethnicity: boolean; // on a home card, see people-part.ts. Off until somebody turns it on
 }
 export const FALLBACK: Config = {
@@ -102,6 +104,7 @@ export const FALLBACK: Config = {
   hour: 13,
   weather: 'clear',
   real: true,
+  entering: 'all',
   ethnicity: false,
 };
 export const OVER: Over[] = ['prices', 'sold', 'food', 'coffee', 'shop', 'civic'];
@@ -171,6 +174,7 @@ export function merge(base: Config, extra: unknown): Config {
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
     real: yes('real', base.real),
+    entering: own(isEntering, x.entering, base.entering),
     ethnicity: yes('ethnicity', base.ethnicity),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
   };

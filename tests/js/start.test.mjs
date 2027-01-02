@@ -62,6 +62,13 @@ const LATER = [
   ...['own-trips.ts', 'my-places.ts', 'drive-part.ts', 'drive.ts', 'trips.ts', 'lookup.ts', 'my-places-panel.ts'],
   ...[
     'border-lines.ts',
+    'new-place.ts',
+    'where.ts',
+    'place-line.ts',
+    'place-words.ts',
+    'place-look.ts',
+    'arrival.ts',
+    'crossing.ts',
     'border-tap.ts',
     'both-sides.ts',
     'sides-panel.ts',

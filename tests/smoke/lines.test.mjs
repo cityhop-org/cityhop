@@ -61,15 +61,17 @@ test.after(async () => {
   server.close();
 });
 const errors = [];
-async function visit(query, bad = () => false) {
+async function visit(query, bad = () => false, config = {}) {
   asked = [];
   errors.length = 0;
   broken = bad;
   const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => {
+  await page.addInitScript((config) => {
     navigator.clipboard.writeText = (t) => ((window.copied = t), Promise.resolve());
-  });
+    if (!localStorage.getItem('city-ride-ui'))
+      localStorage.setItem('city-ride-ui', JSON.stringify({ ...config, v: 6 }));
+  }, config);
   await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 40000 });
   // Rides without a stop, above the roofs. Notes when that fails, and when there is nothing below or ahead.
@@ -189,7 +191,7 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
-test('the county line is drawn, says once that it was crossed, and has a switch', async () => {
+test('the county line is drawn, and has a switch', async () => {
   // The pieces of the counties come without their towns, so this is a made-up one around the start.
   const near = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.around.json.gz')))),
     { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
@@ -204,19 +206,6 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
   // Up to the line: both names hang there.
   await page.evaluate(() => Object.assign(ride.me, { x: ride.me.x - 200, v: 0, h: null }));
   await until(page, () => /Jefferson County.*Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
-  await page.evaluate(() => {
-    window.heard = [];
-    new MutationObserver(() => {
-      const t = document.getElementById('said').textContent;
-      if (t) window.heard.push(t);
-    }).observe(document.getElementById('said'), { childList: true });
-  });
-  await turn(page, 270, 25);
-  await until(page, () => window.heard.length > 0);
-  await titled(page, 'Jefferson County');
-  await turn(page, 270, 0);
-  await page.waitForTimeout(1500);
-  assert.deepEqual(await page.evaluate(() => window.heard), ['Now in Jefferson County']);
   // Off: nothing is left of it, and the choice is kept.
   await page.click('#lay');
   await page.click('#lay-counties');
@@ -231,6 +220,123 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
     await until(page, () => !Object.keys(ride.borders()).length);
   }
   delete made['/data/us/08031.around.json.gz'];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('over a county and a city line: one large message, and a line of places in which only what changed moves', async (t) => {
+  // Two made-up towns that meet at the county line, and school zones on the Denver side only.
+  const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
+  for (const code of ['08031', '08059']) {
+    const from = (f) => JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.${f}json.gz`)))),
+      near = from('around.'),
+      [x, y] = from('').start.map(Math.round),
+      ring = (a, b) => [x + a, y - 2000, b - a, 0, 0, 4000, a - b, 0, 0, -4000];
+    near.map.cities = [
+      ['Acorn', [x, y], [ring(0, 2000)]],
+      ['Birch', [x, y], [ring(-2000, 0)]],
+    ];
+    made[`/data/us/${code}.around.json.gz`] = near;
+    if (code === '08031')
+      made[`/data/us/${code}.zones.json.gz`] = {
+        ...{ source: 'Made-up Schools', url: 'https://example.org/', licence: 'CC0' },
+        ...{ licence_url: 'https://example.org/terms', year: '2026-27', note: 'Families can also choose.' },
+        zones: [[0, [['Oak School', 'K-5', null, null]], [0]]],
+        rings: [ring(0, 3000)],
+      };
+  }
+  online = { '08031': { ...files, zones: 'mark' }, '08059': files };
+  t.after(() => {
+    online = null;
+    for (const k of Object.keys(made)) delete made[k];
+  });
+  const page = await visit(DENVER),
+    early = [...asked],
+    parts = () =>
+      page.evaluate(() => [...document.querySelectorAll('#places span:not([hidden])')].map((e) => e.textContent)),
+    places = () => page.evaluate(() => [...document.querySelectorAll('#places span')].map((e) => e.offsetLeft));
+  assert.ok(!early.some((p) => /districts|zones|new-place/.test(p)), 'nothing of it before the first picture');
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await until(page, () => document.querySelectorAll('#places span:not([hidden])').length === 4);
+  const before = await parts();
+  assert.deepEqual([before[0], before[1], before[3]], ['Acorn', 'Denver County, CO', 'Oak School']);
+  const tip = await page.evaluate(() => document.querySelector('#places .school').title);
+  assert.match(
+    tip,
+    /^Assigned elementary school: Oak School\. School district: Denver.*2026-27\. Families can also choose\.$/,
+  );
+  assert.equal(await page.isVisible('#arrival'), false, 'the start is no arrival');
+  await settled(page);
+  const stood = await places();
+  await page.evaluate(() => {
+    window.seen = { large: [], heard: [], moved: [] };
+    const big = document.getElementById('arrival'),
+      heard = document.getElementById('heard');
+    new MutationObserver(() => {
+      const name = [...big.querySelectorAll('div')].map((e) => e.textContent).join(' | ');
+      if (!name) return;
+      const a = big.getBoundingClientRect(),
+        hit = (q) => {
+          const b = document.querySelector(q).getBoundingClientRect();
+          return b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        };
+      window.seen.large.push([name, ['#hud', '#go', '#compass', '#set', '#places'].filter(hit).join()]);
+    }).observe(big, { childList: true });
+    new MutationObserver(() => window.seen.heard.push(heard.textContent)).observe(heard, { childList: true });
+    for (const c of document.querySelectorAll('#places span'))
+      new MutationObserver(() => window.seen.moved.push(c.className)).observe(c, { childList: true });
+  });
+  await turn(page, 270, 25);
+  await until(page, () => window.seen.large.length > 0);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await page.waitForTimeout(4500);
+  const seen = await page.evaluate(() => window.seen);
+  assert.equal(seen.large.length, 1, JSON.stringify(seen.large));
+  assert.match(seen.large[0][0], /^Birch \| Jefferson County, CO \| Zip 802\d\d: homes ~\$\d+K, rent ~\$[\d,]+\/mo$/);
+  assert.equal(seen.large[0][1], '', 'it covers nothing');
+  assert.equal(seen.heard.length, 1);
+  assert.match(seen.heard[0], /^Now in Birch, Jefferson County, CO\. Zip/);
+  assert.equal(await page.isVisible('#arrival'), false, 'it goes away by itself');
+  const after = await parts();
+  assert.deepEqual([after[0], after[1]], ['Birch', 'Jefferson County, CO']);
+  assert.match(after[3], /^Jefferson County School District/, 'nobody publishes zones here, so it is the district');
+  assert.deepEqual(await places(), stood, 'the line kept its size');
+  if (before[2] === after[2]) assert.ok(!seen.moved.includes('zip'), 'what did not change stood still');
+  assert.ok(!asked.some((p) => /08059\.zones/.test(p)), 'nobody asks for a file that is not there');
+  // On a phone only the first two have room, and there they touch nothing.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await until(page, () => document.getElementById('places').offsetWidth < 380);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const a = document.getElementById('places').getBoundingClientRect(),
+        hit = ['#by', '#go', '#corner', '#hud'].filter((q) => {
+          const b = document.querySelector(q).getBoundingClientRect();
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        });
+      return [[...document.querySelectorAll('#places span')].filter((e) => e.offsetWidth).length, hit, a.right < 390];
+    }),
+    [2, [], true],
+  );
+  // Its switch is in Customize.
+  const choose = (v) => page.evaluate(async (entering) => (await import('/src/config.ts')).setConfig({ entering }), v);
+  await choose('large');
+  assert.equal(await page.isVisible('#places'), false);
+  await choose('line');
+  assert.equal(await page.isVisible('#places'), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+test('in New York, whose map is no county file, the line names the assigned school', async () => {
+  // Beside Jefferson Market Library.
+  const page = await visit('?spot=40.734600,-73.999200,30');
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await until(page, () => /^PS \d+/.test(document.querySelector('#places .school')?.textContent ?? ''));
+  const said = await page.evaluate(() => [...document.querySelectorAll('#places span')].map((e) => e.textContent));
+  assert.deepEqual(said.slice(0, 3), ['New York', 'New York County, NY', '10011']);
+  assert.match(
+    await page.evaluate(() => document.querySelector('#places .school').title),
+    /^Assigned elementary school: PS .*High: by choice.*School year \d{4}-\d\d\./,
+  );
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -335,7 +441,7 @@ const openHome = (page, line, far) =>
       return [part.offsetHeight, ...[...part.parentElement.children].map((e) => e.offsetTop)];
     }, id);
 test('school districts: their line, and what the card of a home near it says', async () => {
-  const page = await visit(DENVER),
+  const page = await visit(DENVER, undefined, { entering: 'none' }),
     line = (await page.evaluate(() => ride.me.x)) - 275;
   await settled(page);
   assert.ok(!asked.some((p) => p.includes('districts')), 'nothing is asked for before someone wants it');
@@ -403,7 +509,7 @@ test('school zones: the card names the schools, warns near a border, and the lin
   });
   const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
   online = { '08031': { ...files, zones: 'mark' }, '08059': files };
-  const page = await visit(DENVER),
+  const page = await visit(DENVER, undefined, { entering: 'none' }),
     line = (await page.evaluate(() => ride.me.x)) - 275;
   await settled(page);
   assert.ok(!asked.some((p) => /zones\.json/.test(p)), 'nothing is asked for before someone wants it');

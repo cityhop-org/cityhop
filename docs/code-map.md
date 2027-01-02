@@ -51,7 +51,11 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
-    web/src/crossing.ts    "Now in DeKalb County", once
+    web/src/where.ts       where the rider is: county, city, zip code, school district and zones. The one place that decides it
+    web/src/new-place.ts   says it in words, some seconds after the first picture
+    web/src/place-line.ts  the line of places at the bottom, place-words.ts what stands in it, place-look.ts its look and its movement
+    web/src/arrival.ts     the large message for a new city, county or state
+    web/src/crossing.ts    when a message is worth saying, and "Now in Hoboken, Hudson County, NJ"
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
     web/src/beyond.ts      lines.ts and what it needs, as one file to fetch

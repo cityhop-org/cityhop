@@ -215,6 +215,12 @@ export function settings() {
       ),
       group(
         'Status panel',
+        choose('entering', 'Places you enter', [
+          ['all', 'Line and large messages'],
+          ['line', 'Only the line'],
+          ['large', 'Only large messages'],
+          ['none', 'Nothing'],
+        ]),
         choose('hud', 'Readout', [
           ['compact', 'Small'],
           ['full', 'Full'],

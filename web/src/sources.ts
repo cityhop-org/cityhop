@@ -125,7 +125,7 @@ export const SOURCES: Source[] = [
   { id: 'layers', name: 'Schools and restrooms', by: 'NYC Open Data', town: 'layers.json.gz', own: true },
   { id: 'counties', name: 'County lines', by: 'US Census', line: true },
   {
-    id: 'districts', // off, a home card still asks for the county's file when it opens: it is about that home
+    id: 'districts', // off, a home card and the line of places still ask for the county's file, see where.ts
     name: 'School district lines',
     by: 'National Center for Education Statistics',
     file: ['districts', 'districts.json.gz'],

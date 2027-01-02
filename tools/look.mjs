@@ -85,6 +85,7 @@ function inspect(phone) {
       '#fly',
       '#home',
       '#said.on',
+      '#places',
     ]
       .map((q) => document.querySelector(q))
       .filter((e) => e && seen(e));

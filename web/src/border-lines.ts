@@ -1,28 +1,24 @@
-// Shows where counties, cities and zip codes end: a line on the ground, a low curtain over it when you are close, the names of both sides, and
-// one short message when you cross. areas.ts works out where the lines are, border-map.ts draws them on the small map. Loaded some seconds
+// Shows where counties, cities and zip codes end: a line on the ground, a low curtain over it when you are close, and the
+// names of both sides. new-place.ts says where you came to. areas.ts works out where the lines are, border-map.ts draws them on the small map. Loaded some seconds
 // after the start, and not at all while every switch of it is off. All lines of the city are one shape, so they cost two draw calls.
 import type { Areas, Kind, Run } from './areas.ts';
 import type { Crossed } from './both-sides.ts';
 import type { Rider, Tile, Vec3 } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { smallMap } from './files.ts';
-import { counties, countyAt, now } from './county.ts';
 import { at, index } from './world.ts';
 import { S, hgt } from './tile-shape.ts';
 import { on } from './sources.ts';
 import { ui } from './config.ts';
-import { KINDS, dividing, gather, joined, sides, switchOf } from './areas.ts';
+import { KINDS, countiesNear, dividing, gather, joined, sides, switchOf } from './areas.ts';
 import { borderMap } from './border-map.ts';
 import { districts } from './districts.ts';
 import { zoneAreas, zones as schoolZones } from './school-zones.ts';
-import { crossing } from './crossing.ts';
 import { paints } from './border-paint.ts';
 import { across, signs } from './border-signs.ts';
 import { reach, struck } from './border-tap.ts';
 const STEP = 8, // metres between two points of a line, so that it follows the ground
-  MOST = 60, // squares looked at before the line is drawn again
-  // A county whose land is this close is asked for its towns and zip codes too.
-  BEYOND = 1500;
+  MOST = 60; // squares looked at before the line is drawn again
 const isOn = (k: Kind) => on(switchOf(k));
 interface Made {
   t: Tile;
@@ -73,7 +69,6 @@ export function borderLines(
   scene: T.Scene,
   cam: T.PerspectiveCamera,
   tiles: Map<string, Tile>,
-  say: (text: string) => void,
   open: (c: Crossed) => void, // shows what is known about both sides
 ) {
   const made = new Map<string, Made>(),
@@ -87,7 +82,6 @@ export function borderLines(
       return mesh;
     }),
     sign = signs(document.getElementById('marks') ?? document.body, cam, open),
-    crossed = crossing(say),
     map = borderMap();
   let areas: Areas = {},
     known = '',
@@ -95,17 +89,8 @@ export function borderLines(
     fresh = 0,
     tick = 0;
   const any = () => KINDS.some(isOn);
-  // Which counties' files are needed: that of the one the rider is in, and of those whose land is close.
-  const wanted = ({ x, y }: Rider) => {
-    const have = counties();
-    if (have.length < 2) return [now.county ?? ''];
-    const out = new Set([now.county ?? '']);
-    for (let i = 0; i < 8; i++)
-      out.add(countyAt(x + BEYOND * Math.sin((i * Math.PI) / 4), y + BEYOND * Math.cos((i * Math.PI) / 4)));
-    return [...out].filter((c) => have.includes(c));
-  };
   const learn = async (me: Rider) => {
-    const codes = any() ? wanted(me) : [],
+    const codes = any() ? countiesNear(me) : [],
       { zips } = index(),
       key = [KINDS.filter(isOn), codes, isOn('zips') && Object.keys(zips).length].join(' ');
     if (key === known) return;
@@ -129,7 +114,6 @@ export function borderLines(
     made.clear();
     dirty = true;
     map.know(areas);
-    crossed.forget();
   };
   const upload = () => {
     dirty = false;
@@ -199,7 +183,6 @@ export function borderLines(
       if (tick++ % 15 === 0) {
         sweep();
         void learn(me);
-        crossed.look(me, areas, isOn);
         sign.pick(
           me,
           [...made.values()].flatMap((q) => q.runs),

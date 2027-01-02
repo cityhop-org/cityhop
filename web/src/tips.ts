@@ -43,7 +43,7 @@ export function tips() {
     box.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   }
   function over(e: Event, wait: number) {
-    const b = e.target instanceof Element ? e.target.closest('button[title],a[title]') : null;
+    const b = e.target instanceof Element ? e.target.closest('button[title],a[title],#places [title]') : null;
     if (e.target instanceof Node && at?.contains(e.target)) return;
     hide();
     if (!(b instanceof HTMLElement)) return;

@@ -12,6 +12,7 @@ import type { gateways } from './gates.ts';
 import type { landmarks } from './landmarks.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
+import type { newPlace } from './new-place.ts';
 import type { there } from './there.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { $, must } from './page.ts';
@@ -132,12 +133,29 @@ function lines(scene: T.Scene, cam: T.PerspectiveCamera) {
       if (asked || performance.now() < world.firstMs + LATER || !LINES.some(on)) return;
       asked = true;
       import('./border-lines.ts')
-        .then((m) => (here = m.borderLines(scene, cam, tiles, say, open)))
+        .then((m) => (here = m.borderLines(scene, cam, tiles, open)))
         .catch((e: unknown) => {
           console.warn('No lines for now', e);
           setTimeout(() => (asked = false), 5000);
         });
     },
+  };
+}
+// The line that says where you are, and the large message for a new city, county or state, see new-place.ts. As late as the lines are.
+function named() {
+  const LATER = 3000;
+  let here: ReturnType<typeof newPlace> | null = null,
+    asked = false;
+  return () => {
+    here?.(me);
+    if (asked || performance.now() < world.firstMs + LATER || ui.entering === 'none') return;
+    asked = true;
+    import('./new-place.ts')
+      .then((m) => (here = m.newPlace()))
+      .catch((e: unknown) => {
+        console.warn('No names of places for now', e);
+        setTimeout(() => (asked = false), 5000);
+      });
   };
 }
 function layerList() {
@@ -291,6 +309,7 @@ export function second(hands: Hands) {
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
+    where = named(),
     doors = gated(scene),
     domes = buildingParts(),
     marks = famous(domes),
@@ -400,6 +419,7 @@ export function second(hands: Hands) {
     // A few times a second. zip: of the rider.
     look(zip: string) {
       borders.look();
+      where();
       marks.look();
       spouts.look();
       timed('traffic for new streets', () => {
