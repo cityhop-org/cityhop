@@ -6,11 +6,11 @@ export interface Said {
   text: string;
   why?: string;
 }
-// A number, with what it is above it. date: of a sale, as "2025-09", for its colour.
+// A number, with what it is above it. colour: of a sale, for how long ago it was.
 export interface Price {
   label: string;
   big: string;
-  date?: string;
+  colour?: string;
   why?: string;
 }
 export interface Source {
@@ -38,11 +38,11 @@ const MARK = ' ~',
       .map((s) => `${s}.`)
       .join(' ');
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-function ownPrice({ price, month, date, unit, doubt }: Deal, source: string): Price {
+function ownPrice({ price, month, colour, unit, doubt }: Deal, source: string): Price {
   return {
     label: `Sold ${month}${unit && ` \u00b7 ${unit}`}`,
     big: price || 'Price not clear',
-    date,
+    colour,
     why: doubt ? why(doubt, `Source: ${source}`) : undefined,
   };
 }

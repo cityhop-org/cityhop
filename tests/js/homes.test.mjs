@@ -21,7 +21,7 @@ function town(list, { v = [], sales, flats } = {}) {
   const b = list.map(([k, shape, h = 8, type]) => [h * 10, k, 0, k === 2 ? shape : [], type]),
     outlines = list.map(([k, P]) => (k === 2 ? null : P)),
     t = { i: 0, j: 0, H: new Float32Array(1089).fill(5), entries: b, taxed: v, outlines };
-  if (sales) soldHomes(t, { sales, newest: '2025-09' }, b, outlines, () => 5);
+  if (sales) soldHomes(t, [{ sales, newest: '2025-09' }], b, outlines, () => 5);
   if (flats) soldFloors(t, { b, s: flats }, outlines, () => 5);
   tiles.clear();
   tiles.set('0_0', t);
