@@ -14,6 +14,8 @@ import { at } from './world.ts';
 import { lookUp } from './links.ts';
 import { zipAt } from './geo.ts';
 import { soldNear } from './sold.ts';
+import type { Shown as Seen } from './sold.ts';
+import { showing } from './over-need.ts';
 import { lookedUp, targetNear } from './target.ts';
 const COL: Record<string, string | undefined> = { rent: '#12a150', sale: '#1f6feb', sold: '#8b93a1' },
   WORD: Record<string, string | undefined> = {
@@ -200,17 +202,18 @@ export function pins(
   };
   return {
     // Returns the screen boxes in use, so place markers can keep clear of them.
-    pick(me: Rider, ui: Config) {
+    pick(me: Rider, ui: Config, more: Seen[] = []) {
       const near: Near[] = [];
       if (ui.listings)
         for (const o of all) {
           const far = Math.hypot(o.d.x - me.x, o.d.y - me.y);
           if (o.ground != null && far <= reach(o.d.kind, me.z)) add(near, o, far, far < 220 && !!o.more);
         }
-      for (const { o, far, q } of soldNear(me, ui.listings)) {
+      for (const { o, far, q } of soldNear(me, showing(ui) === 'sold')) {
         if (q) o.outline = q.P;
         add(near, o, far, far < 140);
       }
+      for (const { o, far } of more) add(near, o, far, far < 140);
       // the house looked up goes before all others
       for (const { o, far } of targetNear(me)) add(near, o, Math.min(far, 1) - 2, true);
       near.sort((a, b) => a.far - b.far);

@@ -45,6 +45,8 @@ import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
 import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
+import type { overHomes } from './over-homes.ts';
+import { lensNeeded } from './over-need.ts';
 import { switches } from './switches.ts';
 import { tips } from './tips.ts';
 import { traffic } from './traffic.ts';
@@ -261,6 +263,25 @@ function famous(parts: ReturnType<typeof buildingParts>) {
     },
   };
 }
+// What shows over homes other than what they sold for, see over-homes.ts. Fetched with the first choice that needs it.
+function over() {
+  const all: { now: ReturnType<typeof overHomes> | null } = { now: null };
+  let asked = false;
+  return {
+    all,
+    look() {
+      all.now?.look(me);
+      if (asked || !lensNeeded()) return;
+      asked = true;
+      import('./over-homes.ts')
+        .then((m) => (all.now = m.overHomes()))
+        .catch((e: unknown) => {
+          console.warn('What shows over homes did not come', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
 // What the trees of a laser scan are, where there are any.
 function scanCredit() {
   let told = false;
@@ -296,6 +317,7 @@ export function second(hands: Hands) {
     marks = famous(domes),
     spouts = jets(scene),
     land = horizon(scene, tiles),
+    lens = over(),
     rising = appear(),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
@@ -409,7 +431,8 @@ export function second(hands: Hands) {
       pull.look();
       doors.now?.look(me);
       showListings(me, ui.listings);
-      places.pick(me, ui, prices3d.pick(me, ui), isListed);
+      lens.look();
+      places.pick(me, ui, prices3d.pick(me, ui, lens.all.now?.near(me)), isListed);
       showQuality(ui.photos);
       $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
       showLinks($('links'), zip);

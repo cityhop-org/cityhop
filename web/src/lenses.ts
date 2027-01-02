@@ -1,15 +1,16 @@
 // What can show over the homes, one at a time: its name, its colors and what a value says. Only words and numbers, no page and no drawing:
 // home-lens.ts finds the value of each home, paint.ts colors it and filterpanel.ts offers the choice. About homes and places only. Nothing about
 // who lives there may ever be one of these, nor a filter.
-import type { Config, Show } from './config.ts';
-import { AGES, money } from './filter.ts';
-// From light to dark in one hue, which people who are color-blind can tell apart too. The lightest still stands out from a white wall.
-const BLUES: [color: string, ink: string][] = [
-  ['#84b9f3', '#0a0a0a'],
-  ['#519ced', '#0a0a0a'],
-  ['#2370cd', '#fff'],
-  ['#15509f', '#fff'],
-  ['#0a2c5c', '#fff'],
+import type { Show } from './config.ts';
+import { money } from './filter.ts';
+// From light to dark, so that people who are color-blind can tell the steps apart by that alone. The hue moves along, from yellow to blue: on
+// walls in the sun and in the shade five steps of one hue look alike.
+const RAMP: [color: string, ink: string][] = [
+  ['#eaf0a0', '#0a0a0a'],
+  ['#8fd0a8', '#0a0a0a'],
+  ['#3aa6bd', '#0a0a0a'],
+  ['#2466ae', '#fff'],
+  ['#1b2a66', '#fff'],
 ];
 // For areas, where no color is more than another. Any two of them can be told apart, also by people who are color-blind.
 export const AREAS: [color: string, ink: string][] = [
@@ -38,7 +39,7 @@ export interface Lens {
 const scale = (below: number[], texts: string[]): Scale => ({
   kind: 'scale',
   below,
-  steps: texts.map((text, i) => ({ color: BLUES[i][0], ink: BLUES[i][1], text })),
+  steps: texts.map((text, i) => ({ color: RAMP[i][0], ink: RAMP[i][1], text })),
 });
 const MINUTES = scale([10, 20, 30, 45], ['Under 10 min', '10 to 19', '20 to 29', '30 to 44', '45 and more']);
 const ZONE = 'Borders change and are drawn a little simpler. Ask the school before you decide';
@@ -97,9 +98,6 @@ export const stepOf = ({ below }: Scale, v: number) => {
   const n = below.findIndex((b) => v < b);
   return n < 0 ? below.length : n;
 };
-// What shows now. Who switched the homes sold off before there was a choice still sees none.
-export const showing = ({ show, listings }: Pick<Config, 'show' | 'listings'>): Show =>
-  show === 'sold' && !listings ? 'none' : show;
 // One of the four colors for each area, so that two beside each other never share one. near: whether two of them touch.
 export function spread<A>(all: A[], near: (a: A, b: A) => boolean): Map<A, number> {
   const out = new Map<A, number>();
@@ -110,4 +108,3 @@ export function spread<A>(all: A[], near: (a: A, b: A) => boolean): Map<A, numbe
   }
   return out;
 }
-export const SOLD_COLORS = AGES.map(([, color]) => color);
