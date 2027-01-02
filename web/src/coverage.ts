@@ -438,7 +438,7 @@ export async function coverage(
         el('h3', { textContent: 'The whole US' }),
         el('p', {
           textContent:
-            'The stronger the colour, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.',
+            'The stronger the color, the more sources a county has. Click one to go there, or pick a source below to see where it reaches.',
         }),
         el('div', { className: 'pick' }, button(-1, 'All sources')),
         whole.root,

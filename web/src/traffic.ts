@@ -71,6 +71,7 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
       o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3);
       o.instanceColor.setUsage(T.DynamicDrawUsage);
     }
+    o.name = 'estimated car'; // for the X-ray view, see origins.ts
     o.count = 0;
     o.frustumCulled = false;
     scene.add(o);
@@ -91,11 +92,14 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
   shines.renderOrder = 1;
   return {
     sim,
-    setHour(h: number) {
+    setHour(h: number, sun = h) {
       sim.setHour(h);
-      night = darkness(h);
+      night = darkness(sun);
       shines.visible = night > 0.15;
       shine.color.setScalar(night);
+      // Street lights and windows fall on cars too. Without that, one close by is a black hole.
+      body.color.setScalar(1 + 1.1 * night);
+      body.emissive.setRGB(0.011 * night, 0.013 * night, 0.018 * night);
       head.material.color.setScalar(0.7 + 0.3 * night);
       return `Traffic: ${level(h)} (simulated)`;
     },

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { CHANNEL } from '../../tools/chrome.mjs';
@@ -42,6 +42,15 @@ test('the panels stand still while the game loads', async (t) => {
               ? join(ROOT, 'public-data', path.slice(6))
               : join(ROOT, 'web', path);
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+    if (path === '/') {
+      // In two pieces, cut after the panels, as a slow line or a busy machine does it. The first piece must not show panels of the wrong size.
+      const html = readFileSync(file, 'utf8'),
+        cut = html.indexOf('<script>still()');
+      assert.ok(cut > 0);
+      res.writeHead(200, { 'content-type': 'text/html' }).write(html.slice(0, cut));
+      setTimeout(() => res.end(html.slice(cut)), 300);
+      return;
+    }
     setTimeout(() => {
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(read(file));
     }, 20);

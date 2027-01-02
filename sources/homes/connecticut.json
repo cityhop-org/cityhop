@@ -1,0 +1,53 @@
+{
+ "name": "State of Connecticut, Office of Policy and Management, GIS Office",
+ "url": "https://www.arcgis.com/home/item.html?id=82a733423a244c43a9d4bf552954cea9",
+ "licence": "CC0",
+ "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+ "says": "CC0",
+ "kind": "arcgis",
+ "table": {
+  "address": "https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0",
+  "item": "82a733423a244c43a9d4bf552954cea9"
+ },
+ "counties": {
+  "09110": {
+   "where": "COG='Capitol Region' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09120": {
+   "where": "COG='CT Metropolitan' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09130": {
+   "where": "COG='Lower CT River Valley' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09140": {
+   "where": "COG='Naugatuck Valley' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09150": {
+   "where": "COG='Northeastern CT' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09160": {
+   "where": "COG='Northwest Hills' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09170": {
+   "where": "COG='South Central Regional' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09180": {
+   "where": "COG='Southeastern CT' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  },
+  "09190": {
+   "where": "COG='Western CT' AND AYB > 1600 AND Number_of_Bedroom > 0"
+  }
+ },
+ "columns": {
+  "address": "Location",
+  "type": "State_Use_Description",
+  "year": "AYB",
+  "area": "Living_Area",
+  "beds": "Number_of_Bedroom",
+  "baths": "Number_of_Baths",
+  "half_baths": "Number_of_Half_Baths",
+  "units": "Occupancy"
+ },
+ "flats": "condo",
+ "added_by": "zackasaurus"
+}

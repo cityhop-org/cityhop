@@ -4,7 +4,8 @@
     js/           the game's code without a browser, and the Worker
     smoke/        the game in Chrome: a ride, the start in five places, looking up an address, riding over county lines, and a page opened while a new version goes online
     one-plane.mjs finds walls of two buildings in one place, in Node and in the page
-    fixtures/     pieces of real counties, cut by tools/cut_places.py, those in lines/ for riding from one into the next, and lint/, mistakes that make lint must notice
+    fixtures/     pieces of real counties, cut by tools/cut_places.py, those in lines/ for riding from one into the next, lint/, mistakes that make
+                  lint must notice, and ways/, the streets of two places across a county border with 60 trips (pipeline/ways.py --box)
     golden/       the approved pictures, see docs/golden.md
 
 ## Rules

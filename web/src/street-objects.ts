@@ -432,6 +432,7 @@ export function streetObjects(scene: T.Scene, first: Objects) {
       new T.LineBasicMaterial({ color: '#24272a', transparent: true, opacity: 0.75 }),
     ),
     tint = new T.Color();
+  lines.name = 'estimated wires'; // for the X-ray view, see origins.ts
   lines.frustumCulled = false;
   lines.visible = false;
   scene.add(lines);
@@ -451,6 +452,7 @@ export function streetObjects(scene: T.Scene, first: Objects) {
       const g = model(type)?.geometry(),
         m = g && new T.InstancedMesh(g, material, MOST);
       if (m) {
+        m.name = type === 'can' ? 'estimated can' : `seen ${type}`;
         m.frustumCulled = false;
         m.count = 0;
         scene.add(m);

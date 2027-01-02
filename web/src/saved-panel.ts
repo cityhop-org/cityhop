@@ -44,7 +44,7 @@ export function savedPanel(button: HTMLElement, { go, card }: Game) {
       el('i', { className: 'best' }),
       'lowest or closest ',
       el('i', { className: 'est', textContent: '~' }),
-      'not certain. Times are estimates.',
+      'not certain.',
     ),
     box = el(
       'aside',

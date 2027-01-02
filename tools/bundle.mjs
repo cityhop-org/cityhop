@@ -6,7 +6,7 @@
 // Then second.ts comes as one file, and one more for each part that loads on demand. The code in git stays as it is, and a source map
 // beside every file shows it on the site. tests/js/start.test.mjs says what may be in the first three.
 import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { rolldown } from 'rolldown';
 import { SETTINGS } from './ts.mjs';
 
@@ -21,14 +21,12 @@ export function needs(from, info, seen = new Set()) {
     }
   return seen;
 }
-// src: the folder of the code. Returns Rolldown's list of files, not written yet.
-export async function pack(src) {
-  const at = (name) => join(src, name),
-    shapes = at('shapes.ts');
-  const bundle = await rolldown({
-    input: Object.fromEntries(
-      ['main', 'worker'].filter((n) => existsSync(at(`${n}.ts`))).map((n) => [n, at(`${n}.ts`)]),
-    ),
+// Files that start a worker, and its address in them.
+const WORKERS = { 'shapes.ts': './worker.ts', 'route.ts': './route-worker.ts' };
+// names: the files to begin with.
+const open = (src, names) =>
+  rolldown({
+    input: Object.fromEntries(names.map((n) => [n, join(src, `${n}.ts`)]).filter(([, file]) => existsSync(file))),
     tsconfig: false,
     transform: { ...SETTINGS, target: 'es2022' },
     preserveEntrySignatures: false,
@@ -37,33 +35,34 @@ export async function pack(src) {
         name: 'cityhop',
         // The library stays a file of its own: it hardly ever changes, so people keep it from one version to the next.
         resolveId: (id) => (/\/vendor\//.test(id) ? { id: '../vendor/' + basename(id), external: true } : null),
-        // Nothing looks inside the address of the worker. Packed, that file is called worker.js. Without this the game still runs, but does
-        // all the work itself and stutters.
+        // Nothing looks inside the address of a worker. Packed, such a file ends in .js. Without this the game still runs, but does all the
+        // work itself and stutters, and finds no way to anywhere.
         transform(code, id) {
-          if (id !== shapes) return null;
-          if (code.split('./worker.ts').length !== 2)
-            throw Error('shapes.ts no longer names ./worker.ts once: update tools/bundle.mjs');
-          return { code: code.replace('./worker.ts', './worker.js'), map: null };
+          const worker = dirname(id) === src && WORKERS[basename(id)];
+          if (!worker) return null;
+          if (code.split(worker).length !== 2)
+            throw Error(`${basename(id)} no longer names ${worker} once: update tools/bundle.mjs`);
+          return { code: code.replace(worker, worker.replace('.ts', '.js')), map: null };
         },
       },
     ],
   });
+const HOW = { format: 'esm', minify: true, sourcemap: true, entryFileNames: '[name].js', postBanner: NOTE };
+// src: the folder of the code. Returns Rolldown's list of files, not written yet.
+export async function pack(src) {
+  const bundle = await open(src, ['main', 'worker']);
   const sets = {};
   // all: with the file itself, for one that is loaded with import().
   const part = (name, entry, all = false) => ({
     debugName: name,
     name(id, graph) {
-      sets[name] ??= needs(at(entry), (m) => graph.getModuleInfo(m));
-      return sets[name].has(id) || (all && id === at(entry)) ? name : null;
+      sets[name] ??= needs(join(src, entry), (m) => graph.getModuleInfo(m));
+      return sets[name].has(id) || (all && id === join(src, entry)) ? name : null;
     },
   });
   const { output } = await bundle.generate({
-    format: 'esm',
-    minify: true,
-    sourcemap: true,
-    entryFileNames: '[name].js',
+    ...HOW,
     chunkFileNames: '[name]-[hash].js',
-    postBanner: NOTE,
     codeSplitting: {
       includeDependenciesRecursively: false,
       groups: [part('shape', 'worker.ts'), part('start', 'main.ts'), part('second', 'second.ts', true)].map((g, i) => ({
@@ -74,6 +73,9 @@ export async function pack(src) {
   });
   return output;
 }
+// The worker that finds the way comes in one piece of its own. Packed with the game, its small parts would be shared with the start, which
+// everyone waits for.
+export const packRoute = async (src) => (await (await open(src, ['route-worker'])).generate(HOW)).output;
 // The files a packed file needs at once.
 export const files = (output, name) => [
   ...needs(name, (n) => {
@@ -83,7 +85,7 @@ export const files = (output, name) => [
 ];
 if (import.meta.main) {
   const src = realpathSync(join(process.argv[2], 'src')), // Rolldown names files by their real place
-    output = await pack(src);
+    output = [...(await pack(src)), ...(await packRoute(src))];
   rmSync(src, { recursive: true });
   mkdirSync(src);
   for (const f of output) writeFileSync(join(src, f.fileName), f.type === 'chunk' ? f.code : f.source);

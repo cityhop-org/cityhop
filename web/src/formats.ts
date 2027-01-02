@@ -86,6 +86,13 @@ export interface SquareFile {
   v?: TaxRecord[];
   g?: [type: string, x: number, y: number, heading: number, width: number][];
 }
+// The trees of a laser scan in one square. boxes: where the scan looked, [x0, y0, x1, y1] in metres. Within them no tree is a guess. trees: x, y,
+// height and width of the crown of one after another, in metres.
+export interface Scan {
+  boxes: [x0: number, y0: number, x1: number, y1: number][];
+  trees: number[];
+  flown?: string; // the year of the scan, when all of it is from one
+}
 // The same with what net.ts adds from other files.
 export interface Square extends SquareFile {
   photo?: boolean;
@@ -95,6 +102,7 @@ export interface Square extends SquareFile {
   homes?: { sales: Sale[]; newest: string };
   used?: string; // which sources are in it, see square.ts
   county?: string; // when it is another one than the page was opened with
+  scan?: Scan; // real trees, which stand in place of those in `t`
 }
 // A sale as filter.ts and everything that draws sales sees it. null: this record does not say. Left out: its source never says.
 export interface SaleRecord {
@@ -358,7 +366,12 @@ export const isSoldFile: Check<SoldFile> = mending(
 // One height and one roof for each building it says there are. square.ts compares that number, and the print, with the square itself.
 const isMeasuredParts: Check<Measured> = tuple(isCount, list(isHeight), list(isCount), maybe(isNumber));
 const isMeasured = (x: unknown): x is Measured => isMeasuredParts(x) && x[1].length === x[0] && x[2].length === x[0];
-export const isRoofsFile: Check<{ squares?: Record<string, Measured> }> = mending(
+// flown: the year of the scan, for whoever shows it. It is looked at there.
+export interface RoofsFile {
+  squares?: Record<string, Measured>;
+  flown?: unknown;
+}
+export const isRoofsFile: Check<RoofsFile> = mending(
   fields({ squares: maybe(table(isMeasured)) }),
   mendFields({ squares: sift(isMeasured) }),
 );
@@ -597,6 +610,51 @@ export const isObjects: Check<ObjectsFile> = mending(
   },
 );
 
+// Gates and bollards across streets, driveways and paths, from pipeline/gates.py: [type, x, y, heading, width], see gates.ts. The same kind of
+// file as the one above, so both can be moved and joined by the same code.
+const isGate = (types: number): Check<number[]> => {
+  const is = tuple(isCount, isNumber, isNumber, isNumber, between(1, 300)); // dm
+  return (x): x is number[] => is(x) && x[0] < types;
+};
+export const isGates: Check<ObjectsFile> = mending(
+  (x): x is ObjectsFile => isObjectsParts(x) && table(list(isGate(x.types.length)))(x.squares),
+  (x) => {
+    if (!isObject(x) || !Array.isArray(x.types)) return x;
+    const is = isGate(x.types.length);
+    return { ...x, squares: sift(mending(list(is), sift(is)))(x.squares) };
+  },
+);
+// Trees from laser scans, from pipeline/trees.py: whom to credit, and where each square's trees lie in the pack: first byte, bytes, trees. A
+// square that was scanned and has no trees is in it too.
+export interface ScanFile {
+  source: string;
+  flown: string;
+  squares: Record<string, [at: number, bytes: number, trees: number]>;
+}
+const isScanned: Check<[at: number, bytes: number, trees: number]> = tuple(isCount, between(1, 1e6), isCount);
+export const isScanFile: Check<ScanFile> = mending(
+  fields({ source: isString, flown: isString, squares: table(isScanned) }),
+  mendFields({ squares: sift(isScanned) }),
+);
+// One square of that pack. Each x is the step from the tree before, so one bad number moves all that follow: then the whole square is refused,
+// and keeps its estimated trees.
+export type TreeLists = [xs: number[], ys: number[], heights: number[], widths: number[]];
+const isFourLists: Check<TreeLists> = tuple(isNumbers, isNumbers, isNumbers, isNumbers),
+  isInSquare = between(0, 511),
+  isTreeSize = between(1, 120); // metres. The tallest tree there is has 116
+export const isTreeLists: Check<TreeLists> = (x): x is TreeLists => {
+  if (!isFourLists(x)) return false;
+  const [xs, ys, heights, widths] = x;
+  let at = 0;
+  return (
+    [ys, heights, widths].every((l) => l.length === xs.length) &&
+    xs.every((step) => isInSquare((at += step))) &&
+    ys.every(isInSquare) &&
+    heights.every(isTreeSize) &&
+    widths.every(isTreeSize)
+  );
+};
+
 export const isDates: Check<{ rows: DateRow[]; built?: string }> = fields({
   built: maybe(isString),
   rows: list(fields({ what: isString, source: isString, date: isString })),
@@ -708,4 +766,64 @@ const isNearPlace: Check<NearPlace> = tuple(isNumber, isNumber, isString, maybe(
 export const isNear: Check<NearFile> = mending(
   fields({ updated: isString, kinds: table(isNearPlaces) }),
   mendFields({ kinds: sift(mending(isNearPlaces, sift(isNearPlace))) }),
+);
+
+// Public and private schools. level and district are positions in `levels` and `districts`, and a private school has no district. null: not
+// known. marks are letters, such as p for private. A county at the end is another one than the file is of. See pipeline/us_schools.py.
+export type School = [
+  x: number,
+  y: number,
+  name: string,
+  level: number,
+  grades: string,
+  pupils: number | null,
+  ratio: number | null,
+  marks: string,
+  district: number | null,
+  id: string,
+  county?: string,
+];
+export interface SchoolsFile {
+  source: string;
+  url: string;
+  years: { public: string; private: string };
+  levels: string[];
+  districts: [code: string, name: string][];
+  schools: School[];
+}
+const isSchoolRow: Check<School> = tuple(
+  isNumber,
+  isNumber,
+  isString,
+  isCount,
+  isString,
+  orNull(isCount),
+  orNull(isNumber),
+  isString,
+  orNull(isCount),
+  isString,
+  maybe(isString),
+);
+const isDistrict: Check<[code: string, name: string]> = tuple(isString, isString);
+const isSchoolsParts: Check<SchoolsFile> = fields({
+  source: isName,
+  url: isLink,
+  years: fields({ public: isName, private: isName }),
+  levels: list(isString),
+  districts: list(isDistrict),
+  schools: list(isSchoolRow),
+});
+const isSchoolIn =
+  (levels: number, districts: number) =>
+  (x: unknown): x is School =>
+    isSchoolRow(x) && x[3] < levels && (x[8] === null || x[8] < districts);
+// The years and the source have to be shown beside the numbers, so without them the file is refused.
+export const isSchools: Check<SchoolsFile> = mending(
+  (x): x is SchoolsFile => isSchoolsParts(x) && x.schools.every(isSchoolIn(x.levels.length, x.districts.length)),
+  (x) => {
+    if (!isObject(x) || !Array.isArray(x.levels) || !Array.isArray(x.districts)) return x;
+    // A district keeps its place in the list, because schools go by it.
+    const districts = x.districts.map((d: unknown) => (isDistrict(d) ? d : ['', '']));
+    return { ...x, districts, schools: sift(isSchoolIn(x.levels.length, districts.length))(x.schools) };
+  },
 );

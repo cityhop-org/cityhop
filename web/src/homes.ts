@@ -10,6 +10,7 @@ import { facing, money, when, alike, MANY } from './sold.ts';
 import { passes } from './filter.ts';
 import { pieceAt, whereabouts } from './flat-card.ts';
 import type { Piece } from './lit-flats.ts';
+import type { HomeRecord } from './home-facts.ts';
 import { parse } from './addresses.ts';
 import { area, match } from './sold-homes.ts';
 import { dollars } from './prices.ts';
@@ -292,6 +293,7 @@ export function nearest(me: Looker, seen = new Set<string>(), far = NEAR): Home 
 export interface Deal {
   price: string; // '' when it is not clear
   month: string;
+  date: string; // the same as "2025-09"
   unit: string;
   count: number; // all sales on record here
   doubt: string; // why the price may not be right
@@ -313,7 +315,7 @@ function sale(list: Sold[], s = list[0]) {
     return {
       value: `${month}, price not clear`,
       more: `${doubt}. ${rest}`,
-      deal: { price: '', month, unit: '', count, doubt },
+      deal: { price: '', month, date: s.month, unit: '', count, doubt },
     };
   }
   const price = money(s.price),
@@ -322,7 +324,7 @@ function sale(list: Sold[], s = list[0]) {
   return {
     value: `${price}, ${month}`,
     more: [unit, doubt, rest].filter(Boolean).join('. '),
-    deal: { price, month, unit, count, doubt },
+    deal: { price, month, date: s.month, unit, count, doubt },
   };
 }
 // The street in front has numbers of the other kind, odd or even: the sale is of a home on the other side.
@@ -332,7 +334,7 @@ const across = (number = '', address = '') => {
   return !!a && !!b && a.street === b.street && (a.number - b.number) % 2 !== 0;
 };
 // Everything the card says about a building. `about` brings what is not in the square: {sold, prices, zip, number, asked}, asked being the address someone searched for, each may be missing.
-// What is not known is left out and never made up. Square feet and the like need only one more row here once we have them.
+// What is not known is left out and never made up. A new fact needs one more row here and its place in home-words.ts.
 interface Known {
   sold?: SoldFile;
   prices?: Pick<PricesFile, 'zips' | 'month'> | null;
@@ -340,6 +342,7 @@ interface Known {
   number?: string;
   asked?: string;
   by?: string; // who published the exact place of the asked address
+  record?: HomeRecord | null; // what the tax office wrote down, see home-facts.ts
 }
 interface Row {
   label: string;
@@ -348,6 +351,8 @@ interface Row {
   guess?: string;
   source: string;
   url?: string;
+  terms?: [text: string, href: string]; // of the source
+  credit?: string; // the exact words it asks for
   deal?: Deal; // of a sale in this very building
 }
 // The last sale of this building, or else of the one next door.
@@ -366,8 +371,26 @@ const searched = (address: string, by = '') => ({
   source: by || 'US Census',
   note: by ? 'The address you searched' : 'The address you searched. House numbers are right to within a few houses',
 });
-// The address of a building, where it is from and how sure that is.
-function addressOf(q: Home, from: string, { number, asked, by }: Known) {
+// The address of a building, where it is from and how sure that is: from the tax office, or else from what the map has.
+// "2026-11-12" to "Nov 12, 2026". A year stays one.
+const dayOf = (date: string) =>
+  /^\d{4}-\d\d-\d\d$/.test(date)
+    ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : date;
+const office = ({ source: { name, date } }: HomeRecord) =>
+  [`${name}, tax records`, dayOf(date)].filter(Boolean).join(', ');
+// That of the record counts where the land around the home is known, or where its number is the one we had already.
+const agrees = (a = '', b = '') => {
+  const x = parse(a),
+    y = parse(b);
+  return !!x && !!y && x.number === y.number && x.street === y.street;
+};
+function recordedAddress({ number, asked, record }: Known) {
+  if (!record?.address) return null;
+  const sure = record.sure || agrees(asked, record.address) || agrees(number, record.address);
+  return sure ? { address: record.address, guess: false, source: office(record), note: '' } : null;
+}
+function mapAddress(q: Home, from: string, { number, asked, by }: Known) {
   const last = lastSale(q, number),
     s = last.other ? undefined : last.s;
   if (q.tax?.[6] && (holds(q, q.tax) || !q.sales?.length))
@@ -395,7 +418,11 @@ function addressOf(q: Home, from: string, { number, asked, by }: Known) {
 function saleRow(q: Home, s: Sale, sales: Sale[], other: boolean, address: string, note: string): Omit<Row, 'source'> {
   const doubt = unsure(q, s),
     own = sale(
-      sales.map((s) => ({ price: s[2], month: s[3], unit: sales.length > 1 || s[5] !== address ? s[5] : '' })),
+      sales.map((s) => ({
+        price: s[2],
+        month: s[3],
+        unit: sales.length > 1 || !(s[5] === address || agrees(s[5], address)) ? s[5] : '',
+      })),
     );
   if (other)
     return {
@@ -434,8 +461,30 @@ function typicalIn(zip: string, prices: Known['prices']) {
     source: `Zillow Research, ${prices.month}`,
   };
 }
+// What the tax office wrote down. Of a building with several homes the rooms and the size are those of all together.
+function recordRows(r: HomeRecord): Row[] {
+  const all = r.homes > 1 ? ' in all' : '',
+    from = {
+      source: office(r),
+      url: r.source.url,
+      terms: [r.source.licence === 'Own terms' ? 'its own' : r.source.licence, r.source.licence_url] satisfies [
+        string,
+        string,
+      ],
+      credit: r.source.credit,
+    },
+    rows: [label: string, value: number, text: string][] = [
+      ['Year built', r.year, String(r.year)],
+      ['Bedrooms', r.beds, `${r.beds}${all}`],
+      ['Bathrooms', r.baths, `${r.baths}${all}`],
+      ['Size', r.area, `${r.area.toLocaleString('en-US')} sq ft${all}`],
+      ['Stories', r.stories, String(r.stories)],
+    ];
+  return rows.flatMap(([label, known, value]) => (known ? [{ label, value, ...from }] : []));
+}
 // Bedrooms and the year it was built, as far as they are known.
-function ageRows(q: Home) {
+function ageRows(q: Home, record: Known['record']) {
+  if (record) return recordRows(record);
   const rows: Row[] = [];
   if (q.tax?.[4]) rows.push({ label: 'Bedrooms', value: String(q.tax[4]), source: COUNTY });
   if (q.tax?.[3]) rows.push({ label: 'Year built', value: String(q.tax[3]), source: COUNTY });
@@ -451,16 +500,30 @@ function soldRow(q: Home, { sold, number }: Known, from: string, address: string
   const { s, other } = lastSale(q, number);
   return s ? { ...saleRow(q, s, q.sales ?? [], other, address, note), source: from, url: sold?.url } : null;
 }
+// Every sale on record in this building, newest first.
+export interface OneSale {
+  name: string; // the unit, or the address
+  price: string;
+  month: string;
+  date: string;
+}
+const allSales = (q: Home): OneSale[] =>
+  (q.flats ?? (q.sales ?? []).filter((s) => holds(q, s)).map((s) => ({ unit: s[5], price: s[2], month: s[3] }))).map(
+    ({ unit, price, month }) => ({ name: unit, price: money(price), month: when(month), date: month }),
+  );
 function streetOf(q: Home) {
   const street = where({ x: q.at[0], y: q.at[1] });
   return street && `On or near ${street}`;
 }
+// A tax office that wrote down a home here knows better than the map. Flats that were sold say more still.
+const kindOf = (q: Home, record: Known['record']): What =>
+  record && !q.flats ? { home: true, word: taxWord(q, record.homes), source: office(record) } : whatIs(q);
 export type Facts = ReturnType<typeof facts>;
 export function facts(q: Home, known: Known = {}) {
   const zip = known.zip ?? '',
     from = known.sold?.source || 'Public sale records',
-    what = whatIs(q),
-    { address, guess, source, note } = addressOf(q, from, known),
+    what = kindOf(q, known.record),
+    { address, guess, source, note } = recordedAddress(known) ?? mapAddress(q, from, known),
     last = soldRow(q, known, from, address, note),
     tax = q.tax?.[2] ? taxRow(q, q.tax, note) : null;
   return {
@@ -472,7 +535,8 @@ export function facts(q: Home, known: Known = {}) {
     source,
     what: { ...what, source: what.source === 'sale' ? from : what.source },
     place: q.flat ? whereabouts(q.flat) : null, // of the flat that was clicked
-    rows: [last, tax, ...ageRows(q)].filter((r) => r !== null),
+    rows: [last, tax, ...ageRows(q, known.record)].filter((r) => r !== null),
+    sales: allSales(q),
     typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),
   };

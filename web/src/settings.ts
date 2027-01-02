@@ -1,7 +1,7 @@
 // The "Customize" window: what to show on screen. Every change applies at once and is remembered in this browser.
 import type { Config } from './config.ts';
-import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.ts';
-import { TYPES } from './markers.ts';
+import { ui, setConfig, resetConfig, onConfig } from './config.ts';
+import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
 const el = <K extends keyof HTMLElementTagNameMap>(
   t: K,
@@ -20,7 +20,75 @@ const put = <K extends keyof Config>(k: K, v: Config[K]) => {
   setConfig(change);
 };
 
-export function settings(button: HTMLElement) {
+const PRESETS: Record<string, Partial<Config>> = {
+  Everything: {
+    hud: 'full',
+    markers: 'names',
+    distance: 400,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: true,
+      bank: true,
+      health: true,
+      civic: true,
+      home: true,
+      building: true,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    minimap: true,
+    compass: true,
+    position: true,
+    speed: true,
+    data: true,
+  },
+  'House hunting': {
+    hud: 'full',
+    prices: true,
+    minimap: true,
+    compass: true,
+    markers: 'near',
+    distance: 250,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: false,
+      bank: false,
+      health: true,
+      civic: true,
+      home: true,
+      building: false,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    position: true,
+    speed: false,
+    data: false,
+  },
+  'Just ride': {
+    hud: 'off',
+    minimap: false,
+    compass: false,
+    markers: 'off',
+    listings: false,
+    links: false,
+    traffic: true,
+    pedestrians: true,
+    position: false,
+    speed: true,
+    data: false,
+  },
+};
+
+// Makes the window and gives back how to open it. main.ts does both with the first click on its button.
+export function settings() {
   const d = el('dialog', { id: 'custom' }),
     sync: (() => void)[] = [],
     h = el('h2', { textContent: 'Customize', tabIndex: -1, id: 'ct' });
@@ -152,7 +220,7 @@ export function settings(button: HTMLElement) {
           [1, 'Normal'],
           [1.5, 'Quick'],
         ]),
-        choose('gravity', 'Gravity', [
+        choose('gravity', 'Strength of gravity', [
           [0.17, 'Moon'],
           [1, 'Real'],
           [2.5, 'Strong'],
@@ -162,8 +230,8 @@ export function settings(button: HTMLElement) {
         choose('air', 'Air speed', FLIGHT.air[1]),
         flag('hover', 'Rocket hovers when you let go'),
         choose('fast', 'Bunny top speed', BUNNY.fast[1]),
-        flag('float', 'Bunny ignores gravity and walls'),
-        flag('walls', 'Solid buildings'),
+        flag('float', 'Bunny flies without gravity'),
+        flag('walls', 'Solid buildings, for every ride'),
       ),
       group(
         'Status panel',
@@ -191,8 +259,7 @@ export function settings(button: HTMLElement) {
   d.onclick = (e) => {
     if (e.target === d) d.close();
   };
-  button.onclick = () => {
-    button.blur();
+  return () => {
     d.showModal();
     h.focus();
   };

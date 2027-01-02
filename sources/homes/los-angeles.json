@@ -1,0 +1,37 @@
+{
+ "name": "Los Angeles County Assessor",
+ "credit": "County of Los Angeles, Office of the Assessor. 2026. LA County Parcels (Public) [dataset]. County of Los Angeles, California, Enterprise GIS Repository. Accessed January 2, 2027. https://www.arcgis.com/home/item.html?id=3e17b755529b4a36bd21e9ab90dfd794",
+ "url": "https://www.arcgis.com/home/item.html?id=3e17b755529b4a36bd21e9ab90dfd794",
+ "licence": "Own terms",
+ "licence_url": "https://egis-lacounty.hub.arcgis.com/pages/terms-of-use",
+ "terms_at": "https://www.arcgis.com/sharing/rest/content/items/799d631faeae4703949b0061cef7a611/data?f=json",
+ "says": "you are granted a license to copy, publish, distribute and/or transmit the Data, to adapt the Data and to exploit the Data for commercial and/or personal use",
+ "kind": "arcgis",
+ "table": {
+  "where": "UseType='Residential' AND YearBuilt1 > '1600' AND YearBuilt2 IS NULL"
+ },
+ "counties": {
+  "06037": {
+   "address": "https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/LA_County_Parcels_(Public)/FeatureServer/0",
+   "item": "3e17b755529b4a36bd21e9ab90dfd794"
+  }
+ },
+ "columns": {
+  "address": "SitusAddress",
+  "type": "UseDescription",
+  "year": "YearBuilt1",
+  "area": "SQFTmain1",
+  "beds": "Bedrooms1",
+  "baths": "Bathrooms1",
+  "units": "Units1"
+ },
+ "types": {
+  "Single": "house",
+  "Two Units": "2",
+  "Three Units (Any Combination)": "3",
+  "Four Units (Any Combination)": "4",
+  "Five or more apartments": "house",
+  "Mobile Homes": "house"
+ },
+ "added_by": "zackasaurus"
+}

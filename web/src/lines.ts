@@ -28,6 +28,7 @@ import {
   putHouses,
   putNear,
   putObjects,
+  putSchools,
   putSold,
   putSpot,
   shiftOf,
@@ -148,6 +149,7 @@ export async function lines({ say, learnAround }: Tools) {
     find: (c, d) => putFind(shift(c), d),
     houses: (c, d) => putHouses(shift(c), d),
     near: (c, d) => putNear(shift(c), d),
+    schools: (c, d) => putSchools(shift(c), d),
     around: (c, d) => putAround(shift(c), d),
     sold: (c, d) => putSold(shift(c), d),
     objects: (c, d) => putObjects(shift(c), d),
@@ -396,7 +398,15 @@ export async function lines({ say, learnAround }: Tools) {
     told = true;
     return false;
   }
-  now.beyond = { move, codes: () => lands.map((l) => l.code), at, square, forget, end };
+  now.beyond = {
+    move,
+    codes: () => lands.map((l) => l.code),
+    at,
+    of: (k) => made.get(k) ?? first,
+    square,
+    forget,
+    end,
+  };
   let looked = false;
   // Called about twice a second.
   return (me: Rider) => {

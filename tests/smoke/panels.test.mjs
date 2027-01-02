@@ -21,9 +21,12 @@ const PLACES = { 'New York': '', 'San Diego County': '?town=06073&near=32.9935,-
 const WINDOWS = {
   lay: '#layered input[type=checkbox]',
   filt: '#filter:not([hidden])',
+  dbg: '#debug:not([hidden]) dd',
   saves: '#saved:not([hidden]) .empty',
+  sky: '#weather:not([hidden]) .kinds button',
   cover: '#covers .sources input',
   live: '#numbers[data-ready] .cover',
+  cust: '#custom[open] fieldset',
 };
 // Live numbers reads files that only the real site has. One that is missing or broken must not take the other parts away.
 const RUN = {
@@ -94,7 +97,8 @@ async function numbersWindow(browser, url) {
   assert.deepEqual(errors, []);
   await page.close();
 }
-test('every window opens on the first click', async (t) => {
+// The game with the map files of the repository, in a browser that closes with the test.
+async function play(t) {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       file =
@@ -125,17 +129,29 @@ test('every window opens on the first click', async (t) => {
     await browser.close();
     server.close();
   });
-  await numbersWindow(browser, `http://127.0.0.1:${server.address().port}/`);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const open = async (query, before) => {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 800 } }),
+      errors = [],
+      asked = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+    });
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await before?.(page);
+    await page.goto(url + query);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+    return { page, errors, asked };
+  };
+  return { open, browser, url };
+}
+test('every window opens on the first click', async (t) => {
+  const { open, browser, url } = await play(t);
+  await numbersWindow(browser, url);
   for (const [name, query] of Object.entries(PLACES))
     for (const [button, inside] of Object.entries(WINDOWS)) {
-      const page = await browser.newPage({ viewport: { width: 1100, height: 800 } }),
-        errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
-      page.on('console', (m) => {
-        if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
-      });
-      await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
-      await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+      const { page, errors } = await open(query);
       await page.evaluate((id) => document.getElementById(id).click(), button);
       const opened = await page.waitForSelector(inside, { timeout: 8000 }).then(
         () => true,
@@ -143,8 +159,8 @@ test('every window opens on the first click', async (t) => {
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
-      if (!['cover', 'live'].includes(button)) {
-        const panel = { lay: '#layered', filt: '#filter', saves: '#saved' }[button],
+      if (!['cover', 'live', 'cust'].includes(button)) {
+        const panel = { lay: '#layered', filt: '#filter', saves: '#saved', dbg: '#debug', sky: '#weather' }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();
         const was = await page.evaluate(() => ride.me.dist);
@@ -162,4 +178,119 @@ test('every window opens on the first click', async (t) => {
       assert.deepEqual(errors, [], `${name}: #${button}`);
       await page.close();
     }
+});
+
+test('time and weather change while riding, are kept, and nothing of the weather is asked for before', async (t) => {
+  const { open } = await play(t),
+    { page, errors, asked } = await open(''),
+    of = (name) => asked.filter((p) => p.endsWith(`/${name}.ts`)).length,
+    dressed = (yes) =>
+      page.waitForFunction(
+        (yes) =>
+          import('/src/materials.ts').then((m) => m.mBuild.customProgramCacheKey().includes('in the weather') === yes),
+        yes,
+        { timeout: 20000 },
+      ),
+    look = () =>
+      page.evaluate(() =>
+        import('/src/materials.ts').then((m) => m.mBuild.customProgramCacheKey().includes('in the weather')),
+      ),
+    kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')));
+  await page.waitForFunction(() => window.ride.cars, null, { timeout: 30000 });
+  await page.waitForTimeout(4500); // everything that comes by itself is here by then
+  assert.deepEqual([of('weather'), of('weatherpanel')], [0, 0], 'nothing of the weather before someone wants it');
+  await page.click('#sky');
+  await page.waitForSelector('#weather:not([hidden])');
+  await page.waitForFunction(() => window.ride.readied?.(), null, { timeout: 20000 });
+  assert.ok(!(await look()), 'the open panel gets the weather ready, and changes nothing yet');
+  // The ride goes on while the slider moves.
+  const box = await page.locator('#weather input').boundingBox();
+  await page.keyboard.down('w');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 5 });
+  const was = await page.evaluate(() => ride.me.dist);
+  await page.waitForFunction((d) => ride.me.dist > d + 1, was, { timeout: 8000 });
+  await page.mouse.up();
+  await page.keyboard.up('w');
+  assert.ok((await kept()).hour > 20, `${(await kept()).hour}`);
+  assert.match(await page.getAttribute('#sky', 'aria-label'), /^Time and weather: \d+:\d\d pm, clear$/);
+  await page.click('#weather button:has-text("Snow")');
+  await dressed(true);
+  assert.equal(of('weather'), 1);
+  assert.equal((await kept()).weather, 'snow');
+  // The time of the place, whatever the computer of the person playing says.
+  assert.equal(asked.filter((p) => p.includes('/us/weather/')).length, 0, 'tests have a fixed hour and clear weather');
+  await page.click('#weather .at button');
+  const there = await page.evaluate(() =>
+    new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }),
+  );
+  await page.waitForFunction(
+    (t) => document.querySelector('#weather output').textContent === t,
+    there.toLowerCase().replace(/\s/, ' '),
+    {
+      timeout: 8000,
+    },
+  );
+  assert.equal((await kept()).real, true);
+  await page.click('#weather button:has-text("Clear")');
+  await dressed(false);
+  assert.deepEqual(errors, []);
+});
+
+// ?real switches on what is off in tests. The clock and the answer are made up.
+const REPORT = { kind: 'snow', at: '2027-01-02T19:51:00.000Z', station: 'Central Park', c: 1 };
+async function thereAt(t, when, answer) {
+  const { open } = await play(t),
+    asked = [],
+    stood = [], // was there a picture when it was asked?
+    { page, errors } = await open('?real', async (page) => {
+      await page.clock.setFixedTime(new Date(when));
+      await page.route('**/us/weather/**', async (r) => {
+        stood.push(await page.evaluate(() => window.ride?.stats?.().firstMs));
+        asked.push(new URL(r.request().url()).pathname);
+        return answer ? r.fulfill({ json: answer }) : r.fulfill({ status: 503 });
+      });
+    }),
+    says = (words) =>
+      page.waitForFunction((w) => document.getElementById('sky').getAttribute('aria-label') === w, words, {
+        timeout: 15000,
+      });
+  return { page, errors, asked, stood, says };
+}
+test('it starts with the time and the weather there, and what someone picks wins', async (t) => {
+  const { page, errors, asked, stood, says } = await thereAt(t, '2027-01-02T20:00:00Z', REPORT);
+  await says('Time and weather: 3:00 pm, snow');
+  assert.deepEqual(asked, ['/us/weather/40.7,-74.0.json'], 'only which few miles, and once');
+  assert.ok(stood[0] > 0, 'asked after the first picture');
+  await page.click('#sky');
+  await page.waitForSelector('#weather:not([hidden])');
+  const panel = () => page.innerText('#weather');
+  assert.match(await panel(), /Weather there now: snow, 34\u00b0F, at 2:51 pm in Central Park\./);
+  assert.match(await panel(), /National Weather Service\. The picture of it is ours/);
+  await page.click('#weather .kinds button:has-text("Fog")');
+  await says('Time and weather: 3:00 pm, fog');
+  assert.match(await panel(), /Your own pick, not the weather there now/);
+  assert.doesNotMatch(await panel(), /National Weather Service/);
+  await page.click('#weather .at button');
+  await says('Time and weather: 3:00 pm, snow');
+  assert.equal(asked.length, 1, 'the answer is kept');
+  assert.deepEqual(errors, []);
+});
+test('at night it starts by day and offers the night, and without an answer the sky is clear', async (t) => {
+  const { page, errors, asked, says } = await thereAt(t, '2027-01-03T03:40:00Z', null);
+  await page.waitForSelector('#said.on button', { timeout: 15000 });
+  assert.match(await page.innerText('#said'), /It\u2019s 10:40 pm there/);
+  await says('Time and weather: 1:00 pm, clear');
+  await page.click('#sky');
+  await page.waitForSelector('#weather:not([hidden])');
+  const now = page.locator('#weather .at button');
+  assert.match(await page.innerText('#weather'), /10:40 pm and dark there\. You see it by day/);
+  assert.equal(await now.getAttribute('aria-pressed'), 'false');
+  await page.click('#said button');
+  await says('Time and weather: 10:40 pm, clear');
+  assert.equal(await now.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.innerText('#weather'), /There is no weather report from there right now/);
+  assert.equal(asked.length, 1, 'never asked again by itself');
+  assert.deepEqual(errors, []);
 });

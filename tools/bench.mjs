@@ -67,6 +67,10 @@ async function measure(site, place) {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }),
       t0 = Date.now();
+    // It flies low over the city and through it, as the bunny did when this was first measured.
+    await page.addInitScript(() => {
+      localStorage.setItem('city-ride-ui', JSON.stringify({ v: 3, float: true, walls: false }));
+    });
     await page.goto(`${site}?town=${place}`);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     const first = Date.now() - t0;

@@ -200,11 +200,13 @@ export interface Tile {
   doors?: Point[];
   taxed?: TaxRecord[];
   years?: number[];
+  walls?: string; // what each is made of by the records, one digit each
   walks?: Point[][];
   lines?: [path: Point[], wide: boolean][];
   plan?: Path2D[]; // those lines on the small map, wide ones first
   roads?: [name: string, path: Point[]][];
   trees?: Trees;
+  flown?: string; // the year of the laser scan that its measured trees are from
   planted?: Planted; // what garden.ts draws close by
   places?: Place[];
   gates?: { group: T.Group; leaves: [leaf: T.Group, side: number][] }[];

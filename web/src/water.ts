@@ -69,6 +69,7 @@ export function sea(scene: T.Scene, tiles: Map<string, Tile>, me: Rider, now: nu
     );
     sheet.position.y = -1.5;
     sheet.renderOrder = -3;
+    sheet.name = 'dry'; // no snow stays on it, see weather.ts
     scene.add(sheet);
   }
   sheet.visible = any;

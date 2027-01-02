@@ -51,10 +51,15 @@ def cut(code, lat, lon):
             if os.path.exists(f"{folder}/{code}.{part}.json.gz"):
                 things = read(f"{folder}/{code}.{part}.json.gz")
                 tiles.write_json(f"{OUT}/{code}.{part}.json.gz", {**things, "squares": {k: v for k, v in things["squares"].items() if k in squares}})
+    if code == "06073" and os.path.exists(f"{US}/{code}.districts.json.gz"):    # school districts, whole: a border has no piece
+        tiles.write_json(f"{OUT}/{code}.districts.json.gz", read(f"{US}/{code}.districts.json.gz"))
     for folder in (US, f"{ROOT}/us"):       # everyday places, somewhat further out because the nearest may not be next door
         if os.path.exists(f"{folder}/{code}.near.json.gz"):
             near_ = read(f"{folder}/{code}.near.json.gz")
             tiles.write_json(f"{OUT}/{code}.near.json.gz", {**near_, "kinds": {k: [p for p in v if math.hypot(p[0] - x, p[1] - y) < 3 * REACH] for k, v in near_["kinds"].items()}})
+        if os.path.exists(f"{folder}/{code}.schools.json.gz"):
+            all_ = read(f"{folder}/{code}.schools.json.gz")
+            tiles.write_json(f"{OUT}/{code}.schools.json.gz", {**all_, "schools": [s for s in all_["schools"] if math.hypot(s[0] - x, s[1] - y) < 6 * REACH]})
     return len(squares)
 
 
@@ -82,6 +87,8 @@ def side(code, others, lat, lon):
                 squares[key] = [size, shapes, picture]
                 size += shapes + picture
     tiles.write_json(f"{LINES}/{code}.json.gz", {**index, "start": [round(x, 1), round(y, 1), 0], "bytes": size, "squares": squares})
+    if code in ("08031", "08059"):
+        tiles.write_json(f"{LINES}/{code}.districts.json.gz", read(f"{US}/{code}.districts.json.gz"))
     water = read(f"{US}/{code}.water.json.gz")
     tiles.write_json(f"{LINES}/{code}.water.json.gz", {"squares": {k: v for k, v in water.get("squares", {}).items() if k in squares}})
     found = read(f"{US}/{code}.find.json.gz")

@@ -15,5 +15,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["web/src", "worker"]
+  "include": ["web/src", "worker", "schemas", "tools/**/*.ts"]
 }

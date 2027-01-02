@@ -151,7 +151,7 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
         [x, y] = l[l.length >> 1];
       await page.mouse.click(x, y);
       await page.waitForFunction(
-        (u) => document.querySelector('#home .cost')?.textContent.includes(`unit ${u}`),
+        (u) => document.querySelector('#home .cost')?.textContent.includes(`Unit ${u}`),
         unit,
         {
           timeout: 15000,
@@ -163,7 +163,7 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
       assert.match(await page.textContent('#home .why:not([hidden])'), /no public record says on which side/);
       assert.ok((await page.textContent('#homelabel .say')).includes(`Unit ${unit} sold`));
       // Each flat is a saved home of its own, and comes back as that flat.
-      assert.equal(await page.textContent('#home .save'), 'Save this home');
+      assert.equal(await page.getAttribute('#home .save', 'aria-label'), 'Save this home');
       await page.click('#home .save:enabled');
       await page.waitForSelector('#home .save.on');
       assert.equal(await page.textContent('#saves b'), String(k + 1));
@@ -177,7 +177,7 @@ test('a click on a lit piece of wall opens that flat', async (t) => {
         ]);
         await openSaved(savedHomes()[0], () => {}, card);
       });
-      assert.ok((await page.textContent('#home .cost')).includes(`unit ${unit}`), 'from the list');
+      assert.ok((await page.textContent('#home .cost')).includes(`Unit ${unit}`), 'from the list');
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.getElementById('home').hidden);
     });

@@ -1,6 +1,6 @@
 // The county the rider is in. It starts as the one in the address and changes when they ride over a county line, see lines.ts. All metres
 // on the page go on counting from the first one. Small, because every start needs it.
-import type { AroundFile, FindFile, Houses, NearFile, ObjectsFile, SoldFile, Square } from './formats.ts';
+import type { AroundFile, FindFile, Houses, NearFile, ObjectsFile, SchoolsFile, SoldFile, Square } from './formats.ts';
 import type { Texture } from '../vendor/three.module.min.js';
 import type { Point, Spot } from './types.ts';
 import { county, town } from './town.ts';
@@ -10,6 +10,7 @@ export interface Mover {
   find: (code: string, d: FindFile) => FindFile;
   houses: (code: string, d: Houses[]) => Houses[];
   near: (code: string, d: NearFile) => NearFile;
+  schools: (code: string, d: SchoolsFile) => SchoolsFile;
   around: (code: string, d: AroundFile) => AroundFile;
   sold: (code: string, d: SoldFile) => SoldFile;
   objects: (code: string, d: ObjectsFile) => ObjectsFile;
@@ -19,6 +20,7 @@ export interface Beyond {
   move: Mover;
   codes: () => string[]; // the counties that are here, the first one first
   at: (x: number, y: number) => string | null; // which of them a spot is in
+  of: (k: string) => string; // the counties a square is made of, with commas
   square: (k: string) => Promise<[Square, Texture]>;
   forget: (k: string) => void;
   end: (x: number, y: number) => boolean; // the rider got to where no square is. True when one is still to come

@@ -13,7 +13,7 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	pnpm exec oxfmt --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
@@ -35,6 +35,9 @@ sources:        ## fetch every sources/<town>/*.json into layers/; ONLY=nyc/rest
 sold:           ## homes sold, from public records, into sold/. ONLY=ct for one source. See docs/housing.md
 	uv run python -m pipeline.sold $(ONLY)
 
+facts:          ## size, rooms and year built of homes from tax records, into facts/: make facts SOURCE=allegheny COUNTY=42003. See docs/home-facts.md
+	uv run python -m pipeline.facts $(SOURCE) $(COUNTY)
+
 three: node_modules ## our copy of three.js, with only the parts the code uses. After using a new one, or a new version of it
 	node tools/three.mjs
 
@@ -44,8 +47,8 @@ layers:         ## pack layers/<town>/*.json for the viewer
 us:             ## every US county into us/, from raw/bulk/osm/us.osm.pbf. Takes hours; safe to stop and start again
 	uv run python -m pipeline.cut && uv run python -m pipeline.us
 
-coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files
-	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD))
+coverage:       ## what each source covers and how old it is, for the window in the game. Run after an upload. SOLD=<folder> for the homes sold files, FACTS=<folder> for those of make facts
+	uv run python -m pipeline.coverage $(if $(SOLD),--sold $(SOLD)) $(if $(FACTS),--facts $(FACTS))
 
 dates:          ## how old each kind of data is, asked from the sources
 	uv run python -m pipeline.dates
@@ -59,6 +62,9 @@ nearby:         ## everyday places for "What's nearby", for New York and every c
 schools:        ## public and private schools of every finished county, once a year, from raw/us/schools/. See docs/tile-format.md
 	uv run python -m pipeline.us_schools
 
+districts:      ## school district borders of every finished county and New York, once a year, from raw/us/districts/. See docs/tile-format.md
+	uv run python -m pipeline.us_districts
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
@@ -69,8 +75,21 @@ addresses: node ## house numbers for every finished county, from the Census
 points:         ## exact house numbers of one county from an OpenAddresses source: make points SOURCE=<its .json>. See docs/tile-format.md
 	uv run python -m pipeline.openaddresses $(SOURCE) $(COUNTY)
 
-ways:           ## streets and paths of these counties as a network, for how long a trip takes: make ways COUNTY="36029 36063"
-	uv run python -m pipeline.ways $(COUNTY)
+ways:           ## streets and paths as a network, for how long a trip takes: every county and New York, one to two hours. Safe to stop and start. COUNTY="36029 36063" for some
+	mkdir -p raw/us/ways
+	@test -s raw/us/ways/over-water.json.gz || $(MAKE) --no-print-directory ways-water
+	uv run python -m pipeline.ways $(or $(COUNTY),all) --out raw/us/ways
+
+ways-water:     ## the bridges, causeways and tunnels that are in no county's map file, because counties end at the shore. ways does it by itself
+	osmium tags-filter --no-progress -O -o raw/us/ways/bridges.osm.pbf raw/us/pbf/us.osm.pbf w/bridge w/tunnel \
+	  w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link
+	uv run python -m pipeline.ways water --out raw/us/ways
+
+ways-check: node ## do those files work in the game? Tries two trips in each
+	node tools/ways-check.mjs raw/us/ways $(COUNTY)
+
+points-state:   ## the same for every county of a state: make points-state STATE=tx. One is in pipeline/points/. Hours for a large one
+	nice uv run python -m pipeline.whole_states pipeline/points/$(STATE).json
 
 lanes:          ## named service roads for the search of counties built before January 2027. Minutes; then make addresses
 	uv run python -m pipeline.lanes
@@ -121,6 +140,9 @@ bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1
 	node tools/bench.mjs $(if $(LIVE),--live) $(if $(AGAINST),--against=$(AGAINST))
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
+
+schema: node_modules    ## the TypeScript types of schemas/world/, after changing a schema there
+	node tools/schema-types.mjs
 
 hooks:          ## check every commit and every push for keys and passwords; needs gitleaks
 	git config core.hooksPath .githooks

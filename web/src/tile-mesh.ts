@@ -137,6 +137,7 @@ export function build(
   t.doors = d.doors;
   t.taxed = o.v || [];
   t.years = o.y;
+  t.walls = o.w;
   if (o.homes) {
     const lit = soldHomes(t, o.homes, o.b, outlines, height);
     if (lit) g.add(lit);
@@ -148,6 +149,7 @@ export function build(
   add(d.road, mRoad, -1);
   t.planted = d.planted;
   t.trees = trees(d.trees);
+  t.flown = o.scan?.flown;
   g.add(t.trees.group);
   t.places = placesOf(t, o, d.signs, height);
   t.gates = gatesOf(o, height);

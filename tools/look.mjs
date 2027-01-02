@@ -30,7 +30,7 @@ const TYPES = {
   '.webp': 'image/webp',
 };
 const OPTIONAL =
-  /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|dates\.json\.gz|water\.json\.gz$|objects\.json\.gz$|roofs\.json\.gz$|near\.json\.gz$|\/data\/nyc\/|\/us\/versions\/36\.json$|\/us\/36061\.|\/us\/(streets|names)\//; // the last two: house numbers of Manhattan, which are not in public-data/
+  /(spawn|listings)\.json$|prices\.json\.gz$|layers\.json\.gz$|dates\.json\.gz|water\.json\.gz$|objects\.json\.gz$|roofs\.json\.gz$|gates\.json\.gz$|trees\.json\.gz$|near\.json\.gz$|\/data\/nyc\/|\/us\/versions\/36\.json$|\/us\/36061\.|\/us\/(streets|names)\//; // the last two: house numbers of Manhattan, which are not in public-data/
 
 // Mock data stands in for data/ itself. The private start point is never served.
 let data = existsSync(join(WEB, 'data/index.json.gz')) ? join(WEB, 'data') : join(ROOT, 'public-data'),
@@ -75,6 +75,7 @@ function inspect(phone) {
       '#hud',
       '#go',
       '#filter',
+      '#weather',
       '#saved',
       '#set',
       '#map',
@@ -138,6 +139,16 @@ const SCREENS = {
   filteroff: async (p) => {
     if (await p.isEnabled('#filter footer button')) await p.click('#filter footer button');
     await p.click('#filter .x');
+  },
+  weather: async (p) => {
+    await p.click('#sky');
+    await p.waitForSelector('#weather:not([hidden])');
+    await p.click('#weather button:has-text("Rain")');
+    await p.waitForTimeout(3000);
+  },
+  weatheroff: async (p) => {
+    await p.click('#weather button:has-text("Clear")');
+    await p.click('#weather .x');
   },
   home: async (p) => {
     await p.keyboard.press('g');

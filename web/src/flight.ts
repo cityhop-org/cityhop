@@ -2,7 +2,7 @@
 import { ui, setConfig, onConfig } from './config.ts';
 import type { Config } from './config.ts';
 type Numbers = 'climb' | 'air' | 'fast';
-type Switches = 'hover' | 'float';
+type Switches = 'hover' | 'float' | 'walls';
 type Options<V> = [title: string, options: [value: V, mi: string, km?: string][]];
 type Choices = Partial<Record<Numbers, Options<number>> & Record<Switches, Options<boolean>>>;
 export const FLIGHT: Record<'climb' | 'air', Options<number>> & Record<'hover', Options<boolean>> = {
@@ -43,8 +43,18 @@ export const BUNNY: Record<'fast', Options<number>> & Record<'float', Options<bo
   float: [
     'Gravity',
     [
-      [true, 'Off'],
       [false, 'On'],
+      [true, 'Off'],
+    ],
+  ],
+};
+// And for every ride.
+export const WALLS: Record<'walls', Options<boolean>> = {
+  walls: [
+    'Buildings',
+    [
+      [true, 'Solid'],
+      [false, 'Ride through'],
     ],
   ],
 };
@@ -81,6 +91,7 @@ export function flight(root: HTMLElement, choices: Choices = FLIGHT) {
   add('hover', choices.hover, (hover) => ({ hover }));
   add('fast', choices.fast, (fast) => ({ fast }));
   add('float', choices.float, (float) => ({ float }));
+  add('walls', choices.walls, (walls) => ({ walls }));
   onConfig(() => {
     for (const [b, k, v, mi, km] of all) {
       b.textContent = ui.units === 'mph' ? mi : km;

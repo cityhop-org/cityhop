@@ -4,9 +4,9 @@ import type { Facts } from './homes.ts';
 import type { Home, Point, Spot } from './types.ts';
 import type { SavedFacts, SavedHome } from './saved.ts';
 import { add, KEY, onSaved, refresh, remove, removed, reread, restore, savedHomes } from './saved.ts';
-import { closestOf, onStreet } from './nearby.ts';
+import { lookAround, onStreet, shownOf } from './nearby.ts';
 import type { Go } from './nearby.ts';
-import { homes as homesSold, listOf, nearby, sales } from './files.ts';
+import { homes as homesSold, listOf, sales } from './files.ts';
 import { counties, countyAt } from './county.ts';
 import { inside } from './buildings/footprint.ts';
 import { FIRST, town, TOWNS } from './town.ts';
@@ -22,11 +22,14 @@ const DEG = 180 / Math.PI,
   SAME = 3, // metres the middle of a building may move when its map is built again
   FAST = 15000; // how long to wait for the map around a home
 const fixed = (v: number) => +v.toFixed(6);
-async function factsOf(q: Home, f: Facts): Promise<SavedFacts> {
+// walked: wait for the real walks. Without it they are in only when they are here already.
+async function factsOf(q: Home, f: Facts, walked: boolean): Promise<SavedFacts> {
   const { title } = words(f),
     deal = f.rows.find((r) => r.deal)?.deal,
     row = (label: string) => f.rows.find((r) => r.label === label)?.value ?? '',
-    list = await nearby(countyAt(...q.at));
+    look = await lookAround(...q.at);
+  if (walked) await look.walked;
+  const shown = shownOf(look);
   return {
     title: f.title ? title.text : '', // else it only says what it is
     about: !!f.address && !!title.why,
@@ -37,12 +40,16 @@ async function factsOf(q: Home, f: Facts): Promise<SavedFacts> {
     rent: f.typical?.rent ?? '',
     built: row('Year built'),
     beds: row('Bedrooms'),
+    baths: row('Bathrooms'),
     size: row('Size'),
     zip: zipAt(...q.at),
-    near:
-      list &&
+    near: shown.length ? Object.fromEntries(shown.map(([kind, far]) => [kind, Math.round(far)])) : null,
+    walks:
+      look.walks &&
       Object.fromEntries(
-        closestOf(list, ...q.at).flatMap((p) => (p.far === undefined ? [] : [[p.kind, Math.round(p.far)]])),
+        shown.flatMap(([kind, , w]) =>
+          w === undefined ? [] : [[kind, w && [Math.round(w.seconds), Math.round(w.metres)]]],
+        ),
       ),
   };
 }
@@ -89,16 +96,20 @@ export function saveButton(q: Home) {
       },
     }),
     note = el('p', { className: 'say' }),
-    root = el('div', { className: 'keep' }, button, list, note);
+    rest = el('div', { className: 'keep' }, list, note);
   note.setAttribute('role', 'status');
   const draw = () => {
     const is = !!savedOf(q),
       n = savedHomes().length;
-    text.textContent = is ? 'Saved' : 'Save this home';
+    text.textContent = is ? 'Saved' : 'Save';
+    button.setAttribute('aria-label', is ? 'Saved. Take this home off your list' : 'Save this home');
     button.title = is ? 'Take it off your list' : 'Keep it in this browser, to compare later';
     button.classList.toggle('on', is);
     list.hidden = !is;
     list.textContent = n > 1 ? `Compare ${n} saved homes` : 'See your list';
+  };
+  const bring = (id: string, f: Facts) => {
+    void factsOf(q, f, true).then((now) => refresh(id, now));
   };
   async function save(f: Facts) {
     const last = removed();
@@ -114,9 +125,11 @@ export function saveButton(q: Home) {
       flat: q.flat?.key ?? '',
       stand: s && [fixed(a), fixed(b), Math.round(s[2] * DEG)],
       ...(await placeOfHome(q)),
-      facts: await factsOf(q, f),
+      facts: await factsOf(q, f, false),
     });
     note.textContent = bad || 'Saved in this browser only.';
+    const h = savedOf(q);
+    if (h) bring(h.id, f); // the streets may still be on their way
   }
   button.onclick = () => {
     const h = savedOf(q);
@@ -134,13 +147,14 @@ export function saveButton(q: Home) {
   };
   draw();
   return {
-    root,
+    button,
+    rest,
     draw,
     know(f: Facts) {
       facts = f;
       button.disabled = false;
       const h = savedOf(q);
-      if (h) void factsOf(q, f).then((now) => refresh(h.id, now));
+      if (h) bring(h.id, f);
     },
   };
 }
