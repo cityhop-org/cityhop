@@ -14,6 +14,7 @@ import json
 import math
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 from . import records, tiles
 from .ways import CAR, CAR_BACK, CAR_PRIVATE, CREDIT, curve, steps
@@ -126,7 +127,16 @@ def scheduled(codes, part, now):
     """For pipeline/jobs.py: only the counties whose streets are newer than their main roads. The files of the others stay as they are live."""
     from . import jobs
 
-    todo = []
+    os.makedirs(jobs.BEFORE, exist_ok=True)
+
+    todo, have = [], [c for c in codes if "roads" in now[c]]
+    with ThreadPoolExecutor(4) as pool:  # one after the other takes half an hour
+        list(
+            pool.map(
+                lambda c: jobs.take(f"roads/{c}/{now[c]['roads']}.roads.json.gz", f"{jobs.BEFORE}/{c}.roads.json.gz"),
+                have,
+            )
+        )
     for code in codes:
         if "ways" not in now[code]:
             continue

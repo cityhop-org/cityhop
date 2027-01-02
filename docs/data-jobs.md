@@ -14,8 +14,8 @@ Part of [issue 225](https://github.com/cityhop-org/cityhop/issues/225) and [issu
 | `points`, exact addresses, 4 parts | DC, KY, TX, UT | 13th of February, May, August, November | every few weeks to months | the live zip borders | 2 to 150 MB a state | KY 17 minutes. *DC 5 minutes, UT 15 minutes, TX 1.5 to 2.5 hours* | 0.7 GB for KY |
 | `facts`, size and rooms of homes, 15 parts | tax offices, see [home facts](home-facts.md) | 17th of the same months | every few weeks to once a year | the live map of its counties | 2 to 200 MB a source, and the maps, 1.1 GB for all | Bexar County 6 minutes. *Others 2 minutes to 2.5 hours* | 1.8 GB for Bexar County, *6 GB for Los Angeles* |
 | `people`, around here | US Census, ACS | 20th of each month | once a year, in December or January | nothing | 900 MB, only for a new year | *about 15 minutes* | *2 GB* |
-| `roads`, main roads | our own street files | 23rd of each month | after `make ways` | the live `ways` files | 570 MB, and the streets of what changed | ROADS_TIME | ROADS_MEM |
-| `streets`, search list of streets | our own files | 26th of each month | after a map or address update | live `addr`, `find` and `around` | 620 MB | STREETS_TIME | STREETS_MEM |
+| `roads`, main roads | our own street files | 23rd of each month | after `make ways` | the live `ways` files | 570 MB, and the streets of what changed | 43 minutes measured. Since then it asks for four files at once: *20 minutes* | 1.2 GB |
+| `streets`, search list of streets | our own files | 26th of each month | after a map or address update | live `addr`, `find` and `around` | 620 MB | 37 minutes | 5.7 GB |
 
 *Italic: estimated*, from how long it took on a Mac. The rest was measured on GitHub on 2 January 2027. GitHub's free Linux machine has 4 processors, 16 GB of memory, about 14 GB of disk and 6 hours. Times do not hold the waiting for a free machine.
 
@@ -111,7 +111,7 @@ The environment `map-storage` with the storage key is there already, from [homes
 
 To stop: give `DATA_JOBS` any other value. Then nothing starts and nothing is uploaded, and a job started by hand is only tried. Three days after its next date a job counts as late, and an issue says so.
 
-It costs nothing: GitHub's machines are free for public repositories, and so are the files kept between steps. All jobs together take about HOURS_TOTAL hours of them a year. Kept downloads share 10 GB with the other workflows and go after a week. In storage, a new version of everything these jobs make is about 0.4 GB, and old versions stay until somebody [cleans up](storage.md#files-nobody-needs). GitHub switches schedules off after 60 days without a commit.
+It costs nothing: GitHub's machines are free for public repositories, and so are the files kept between steps. All jobs together take *about 75 hours* of them a year. Kept downloads share 10 GB with the other workflows and go after a week. In storage, a new version of everything these jobs make is about 0.4 GB, and old versions stay until somebody [cleans up](storage.md#files-nobody-needs). GitHub switches schedules off after 60 days without a commit.
 
 ## Adding a job
 

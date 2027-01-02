@@ -270,7 +270,9 @@ def bring(job, codes, now):
     os.makedirs(US, exist_ok=True)
     began = time.time()
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda w: take(*w), wanted))
+        for n, _ in enumerate(pool.map(lambda w: take(*w), wanted), 1):
+            if n % 1000 == 0:
+                print(f"{n} of {len(wanted)} files, {time.time() - began:.0f} s", flush=True)
     print(f"{len(wanted)} files of {len(codes)} counties from our site, {time.time() - began:.0f} s", flush=True)
 
 
@@ -432,7 +434,7 @@ def work(name, part, anyway, folder, done):
     print(f"{name} {part}: files of {len(send)} counties may go up", flush=True)
 
 
-SAMPLE = 60  # files of the search list that are compared
+SAMPLE = 60  # files of the search list that are compared: so many of the largest, and as many from a to z
 
 
 def new_list(old, mark, out):
@@ -442,7 +444,8 @@ def new_list(old, mark, out):
         return
     folder = f"{US}/streets/{mark}"
     names = sorted(os.listdir(folder))
-    picked = names[:: max(1, len(names) // SAMPLE)]
+    large = sorted(names, key=lambda n: -os.path.getsize(f"{folder}/{n}"))[:SAMPLE]
+    picked = sorted({*large, *names[:: max(1, len(names) // SAMPLE)]})
     count, both = lambda d: len(d) - ("" in d), []
     for n in picked:
         try:

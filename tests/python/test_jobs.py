@@ -11,7 +11,7 @@ import pytest
 from test_records import GitHub
 from test_sync import Fake
 
-from pipeline import jobs, records, sources, sync, us_districts, us_people, us_schools, whole_states
+from pipeline import jobs, records, roads, sources, sync, us_districts, us_people, us_schools, whole_states
 
 NOW = datetime.datetime(2027, 2, 10, 8, tzinfo=datetime.UTC)
 CODES = [f"130{n:02}" for n in range(1, 41)]
@@ -366,3 +366,28 @@ def test_a_download_whose_connection_broke_is_tried_again(monkeypatch):
     assert sources.exists("https://example.org") is False
     with pytest.raises(urllib.error.HTTPError):
         sources.exists("https://example.org")
+
+
+def test_only_counties_with_newer_streets_get_new_main_roads(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "us").mkdir()
+    store, built = {}, []
+    for code, streets, main in (("13001", "2027-01-05", "2026-12-30"), ("13003", "2026-12-30", "2026-12-30")):
+        (tmp_path / f"us/{code}.ways.json.gz").write_bytes(zipped({"updated": streets}))
+        store[f"roads/{code}/r.roads.json.gz"] = zipped({"updated": main})
+        store[f"ways/{code}/w.ways.pack"] = b"streets"
+    (tmp_path / "us/13005.ways.json.gz").write_bytes(zipped({"updated": "2026-12-30"}))
+    store["ways/13005/w.ways.pack"] = b"streets"
+    monkeypatch.setattr(jobs, "site", lambda name, span=None: (store[name], len(store[name])))
+    monkeypatch.setattr(
+        roads, "build", lambda code: built.append((code, (tmp_path / f"us/{code}.ways.pack").read_bytes()))
+    )
+    live = {
+        "13001": {"ways": "w", "roads": "r"},
+        "13003": {"ways": "w", "roads": "r"},
+        "13005": {"ways": "w"},
+        "13007": {},
+    }
+    roads.scheduled(list(live), "all", live)
+    assert built == [("13001", b"streets"), ("13005", b"streets")], "one is newer, and one has none yet"
+    assert (tmp_path / "us/13003.roads.json.gz").exists() and not list(tmp_path.glob("us/*.pack"))
