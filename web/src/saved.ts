@@ -44,6 +44,9 @@ const SALE = fields({ price: isText, month: isText, unit: isText, doubt: isBoole
     beds: isText,
     baths: isText,
     size: isText,
+    lot: isText,
+    worth: isText, // for property tax, with its year: "$412K, 2026"
+    tax: isText,
     zip: isText,
     near: orNull(table(between(0, 1e6))),
     // The walk to each of those along the streets, [seconds, metres], and null where there is none. A kind that is not in it is a guess.
@@ -63,6 +66,9 @@ export const BLANK: SavedFacts = {
   beds: '',
   baths: '',
   size: '',
+  lot: '',
+  worth: '',
+  tax: '',
   zip: '',
   near: null,
   walks: null,

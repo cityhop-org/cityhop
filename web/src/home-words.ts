@@ -1,6 +1,7 @@
 // What we know about a home, made short enough to read at a glance: for the card and for the label over its roof. Only words, so it can
 // be tested without a browser. homes.ts finds the facts, home-card.ts and home-label.ts show this.
 import type { Deal, Facts, OneSale } from './homes.ts';
+import { TAX, WORTH } from './homes.ts';
 // why: this is an estimate, and here is why. The card shows it behind a small mark.
 export interface Said {
   text: string;
@@ -25,6 +26,7 @@ export interface Words {
   prices: Price[]; // one or two
   note: string; // that they are not of this home
   facts: Said[]; // a new one only needs its place in factsOf
+  taxes: string[]; // the value for tax, the tax of a year and what they mean. A click opens them, see tax-part.ts
   sidewalk: string; // of its street: yes or no, and '' where the map does not say
   sales: OneSale[]; // all those in the building, when there is more than one
   sources: Source[];
@@ -71,16 +73,29 @@ const all = (v: string, what: string) => v.replace(/^(\S+)/, `$1 ${what}`),
     Bedrooms: (v) => all(v, 'bed'),
     Bathrooms: (v) => all(v, 'bath'),
     Size: (v) => v,
+    Lot: (v) => `${v.replace(/acres$/, 'acre')} lot`,
     Stories: (v) => `${v} ${v === '1' ? 'story' : 'stories'}`,
   };
 function factsOf(f: Facts): Said[] {
-  const rest = f.rows.filter((r) => !r.deal && !Object.hasOwn(SHORT, r.label));
+  const rest = f.rows.filter((r) => !r.deal && !r.year && !Object.hasOwn(SHORT, r.label));
   return [
     ...Object.entries(SHORT).flatMap(([label, short]) => {
       const row = f.rows.find((r) => r.label === label);
       return row ? [{ text: short(row.value) }] : [];
     }),
     ...rest.map((r) => ({ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) })),
+  ];
+}
+// Money with its year, called what it is: someone could take the value for a price.
+function taxesOf(f: Facts): string[] {
+  const row = (label: string) => f.rows.find((r) => r.label === label && r.year),
+    [worth, tax, lot] = [row(WORTH), row(TAX), f.rows.find((r) => r.label === 'Lot')];
+  if (!worth && !tax) return [];
+  return [
+    ...(worth ? [`${WORTH}, ${worth.year}: ${worth.value}. Not an asking price.`] : []),
+    ...(tax ? [`${TAX}, ${tax.year}: ${tax.value} for the year.`] : []),
+    ...(worth?.more ? [worth.more] : []),
+    ...(lot?.more ? [`${lot.more}.`] : []),
   ];
 }
 // Most streets have no word about it on the map. Then the card leaves it out.
@@ -147,6 +162,7 @@ export function words(f: Facts): Words {
     prices,
     note: !own && prices.length ? `in this zip, not this ${/house$/i.test(kind.text) ? 'house' : 'building'}` : '',
     facts,
+    taxes: taxesOf(f),
     sidewalk: walkable(f),
     sales: f.sales.length > 1 ? f.sales : [],
     sources: sourcesOf(f),

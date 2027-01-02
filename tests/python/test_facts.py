@@ -1,7 +1,10 @@
 """Facts about homes from tax records: made-up homes, streets and numbers only. No network."""
 
+import collections
+import datetime
 import gzip
 import json
+import os
 
 import pytest
 
@@ -443,3 +446,93 @@ def test_stories_are_whole_or_half():
     of = lambda text: facts.read({"BUILT": 1950, "STYLE": text}, {**SETTINGS, "storeys": None}).get("storeys")
     assert [of(s) for s in ("2.1", "1.8", "1.75", "1", "0", None)] == [2, 2, 2, 1, None, None]
     assert of("1.5") == 1.5
+
+
+def money(**more):
+    """Settings of a source that also has the lot, the value for tax and the tax."""
+    own = {"lot": "LOT", "worth": ["LAND", "HOUSE"], "worth_year": "ROLL", "tax": "TAX", "tax_year": "TAXYR"}
+    return {**SETTINGS, "columns": {**SETTINGS["columns"], **own}, "note": "What the county thinks.", **more}
+
+
+def test_lot_value_and_tax_are_read_with_their_year():
+    given = {"LOT": "6214", "LAND": 200_000, "HOUSE": 212_400, "ROLL": "2026.01", "TAX": 5120.4, "TAXYR": 2025}
+    found = facts.read(given, money())
+    assert found == {"lot": 6210, "worth": 412_000, "worth_year": 2026, "tax": 5120, "tax_year": 2025}
+    assert "worth" not in facts.read({**given, "HOUSE": 0}, money()), "a sum with a hole in it is too small"
+    assert facts.read({"LOT": 0.25}, money(lot_in="acres")) == {"lot": 10_900}
+    by_row = money(units_of_land={"A": "acres", "S": "sqft"})
+    by_row["columns"]["lot_unit"] = "UNIT"
+    assert facts.read({"LOT": "1.5", "UNIT": "A"}, by_row) == {"lot": 65_300}
+    assert facts.read({"LOT": "7000", "UNIT": "S"}, by_row) == {"lot": 7000}
+
+
+def test_a_copy_from_before_the_roll_is_ready_has_the_values_of_the_year_before():
+    at = lambda *day: datetime.datetime(*day, 12, tzinfo=datetime.UTC).timestamp() * 1000
+    assert facts.year_of(at(2026, 12, 3)) == 2026
+    assert facts.year_of(at(2026, 2, 3)) == 2025
+    assert facts.year_of(None) is None and facts.year_of(0) is None
+
+
+def test_money_needs_a_year_and_a_note():
+    for change in ({"note": " "}, {"columns": {**SETTINGS["columns"], "tax": "TAX"}}):
+        with pytest.raises(ValueError, match=r"needs (a note|the year)"):
+            facts.check(money(**change))
+    facts.check(money())
+
+
+def test_a_year_that_is_said_for_the_whole_source_counts_only_while_it_is_true():
+    s = money(years={"worth": 2026, "until": "2027-06-30"})
+    fresh, old = record(worth=412_000), record(worth=412_000, year=1956)
+    facts.dated([fresh], s, "2027-01-01")
+    facts.dated([old], s, "2027-07-02")
+    assert fresh.values == {"year": 1950, "worth": 412_000, "worth_year": 2026}
+    assert old.values == {"year": 1956}
+
+
+def test_one_year_for_all_is_said_once():
+    matched = {n: ({"worth": 1, "worth_year": 2026, "tax": 2, "tax_year": 2024 + n}, 1, "") for n in range(2)}
+    assert facts.one_year(matched) == {"worth": 2026}
+    assert [v for v, _, _ in matched.values()] == [{"worth": 1, "tax": 2, "tax_year": 2024 + n} for n in range(2)]
+
+
+def test_a_lot_that_does_not_fit_its_outline_is_left_out():
+    left, rings = collections.Counter(), [[(0, 0), (20, 0), (20, 30), (0, 30)]]  # 600 square metres, 6,458 square feet
+    for lot, kept in ((6000, True), (600, False), (60_000, False)):
+        values = {"lot": lot}
+        facts.measure(values, rings, {}, left)
+        assert ("lot" in values) == kept
+    assert sum(left.values()) == 2
+    values = {}
+    facts.measure(values, rings, {"lot_from": "outline"}, left)
+    assert values == {"lot": 6460}
+
+
+def test_columns_added_later_are_asked_for_alone_and_only_a_row_that_is_the_same_gets_them(tmp_path, monkeypatch):
+    c = SETTINGS["columns"]
+    address = c["address"] if isinstance(c["address"], str) else c["address"][0]
+    folder = f"{tmp_path}/01001"
+    os.makedirs(folder)
+    first = [{address: f"{n} MAPLE ST", "rings": [[n]]} for n in range(100)]
+    tiles.write_json(f"{folder}/00000.json.gz", first)
+    with open(f"{folder}/done.json", "w") as f:
+        json.dump({"pages": 1, "changed": "", "fetched": "2027-01-01", "columns": facts.wanted(c)}, f)
+    asked, new = [], [{address: f"{n} MAPLE ST", "LOT": 5000 + n} for n in range(100)]
+    new[3] = {address: "3 OAK ST", "LOT": 1}
+
+    def read(at, columns, folder, done):
+        asked.append((at.get("bare"), columns))
+        yield new
+
+    monkeypatch.setitem(facts.READERS, SETTINGS["kind"], (lambda at: (SETTINGS["says"], ""), read))
+    s = {**SETTINGS, "columns": {**c, "lot": "LOT"}}
+    rows = list(facts.whole(s, {}, folder))
+    assert [r.get("LOT") for r in rows[:5]] == [5000, 5001, 5002, None, 5004]
+    assert rows[7]["rings"] == [[7]]
+    assert list(facts.whole(s, {}, folder)) == rows and len(asked) == 1, "kept after that"
+    assert asked[0][0] and "LOT" in asked[0][1] and len(asked[0][1]) < len(facts.wanted(c)) + 1
+    assert "LOT" not in next(facts.whole(s, {}, f"{tmp_path}/01001", kept_only=True))
+    with open(f"{folder}/more/done.json") as f:
+        assert json.load(f)["pages"] == 1
+    tiles.write_json(f"{folder}/more/00000.json.gz", new[::-1])
+    with pytest.raises(RuntimeError, match="has changed"):
+        list(facts.whole(s, {}, folder))

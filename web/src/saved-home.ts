@@ -1,5 +1,6 @@
 // Where saved homes meet the game: the button on the home card, the count in the top bar, the marks on the small map, and going back to one.
 // Loaded with the first card, or soon after the start for someone who has saved homes.
+import { TAX, WORTH } from './homes.ts';
 import type { Facts } from './homes.ts';
 import type { Home, Point, Spot } from './types.ts';
 import type { SavedFacts, SavedHome } from './saved.ts';
@@ -27,6 +28,10 @@ async function factsOf(q: Home, f: Facts, walked: boolean): Promise<SavedFacts> 
   const { title } = words(f),
     deal = f.rows.find((r) => r.deal)?.deal,
     row = (label: string) => f.rows.find((r) => r.label === label)?.value ?? '',
+    money = (label: string) => {
+      const r = f.rows.find((r) => r.label === label && r.year);
+      return r ? `${r.value}, ${r.year}` : '';
+    },
     look = await lookAround(...q.at);
   if (walked) await look.walked;
   const shown = shownOf(look);
@@ -42,6 +47,9 @@ async function factsOf(q: Home, f: Facts, walked: boolean): Promise<SavedFacts> 
     beds: row('Bedrooms'),
     baths: row('Bathrooms'),
     size: row('Size'),
+    lot: row('Lot'),
+    worth: money(WORTH),
+    tax: money(TAX),
     zip: zipAt(...q.at),
     near: shown.length ? Object.fromEntries(shown.map(([kind, far]) => [kind, Math.round(far)])) : null,
     walks:

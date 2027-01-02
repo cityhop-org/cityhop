@@ -380,6 +380,7 @@ interface Row {
   terms?: [text: string, href: string]; // of the source
   credit?: string; // the exact words it asks for
   deal?: Deal; // of a sale in this very building
+  year?: number; // that money is of
 }
 // The last sale of this building, or else of the one next door.
 function lastSale(q: Home, number: string | undefined) {
@@ -487,6 +488,15 @@ function typicalIn(zip: string, prices: Known['prices']) {
     source: `Zillow Research, ${prices.month}`,
   };
 }
+// Half an acre and more in acres, as people say it.
+export const WORTH = 'Value for property tax',
+  TAX = 'Property tax';
+const MEASURED = 'The size of the lot is measured on the map of the county';
+function landOf(feet: number) {
+  if (feet < 21780) return `${feet.toLocaleString('en-US')} sq ft`;
+  const acres = +(feet / 43560).toFixed(feet < 435600 ? 1 : 0);
+  return `${acres.toLocaleString('en-US')} ${acres === 1 ? 'acre' : 'acres'}`;
+}
 // What the tax office wrote down. Of a building with several homes the rooms and the size are those of all together.
 function recordRows(r: HomeRecord): Row[] {
   const all = r.homes > 1 ? ' in all' : '',
@@ -505,8 +515,18 @@ function recordRows(r: HomeRecord): Row[] {
       ['Bathrooms', r.baths, `${r.baths}${all}`],
       ['Size', r.area, `${r.area.toLocaleString('en-US')} sq ft${all}`],
       ['Stories', r.stories, String(r.stories)],
-    ];
-  return rows.flatMap(([label, known, value]) => (known ? [{ label, value, ...from }] : []));
+      ['Lot', r.lot, landOf(r.lot)],
+    ],
+    { worth, tax } = r;
+  return [
+    ...rows.flatMap(([label, known, value]) =>
+      known ? [{ label, value, ...(label === 'Lot' && r.measured && { more: MEASURED }), ...from }] : [],
+    ),
+    ...(worth
+      ? [{ label: WORTH, value: money(Math.round(worth.dollars / 1000)), year: worth.year, more: r.note, ...from }]
+      : []),
+    ...(tax ? [{ label: TAX, value: `$${tax.dollars.toLocaleString('en-US')}`, year: tax.year, ...from }] : []),
+  ];
 }
 // Bedrooms and the year it was built, as far as they are known.
 function ageRows(q: Home, record: Known['record']) {
@@ -551,7 +571,7 @@ export function facts(q: Home, known: Known = {}) {
     what = kindOf(q, known.record),
     { address, guess, source, note } = recordedAddress(known) ?? mapAddress(q, from, known),
     last = soldRow(q, known, from, address, note),
-    tax = q.tax?.[2] ? taxRow(q, q.tax, note) : null;
+    tax = q.tax?.[2] && !known.record?.worth ? taxRow(q, q.tax, note) : null;
   return {
     title: address ? (guess ? 'About ' : '') + address : streetOf(q),
     address,
