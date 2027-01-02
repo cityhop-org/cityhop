@@ -257,8 +257,23 @@ export const mLeaf = new T.MeshLambertMaterial({
   vertexColors: true,
   side: T.DoubleSide,
 });
+// A tree with a lamp at its foot has this place on the leaf picture, which is as plain as the one of all trunks: see palm() in desert.ts.
+export const LIT = 0.032;
+function litFromBelow(s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, unknown> }) {
+  s.uniforms.uNight = night;
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLit;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLit=vec2(step(abs(uv.x-${LIT}),.002),position.y);`);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLit;uniform float uNight;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nif(vLit.x>.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.52)*uNight*mix(1.9,.85,vLit.y);',
+    );
+}
 // Leaf cards keep the crown's rounded normals whichever way they face, so a tree is lit as one mass.
 mLeaf.onBeforeCompile = (s) => {
+  litFromBelow(s);
   s.fragmentShader = s.fragmentShader.replace(
     '#include <normal_fragment_begin>',
     'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
@@ -266,6 +281,7 @@ mLeaf.onBeforeCompile = (s) => {
 };
 export const mTree = new T.MeshLambertMaterial({ vertexColors: true });
 mTree.onBeforeCompile = (s) => {
+  litFromBelow(s);
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vG;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(instanceMatrix*vec4(position,1.)).xyz;');

@@ -130,3 +130,69 @@ test('looks that are broken, or of a building that is not there, are left out', 
   for (const bad of [[o.b.length, -1, 0, 1], [0, -2, 0, 0], [0, 1, 2, 0], [0, 0x1000000, 0, 0], 'glass'])
     assert.ok(!isSquare({ ...o, c: [good, bad] }));
 });
+// A street for feet between two rows of buildings 30 m apart, with a roof that the map has as a building too, and a boulevard beside it.
+const arcade = (more = {}) => {
+  const box = (x, y, l, d) => [x, y, l, 0, 0, d, -l, 0];
+  return {
+    ...{
+      base: 0,
+      h: Array(1089).fill(0),
+      names: ['', 'Made-up Walk', 'Made-up Boulevard'],
+      p: [],
+      t: [],
+      county: VEGAS,
+    },
+    b: [
+      [150, 0, 0x888888, box(1000, 2200, 2000, 300)],
+      [150, 0, 0x888888, box(1000, 1600, 2000, 300)],
+      [40, 4, 0x888888, box(1000, 1950, 2000, 200), 'roof', '', []],
+    ],
+    r: [
+      [60, 1, 1, [1000, 2050, 2000, 0]],
+      [140, 2, 0, [500, 3500, 4000, 0]],
+    ],
+    a: [[1000, 2050, 2000, 0]],
+    c: [[0, -1, 0, 1]],
+    ...more,
+  };
+};
+test('a covered street gets its roof, as wide as the room between the buildings, and not the flat one of the map too', () => {
+  const d = shape(arcade()),
+    p = d.cover.parts.find(([k]) => k === 'position')[1],
+    at = Array.from({ length: p.length / 3 }, (_, i) => [p[i * 3], -p[i * 3 + 2], p[i * 3 + 1]]),
+    wide = Math.max(...at.map((q) => q[1])) - Math.min(...at.map((q) => q[1])),
+    high = Math.max(...at.map((q) => q[2]));
+  assert.ok(wide > 24 && wide < 31, `${wide} m wide`);
+  assert.ok(high > 28 && high < 36, `${high} m high`);
+  assert.ok(
+    at.every((q) => q[0] > 99 && q[0] < 301),
+    'and no longer than the street',
+  );
+  assert.equal(d.items.length / 6, 2, 'the roof is no building any more');
+  assert.equal(shape(arcade({ a: undefined })).items.length / 6, 3);
+  shapeIn();
+});
+test('what a scan takes for trees under that roof is the roof', () => {
+  const scan = { boxes: [[0, 0, 512, 512]], trees: [200, 205, 25, 9, 200, 400, 12, 5] },
+    d = shape(arcade({ scan }));
+  assert.equal(
+    d.trees.reduce((n, t) => n + t.n, 0),
+    1,
+  );
+  shapeIn();
+});
+test('at night the boulevards and the fronts of hotels light the ground, and palms beside them, only in a casino city', () => {
+  const scan = { boxes: [[0, 0, 512, 512]], trees: [200, 362, 12, 5, 200, 480, 12, 5] },
+    vegas = shape(arcade({ scan, a: undefined })),
+    phoenix = shape(arcade({ scan, a: undefined, county: '04013' }));
+  assert.equal(phoenix.pool, null);
+  const [, light] = vegas.pool.parts.find(([k]) => k === 'color'),
+    [, spot] = vegas.pool.parts.find(([k]) => k === 'position');
+  assert.ok(light.every((v) => v >= 0) && spot.every(Number.isFinite));
+  assert.ok(Math.max(...light) > 1, 'the lamps themselves are bright');
+  assert.ok((vegas.pool.index.length ?? 0) / 3 < 2500, 'and it is cheap');
+  const kinds = (d) => Object.fromEntries(d.trees.map((t) => [t.kind, t.n]));
+  assert.deepEqual(kinds(vegas), { fan: 1, lit: 1 });
+  assert.deepEqual(kinds(phoenix), { fan: 2 });
+  shapeIn();
+});

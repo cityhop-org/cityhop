@@ -98,12 +98,18 @@ export function trunk(x: number, y: number, width: number, free: (x: number, y: 
   return null;
 }
 // All of them as x, y, height and width. The file has whole metres, in which rows would show, so each stands somewhere in its own square metre.
-export function stood({ trees }: Scan, free: (x: number, y: number) => boolean) {
+// no: where what looks like a tree is none, such as under the roof over a street.
+export function stood(
+  { trees }: Scan,
+  free: (x: number, y: number) => boolean,
+  no?: (x: number, y: number) => boolean,
+) {
   const out: number[] = [],
     off = (v: number) => (Math.abs(Math.sin(v) * 43758.5453) % 1) * 0.9 - 0.45;
   for (let i = 0; i + 3 < trees.length; i += 4) {
-    const [x, y, h, w] = trees.slice(i, i + 4),
-      at = trunk(x + off(x * 12.9898 + y * 78.233), y + off(x * 39.346 + y * 11.135), w, free);
+    const [x, y, h, w] = trees.slice(i, i + 4);
+    if (no?.(x, y)) continue;
+    const at = trunk(x + off(x * 12.9898 + y * 78.233), y + off(x * 39.346 + y * 11.135), w, free);
     if (at) out.push(at.x, at.y, h, w);
   }
   return out;

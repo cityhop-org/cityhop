@@ -113,10 +113,11 @@ export function build(
   const d = made ?? shape(o, wet?.spots),
     H = d.H;
   const g = (t.g = new T.Group()),
-    add = (p: Packed | null, m: T.Material, order = 0) => {
+    add = (p: Packed | null, m: T.Material, order = 0, name = '') => {
       if (!p) return null;
       const q = new T.Mesh(unpack(p), m);
       q.renderOrder = order;
+      q.name = name;
       g.add(q);
       return q;
     },
@@ -126,6 +127,7 @@ export function build(
   t.wet = coarse(wet);
   add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
+  add(d.cover, mBuild, 0, 'mapped cover');
   const items: Item[] = (t.items = []);
   for (let i = 0, a = d.items; i < a.length; i += 6)
     items.push({ n: a[i], x: a[i + 1], y: a[i + 2], reach: a[i + 3], start: a[i + 4], count: a[i + 5], mesh: null });

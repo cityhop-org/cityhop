@@ -283,7 +283,7 @@ function load(k: string, t: Tile, d: number, old?: Tile) {
   if (old) redo++;
   (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
-      await need(o.county);
+      await need(o.county, !!o.a);
       const wet = o.water ? mask(o.water) : null,
         made = await shapes.shape(o, wet?.spots, d, !t.near);
       waiting.push({ t, k, d, o, x, made, wet, old });

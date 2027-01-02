@@ -230,6 +230,7 @@ const CORNERS_AND_MIDDLE = [
   [0, 0],
 ];
 
+const hasFront = (S: Block, signs: Sign[]) => S.shop || signs.length > 0 || !!S.glow;
 export function plan(
   outline: Point[],
   [ht, kind, roofRgb, , signs = []]: [height: number, kind: number, colour: number, shape: unknown, signs?: Sign[]],
@@ -284,7 +285,7 @@ export function plan(
     // Lift and plant room on tall roofs, where there is roof below all of it: the middle of a stadium is its field.
     plant: H > 16 && CORNERS_AND_MIDDLE.every(([u, v]) => inside(P, cx + u * a, cy + v * a * 0.7)) ? a : 0,
   };
-  if (shop || signs.length) chooseFronts(S.edges);
+  if (hasFront(S, signs)) chooseFronts(S.edges);
   const fronts = S.edges.filter((e) => e.front);
   if (shop) for (const e of fronts) shopWindows(S, e, awning, r);
   putUpSigns(S, signs, fronts, !tile.letters);
@@ -361,7 +362,7 @@ export function draw(k: Kit, S: Block, near: boolean) {
       board(k, e.W, -0.05, e.l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
     }
   }
-  if (S.glow) extra.desert?.drawGlow(k, S, S.glow);
+  if (S.glow) extra.desert?.drawGlow(k, S, S.glow, near);
   // Roof sits a little below the wall tops, which leaves a parapet.
   const rh = H - Math.min(0.5, H * 0.1),
     pts = P.map((q) => new T.Vector2(q[0], q[1]));
