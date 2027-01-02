@@ -68,6 +68,9 @@ export interface Config {
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
+  sound: boolean;
+  volume: number; // 0 to 1
+  clicks: boolean; // the small sounds of the interface
   real: boolean; // the time and the weather there now, until someone picks their own
   ethnicity: boolean; // on a home card, see people-part.ts. Off until somebody turns it on
 }
@@ -118,6 +121,9 @@ export const FALLBACK: Config = {
   off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
+  sound: false,
+  volume: 0.6,
+  clicks: true,
   real: true,
   ethnicity: false,
 };
@@ -188,6 +194,9 @@ export function merge(base: Config, extra: unknown): Config {
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
+    sound: yes('sound', base.sound),
+    volume: within('volume', base.volume, 0.1, 1, 0.6),
+    clicks: yes('clicks', base.clicks),
     real: yes('real', base.real),
     ethnicity: yes('ethnicity', base.ethnicity),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),

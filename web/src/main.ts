@@ -395,6 +395,9 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   r() {
     rest?.walls();
   },
+  v() {
+    rest?.sound();
+  },
 };
 addEventListener('keydown', (e) => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.repeat || document.querySelector('dialog[open]')) return;
@@ -818,6 +821,10 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  // What sounds now, or null while sound is off.
+  get sound() {
+    return rest?.heard() ?? null;
   },
   get parts() {
     return rest?.parts() ?? null;
