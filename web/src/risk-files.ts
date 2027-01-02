@@ -168,12 +168,12 @@ function moveOf(code: string): Move {
     [a] = beyond.move.spot(code, [1000, 0]);
   return { s: (a - x) / 1000, x, y };
 }
+// What is known of a county: none when we have no file, lost when it did not come.
+export type Got<T> = { map: T } | 'none' | 'lost';
 const floods = new Map<string, Promise<Got<FloodMap>>>(),
   fires = new Map<string, Promise<Got<FireMap>>>();
 const addressOf = async (code: string, kind: 'flood' | 'fire') =>
   code ? (await placeOf(code))(kind, `${kind}.json.gz`) : null;
-// What is known of a county: none when we have no file, lost when it did not come.
-export type Got<T> = { map: T } | 'none' | 'lost';
 async function got<T>(
   all: Map<string, Promise<Got<T>>>,
   code: string,
