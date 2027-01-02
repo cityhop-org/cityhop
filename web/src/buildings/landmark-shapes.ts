@@ -140,7 +140,7 @@ function pyramid(s: Pyramid, { k, show, paint, light, deep }: Pens): Drawn {
   });
   // Its point is a lamp.
   const tip = 0.06;
-  k.ink(pick(paint, 1), K.GLOW, 255, 120);
+  k.ink(pick(paint, 1), K.GLOW, 255, 2);
   square(half * tip * 1.06).forEach((a, i, all) => {
     k.tri([...a, high * (1 - tip)], [...all[(i + 1) % 4], high * (1 - tip)], [0, 0, high + 0.5]);
   });
@@ -232,7 +232,7 @@ function lattice({ sides, legs, decks }: Lattice, { k, show, paint, light, deep 
   for (let i = 0; i + 1 < sides.length; i++) {
     const [h0, a] = sides[i],
       [h1, b] = sides[i + 1];
-    k.ink(warm, K.GLOW, 190, Math.round((h0 / sides[sides.length - 1][0]) * 90));
+    k.ink(warm, K.GLOW, 255, 1);
     if (h1 > legs) {
       cage(k, { low: [0, 0, a], high: [0, 0, b], h0, h1, thick: Math.max(0.22, a * 0.055) });
       solid.push({ P: square((a + b) / 2), low: h0, top: h1 });
@@ -372,7 +372,7 @@ function mast({ shaft, legs, pod, needle }: Mast, { k, show, paint, light, deep 
   k.ink(paint[0], K.PLAIN);
   turned(k, needle, 8, () => k.ink(pick(paint, 1)));
   const end = needle[needle.length - 1][0];
-  k.ink(rgb('#ff3a2a'), K.NEON, 255, 60);
+  k.ink(rgb('#ff3a2a'), K.NEON, 255, 1);
   for (const h of [needle[0][0] + 1, (needle[0][0] + end) / 2, end - 1]) k.box(-1.1, 1.1, -1.1, 1.1, h, h + 1.2, true);
   solid.push({ P: ring(8, needle[0][1]), low: needle[0][0], top: end });
   return { solid };
