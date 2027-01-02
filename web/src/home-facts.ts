@@ -103,7 +103,13 @@ export function recordIn(
   put: (at: Point) => Point,
   { source, match }: FactsFile,
 ): HomeRecord | null {
-  const here = p.x.flatMap((x, n) => (inside(P, ...put([x / 10, p.y[n] / 10])) ? [n] : []));
+  const xs = P.map((c) => c[0]),
+    ys = P.map((c) => c[1]),
+    [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)],
+    here = p.x.flatMap((v, n) => {
+      const [x, y] = put([v / 10, p.y[n] / 10]);
+      return x >= x0 && x <= x1 && y >= y0 && y <= y1 && inside(P, x, y) ? [n] : [];
+    });
   if (here.length !== 1) return null; // two of them: nobody knows which
   const [n] = here,
     of = (l?: number[]) => l?.[n] ?? 0;

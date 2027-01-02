@@ -11,7 +11,22 @@ const isTheme = oneOf('simple', 'terminal'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
   isGraphics = oneOf(...LEVELS),
-  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
+  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic'),
+  isShow = oneOf(
+    'sold',
+    'year',
+    'size',
+    'typical',
+    'firsts',
+    'middles',
+    'uppers',
+    'districts',
+    'work',
+    'second',
+    'none',
+  );
+// What colors and labels the homes, one at a time. lenses.ts knows what each one means.
+export type Show = Of<typeof isShow>;
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
 export type Weather = Of<typeof isWeather>;
@@ -53,9 +68,13 @@ export interface Config {
   layers: string[]; // '+id' or '-id': switched on or off by hand
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
+  show: Show;
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
+  sound: boolean;
+  volume: number; // 0 to 1
+  clicks: boolean; // the small sounds of the interface
   real: boolean; // the time and the weather there now, until someone picks their own
   ethnicity: boolean; // on a home card, see people-part.ts. Off until somebody turns it on
 }
@@ -103,10 +122,14 @@ export const FALLBACK: Config = {
   patient: false,
   layers: [],
   over: ['sold'],
+  show: 'sold',
   filter: {},
   off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
+  sound: false,
+  volume: 0.6,
+  clicks: true,
   real: true,
   ethnicity: false,
 };
@@ -175,9 +198,13 @@ export function merge(base: Config, extra: unknown): Config {
       .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
       .slice(0, 60),
     over: only(isOver, x.over, base.over, base.over),
+    show: own(isShow, x.show, base.show),
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
+    sound: yes('sound', base.sound),
+    volume: within('volume', base.volume, 0.1, 1, 0.6),
+    clicks: yes('clicks', base.clicks),
     real: yes('real', base.real),
     ethnicity: yes('ethnicity', base.ethnicity),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
@@ -224,10 +251,22 @@ export async function loadConfig() {
   ui = merge(defaults, saved());
   tell();
 }
+// What a shared link chose for this visit, in place of the own choice, which comes back with the next one. Who chooses here keeps that instead.
+type Lent = Pick<Config, 'show' | 'filter' | 'listings'>;
+let own: Lent | null = null;
+export function lend(change: { show: unknown; filter: unknown }) {
+  const { show, filter, listings } = ui;
+  own ??= { show, filter, listings };
+  ui = merge({ ...ui, show: 'sold' }, { ...change, listings: true });
+  tell();
+}
+// What shows over homes at the start, before anybody chose.
+export const firstChoice = (): Lent => ({ show: defaults.show, filter: defaults.filter, listings: defaults.listings });
 export function setConfig(change: Partial<Config>) {
+  if ('show' in change || 'filter' in change || 'listings' in change) own = null;
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 6 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, ...own, v: 6 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }
@@ -240,6 +279,7 @@ export function resetConfig() {
     // storage may be full or switched off: the choice then lasts for this visit
   }
   ui = defaults;
+  own = null;
   tell();
 }
 export const onConfig = (f: (ui: Config) => void) => {

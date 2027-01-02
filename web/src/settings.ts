@@ -204,6 +204,19 @@ export function settings() {
         flag('pedestrians', 'Simulated pedestrians'),
       ),
       group(
+        'Sound',
+        flag('sound', 'Sound of the ride and the place'),
+        choose('volume', 'Volume', [
+          [0.3, 'Very quiet'],
+          [0.45, 'Quiet'],
+          [0.6, 'Normal'],
+          [0.8, 'Loud'],
+          [1, 'Very loud'],
+        ]),
+        flag('clicks', 'With clicks of the interface'),
+        el('p', { textContent: 'Made up by your browser from the map. It is not how a place really sounds.' }),
+      ),
+      group(
         'Controls',
         choose('build', 'Runner build', [
           [0.85, 'Slim'],
