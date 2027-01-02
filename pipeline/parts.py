@@ -380,7 +380,8 @@ def seen(parts):
         if p.top - p.low > 0.2:
             p.high = max(p.high, p.low)
             clear(p, out)
-            out.append(p)
+            if signed_area(p.line) > SMALL / 3:  # what is left of it
+                out.append(p)
     return out
 
 
