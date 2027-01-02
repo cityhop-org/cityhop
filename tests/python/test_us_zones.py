@@ -1,9 +1,10 @@
+import gzip
 import json
 
 import numpy as np
 import pytest
 
-from pipeline import sync, us_zones
+from pipeline import records, sync, us_zones
 from pipeline.geo import Projection
 from pipeline.us_schools import LEVELS
 
@@ -145,3 +146,109 @@ def test_the_file_of_a_county(monkeypatch, tmp_path):
     assert data["zones"][1][1] == [["Oak Elementary", "K-5", 500, 500]]
     assert data["year"] == "2026-27" and data["changed"] == "2026-09-01"
     assert sync.PARTS["zones"] == ("zones.json.gz",)
+
+
+def minnesota(monkeypatch, tmp_path, where):
+    """Two districts some 300 km apart, each with a Garfield and its zones. where: whether the source says the district."""
+    z = {"level": 0, "name": "e"} | ({"where": "d"} if where else {})
+    s = {"name": "A state", "url": "u", "licence": "CC0", "licence_url": "l", "year": "2026-27", "note": "n"}
+    s["layers"] = [{"address": "https://example.org/0", "zones": [z]}]
+    boxes = [("Elm District", 0, 0.01), ("Elm District", 0.1, 0.11), ("Ash District", 3, 3.01)]
+    rows = [{"e": "Garfield", "d": d, "rings": [square(a, 0, b, 0.01).tolist()]} for d, a, b in boxes]
+    monkeypatch.setattr(us_zones, "rows_of", lambda *_: {"changed": "2026-09-01", "rows": rows})
+    return s, *us_zones.zones_of(s, tmp_path)
+
+
+WEST, EAST = school("Garfield Elementary", "K-5", 500, 500), school("Garfield Elementary", "K-5", 334_000, 500)
+
+
+@pytest.mark.parametrize("where", [True, False])
+def test_two_schools_with_one_name_are_two(monkeypatch, tmp_path, where):
+    """In Minnesota those of Brainerd and Alexandria were one zone, with the place of one of them."""
+    s, zones, changed = minnesota(monkeypatch, tmp_path, where)
+    assert us_zones.match(zones, listed(WEST, EAST))[0] == 2
+    data = us_zones.of(s, zones, changed, HERE)
+    assert sorted((w[0][2] > 1000, len(parts)) for _, w, parts in data["zones"]) == [(False, 2), (True, 1)]
+    assert us_zones.believable(data, "x") == []
+
+
+def test_a_part_whose_school_nobody_knows_has_a_name_and_no_place(monkeypatch, tmp_path):
+    s, zones, changed = minnesota(monkeypatch, tmp_path, False)
+    us_zones.match(zones, listed(WEST))
+    data = us_zones.of(s, zones, changed, HERE)
+    assert sorted((w[0][0], w[0][2], len(parts)) for _, w, parts in data["zones"]) == [
+        ("Garfield", None, 1),
+        ("Garfield Elementary", 500, 2),
+    ]
+
+
+def test_a_far_part_of_the_same_district_stays_and_is_reported():
+    far = [square(0, 0, 0.01, 0.01), square(0.6, 0, 0.61, 0.01)]
+    shapes = dict(enumerate(far))
+    zones = [{"level": 0, "schools": [("Oak", "", "")], "where": "Elm District", "rings": far, "shapes": shapes}]
+    us_zones.match(zones, listed(school("Oak", "K-5", 500, 500)))
+    s = {"name": "x", "url": "u", "licence": "CC0", "licence_url": "l", "year": "2026-27", "note": ""}
+    data = us_zones.of(s, zones, "", HERE)
+    ((metres, name),) = us_zones.believable(data, "x")
+    assert len(data["zones"]) == 1 and name == "Oak" and 65_000 < metres < 67_000
+
+
+def test_a_zone_too_far_from_its_school_never_goes_up(tmp_path):
+    from test_sync import Fake
+
+    def file(x):
+        rows = [[0, [["Garfield Elementary", "K-5", 500, 500]], [0, 1]]]
+        rings = [[0, 0, 0, 1000, 1000, 0, 0, -1000], [x, 0, 0, 1000, 1000, 0, 0, -1000]]
+        (tmp_path / "27001.zones.json.gz").write_bytes(
+            gzip.compress(json.dumps({"zones": rows, "rings": rings}).encode())
+        )
+
+    store = Fake()
+    send = lambda: sync.sync(store, str(tmp_path), {}, "t", {"zones": ("zones.json.gz",)}, lambda _: {"27": ["27001"]})
+    file(149_000)
+    with pytest.raises(records.Trouble, match="Garfield Elementary 148 km") as error:
+        send()
+    assert error.value.why == records.LOOKS_WRONG and not store
+    file(60_000)
+    assert send()[0] == 1
+
+
+def test_the_school_of_the_next_district_is_not_meant():
+    zone, home = [square(0, 0, 0.01, 0.01)], ["Detroit Lakes Public School District", "Ash School District"]
+
+    def find(office):
+        data = {"schools": [school("Oak Elementary", "K-5", 500, 500)], "districts": [["1", office]]}
+        return us_zones.Schools({"00001": (data, HERE)}, home).find("Oak", "", 0, "", zone, home[0])
+
+    assert find("Detroit Lakes Public School Dist."), "the same one, written in another way"
+    assert find("Northland Learning Center"), "an office that several share"
+    assert find("Ash Public Schools") is None
+
+
+def test_kept_rows_without_a_column_we_want_are_fetched_again(monkeypatch, tmp_path):
+    """The rows of Minnesota were kept from before the district was asked for, and then every school of a name was one."""
+    asked = []
+
+    def read(at, names):
+        asked.append(names)
+        yield [dict.fromkeys(names, "x")]
+
+    monkeypatch.setitem(us_zones.facts.READERS, "socrata", (lambda _: ("CC0", "2026-09-01"), read))
+    s = {"name": "A state", "kind": "socrata", "says": "CC0"}
+    layer = lambda **more: {"address": "https://example.org/0", "zones": [{"level": 0, "name": "e", **more}]}
+    us_zones.rows_of(s, layer(), str(tmp_path))
+    us_zones.rows_of(s, layer(), str(tmp_path))
+    assert asked == [["e"]]
+    (row,) = us_zones.rows_of(s, layer(where="d"), str(tmp_path))["rows"]
+    assert asked == [["e"], ["e", "d"]] and row == {"e": "x", "d": "x"}
+
+
+def test_the_hole_of_a_zone_is_no_part_of_it():
+    """A large zone goes around a town with schools of its own. Its school is at the other end."""
+    large, town = square(0, 0, 1, 0.5), square(0.8, 0.2, 0.9, 0.3)
+    z = {"level": 0, "schools": [("Oak", "", "")], "where": "", "rings": [large, town], "shapes": {0: large, 1: town}}
+    zones = [z]
+    us_zones.match(zones, listed(school("Oak", "K-5", 500, 500)))
+    assert len(zones) == 1 and list(zones[0]["shapes"]) == [0, 1]
+    s = {"name": "x", "url": "u", "licence": "CC0", "licence_url": "l", "year": "2026-27", "note": ""}
+    assert us_zones.believable(us_zones.of(s, zones, "", HERE), "x") == []
