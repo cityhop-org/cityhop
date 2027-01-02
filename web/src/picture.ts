@@ -1,7 +1,6 @@
 // "Take a picture": the ride stands still, the game takes its time for one picture, and that can be saved. Loaded with the first click.
 import { el } from './element.ts';
 import type { graphics } from './graphics.ts';
-import { now } from './county.ts';
 export function pictures(camera: ReturnType<typeof graphics>) {
   let rider = true;
   const words = el('p'),
@@ -10,7 +9,13 @@ export function pictures(camera: ReturnType<typeof graphics>) {
     save = button('Save', () => {
       camera.keep((blob) => {
         const url = URL.createObjectURL(blob);
-        el('a', { href: url, download: `cityhop-${now.name.toLowerCase().replace(/[^a-z]+/g, '-')}.png` }).click();
+        el('a', {
+          href: url,
+          download: `cityhop-${document.title
+            .replace('Cityhop: ', '')
+            .toLowerCase()
+            .replace(/[^a-z]+/g, '-')}.png`,
+        }).click();
         setTimeout(() => {
           URL.revokeObjectURL(url);
         }, 1000);

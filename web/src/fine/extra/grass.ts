@@ -41,10 +41,12 @@ vec3 h3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz
       .replace(
         '#include <beginnormal_vertex>',
         `vec2 cell=vec2(mod(position.x,${many}.),floor(position.x/${many}.));vec3 own=h3(cell),two=h3(cell+71.);
-vec2 spot=(cell+own.xy)*${(side / many).toFixed(6)};spot=uLawnEye.xz+mod(spot-uLawnEye.xz+${side / 2}.,${side}.)-${side / 2}.;
-vec2 q=(spot-uLawnAt.xz)/${SIDE}.+.5;q.y=1.-q.y;vec4 lawn=textureLod(uLawn,q,0.);float gone=length(spot-uLawnEye.xz)/${side / 2}.;
+vec2 spot=(cell+own.xy)*${(side / many).toFixed(6)};spot=uLawnEye.xz+mod(spot-uLawnEye.xz+${(side / 2).toFixed(1)},${side.toFixed(1)})-${(side / 2).toFixed(1)};
+vec2 q=(spot-uLawnAt.xz)/${SIDE}.+.5;q.y=1.-q.y;vec4 lawn=textureLod(uLawn,q,0.);float gone=length(spot-uLawnEye.xz)/${(side / 2).toFixed(1)};
 float turn=own.z*6.2831853,up=position.y*.5-mod(position.y,2.)*.5;up=position.y>3.5?1.:floor(position.y*.5)*.45;
 float grown=step(.5,lawn.a)*step(two.x*.55+.45,1.-gone*gone*.9+.1)*smoothstep(1.,.85,gone)*(.55+.6*two.y)*(.75+.5*sin(spot.x*.7+sin(spot.y*.9)*2.)*sin(spot.y*.6));
+// Short along its edges, as a lawn is that someone cuts.
+vec2 rim=vec2(.16,0.)/${SIDE}.;grown*=mix(.3,1.,smoothstep(.55,1.,(textureLod(uLawn,q+rim,0.).a+textureLod(uLawn,q-rim,0.).a+textureLod(uLawn,q+rim.yx,0.).a+textureLod(uLawn,q-rim.yx,0.).a)*.25));
 vec2 lean=vec2(cos(turn+two.z*9.),sin(turn+two.z*9.))*(.25+.5*two.z)+vec2(.16,.07)*sin(uLawnEye.w*1.7+spot.x*.5+spot.y*.33+two.x);
 vec3 objectNormal=normalize(vec3(lean.x*.5+sin(turn)*.3,1.,lean.y*.5+cos(turn)*.3));`,
       )
@@ -53,7 +55,7 @@ vec3 objectNormal=normalize(vec3(lean.x*.5+sin(turn)*.3,1.,lean.y*.5+cos(turn)*.
         `float thick=max(${wide},distance(spot,cameraPosition.xz)*.0011)*(1.-up*.75)*(position.y>3.5?0.:mod(position.y,2.)*2.-1.);
 float hill=uLawnAt.y+${UP}.-textureLod(uLawnFar,q,0.).r*${2 * UP}.;
 vec3 transformed=vec3(spot.x,hill-.01,spot.y)+(grown>.05?vec3(cos(turn)*thick+lean.x*up*up*${tall}*grown,up*${tall}*grown+.01,sin(turn)*thick+lean.y*up*up*${tall}*grown):vec3(0.));
-vBlade=lawn.rgb*lawn.rgb*(.5+.75*up)*(.85+.3*own.z);vBlade=mix(vBlade,vBlade*vec3(1.35,1.15,.6),step(.9,two.y)*up);`,
+vBlade=lawn.rgb*lawn.rgb*(.9+.95*up)*(.85+.3*own.z);vBlade=mix(vBlade,vBlade*vec3(1.35,1.15,.6),step(.9,two.y)*up);`,
       );
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
@@ -72,9 +74,14 @@ vBlade=lawn.rgb*lawn.rgb*(.5+.75*up)*(.85+.3*own.z);vBlade=mix(vBlade,vBlade*vec
   return mesh;
 }
 export function grass(scene: T.Scene) {
-  const target = new T.WebGLRenderTarget(DOTS, DOTS, {
-      depthTexture: new T.DepthTexture(DOTS, DOTS, T.UnsignedIntType),
-    }),
+  // As in mirror.ts: no second shader for this alone.
+  const target = Object.assign(
+      new T.WebGLRenderTarget(DOTS, DOTS, {
+        colorSpace: T.SRGBColorSpace,
+        depthTexture: new T.DepthTexture(DOTS, DOTS, T.UnsignedIntType),
+      }),
+      { isXRRenderTarget: true },
+    ),
     half = SIDE / 2,
     cam = new T.OrthographicCamera(-half, half, half, -half, 0, 2 * UP),
     nothing = new T.MeshBasicMaterial({
