@@ -1,0 +1,27 @@
+{
+  "about": "In the form OpenAddresses uses, and from there, with the page that names the licence as terms. One file with every column: pipeline/gdb.py steps over the others.",
+  "coverage": { "country": "us", "state": "ct" },
+  "layers": {
+    "addresses": [
+      {
+        "name": "state",
+        "protocol": "http",
+        "data": "https://data.ct.gov/download/m6xx-nb28/application%2Fx-zip-compressed",
+        "website": "https://data.ct.gov/Public-Safety/Connecticut-9-1-1-Address-Points/m6xx-nb28",
+        "terms": "https://data.ct.gov/api/views/m6xx-nb28.json",
+        "edited": "2021-01-11",
+        "license": {
+          "text": "Public Domain",
+          "url": "https://data.ct.gov/Public-Safety/Connecticut-9-1-1-Address-Points/m6xx-nb28",
+          "attribution name": "Connecticut Division of Statewide Emergency Telecommunications"
+        },
+        "conform": {
+          "format": "gdb",
+          "number": ["AddNum_Pre", "Add_Number", "AddNum_Suf"],
+          "street": ["St_PreMod", "St_PreDir", "St_PreTyp", "St_PreSep", "St_Name", "St_PosTyp", "St_PosDir", "St_PosMod"],
+          "postcode": "Post_Code"
+        }
+      }
+    ]
+  }
+}

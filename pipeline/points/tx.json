@@ -1,0 +1,26 @@
+{
+  "about": "In the form OpenAddresses uses. Theirs points at one file with every column; the state's own map server hands out single columns. terms is the page of the state that names the licence.",
+  "coverage": { "country": "us", "state": "tx" },
+  "layers": {
+    "addresses": [
+      {
+        "name": "state",
+        "protocol": "ESRI",
+        "data": "https://feature.geographic.texas.gov/arcgis/rest/services/Address_Points/stratmap_address_points_48_most_recent/MapServer/0",
+        "website": "https://geographic.texas.gov/stratmap/address-points",
+        "terms": "https://api.tnris.org/api/v1/collections/be6d5f05-2f5f-4bb6-9717-1165de96e6cb",
+        "edited": "2026-07-28",
+        "license": {
+          "text": "CC0 1.0",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "attribution name": "Texas Geographic Information Office and the 9-1-1 districts"
+        },
+        "conform": {
+          "number": ["add_number", "addnum_suf"],
+          "street": ["st_premod", "st_predir", "st_pretyp", "st_presep", "st_name", "st_postyp", "st_posdir", "st_posmod"],
+          "postcode": "post_code"
+        }
+      }
+    ]
+  }
+}

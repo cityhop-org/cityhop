@@ -1,0 +1,37 @@
+{
+  "about": "In the form OpenAddresses uses. terms is the publisher's own page, which names the licence.",
+  "coverage": {
+    "country": "us",
+    "state": "ut"
+  },
+  "layers": {
+    "addresses": [
+      {
+        "name": "state",
+        "protocol": "ESRI",
+        "data": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahAddressPoints/FeatureServer/0",
+        "website": "https://opendata.gis.utah.gov/datasets/utah::utah-address-points/about",
+        "terms": "https://www.arcgis.com/sharing/rest/content/items/3f4f7a8efcd147febeca8bacaea67a14?f=json",
+        "edited": "2026-12-28",
+        "license": {
+          "text": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "attribution name": "Utah UGRC"
+        },
+        "conform": {
+          "number": [
+            "AddNum",
+            "AddNumSuffix"
+          ],
+          "street": [
+            "PrefixDir",
+            "StreetName",
+            "StreetType",
+            "SuffixDir"
+          ],
+          "postcode": "ZipCode"
+        }
+      }
+    ]
+  }
+}
