@@ -65,6 +65,8 @@ test('bytes go to the source they came for', () => {
     ['data/nyc/objects.json.gz', 'objects'],
     ['us/districts/13089/a.districts.json.gz', 'districts'],
     ['us/zones/17031/a.zones.json.gz', 'zones'],
+    ['us/flood/25025/a.flood.json.gz', 'flood'],
+    ['us/fire/25025/a.fire.json.gz', 'fire'],
     ['data/nyc/prices.json.gz', 'prices'],
     ['us/trees/13089/a.trees.json.gz', 'scan'],
     ['us/trees/13089/a.trees.pack', 'scan'],
@@ -119,10 +121,12 @@ test('of the lines only that of the county is on at first, also for who was here
     ['counties'],
   );
   for (const [saved, off] of [
-    [{ v: 3, off: ['water'] }, ['water', 'cities', 'zips', 'districts', 'zones']],
-    [{ v: 4, off: ['water'] }, ['water', 'districts', 'zones']],
-    [{ v: 5, off: [] }, ['zones']],
-    [{ v: 6, off: [] }, []],
+    [{ v: 3, off: ['water'] }, ['water', 'cities', 'zips', 'districts', 'zones', 'flood', 'fire']],
+    [{ v: 4, off: ['water'] }, ['water', 'districts', 'zones', 'flood', 'fire']],
+    [{ v: 5, off: [] }, ['zones', 'flood', 'fire']],
+    [{ v: 6, off: [] }, ['flood', 'fire']],
+    [{ v: 7, off: [] }, []],
+    [{ v: 8, off: [] }, []],
     [{}, FALLBACK.off],
   ]) {
     globalThis.localStorage = { getItem: () => JSON.stringify(saved), setItem() {}, removeItem() {} };

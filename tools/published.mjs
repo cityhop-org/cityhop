@@ -46,6 +46,8 @@ const ENDS = {
   roads: 'roads.json.gz',
   districts: 'districts.json.gz',
   zones: 'zones.json.gz',
+  flood: 'flood.json.gz',
+  fire: 'fire.json.gz',
   people: 'people.json.gz',
   ethnicity: 'ethnicity.json.gz',
   facts: 'facts.json.gz',

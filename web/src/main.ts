@@ -25,13 +25,13 @@ import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEF
 import { toLatLon, toLocal, zipAt } from './geo.ts';
 import { S } from './tile-mesh.ts';
 import { landing, nearSpot, closest, wishedStreet } from './cities.ts';
-import { sharedSpot, spotLink, shareButton, say } from './share.ts';
+import { choiceLink, sharedChoice, sharedSpot, spotLink, shareButton, say } from './share.ts';
 import { begin, end, timed, health, frames } from './frames.ts';
 import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
 import { ground, rich } from './materials.ts';
-import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
+import { ui, lend, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
@@ -362,11 +362,11 @@ function offCount() {
 }
 offCount();
 onConfig((u) => {
-  const n = active(u.filter).length,
-    b = must($('filt').lastElementChild, HTMLElement, 'count of filters');
+  const n = active(u.filter).length + (u.show === 'sold' ? 0 : 1),
+    b = must($('filt').lastElementChild, HTMLElement, 'count of choices over homes');
   b.hidden = !n;
   b.textContent = String(n);
-  $('filt').setAttribute('aria-label', n ? `Filter homes, ${n} on` : 'Filter homes');
+  $('filt').setAttribute('aria-label', n ? `What shows over homes, ${n} changed` : 'What shows over homes');
 });
 // The graph is part of the readout, so it cannot show while that is off.
 const readout = (): Partial<Config> => (ui.hud === 'off' ? { hud: 'compact' } : {});
@@ -411,6 +411,9 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   },
   r() {
     rest?.walls();
+  },
+  v() {
+    rest?.sound();
   },
 };
 addEventListener('keydown', (e) => {
@@ -514,7 +517,8 @@ arriveIn(() => {
   return c.toDataURL('image/jpeg', 0.7);
 });
 // A town of your own is only on this computer, so there is no link to it.
-if (!TOWNS[town].local) shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z));
+if (!TOWNS[town].local)
+  shareButton($('share'), () => spotLink(placeNow(), toLatLon(me.x, me.y), me.a, me.z) + choiceLink(ui));
 if (county) {
   $('credit').textContent = Object.keys(index().shots ?? {}).length
     ? 'Aerials of towns: USGS. Heights: OpenStreetMap where known, else estimated. Hills: USGS and AWS Terrain Tiles. Trees, windows and wall colors are estimated.'
@@ -603,7 +607,10 @@ if (wish && wishing)
       ),
     )
     .catch(() => null);
-if (spot || asked || saved) history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
+const choice = sharedChoice(location.search);
+if (choice) lend(choice);
+if (spot || asked || saved || choice)
+  history.replaceState(null, '', location.pathname + (town === FIRST ? '' : '?town=' + town));
 const { start } = index();
 const landed = spot && !arrive(spot);
 if (asked && !(shared && landed)) say('That link does not lead to a spot on this map.');
@@ -820,6 +827,7 @@ try {
 }
 window.ride = {
   borders: () => rest?.borders(),
+  risks: () => rest?.risks(),
   get planted() {
     return !!plant;
   },
@@ -837,6 +845,10 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  // What sounds now, or null while sound is off.
+  get sound() {
+    return rest?.heard() ?? null;
   },
   get parts() {
     return rest?.parts() ?? null;

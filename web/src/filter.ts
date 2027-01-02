@@ -54,6 +54,7 @@ interface Base {
   id: string;
   label: string;
   of: string;
+  fact?: boolean; // in the tax records, which home-lens.ts asks once such a filter is on
   read: (r: SaleRecord) => number | null | undefined;
 }
 export interface Choice extends Base {
@@ -102,6 +103,42 @@ export const FILTERS: Filter[] = [
       [2, '2 to 4 homes'],
     ],
     read: (r) => r.home,
+  },
+  {
+    id: 'year',
+    label: 'Year built',
+    of: 'sold',
+    fact: true,
+    kind: 'range',
+    steps: [1900, 1920, 1940, 1960, 1980, 1990, 2000, 2010, 2020],
+    show: String,
+    read: (r) => r.year,
+  },
+  {
+    id: 'size',
+    label: 'Size in sq ft',
+    of: 'sold',
+    fact: true,
+    kind: 'range',
+    steps: [750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000],
+    show: (v) => v.toLocaleString('en-US'),
+    read: (r) => r.size,
+  },
+  {
+    id: 'beds',
+    label: 'Bedrooms',
+    of: 'sold',
+    fact: true,
+    kind: 'choice',
+    options: [
+      [1, '1 or more'],
+      [2, '2+'],
+      [3, '3+'],
+      [4, '4+'],
+      [5, '5+'],
+    ],
+    read: (r) => r.beds,
+    fits: (beds, least) => beds >= least,
   },
 ];
 const inChoice = (f: Choice, value: number, want: number) => (f.fits ? f.fits(value, want) : value === want);
@@ -155,6 +192,8 @@ export const choose = (chosen: Chosen, id: string, value: Chosen[string] | null)
 };
 // Changes with every new choice, so others know when to work something out again. onFilter tells them at once.
 export const version = () => stamp;
+// More is known about the records than before.
+export const changed = told;
 export const onFilter = (f: () => void) => hear.push(f);
 let last = '{}';
 onConfig((u) => {

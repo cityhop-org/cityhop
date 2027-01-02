@@ -70,7 +70,7 @@ export function edges([box, phone]) {
     const whole = s.textOverflow === 'ellipsis' && e.closest('[title],[aria-expanded],[role=option]');
     if (!whole && ['hidden', 'clip'].includes(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && e.textContent.trim())
       out.push(`cut off: ${say(e)}`);
-    if (!phone || !e.matches('button,select,summary,a[href],input:not([type=checkbox])')) continue;
+    if (!phone || !e.matches('button,select,summary,a[href],input:not([type=checkbox],[type=radio])')) continue;
     if (s.display === 'inline') continue; // a link in a sentence
     const r = e.getBoundingClientRect(),
       wide = getComputedStyle(e, '::after'),

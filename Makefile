@@ -68,6 +68,12 @@ districts:      ## school district borders of every finished county and New York
 zones:          ## which school an address belongs to, where a publisher lets anyone reuse that. ONLY=chicago for one. See docs/school-zones.md
 	uv run python -m pipeline.us_zones $(ONLY)
 
+flood:          ## flood zones of FEMA, where a source in sources/flood/ can be reached. ONLY=massachusetts for one. See docs/flood-and-fire.md
+	uv run python -m pipeline.us_flood $(ONLY)
+
+fire:           ## wildfire risk of every finished county, from the US Forest Service. See docs/flood-and-fire.md
+	uv run python -m pipeline.us_fire
+
 people:         ## who lives around a home, by census tract: own or rent, ages, households. Every finished county and New York, once a year. See docs/around-here.md
 	uv run python -m pipeline.us_people
 
@@ -147,6 +153,9 @@ share: node_modules     ## let other devices on this Wi-Fi play the code as it i
 
 look: node_modules      ## screenshots of every screen at several sizes, and a list of layout problems, in look/
 	node tools/look.mjs $(LOOK)
+
+sounds: node_modules    ## examples of the game's sounds to listen to, in local/sounds/, with how loud they are. Plays nothing
+	node tools/sounds.mjs $(SOUNDS)
 
 brand: node_modules     ## the share card, phone icon and profile picture, all drawn from web/logo.svg. Run after changing it
 	node tools/brand.mjs

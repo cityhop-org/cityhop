@@ -34,6 +34,7 @@ export interface Question {
   from: Point;
   to: Point[];
   most?: number;
+  back?: boolean; // from each of `to` to `from`
 }
 // null when there are no street files, or they cannot be read.
 export interface Answer {

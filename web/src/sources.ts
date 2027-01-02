@@ -25,6 +25,7 @@ export interface Source {
   needs?: string;
   own?: boolean;
   line?: boolean;
+  shade?: boolean; // colours the land, see risk-layer.ts
 }
 export const SOURCES: Source[] = [
   { id: 'osm', name: 'Streets and buildings', by: 'OpenStreetMap', base: true },
@@ -140,10 +141,25 @@ export const SOURCES: Source[] = [
     town: 'zones.json.gz',
     line: true,
   },
+  {
+    id: 'flood', // as with the districts, a home card asks for the file even when this is off
+    name: 'Flood zones',
+    by: 'FEMA. Land without a pattern can flood too',
+    file: ['flood', 'flood.json.gz'],
+    shade: true,
+  },
+  {
+    id: 'fire',
+    name: 'Wildfire risk',
+    by: 'US Forest Service, for the area and not for one home',
+    file: ['fire', 'fire.json.gz'],
+    shade: true,
+  },
   { id: 'cities', name: 'City and town lines', by: 'US Census', line: true },
   { id: 'zips', name: 'Zip code lines', by: 'US Census', line: true },
 ];
 export const LINES = SOURCES.filter((s) => s.line).map((s) => s.id);
+export const SHADES = SOURCES.filter((s) => s.shade).map((s) => s.id);
 const switched = SOURCES.filter((s) => !s.base);
 export const on = (id: string) => !ui.off.includes(id);
 export const turn = (id: string, yes: boolean) => {
@@ -186,6 +202,8 @@ const KIND: [id: string, file: RegExp][] = [
   ['layers', /layers\.json/],
   ['districts', /districts\.json/],
   ['zones', /zones\.json/],
+  ['flood', /flood\.json/],
+  ['fire', /fire\.json/],
   ['prices', /prices\.json/],
   [
     'more',

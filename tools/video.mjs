@@ -51,7 +51,7 @@ const CITY_HALL = '495 S Main St, Las Vegas, NV 89101',
   STREET = [-10496, -6000, 45, 0], // over a neighborhood: metres east and north, height, heading
   HOME = [-34048, 25856], // in a neighborhood of Las Vegas
   EXAMPLE = 'Example home',
-  LINES = ['counties', 'districts', 'zones', 'cities', 'zips'],
+  LINES = ['counties', 'districts', 'zones', 'cities', 'zips', 'flood', 'fire'],
   WORK = { name: 'Work', title: 'City Hall', sub: 'Las Vegas, NV', at: [36.1672, -115.1485], county: '32003' },
   LIVE = 'https://cityhop.cityhop.workers.dev',
   EXTRA = 'e'.repeat(10), // stands for a version of a file, as the website has them
@@ -522,7 +522,7 @@ async function past(query, name, far = 240) {
   // Without the line of a county through the picture, nor the count of what is off.
   await page.evaluate(async () => {
     const { setConfig } = await import('/src/config.ts');
-    setConfig({ off: ['counties', 'districts', 'zones', 'cities', 'zips'] });
+    setConfig({ off: ['counties', 'districts', 'zones', 'cities', 'zips', 'flood', 'fire'] });
     document.body.classList.add('past');
   });
   await calm();

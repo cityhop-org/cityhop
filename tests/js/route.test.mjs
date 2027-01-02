@@ -72,6 +72,19 @@ test('a bend counts with its real length', () => {
   const w = go(town({ a: [0, 0], b: [400, 0] }, [['a', 'b', 'path', USE.foot, 0, 100]]), 'walk', [0, 0], [400, 0]);
   assert.equal(metres(w), 500);
 });
+test('one search finds the way from many homes to one place, also along one-way streets', () => {
+  const g = graphOf([town(SQUARE, [['a', 'b', 'residential', ONE_WAY], ...ROUND.slice(1)])]),
+    homes = [
+      [50, 0],
+      [350, 0],
+      [400, 200],
+    ],
+    work = [0, 200],
+    each = homes.map((h) => metres(ways(g, 'drive', h, [work])[0])),
+    all = ways(g, 'drive', work, homes, Infinity, true).map(metres);
+  assert.deepEqual(all, each);
+  assert.notDeepEqual(ways(g, 'drive', work, homes).map(metres), each, 'the way from there is another one');
+});
 test('a one-way street is one way for cars and bicycles, and not for feet', () => {
   const file = town(SQUARE, [['a', 'b', 'residential', ONE_WAY], ...ROUND.slice(1)]);
   for (const by of ['drive', 'bike']) {

@@ -11,7 +11,7 @@ Eight approved pictures in `tests/golden/`, so the look never changes by acciden
 | `bunny` | The rider |
 | `map` | The small map on Near, with prices and names |
 | `next` | What's next, in How it works |
-| `phone` | The filter panel on a phone |
+| `phone` | The panel for what shows over homes, on a phone |
 
 ## Why two runs give the same picture
 

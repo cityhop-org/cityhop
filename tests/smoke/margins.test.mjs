@@ -4,8 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { CHANNEL } from '../../tools/chrome.mjs';
 import { edges } from '../../tools/edges.mjs';
@@ -22,6 +23,23 @@ const ROOT = join(import.meta.dirname, '../..'),
   SIZES = { desktop: [1280, 720], laptop: [1024, 768], phone: [390, 844] },
   // A suburb with real files of few kinds, so the list of what is not there is long.
   AT = '?town=06073&near=32.9935,-117.2600',
+  { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/counties/06073.json.gz')))),
+  MAPS = {
+    source: 'Made-up maps',
+    url: 'https://example.org/',
+    licence: 'CC0',
+    licence_url: 'https://example.org/cc0',
+  },
+  // Flood zones and wildfire of every kind, for the longest legend below the small map.
+  RISK = {
+    flood: { ...MAPS, published: '2026-03-04', mapped: 'all', error: 5, zones: [], lines: [] },
+    fire: {
+      ...MAPS,
+      ...{ made: '2024', land: '2022', cell: 240 },
+      ...{ x: Math.round(start[0]) - 2400, y: Math.round(start[1]) + 2400 },
+      rows: Array(20).fill('01234-'.repeat(4).slice(0, 20)),
+    },
+  },
   STORED = ['Streets and buildings', 'Aerial photos', "What's nearby"],
   RUN = { start: '2027-01-08T08:41:00Z', seconds: 95, counties: 9, files: 9, bytes: 4.2e6, newest: null, next: null },
   STATUS = {
@@ -96,12 +114,14 @@ test.before(async () => {
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname,
       status = /^\/us\/status\/(\w+)\.json$/.exec(path)?.[1],
+      risk = /^\/data\/us\/06073\.(flood|fire)\.json\.gz$/.exec(path)?.[1],
       file =
         path === '/'
           ? join(ROOT, 'web/index.html')
           : path.startsWith('/data/us/')
             ? join(ROOT, 'tests/fixtures/counties', path.slice(9))
             : join(ROOT, 'web', path);
+    if (risk) return res.writeHead(200).end(JSON.stringify(RISK[risk]));
     if (STATUS[status]) return res.writeHead(200).end(JSON.stringify(STATUS[status]));
     if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
     const all = read(file),
@@ -150,6 +170,73 @@ for (const [name, [width, height]] of Object.entries(SIZES))
           if (e instanceof HTMLDialogElement) e.close();
           else e.querySelector('.shut').click();
         }, box);
+    }
+    assert.deepEqual(wrong, []);
+    await page.close();
+  });
+
+// What is always on the screen, and each panel beside it, with everything switched on that adds something: the speed graph, the legend of what
+// shows over homes, and that of flood and fire.
+const ALWAYS = ['hud', 'go', 'set', 'map', 'by', 'corner', 'overkey', 'fly', 'pull', 'sky', 'compass'],
+  ASIDE = { lay: 'layered', filt: 'filter', sky: 'weather', dbg: 'debug' };
+for (const [name, [width, height]] of Object.entries(SIZES))
+  test(`nothing lies over something else, ${name}`, async () => {
+    const phone = name === 'phone',
+      page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone }),
+      wrong = [],
+      look = (what, aside) =>
+        page
+          .evaluate(
+            ([ids, aside]) => {
+              const all = [...ids, aside]
+                  .map((id) => document.getElementById(id))
+                  .filter((e) => e?.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
+                box = (e) => e.getBoundingClientRect(),
+                over = [];
+              for (const [i, a] of all.entries()) {
+                const p = box(a);
+                if (p.left < -1 || p.right > innerWidth + 1 || p.top < -1 || p.bottom > innerHeight + 1)
+                  over.push(`${a.id} goes off the screen`);
+                for (const b of all.slice(i + 1)) {
+                  const q = box(b),
+                    w = Math.min(p.right, q.right) - Math.max(p.left, q.left),
+                    h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+                  if (w > 1 && h > 1 && !a.contains(b) && !b.contains(a))
+                    over.push(`${a.id} and ${b.id} by ${Math.round(w)} x ${Math.round(h)} px`);
+                }
+              }
+              return over;
+            },
+            [ALWAYS, aside],
+          )
+          .then((o) => wrong.push(...o.map((t) => `${what}: ${t}`)));
+    await page.goto(`http://127.0.0.1:${server.address().port}/${AT}`);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+    for (const hud of ['compact', 'full']) {
+      await page.evaluate(
+        (hud) =>
+          import('/src/config.ts').then((m) =>
+            m.setConfig({
+              hud,
+              graph: true,
+              show: 'size',
+              off: m.ui.off.filter((id) => !['flood', 'fire'].includes(id)),
+            }),
+          ),
+        hud,
+      );
+      await page.waitForSelector('#map .risk-key li + li', { state: 'attached', timeout: 20000 });
+      await page.waitForSelector('#overkey span', { state: 'attached', timeout: 20000 });
+      await page.waitForTimeout(600);
+      await look(`${hud}, riding`);
+      if (!phone || hud === 'compact')
+        for (const [button, id] of Object.entries(ASIDE)) {
+          await press(button)(page);
+          await page.waitForSelector(`#${id}:not([hidden])`);
+          await page.waitForTimeout(400);
+          await look(`${hud}, with ${id}`, id);
+          await page.click(`#${id} .shut`);
+        }
     }
     assert.deepEqual(wrong, []);
     await page.close();

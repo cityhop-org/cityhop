@@ -9,7 +9,22 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
-  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
+  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic'),
+  isShow = oneOf(
+    'sold',
+    'year',
+    'size',
+    'typical',
+    'firsts',
+    'middles',
+    'uppers',
+    'districts',
+    'work',
+    'second',
+    'none',
+  );
+// What colors and labels the homes, one at a time. lenses.ts knows what each one means.
+export type Show = Of<typeof isShow>;
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
 export type Weather = Of<typeof isWeather>;
@@ -49,9 +64,13 @@ export interface Config {
   layers: string[]; // '+id' or '-id': switched on or off by hand
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
+  show: Show;
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
+  sound: boolean;
+  volume: number; // 0 to 1
+  clicks: boolean; // the small sounds of the interface
   real: boolean; // the time and the weather there now, until someone picks their own
   ethnicity: boolean; // on a home card, see people-part.ts. Off until somebody turns it on
 }
@@ -97,10 +116,14 @@ export const FALLBACK: Config = {
   scale: 1,
   layers: [],
   over: ['sold'],
+  show: 'sold',
   filter: {},
-  off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
+  off: ['districts', 'zones', 'cities', 'zips', 'flood', 'fire'], // too many lines hide the city
   hour: 13,
   weather: 'clear',
+  sound: false,
+  volume: 0.6,
+  clicks: true,
   real: true,
   ethnicity: false,
 };
@@ -167,9 +190,13 @@ export function merge(base: Config, extra: unknown): Config {
       .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
       .slice(0, 60),
     over: only(isOver, x.over, base.over, base.over),
+    show: own(isShow, x.show, base.show),
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),
+    sound: yes('sound', base.sound),
+    volume: within('volume', base.volume, 0.1, 1, 0.6),
+    clicks: yes('clicks', base.clicks),
     real: yes('real', base.real),
     ethnicity: yes('ethnicity', base.ethnicity),
     off: [...new Set(only(isString, x.off, base.off).filter((id) => /^[a-z]{1,20}$/.test(id)))].slice(0, 40),
@@ -178,15 +205,22 @@ export function merge(base: Config, extra: unknown): Config {
 // Whether a time or a weather was picked by hand, from before there was a real one.
 const picked = ({ hour, weather }: Record<string, unknown>) =>
   (hour !== undefined && hour !== 13) || (weather !== undefined && weather !== 'clear');
+// What was not there yet when someone chose, and is off at first.
+const since = (v: number) => [
+  ...(v < 4 ? ['cities', 'zips'] : []),
+  ...(v < 5 ? ['districts'] : []),
+  ...(v < 6 ? ['zones'] : []),
+  ...(v < 7 ? ['flood', 'fire'] : []),
+];
 // v marks saved choices made since the faster rocket; older ones move up to newer defaults. Since 4 there are lines, and since 5 those of school
-// districts, and since 6 of school zones, most of them off at first. Since 7 the readout and the small map start small.
-// Everything is saved with the first choice, so before 7 a large one may just be what was usual then, and nobody can tell. It counts as a choice
-// only where the usual size was the small one: see unchosen().
+// districts, since 6 of school zones, and since 7 flood zones and wildfire, most of them off at first. Since 8 the readout and the small map start
+// small. Everything is saved with the first choice, so before 8 a large one may just be what was usual then, and nobody can tell. It counts as a
+// choice only where the usual size was the small one: see unchosen().
 // `float` once let the bunny through buildings as well, and was on from the start. What is saved does not say who chose it, so it keeps its
 // gravity off for everyone who has it, and `walls`, which was on all along, now makes buildings solid for the bunny too.
-// The size that the readout and the map had by themselves before 7, which was no choice. index.html goes by the same rule.
+// The size that the readout and the map had by themselves before 8, which was no choice. index.html goes by the same rule.
 const unchosen = (s: Record<string, unknown>, v: number) => {
-  if (v >= 7) return;
+  if (v >= 8) return;
   if (s.hud === 'full' && innerWidth > 700) delete s.hud;
   if (s.bigMap === true && innerWidth >= 800 && innerHeight >= 780) delete s.bigMap;
 };
@@ -204,8 +238,7 @@ const saved = (): unknown => {
   if (s.real === undefined && picked(s)) s.real = false;
   const v = isNumber(s.v) ? s.v : 0;
   unchosen(s, v);
-  if (Array.isArray(s.off))
-    s.off.push(...(v < 4 ? ['cities', 'zips'] : []), ...(v < 5 ? ['districts'] : []), ...(v < 6 ? ['zones'] : []));
+  if (Array.isArray(s.off)) s.off.push(...since(v));
   return s;
 };
 // Which sources are off (sources.ts) is known at once, before ui.json: they must not be asked for. Only a person's own choice counts.
@@ -223,10 +256,22 @@ export async function loadConfig() {
   ui = merge(defaults, saved());
   tell();
 }
+// What a shared link chose for this visit, in place of the own choice, which comes back with the next one. Who chooses here keeps that instead.
+type Lent = Pick<Config, 'show' | 'filter' | 'listings'>;
+let own: Lent | null = null;
+export function lend(change: { show: unknown; filter: unknown }) {
+  const { show, filter, listings } = ui;
+  own ??= { show, filter, listings };
+  ui = merge({ ...ui, show: 'sold' }, { ...change, listings: true });
+  tell();
+}
+// What shows over homes at the start, before anybody chose.
+export const firstChoice = (): Lent => ({ show: defaults.show, filter: defaults.filter, listings: defaults.listings });
 export function setConfig(change: Partial<Config>) {
+  if ('show' in change || 'filter' in change || 'listings' in change) own = null;
   ui = merge(ui, change);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...ui, v: 7 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...ui, ...own, v: 8 }));
   } catch {
     // storage may be full or switched off: the choice then lasts for this visit
   }
@@ -239,6 +284,7 @@ export function resetConfig() {
     // storage may be full or switched off: the choice then lasts for this visit
   }
   ui = defaults;
+  own = null;
   tell();
 }
 export const onConfig = (f: (ui: Config) => void) => {

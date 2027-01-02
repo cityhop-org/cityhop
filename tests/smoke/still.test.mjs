@@ -27,7 +27,7 @@ const VISITS = {
     size: [1280, 800],
     ui: { v: 3, theme: 'simple', hud: 'compact', bigMap: false, compass: false },
   },
-  'large panels': { size: [1440, 900], ui: { v: 7, hud: 'full', bigMap: true } },
+  'large panels': { size: [1440, 900], ui: { v: 8, hud: 'full', bigMap: true } },
   'no map and no prices': { size: [1280, 800], ui: { v: 3, minimap: false, prices: false, position: false } },
 };
 async function start(t) {
@@ -102,7 +102,7 @@ test('the panels stand still while the game loads', async (t) => {
   }
 });
 
-// The size of the readout and the small map: small for someone new, and a choice is kept. What was saved before version 7 holds every setting, so a
+// The size of the readout and the small map: small for someone new, and a choice is kept. What was saved before version 8 holds every setting, so a
 // size that was usual then is no choice.
 test('the readout and the map start small, and keep the size someone chose', async (t) => {
   const { browser, url } = await start(t),
@@ -117,10 +117,11 @@ test('the readout and the map start small, and keep the size someone chose', asy
       { v: 6, hud: 'full', bigMap: true },
       ['compact', false],
     ],
+    ['the same from the version with flood and fire', desktop, { v: 7, hud: 'full', bigMap: true }, ['compact', false]],
     ['a large one, chosen where small was usual', phone, { v: 6, hud: 'full', bigMap: false }, ['full', false]],
     ['a large map in a low window', [1280, 700], { v: 6, hud: 'full', bigMap: true }, ['compact', true]],
     ['no readout', desktop, { v: 6, hud: 'off', bigMap: false }, ['off', false]],
-    ['chosen now', desktop, { v: 7, hud: 'full', bigMap: true }, ['full', true]],
+    ['chosen now', desktop, { v: 8, hud: 'full', bigMap: true }, ['full', true]],
   ]) {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } }),
       shown = () =>
@@ -169,7 +170,7 @@ test('the readout and the map keep their size while riding', async (t) => {
         const page = await browser.newPage({ viewport: { width, height } }),
           seen = {};
         await page.addInitScript((ui) => localStorage.setItem('city-ride-ui', JSON.stringify(ui)), {
-          v: 7,
+          v: 8,
           hud,
           units,
           bigMap: hud === 'full',

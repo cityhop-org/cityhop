@@ -116,6 +116,7 @@ export function saveButton(q: Home) {
     const last = removed();
     if (last && isIt(q, last) && restore()) {
       note.textContent = 'Saved again, with your note.';
+      dispatchEvent(new Event('cityhop-saved')); // for sound/live.ts
       return;
     }
     const s = onStreet(...q.at),
@@ -129,6 +130,7 @@ export function saveButton(q: Home) {
       facts: await factsOf(q, f, false),
     });
     note.textContent = bad || 'Saved in this browser only.';
+    if (!bad) dispatchEvent(new Event('cityhop-saved'));
     const h = savedOf(q);
     if (h) bring(h.id, f); // the streets may still be on their way
   }

@@ -10,6 +10,7 @@ import type { PointsSource, ZipPrice } from './formats.ts';
 import type { fountains } from './fountains.ts';
 import type { gateways } from './gates.ts';
 import type { landmarks } from './landmarks.ts';
+import type { riskLayer } from './risk-layer.ts';
 import type { Found } from './search.ts';
 import type { Shown } from './sky.ts';
 import type { there } from './there.ts';
@@ -18,9 +19,9 @@ import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
 import { now, onEnter, onJoin } from './county.ts';
 import { gates, scans } from './files.ts';
-import { LINES, on, onSource } from './sources.ts';
+import { LINES, SHADES, on, onSource } from './sources.ts';
 import { index, tiles, world } from './world.ts';
-import { me } from './rider.ts';
+import { gait, kind, me, topMph } from './rider.ts';
 import { timed } from './frames.ts';
 import { toLocal, zipAt } from './geo.ts';
 import { areaAt, dollars, loadPrices, prices } from './prices.ts';
@@ -39,15 +40,19 @@ import { isListed, loadListings, pins, saleMarkers, showListings } from './listi
 import { markers } from './markers.ts';
 import { minimap } from './minimap.ts';
 import { buildingParts } from './parts.ts';
-import { pedestrians } from './pedestrians.ts';
+import { activity, pedestrians } from './pedestrians.ts';
 import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
 import { roofTrees } from './roof-trees.ts';
 import { say } from './share.ts';
+import type { overHomes } from './over-homes.ts';
+import { lensNeeded } from './over-need.ts';
+import { soundSwitch } from './sound-switch.ts';
 import { switches } from './switches.ts';
 import { tips } from './tips.ts';
 import { traffic } from './traffic.ts';
+import { darkness } from './traffic-model.ts';
 // What main.ts hands over.
 export interface Hands {
   scene: T.Scene;
@@ -135,6 +140,25 @@ function lines(scene: T.Scene, cam: T.PerspectiveCamera) {
         .then((m) => (here = m.borderLines(scene, cam, tiles, say, open)))
         .catch((e: unknown) => {
           console.warn('No lines for now', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
+// Flood zones and wildfire, see risk-layer.ts. As with the lines, fetched once a switch for one of them is on.
+function shades(scene: T.Scene) {
+  const LATER = 3000;
+  let here: ReturnType<typeof riskLayer> | null = null,
+    asked = false;
+  return {
+    get: () => here,
+    look() {
+      if (asked || performance.now() < world.firstMs + LATER || !SHADES.some(on)) return;
+      asked = true;
+      import('./risk-layer.ts')
+        .then((m) => (here = m.riskLayer(scene, tiles)))
+        .catch((e: unknown) => {
+          console.warn('No flood zones or wildfire for now', e);
           setTimeout(() => (asked = false), 5000);
         });
     },
@@ -261,6 +285,25 @@ function famous(parts: ReturnType<typeof buildingParts>) {
     },
   };
 }
+// What shows over homes other than what they sold for, see over-homes.ts. Fetched with the first choice that needs it.
+function over() {
+  const all: { now: ReturnType<typeof overHomes> | null } = { now: null };
+  let asked = false;
+  return {
+    all,
+    look() {
+      all.now?.look(me);
+      if (asked || !lensNeeded()) return;
+      asked = true;
+      import('./over-homes.ts')
+        .then((m) => (all.now = m.overHomes()))
+        .catch((e: unknown) => {
+          console.warn('What shows over homes did not come', e);
+          setTimeout(() => (asked = false), 5000);
+        });
+    },
+  };
+}
 // What the trees of a laser scan are, where there are any.
 function scanCredit() {
   let told = false;
@@ -291,11 +334,13 @@ export function second(hands: Hands) {
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
+    risks = shades(scene),
     doors = gated(scene),
     domes = buildingParts(),
     marks = famous(domes),
     spouts = jets(scene),
     land = horizon(scene, tiles),
+    lens = over(),
     rising = appear(),
     clock = (h: number, sun: number) => {
       level = cars.setHour(h, sun);
@@ -317,7 +362,20 @@ export function second(hands: Hands) {
   flight($('flight'));
   flight($('float'), BUNNY);
   flight($('solid'), WALLS);
-  const pull = switches(hands.arrive);
+  const pull = switches(hands.arrive),
+    parked: typeof cars.sim.cars = [],
+    sound = soundSwitch({
+      me,
+      tiles,
+      kind,
+      gait,
+      mph: topMph,
+      cars: () => (ui.traffic ? cars.sim.cars : parked),
+      shown,
+      dark: () => darkness(shown().sun),
+      people: () => (ui.pedestrians ? activity(shown().hour) : 0),
+      city: () => !!index().city,
+    });
   tips();
   legend();
   projectLinks($('links2'));
@@ -364,12 +422,15 @@ export function second(hands: Hands) {
   return {
     gravity: pull.gravity,
     walls: pull.walls,
+    sound: sound.toggle,
+    heard: sound.state, // for the tests
     ridden: pull.draw,
     cars: cars.sim,
     chip,
     clock,
     there: () => real,
     borders: () => borders.get()?.count(), // for the tests
+    risks: () => risks.get()?.count(),
     parts: () => domes,
     tap: (ray: { from: Vec3; way: Vec3 }) => borders.get()?.tap(ray, me),
     gates: () => doors.now?.all ?? [],
@@ -387,12 +448,14 @@ export function second(hands: Hands) {
       rising(dt);
       walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
+      sound.step(dt);
     },
     // And what lies over the picture. tick: which frame it is.
     over(tick: number) {
       places.move();
       prices3d.move();
       borders.get()?.frame(me);
+      risks.get()?.frame(me, scene.fog);
       turnCompass(me.a);
       if (tick % 8 === 0) drawMap();
       if (ui.graph && tick % 6 === 3) drawPace();
@@ -400,6 +463,7 @@ export function second(hands: Hands) {
     // A few times a second. zip: of the rider.
     look(zip: string) {
       borders.look();
+      risks.look();
       marks.look();
       spouts.look();
       timed('traffic for new streets', () => {
@@ -409,7 +473,8 @@ export function second(hands: Hands) {
       pull.look();
       doors.now?.look(me);
       showListings(me, ui.listings);
-      places.pick(me, ui, prices3d.pick(me, ui), isListed);
+      lens.look();
+      places.pick(me, ui, prices3d.pick(me, ui, lens.all.now?.near(me)), isListed);
       showQuality(ui.photos);
       $('ql').textContent = levelAt(me.x, me.y)?.name || 'Loading';
       showLinks($('links'), zip);

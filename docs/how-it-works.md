@@ -164,6 +164,6 @@ A layer is one file, `layers/<town>/<name>.json`. It says what it is, where it c
 3. Look at it in the game: it gets its own switch in the menu, with the source and date.
 4. Open a pull request.
 
-Layers are points for now. Shaded areas, such as flood zones, still need code.
+Layers of towns are points for now. Flood zones and wildfire are shaded areas with code of their own, see [flood-and-fire.md](flood-and-fire.md).
 
 **Think before adding data about people or safety.** Figures on race, religion, health and similar are not accepted, because next to homes they steer people. Crime figures are easy to misread: use areas and not addresses, say the period and source, and set `"on": false`.

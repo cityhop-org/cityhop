@@ -157,7 +157,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
   // First a look at which house it will be, then the same with facts about it.
   const scout = await visit();
   await stand(scout);
-  assert.ok(!asked.some((p) => /\.(near|schools)\./.test(p)), 'what is nearby was fetched before a card was open');
+  assert.ok(
+    !asked.some((p) => /\.(near|schools|flood|fire)\./.test(p)),
+    'what is nearby was fetched before a card was open',
+  );
   const q = await scout.evaluate(() => {
     const q = window.house;
     return { at: q.at, square: `${q.t.i}_${q.t.j}`, x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 };
@@ -206,6 +209,18 @@ test('a click on a house shows a label over it and a card', async (t) => {
       school(700, 'Creek Middle', 2, '6-8', 463, '', 0),
     ],
   };
+  // No digital flood map, and the longest words there are for wildfire: the card has to fit with them too.
+  const maps = {
+    source: 'Made-up maps',
+    url: 'https://example.org/',
+    licence: 'CC0',
+    licence_url: 'https://example.org/cc0',
+  };
+  made.flood = { ...maps, published: '2026-03-04', mapped: 'none', error: 10, zones: [], lines: [] };
+  made.fire = {
+    ...maps,
+    ...{ made: '2024', land: '2022', cell: 240, x: Math.round(x) - 120, y: Math.round(y) + 120, rows: ['24'] },
+  };
   const page = await visit();
   const before = await page.evaluate(() => document.getElementById('hud').offsetHeight);
   // Its sale has to be there, or this would be a home that was not sold.
@@ -234,6 +249,12 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.equal(bar[0], bar[1], 'the sale has the colour it has in the city');
     assert.match(await page.textContent('#home .quick'), /Groceries~\d+ min/);
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
+  });
+  await t.test('flood and wildfire are one line, with no word cut off', async () => {
+    const says = page.locator('#homerisk .says');
+    assert.match(await says.textContent(), /^No (digital )?flood map, (wild)?fire (medium|up) to very high$/);
+    assert.ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth));
+    assert.ok((await page.evaluate(() => document.getElementById('homerisk').offsetHeight)) <= 28);
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before);
@@ -661,11 +682,11 @@ test('a click on a house shows a label over it and a card', async (t) => {
       };
       // The X of the card stays in the corner while the card is scrolled. Wherever that puts this line, the two share no pixel, and each answers
       // where it is drawn.
-      const apart = async (page, how) => {
-        const wrong = await page.evaluate(() => {
+      const apart = async (page, how, id = 'homepeople') => {
+        const wrong = await page.evaluate((id) => {
           const box = document.getElementById('home'),
             x = box.querySelector('.closer button'),
-            line = document.querySelector('#homepeople > button'),
+            line = document.querySelector(`#${id} > button`),
             tall = document.createElement('div'),
             bad = [];
           tall.style.height = '900px'; // so that there is something to scroll, whatever else is on the card
@@ -675,7 +696,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
           for (const to of [0, top - 30, top - 10, top, top + 10]) {
             box.scrollTop = to;
             const a = x.getBoundingClientRect();
-            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line')]) {
+            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line, .says')]) {
               const b = e.getBoundingClientRect();
               if (a.left < b.right - 0.5 && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
                 bad.push(`${e.className || 'button'} under the X at ${Math.round(to)}`);
@@ -688,8 +709,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
           tall.remove();
           box.scrollTop = 0;
           return bad;
-        });
-        assert.deepEqual(wrong, [], how);
+        }, id);
+        assert.deepEqual(wrong, [], `${id} ${how}`);
       };
       const requests = (kind) => asked.filter((p) => p.includes(`.${kind}.`)).length;
       let arrive;
@@ -722,6 +743,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       assert.ok(line <= 28, `one line, not ${line} pixels`);
       assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
       await apart(home, 'closed');
+      await apart(home, 'closed', 'homerisk');
       // By keyboard. What it opens is a table with headers, for a screen reader.
       const button = home.locator('#homepeople > button'),
         more = home.locator('#homepeople .more-people');
@@ -768,6 +790,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
         /62% own/.test(document.querySelector('#homepeople button')?.textContent ?? ''),
       );
       await apart(phone, 'closed, on a phone');
+      await apart(phone, 'closed, on a phone', 'homerisk');
       await phone.evaluate(() => document.querySelector('#homepeople > button').click());
       await apart(phone, 'open, on a phone');
       await phone.close();

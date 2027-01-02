@@ -1,15 +1,33 @@
-// The filter panel: what is shown, from every source, in one place. Loaded with the first click on its button. It is built from the list in
-// filter.ts, so a new filter needs no code here.
+// The panel for what shows over homes: one thing that colors and labels them, and filters that narrow it down. Loaded with the first click on its
+// button. It is built from the lists in lenses.ts and filter.ts, so a new choice or filter needs no code here.
 import type { SaleRecord } from './formats.ts';
 import type { Choice, Range as Span } from './filter.ts';
-import { ui, setConfig, onConfig } from './config.ts';
+import type { Chosen, Show } from './config.ts';
+import { ui, firstChoice, setConfig, onConfig } from './config.ts';
 import { homes } from './files.ts';
 import { TOWNS, town } from './town.ts';
 import { now, onEnter } from './county.ts';
 import { tiles } from './world.ts';
 import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
-import { AGES, active, choose, colourOf, months, newestInCity, offered, onFilter, passes, records } from './filter.ts';
+import {
+  AGES,
+  FILTERS,
+  active,
+  choose,
+  colourOf,
+  months,
+  newestInCity,
+  offered,
+  onFilter,
+  passes,
+  records,
+} from './filter.ts';
+import { knownHomes, missing, passing } from './home-lens.ts';
+import { LENSES, lensOf } from './lenses.ts';
+import { myPlaces, onMine } from './my-places.ts';
+import { showing } from './over-need.ts';
+import { me } from './rider.ts';
 import { when } from './sold.ts';
 import { el } from './element.ts';
 import { panel } from './panel.ts';
@@ -45,10 +63,22 @@ const known = (): Known =>
     : { list: [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records)), newest: newestInCity() };
 export const tally = (n: number, of: number, where: string) =>
   !of ? '' : `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
-// How many of these sales show, or why none do.
-function inWords(list: SaleRecord[]) {
+const inAll = (n: number, of: number, what: string) =>
+  `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} ${what} around you`;
+// How many show, or why none do.
+function inWords(list: SaleRecord[], show: Show) {
+  if (show === 'none') return 'Nothing shows over homes.';
+  const homes = knownHomes();
+  if (show !== 'sold') {
+    if (!active().length || !homes.length) return '';
+    return inAll(homes.filter(passing).length, homes.length, 'homes');
+  }
   if (!list.length) return 'No public sales records here yet.';
-  if (!ui.listings) return 'Homes sold are hidden.';
+  // Size, rooms and year are only looked up close by, so then only those count.
+  if (active().some((f) => f.fact)) {
+    const near = homes.flatMap((k) => k.rows).filter((r) => r.month);
+    return inAll(near.filter((r) => passes(r)).length, near.length, 'homes sold');
+  }
   const where = now.county ? `in ${now.name || TOWNS[town].name}` : 'in the streets around you';
   return tally(list.filter((r) => passes(r)).length, list.length, where);
 }
@@ -85,46 +115,152 @@ const ends = (id: string): [from: number | null, to: number | null] => {
   const want = Object.hasOwn(ui.filter, id) ? ui.filter[id] : null;
   return Array.isArray(want) ? [want[0], want[1]] : [null, null];
 };
+// Choices in plain words that set all of it at once.
+const READY: [name: string, show: Show, filter: Chosen][] = [
+  ['Recently sold', 'sold', { within: 3 }],
+  ['Newer homes', 'year', { year: [2000, null] }],
+  ['Bigger homes', 'size', { size: [2000, null] }],
+  ['Close to work', 'work', {}],
+];
+const ZONED: Show[] = ['firsts', 'middles', 'uppers'];
+const isZoned = (s: Show) => ZONED.includes(s);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// The reason why something cannot show here, '' where it can. undefined: still looking.
+type Missing = Partial<Record<Show, string>>;
+export function whyNot(id: Show, sales: number | null, lacks: Missing | null, places: number): string | undefined {
+  if (id === 'none') return '';
+  if (id === 'sold') {
+    if (sales === null) return undefined;
+    return sales ? '' : 'No public sales records here yet';
+  }
+  const why = lacks?.[id];
+  if (why || (id !== 'work' && id !== 'second')) return why;
+  return places > (id === 'work' ? 0 : 1) ? why : 'Add a place first, such as work';
+}
+const pick = (show: Show, filter = ui.filter) => {
+  setConfig({ show, filter, ...(show === 'sold' && { listings: true }) });
+};
+const chip = (textContent: string, onclick: () => void) => el('button', { type: 'button', textContent, onclick });
 export function filterPanel(button: HTMLElement) {
   const count = el('p', { className: 'n' }),
     note = el('p', { className: 'src' }),
+    lacking = el('p', { className: 'src' }),
     scale = el('ol', { className: 'ages' }),
     form = el('div'),
-    reset = el('button', {
-      type: 'button',
-      textContent: 'Reset',
-      onclick: () => {
-        setConfig({ filter: {} });
-      },
+    reset = chip('Back to the start', () => {
+      setConfig(firstChoice());
     });
-  const sold: HTMLInputElement = el('input', {
-      type: 'checkbox',
-      onchange: () => {
-        setConfig({ listings: sold.checked });
-      },
-    }),
-    show = el('label', { className: 'on' }, sold, 'Show homes sold'),
-    places = Object.entries(TYPES)
-      .filter(([k]) => k !== 'home' && k !== 'building')
-      .map(([k, [name]]): [type: string, box: HTMLInputElement, label: HTMLElement] => {
-        const i: HTMLInputElement = el('input', {
-          type: 'checkbox',
-          onchange: () => {
-            setConfig({ types: { [k]: i.checked } });
-          },
-        });
-        return [k, i, el('label', {}, i, name)];
+  let lacks: Missing | null = null,
+    waitingFor = false; // someone went to add a place, to see the minutes to it
+  const why = (id: Show) => {
+    const list = known();
+    return whyNot(id, now.county && !all ? null : list.list.length, lacks, myPlaces().length);
+  };
+  const look = () => {
+    const county = now.county;
+    void missing(me).then((m) => {
+      if (county !== now.county) return;
+      lacks = m;
+      draw();
+    });
+  };
+  const add = chip('Add a place', () => {
+    waitingFor = true;
+    void import('./my-places-panel.ts')
+      .then((m) => {
+        m.myPlacesPanel(button).toggle(true);
+      })
+      .catch((e: unknown) => {
+        console.warn('The panel did not come', e);
       });
+  });
+  // One row for each choice. The three levels of school zones share one, with a button for each below it.
+  const radio = (id: Show, name: string, ids: Show[] = [id]) => {
+    const i: HTMLInputElement = el('input', {
+        type: 'radio',
+        name: 'over',
+        value: id,
+        onchange: () => {
+          pick(ids.find((s) => !why(s)) ?? id);
+        },
+      }),
+      text = el('span', { textContent: name }),
+      reason = el('small'),
+      more = ids.length > 1 ? el('div', { className: 'chips' }) : null,
+      levels = (more ? ids : []).map((s): [Show, HTMLButtonElement] => [
+        s,
+        chip(lensOf(s).name, () => {
+          pick(s);
+        }),
+      ]);
+    more?.append(...levels.map((l) => l[1]));
+    more?.setAttribute('role', 'group');
+    more?.setAttribute('aria-label', 'Which schools');
+    reason.id = `over-${id}`;
+    i.setAttribute('aria-describedby', reason.id);
+    return {
+      row: el('div', { className: 'pick' }, el('label', {}, i, el('span', {}, text, reason)), more),
+      draw(show: Show) {
+        const reasons = ids.map(why),
+          no = reasons.every((r) => r !== '');
+        i.checked = ids.includes(show);
+        i.disabled = no;
+        reason.textContent = no ? (reasons.find((r) => r) ?? 'Looking') : '';
+        if (id === 'work') text.textContent = `Minutes to ${myPlaces().at(0)?.name.toLowerCase() ?? 'work'}`;
+        if (id === 'second') {
+          const place = myPlaces().at(1);
+          text.textContent = `Minutes to ${place?.name.toLowerCase() ?? ''}`;
+          this.row.hidden = !place;
+        }
+        if (more) more.hidden = !i.checked;
+        for (const [s, b] of levels) {
+          b.disabled = !!why(s);
+          b.setAttribute('aria-pressed', String(s === show));
+        }
+      },
+    };
+  };
+  const rows = LENSES.filter((l) => !isZoned(l.id) || l.id === ZONED[0]).map((l) =>
+      isZoned(l.id) ? radio(l.id, 'School zone', ZONED) : radio(l.id, l.name),
+    ),
+    picks = el('div', { className: 'picks' }, ...rows.map((r) => r.row)),
+    ready = READY.map(([name, show, filter]) => ({
+      show,
+      filter,
+      b: chip(name, () => {
+        pick(show, filter);
+      }),
+    })),
+    quick = el('div', { className: 'chips' }, ...ready.map((r) => r.b));
+  rows[LENSES.filter((l) => !isZoned(l.id) || l.id === ZONED[0]).findIndex((l) => l.id === 'work')].row.append(add);
+  picks.setAttribute('role', 'radiogroup');
+  picks.setAttribute('aria-label', 'What colors and labels the homes');
+  quick.setAttribute('role', 'group');
+  quick.setAttribute('aria-label', 'Ready-made choices');
+  const places = Object.entries(TYPES)
+    .filter(([k]) => k !== 'home' && k !== 'building')
+    .map(([k, [name]]): [type: string, box: HTMLInputElement, label: HTMLElement] => {
+      const i: HTMLInputElement = el('input', {
+        type: 'checkbox',
+        onchange: () => {
+          setConfig({ types: { [k]: i.checked } });
+        },
+      });
+      return [k, i, el('label', {}, i, name)];
+    });
+  const narrow = el('h3', { textContent: 'Narrow it down' });
   let poll = 0;
   const { box, toggle } = panel(
     {
       id: 'filter',
-      title: 'Filter homes',
-      what: 'the filters',
+      title: 'Show over homes',
+      what: 'what shows over homes',
       button,
       changed(open) {
         clearInterval(poll);
         if (!open) return;
+        waitingFor = false;
+        look();
         draw();
         poll = setInterval(draw, 1000);
       },
@@ -132,11 +268,14 @@ export function filterPanel(button: HTMLElement) {
     el(
       'div',
       { className: 'in' },
-      show,
-      count,
+      quick,
+      picks,
       scale,
-      form,
       note,
+      narrow,
+      count,
+      form,
+      lacking,
       el(
         'p',
         { className: 'src' },
@@ -146,14 +285,19 @@ export function filterPanel(button: HTMLElement) {
       el(
         'details',
         {},
-        el('summary', { textContent: 'Places' }),
+        el('summary', { textContent: 'Shops, food and other places' }),
         el('div', { className: 'places' }, ...places.map((p) => p[2])),
       ),
     ),
     el('footer', {}, reset),
   );
+  onMine(() => {
+    if (!waitingFor || !myPlaces().length) return;
+    waitingFor = false;
+    pick('work');
+    toggle(true);
+  });
   count.setAttribute('aria-live', 'polite');
-  scale.setAttribute('aria-label', 'Color by when it sold');
   let shape = '',
     controls: (() => void)[] = [];
   const choice = (f: Choice) => {
@@ -207,34 +351,62 @@ export function filterPanel(button: HTMLElement) {
       el('div', { className: 'ends' }, lists[0], 'to', lists[1]),
     );
   };
-  function draw() {
-    if (box.hidden) return;
-    const { list, newest } = known(),
-      filters = offered(list),
-      none = !list.length,
+  // What the colors mean: the steps of the scale, or the months of homes sold.
+  function key(show: Show, list: SaleRecord[], newest: string): [color: string, text: string][] {
+    if (show === 'sold') return newest ? legend(list, newest) : [];
+    return lensOf(show).scale?.steps.map((s) => [s.color, s.text]) ?? [];
+  }
+  function drawFilters(list: SaleRecord[], show: Show) {
+    const facts = knownHomes().flatMap((k) => k.rows),
+      able = offered([...list, ...facts]),
+      // One that is on stays, also where it can do nothing, or nobody could switch it off.
+      filters = FILTERS.flatMap((f) => able.find((o) => o.id === f.id) ?? active().filter((a) => a.id === f.id)),
       kinds = JSON.stringify(filters.map((f) => [f.id, f.kind === 'choice' ? f.options.length : null]));
     if (kinds !== shape) {
       shape = kinds;
       controls = [];
       form.replaceChildren(...filters.map((f) => (f.kind === 'range' ? range(f) : choice(f))));
     }
-    const waiting = now.county && !all;
-    sold.checked = ui.listings;
-    show.hidden = none;
     for (const f of controls) f();
+    const none = FILTERS.filter((f) => !able.some((o) => o.id === f.id)).map((f) => f.label.toLowerCase());
+    form.hidden = narrow.hidden = show === 'none' || !filters.length;
+    lacking.hidden = show === 'none' || !none.length || !lacks;
+    lacking.textContent = `Not in the open records here: ${none.join(', ')}.`;
+  }
+  function about(show: Show, list: SaleRecord[], newest: string) {
+    if (show === 'sold') return newest && list.length ? howFresh(newest) : '';
+    const { guess } = lensOf(show),
+      source =
+        show === 'year' || show === 'size' ? 'From open tax and building records. Gray homes are not in them.' : '';
+    return guess ? `~ An estimate. ${guess}.` : source;
+  }
+  function draw() {
+    if (box.hidden) return;
+    const { list, newest } = known(),
+      show = showing(ui),
+      start = firstChoice();
+    for (const r of rows) r.draw(show);
+    add.hidden = myPlaces().length > 0 || !!lacks?.work;
+    for (const { b, show: s, filter } of ready) {
+      b.hidden = why(s) !== '';
+      b.setAttribute('aria-pressed', String(s === show && same(filter, ui.filter)));
+    }
+    quick.hidden = ready.every((r) => r.b.hidden);
     places.forEach(([k, i]) => (i.checked = ui.types[k]));
-    form.hidden = none || !ui.listings;
-    scale.hidden = form.hidden;
-    reset.disabled = !active().length;
-    count.textContent = waiting ? 'Looking for sales' : inWords(list);
-    note.textContent = newest && !none ? howFresh(newest) : '';
-    note.hidden = none || !ui.listings;
-    const key = newest ? legend(list, newest) : [],
-      made = JSON.stringify(key);
+    drawFilters(list, show);
+    reset.disabled = same([ui.show, ui.filter, ui.listings], [start.show, start.filter, start.listings]);
+    count.textContent = now.county && !all ? 'Looking for sales' : inWords(list, show);
+    count.hidden = !count.textContent;
+    note.textContent = about(show, list, newest);
+    note.hidden = !note.textContent;
+    const steps = key(show, list, newest),
+      made = JSON.stringify(steps);
+    scale.hidden = !steps.length;
+    scale.setAttribute('aria-label', `Color by ${lensOf(show).over.toLowerCase()}`);
     if (scale.dataset.key !== made) {
       scale.dataset.key = made;
       scale.replaceChildren(
-        ...key.map(([c, t]) => {
+        ...steps.map(([c, t]) => {
           const i = el('i');
           i.style.background = c;
           return el('li', {}, i, t);
@@ -243,6 +415,10 @@ export function filterPanel(button: HTMLElement) {
     }
   }
   tell = draw;
+  onEnter(() => {
+    lacks = null;
+    if (!box.hidden) look();
+  });
   onFilter(draw);
   onConfig(draw);
   return { toggle };

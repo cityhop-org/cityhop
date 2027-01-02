@@ -15,6 +15,7 @@ import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { schoolPart } from './school-part.ts';
+import { riskPart } from './risk-part.ts';
 import { peoplePart } from './people-part.ts';
 import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
@@ -100,6 +101,7 @@ export function homeCard(
   let around: ReturnType<typeof nearbyPart> | null = null,
     place = el('p', { className: 'where' }),
     school: Node | null = null,
+    risk: Node | null = null,
     area: Node | null = null,
     keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
@@ -267,6 +269,7 @@ export function homeCard(
       ...(sales ? [sales] : []),
       ...(keep ? [keep.rest] : []),
       school ?? '',
+      risk ?? '',
       area ?? '',
       ...(around ? [around.root, trips.root] : []),
       el(
@@ -300,6 +303,7 @@ export function homeCard(
     known = null;
     dark();
     school = schoolPart(q.at);
+    risk = riskPart(q.at);
     area = peoplePart(q.at);
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
