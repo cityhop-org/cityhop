@@ -21,6 +21,9 @@ const INK: Record<Kind, [dark: string, light: string, wide: number]> = {
   counties: ['#5df0b4', '#0b7a55', 2.2],
   districts: ['#a8f7d5', '#0b7a55', 2],
   highs: ['#a8f7d5', '#0b7a55', 1.5],
+  uppers: ['#d9fff0', '#0b7a55', 1.5],
+  middles: ['#d9fff0', '#0b7a55', 1.5],
+  firsts: ['#d9fff0', '#0b7a55', 1.5],
   cities: ['#ffffff', '#1b1f24', 1.5],
   zips: ['#c3f5e2', '#0b7a55', 1.8],
 };

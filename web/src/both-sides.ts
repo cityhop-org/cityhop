@@ -5,7 +5,8 @@ import type { Close } from './schools.ts';
 import type { District, Districts } from './districts.ts';
 import type { AroundFile, PricesFile, Sale, SchoolsFile, SoldFile, ZipPrice } from './formats.ts';
 import type { Point } from './types.ts';
-import { KINDS, areaAt, called, gather } from './areas.ts';
+import { KINDS, areaAt, called, gather, isZone } from './areas.ts';
+import { zoneAreas, zones } from './school-zones.ts';
 import { around, homes, schools, smallMap } from './files.ts';
 import { countyAt, unpack } from './county.ts';
 import { districts } from './districts.ts';
@@ -182,12 +183,17 @@ export async function bothSides({ kind, there, here }: Crossed): Promise<[there:
     areas = gather(maps, index().zips, () => true);
   areas.districts = [...found.values()].flatMap((d) => d?.first ?? []);
   areas.highs = [...found.values()].flatMap((d) => d?.later ?? []);
+  // A line between two school zones is about those.
+  const drawn = isZone(kind) ? await Promise.all(codes.map((c) => zones(c))) : [];
+  Object.assign(areas, zoneAreas(drawn));
   const nameOf = (x: number, y: number): string => areaAt(areas[kind], x, y)?.name ?? '',
     side = (p: Point) => {
       const own = nameOf(...p);
       return sideOf(p, areas, found.get(countyAt(...p)) ?? null, (x, y) => nameOf(x, y) === own);
     };
-  return Promise.all([side(there), side(here)]);
+  const both = await Promise.all([side(there), side(here)]);
+  for (const z of drawn) if (z) both[0].sources.push({ what: 'School zones', by: z.source, url: z.url, date: z.year });
+  return both;
 }
 // What each side is called, and what both have in common. A county and a city say where it is; the rest has a row of its own, so it is only the name
 // when nothing else differs.

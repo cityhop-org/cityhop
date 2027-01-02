@@ -1,0 +1,45 @@
+{
+ "name": "Homes sold in Denver",
+ "source": "City and County of Denver, by way of the Colorado Information Marketplace",
+ "url": "https://data.colorado.gov/d/tsdg-z9uy",
+ "license": "Public Domain",
+ "share": true,
+ "kind": "socrata",
+ "address": "https://data.colorado.gov/resource/tsdg-z9uy.json",
+ "where": "sale_price >= 20000 AND (asal_instr like 'WD:%' OR asal_instr like 'SW:%' OR asal_instr like 'BS:%')",
+ "since": "sale_year >= {first:%Y}",
+ "months": 24,
+ "late": 6,
+ "counties": [
+  "08031"
+ ],
+ "columns": {
+  "point": "the_geom",
+  "address": [
+   "situs_address_line1",
+   "situs_unit_ident"
+  ],
+  "price": "sale_price",
+  "date": "sale_date",
+  "deed": "reception_num",
+  "parcel": "schednum"
+ },
+ "types": [
+  [
+   "d_class_cn",
+   "RESIDENTIAL.CONDOMINIUM",
+   "condo"
+  ],
+  [
+   "d_class_cn",
+   "RESIDENTIAL-(DUPLEX|TRIPLEX)",
+   "multi"
+  ],
+  [
+   "d_class_cn",
+   "(SFR Grade|RESIDENTIAL-ROWHOUSE).*",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

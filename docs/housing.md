@@ -15,33 +15,136 @@ flowchart LR
 | Ask first | Public tables without a stated licence. "Anyone can view it" is not enough: write to the office and link its answer |
 | Never | Listing sites, anything behind a login or a robot check, names of owners, buyers or sellers |
 
-The code holds to this. `pipeline/sold.py` refuses a source without a licence and columns about people. On every run it also asks the source what its licence is, and stops if that changed.
+The code holds to this. `pipeline/sold.py` refuses a source without a licence and columns about people, also in its filters. On every run `pipeline/tables.py` asks each publisher what its terms are and stops if they changed: on Socrata the name of the licence, elsewhere the words that the settings quote from the publisher's own page.
 
 Homes for sale or rent right now are not public records. They belong to listing services and need an agreement, so they stay out of this pipeline.
 
 ## Where we are
 
-| Place | State | Why |
-|---|---|---|
-| Connecticut | Working | Public domain, with a map position for most sales. Published once a year, so the newest sale can be over a year old (September 2025, seen in December 2026) |
-| New York City | Condos and co-ops, in `pipeline/sales.py` | Reads the floor from the unit number, which nobody else needs yet |
-| Cook County, IL (Chicago) | Ask first | Fresh and complete, but states no licence. The table also holds buyers' and sellers' names |
-| Philadelphia | Ask first | The city's listing says it reserves all rights |
-| Texas, Utah and about ten other states | Not possible | Sale prices are not public there. Typical prices by zip code still show |
+| Place | People | Homes | Newest | Updated | Licence |
+|---|---:|---:|---|---|---|
+| [Florida](https://floridarevenue.com/property/Pages/DataPortal.aspx) | 23.35 M | 482,836 | 2026-06-01 | Once a year | No restrictions on the use of tax rolls, Florida Department of Revenue |
+| [Illinois](https://illinois-edp.data.socrata.com/d/it54-y4c6) | 12.42 M | 205,897 | 2026-12-23 | Weekly | Public Domain |
+| [New Jersey](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.50 M | 131,342 | 2025-01-23 | About once a year | Anyone may view, copy or distribute, State of New Jersey conditions of use |
+| [New York City](https://data.cityofnewyork.us/d/usep-8jbt) | 6.82 M | 28,617 | 2026-11-30 | Monthly | No restrictions on use, NYC Administrative Code 23-502 |
+| [Maryland](https://opendata.maryland.gov/d/ed4q-f8tm) | 6.26 M | 120,701 | 2026-11-30 | Monthly | Public Domain |
+| [Connecticut](https://data.ct.gov/d/5mzw-sjtu) | 3.68 M | 60,768 | 2025-09-30 | Once a year | Public Domain |
+| [Around Minneapolis and St. Paul](https://www.arcgis.com/home/item.html?id=9c1267487c5e48c287262c21665d0389) | 3.20 M | 77,360 | 2026-09-28 | Not stated | Public domain under the Minnesota Government Data Practices Act |
+| [Around Portland, Oregon](https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c) | 1.83 M | 40,275 | 2026-10-01 | Every three months | RLIS Open Database End User License Agreement |
+| [Allegheny County, Pennsylvania](https://data.wprdc.org/dataset/real-estate-sales) | 1.23 M | 18,621 | 2026-11-13 | Daily | CC0 |
+| [Denver](https://data.colorado.gov/d/tsdg-z9uy) | 0.73 M | 16,652 | 2026-12-23 | Daily | Public Domain |
+| [Washington, DC](https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92) | 0.70 M | 8,691 | 2026-12-17 | Daily | CC BY 4.0 |
+| [Cleveland](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.37 M | 11,586 | 2026-12-25 | Weekly | ODbL |
+| [Ottawa County, Michigan](https://www.arcgis.com/home/item.html?id=d0d8cad4b70f40119c8f8773c8c5400b) | 0.31 M | 6,256 | 2026-12-23 | Not stated | Ottawa County open data terms: copy, modify, publish and distribute, with credit |
+| [Worcester, Massachusetts](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.21 M | 2,718 | 2026-11-12 | Not stated | May be freely distributed, with credit to the City of Worcester |
+| [Pitkin County, Colorado](https://www.arcgis.com/home/item.html?id=61a4e9c245214fe9aea167cae4fdd943) | 0.02 M | 779 | 2026-09-03 | Not stated | CC BY 4.0 |
+| **All** | **71 M, 21 % of the US** | **1,213,099** | | | |
+
+Seen on 1 and 2 January 2027. "People" is everyone who lives there, in the Census estimate for 2024, without counties where hardly any sale could be placed. Each home counts once, with its newest sale. The files hold more rows, because a square on a county line is in the files of both counties. Sales are from 24 months: 12 in New York and 18 in Florida, where the source holds no more. All have a price, a day or month, and an address. Manhattan is not in this table: it has its own file, made by `pipeline/sales.py`.
+
+A few Illinois counties stay almost empty, such as Champaign, because the address list that places the sales has no addresses there. Connecticut and New Jersey come out late, and the filter panel says so: "Newest record: Jan 2025, 2 years ago".
+
+**What is left out.** Prices under $20,000 everywhere, which takes out the $0 and $1 deeds. Where the source says more, we use it:
+
+| Place | Kept |
+|---|---|
+| Connecticut | sales without a "non-use" code |
+| Florida | qualification codes 01 and 02, which the state calls arm's length |
+| Illinois | one parcel, not between relatives, no exemption claimed |
+| Maryland | "Private arms-length transfer, Improved" |
+| Washington, DC | qualified sales |
+| Allegheny County | "Valid sale" |
+| Ottawa County | the table holds arm's length sales only; one parcel |
+| Denver | warranty and bargain-and-sale deeds |
+| New York City | $100,000 and more, because the city marks no family transfers |
+| New Jersey, Minneapolis and St. Paul, Portland, Cleveland, Worcester, Pitkin County | the source does not say, so some family or multi-parcel deeds may be among them |
+
+**One sale, many rows.** Florida's table has a row for each shape of a parcel, so one flat came up to 29 times, each at another point. Rows with one address, price and month are one sale, on the middle one of its points, unless parcel number and deed both say otherwise.
+
+The files of 2 January 2027 were made before Florida was asked for parcel and deed numbers, because its server answered too slowly. So about two hundred flats without a number in their address may be missing there. In 409,003 Florida sales that we did get with a deed, no deed covered homes at two addresses.
+
+**One price for many homes.** Who buys forty homes with one deed pays one price, and the records often give it to each of the forty. `pipeline/deals.py` leaves such sales out:
+
+- homes on the same deed, with the same day and price, where the source gives the number of the deed: Florida, Illinois, New Jersey, Maryland, Allegheny County, Denver, Pitkin County. A flat and its parking space at one address count as one home
+- elsewhere, three homes or more with one day and price, when chance cannot explain it and they lie apart or cost 1.6 times what homes around them do. Eight new houses in one street at the usual price stay
+- two neighbours with one price of 1.6 times the usual
+
+Then it leaves out what costs less than a tenth, or more than 25 times, what homes of its kind within about 1.5 km do: half a house, a parking space or a typing error. Villas among villas stay.
+
+| | Same sale again | One deal | Too far from every price around |
+|---|---:|---:|---:|
+| Florida | 7,863 | 28 | 361 |
+| Illinois | 2 | 12 | 542 |
+| New Jersey | 302 | 674 | 383 |
+| New York City | 2 | 944 | 19 |
+| Maryland | 13 | 16 | 87 |
+| Connecticut | 5 | 0 | 40 |
+| Around Minneapolis and St. Paul | 52 | 1,306 | 89 |
+| Around Portland, Oregon | 0 | 199 | 78 |
+| Allegheny County, Pennsylvania | 4 | 0 | 2 |
+| Denver | 8 | 413 | 8 |
+| Washington, DC | 1 | 2 | 1 |
+| Cleveland | 1 | 540 | 1 |
+| Ottawa County, Michigan | 20 | 0 | 4 |
+| Worcester, Massachusetts | 1 | 98 | 20 |
+| Pitkin County, Colorado | 130 | 39 | 24 |
+| **All** | 8,404 | 4,271 | 1,659 |
+
+What has no house number, such as "R/W" or "No situs", and parking and storage spaces are left out too.
+
+**Places by address.** Illinois and Washington, DC give no position. They are looked up in the US [National Address Database](https://www.transportation.gov/gis/national-address-database). A sale counts only when number, street and, where given, zip code are the same and all such addresses lie within 60 m. New York and Allegheny County go by lot or parcel number first. What is not certain is left out.
+
+## Ask first
+
+These publish prices and dates, but no clear permission to reuse them. Nothing of theirs is downloaded. A friendly letter may be enough.
+
+| Place | People | What it says |
+|---|---:|---|
+| Massachusetts, [all parcels](https://www.arcgis.com/home/item.html?id=73d4c766167848b795f1048cad3919c7) | 7.1 M | Nothing about reuse there. Its site says the data are public records; we could not open that page |
+| New York State outside the city, SalesWeb | 11.4 M | Terms not found |
+| Indiana, [sales disclosures](https://www.stats.indiana.edu/about/sdf.asp) | 6.9 M | No terms, and whole files hold names |
+| Wisconsin, [transfer returns](https://www.revenue.wi.gov/Pages/ERETR/data-home.aspx) | 6.0 M | We could not read the page |
+| King County, WA (Seattle) | 2.3 M | "Any sale of this map or information on this map is prohibited except by written permission". Lists of people not for commercial use |
+| Philadelphia | 1.6 M | "Reserves all rights in the database" |
+| Franklin County, OH (Columbus) | 1.4 M | States no licence |
+| Mecklenburg County, NC (Charlotte) | 1.2 M | States no licence |
+| Fairfax County, VA | 1.2 M | "All rights are reserved", internal or personal use only |
+| Snohomish County, WA | 0.9 M | No commercial use of lists of people |
+| Detroit | 0.6 M | States no licence |
+| Stark County, OH; Norfolk, VA; Arlington, VA; St. Louis | 1.1 M | No licence stated, or none we could confirm. Norfolk's older table is public domain but ends in March 2023 |
+
+Cook County's own table (Chicago) states no licence either, but the state's table covers it.
+
+**Open, but not usable yet.** Wake, Buncombe and Pitt counties in North Carolina, Jefferson County in Colorado, Winchester, Roanoke County and Charlottesville in Virginia, and Gilpin and Montezuma counties in Colorado name an open licence, but their servers did not answer us. Santa Monica (April 2024), Mesa County (November 2024) and Sarpy County (2023) are open but old. Spokane County allows no commercial use.
+
+**Not possible.** In Alaska, Idaho, Kansas, Louisiana, Mississippi, Missouri (most counties), Montana, New Mexico, North Dakota, Texas, Utah and Wyoming prices are not public. Typical prices by zip code still show. This list is from real estate guides, not from each state's law.
 
 ## Adding a place
 
-Copy `sources/sold/ct.json`, fill it in and run `make sold ONLY=<name>`. Only Socrata tables with a map position in each row work so far, which covers many US states and cities. `counties` are Census codes, `months` counts back from the newest sale, and `types` turns the source's words into `house`, `condo` or `multi`. A type that is not listed is left out.
+Copy a file in `sources/sold/`, fill it in, add a made-up row of it to `tests/fixtures/sold.json` and run `make sold ONLY=<name>`.
+
+| Setting | |
+|---|---|
+| `kind`, `address` | `socrata`, `arcgis` (a layer, its number at the end) or `ckan` |
+| `license`, `terms` | what it is called, and where the publisher says so: `[{"url", "says"}]` with its own words. Only Socrata with a named licence needs no `terms` |
+| `columns` | `address`, `price`, `date`, and `point`: one column, `[latitude, longitude]`, or `""` for the place on the map server. Several columns are a list, or a text such as `"{number} {street}"`. A date can be `[year, month]` |
+| `types` | `{"Single Family": "house"}`, or rules tried in order: `[[column, pattern, "house", "condo", "multi" or null]]`. What no rule names is left out |
+| `where`, `since` | filters in the server's own language. `{first}` is the first day to ask for |
+| `months`, `late` | how far back to go from the newest sale, and how many months late the source may be |
+| `look_up` | a second table that gives what is missing, found by `parcel` or `street`. It needs a licence too |
+| `step` | for a very large layer: look through so many rows at a time |
+| `slow` | takes more than an hour: only runs when it is named |
+| `credit` | the line to show, when it is more than `source`. `{today}` is the day it was fetched |
 
 Size, rooms and year built come from another kind of record, with an importer and a list of sources of its own: [home-facts.md](home-facts.md).
 
 ## Being a polite guest
 
-One request at a time, a second apart, up to 50,000 rows each: Connecticut takes three. When a server says it is busy, we wait as long as it asks. Runs are monthly.
+One request at a time to a source, a second apart. When a server says it is busy, we wait as long as it asks. Answers are kept in `raw/us/sold/` for 20 days, so a stopped run goes on where it was. Runs are monthly, except for Florida and Illinois: run those by hand, with `make sold ONLY="fl il"`. They take many hours on a slow day, and Florida changes once a year.
 
 ## The file
 
-`sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.ts` gives each sale the nearest building within 45 m. Once the county's house numbers are loaded, after the first view, it prefers the side of the street with such numbers, odd or even. It is still sometimes the house next door; the address on the pin is the one from the records.
+`sold/<county>.sold.json.gz` holds `source`, `url`, `license`, `newest`, `count`, `middle` (price in $1000) and `squares`: `{"i_j": [[x, y, price in $1000, "2025-09", kind, address], ...]}`, newest first, and no more than the newest 60,000. Only Cook County (Chicago) has more: it goes back to August 2025. `x, y` are whole metres in the square, `kind` is 0 house, 1 condo, 2 two to four homes. The position is where the source puts the address, often at the street in front, so `web/src/sold-homes.ts` gives each sale the nearest building within 45 m. Once the county's house numbers are loaded, after the first view, it prefers the side of the street with such numbers, odd or even. It is still sometimes the house next door; the address on the pin is the one from the records.
 
 Clicking a building opens a card with its sale (`web/src/homes.ts`), and a label over its roof with the same address and price (`web/src/home-words.ts`). Without a sale both give the typical price of the zip code and say so. A `~` marks an estimate, and a click on it says why. A sale that lies outside the building it was given is marked that way, and never makes an office a home. One whose number belongs across the street does not name the home. When three or more homes in a building have the same price and month, the card and the pin give no price: it may be one deal, written down for each.
 

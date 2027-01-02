@@ -5,8 +5,6 @@ import { el } from './element.ts';
 import { myPlaces, onMine } from './my-places.ts';
 import { countyAt } from './county.ts';
 import { toLatLon } from './geo.ts';
-const ROW = 54,
-  REST = 72; // pixels of a trip, and of what stands around them. Kept free, so that nothing moves when they come
 export function ownTrips() {
   let home: { at: Point; county: string } | null = null,
     panel: Promise<{ toggle: (open?: boolean) => void }> | null = null;
@@ -37,7 +35,9 @@ export function ownTrips() {
     const n = myPlaces().length,
       about = home;
     open.textContent = n ? 'Change your places' : 'How long to work? Add a place';
-    root.style.minHeight = n ? `${n * ROW + REST}px` : '';
+    // Room for them, kept free so that nothing moves when they come: see home-look.ts.
+    root.classList.toggle('some', n > 0);
+    root.style.setProperty('--trips', String(n));
     if (!n || !about) {
       calmly(() => {
         root.replaceChildren(open);
