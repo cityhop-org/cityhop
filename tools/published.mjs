@@ -38,6 +38,7 @@ const ENDS = {
   roofs: 'roofs.json.gz',
   near: 'near.json.gz',
   gates: 'gates.json.gz',
+  origins: 'origins.json.gz',
   trees: 'trees.json.gz',
   schools: 'schools.json.gz',
   ways: 'ways.json.gz',

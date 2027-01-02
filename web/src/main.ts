@@ -84,13 +84,15 @@ function late(e: unknown) {
   const gone = e instanceof TypeError && /import|module/i.test(e.message);
   say(gone ? 'A new version is out. Reload the page to go on.' : 'That did not open. Reload the page and try again.');
 }
+// What comes right after the first picture, see second.ts.
+let rest: ReturnType<typeof second> | null = null;
 const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
     const p = cam.position,
       v = new T.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(cam).sub(p).normalize();
     return { from: [p.x, -p.z, p.y], way: [v.x, -v.z, v.y] };
   },
   tapped = (ray: ReturnType<typeof sight>) => {
-    if (looker?.tap(ray)) return;
+    if (looker?.tap(ray) || rest?.tap(ray)) return;
     const thing = furnish?.hit(ray);
     if (thing && told) {
       say(
@@ -126,8 +128,6 @@ const size = () => {
 };
 addEventListener('resize', size);
 size();
-// What comes right after the first picture, see second.ts.
-let rest: ReturnType<typeof second> | null = null;
 const light = sky(scene);
 // Wet streets, snow and what falls, see weather.ts. Fetched and made ready when the
 // panel opens, so that the first choice does not stop the ride, or after the first picture for someone who left in the rain.
@@ -829,6 +829,9 @@ window.ride = {
   // The cars of traffic.ts, once they are there.
   get cars() {
     return rest?.cars;
+  },
+  get parts() {
+    return rest?.parts() ?? null;
   },
   // Those of gates.ts near the rider.
   get gates() {

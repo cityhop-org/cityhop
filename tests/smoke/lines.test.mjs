@@ -232,6 +232,89 @@ test('the county line is drawn, says once that it was crossed, and has a switch'
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('a click on a line or its sign shows both sides, each with its own facts', async () => {
+  // Homes sold and a school for each county, in its own metres. West of the line they cost 800, east of it 400.
+  const price = { '08031': 400, '08059': 800 };
+  for (const code of Object.keys(price)) {
+    const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`)))),
+      // The start of each file is the same spot on the line.
+      x = Math.round(start[0]) + (code === '08031' ? 120 : -120),
+      y = Math.round(start[1]),
+      at = [Math.floor(x / 512), Math.floor(y / 512)],
+      sale = (k) => [x - at[0] * 512, y - at[1] * 512, k, '2026-05', 0, '1 Made Up Street'];
+    made[`/data/us/${code}.sold.json.gz`] = {
+      source: `Records of ${code}`,
+      newest: '2026-06-30',
+      squares: { [at.join('_')]: [sale(price[code]), sale(price[code] + 20), sale(price[code] - 20)] },
+    };
+    made[`/data/us/${code}.schools.json.gz`] = {
+      source: 'A list',
+      url: 'https://example.org/',
+      licence: 'none',
+      years: { public: '2025-26', private: '2023-24' },
+      levels: ['', 'elementary'],
+      districts: [[code === '08031' ? '0803360' : '0804800', `District of ${code}`]],
+      schools: [[x, y, `School of ${code}`, 1, 'K-5', 300, 15, '', 0, '1']],
+    };
+  }
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  await settled(page);
+  await until(page, () => ride.borders?.()?.counties > 0);
+  await page.evaluate((x) => Object.assign(ride.me, { x, v: 0, h: null }), line + 60);
+  await until(page, () => /Jefferson County/.test(document.querySelector('.end')?.textContent ?? ''));
+  assert.ok(!asked.some((p) => /sides/.test(p)), 'nothing of it is fetched before the click');
+  await page.click('.end');
+  const cells = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('#sides tr')]
+        .filter((r) => r.cells.length === 2)
+        .map((r) => [...r.cells].map((c) => c.textContent)),
+    );
+  await until(page, () => document.querySelectorAll('#sides tbody tr').length > 4);
+  let all = await cells();
+  const first = all[0];
+  assert.match(first[0], /Across the line.*Jefferson County/s);
+  assert.match(first[1], /This side.*Denver County/s);
+  const sold = all.find(([a]) => /middle of/.test(a));
+  assert.match(sold[0], /\$800K.*middle of 3 homes.*Jul 2025 to Jun 2026/);
+  assert.match(sold[1], /\$400K.*middle of 3 homes/);
+  assert.ok(
+    all.some(([a, b]) => /Jefferson County School District/.test(a) && /Denver County School District 1/.test(b)),
+  );
+  assert.ok(all.some(([a]) => /15 per teacher/.test(a)));
+  const said = await text(page, 'sides');
+  assert.match(said, /Zillow Research, \w+ 20\d\d/, 'with its date');
+  assert.match(said, /Records of 08059.*Records of 08031/s);
+  assert.match(said, /School districts: NCES, 2025-26/, 'a school year is no month');
+  // Escape closes it. Then the line itself, where the street meets it.
+  await page.keyboard.press('Escape');
+  assert.ok(await page.evaluate(() => document.getElementById('sides').hidden));
+  const spot = await page.evaluate((line) => {
+    for (let y = innerHeight - 10; y > 0; y--) {
+      const { from, way } = ride.sight(innerWidth / 2, y),
+        t = (ride.me.h + 0.3 - from[2]) / way[2];
+      if (t > 0 && from[0] + way[0] * t <= line) return [innerWidth / 2, y];
+    }
+    return null;
+  }, line);
+  await page.mouse.click(...spot);
+  await until(
+    page,
+    () => !document.getElementById('sides').hidden && document.querySelectorAll('#sides tbody tr').length > 4,
+  );
+  // From the other side the two change places.
+  await page.click('#sides .shut');
+  await page.evaluate((x) => Object.assign(ride.me, { x, a: Math.PI / 2, v: 0, h: null }), line - 60);
+  await until(page, () => /^Denver County/.test(document.querySelector('.end')?.textContent ?? ''));
+  await page.click('.end');
+  await until(page, () => /Across the line\s*Denver County/.test(document.getElementById('sides').textContent));
+  all = await cells();
+  assert.match(all.find(([a]) => /middle of/.test(a))[0], /\$400K/);
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('school districts: their line, and what the card of a home near it says', async () => {
   const page = await visit(DENVER),
     line = (await page.evaluate(() => ride.me.x)) - 275;

@@ -37,10 +37,12 @@ PARTS = {
     "points": ("points.pack", "points.json.gz"),
     "objects": ("objects.json.gz",),
     "roofs": ("roofs.json.gz",),
+    "origins": ("origins.json.gz",),
     "near": ("near.json.gz",),
     "schools": ("schools.json.gz",),
     "districts": ("districts.json.gz",),
     "gates": ("gates.json.gz",),
+    "parts": ("parts.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
     "ways": ("ways.pack", "ways.json.gz"),
     "roads": ("roads.json.gz",),
@@ -55,10 +57,12 @@ KINDS = {
     "points": "Exact house numbers",
     "objects": "Street lights, signs and bins",
     "roofs": "Measured heights",
+    "origins": "Where heights and trees are from",
     "near": "What's nearby",
     "schools": "Schools",
     "districts": "School districts",
     "gates": "Gates",
+    "parts": "Buildings in parts",
     "trees": "Measured trees",
     "ways": "Streets as a network",
     "roads": "Main roads as a network",
@@ -188,7 +192,9 @@ def missing(folder, code, live, parts, known):
     carried its values over to that map, see match.carried."""
     if "map" not in parts or "map" not in live:
         return None
-    gone = [p for p in match.KINDS if p in live and not all(os.path.exists(f"{folder}/{code}.{e}") for e in parts[p])]
+    gone = [
+        p for p in match.MEASURED if p in live and not all(os.path.exists(f"{folder}/{code}.{e}") for e in parts[p])
+    ]
     changed = gone and fingerprint([f"{folder}/{code}.{e}" for e in parts["map"]], known) != live["map"]
     return " and ".join(gone) if changed else None
 
