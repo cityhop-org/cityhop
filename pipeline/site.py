@@ -39,6 +39,7 @@ CODE = (
     "preview.jpg",
     "us-places.json.gz",
     "beside.json.gz",
+    "commute.json.gz",
     "coverage.json.gz",
     "robots.txt",
     "src",

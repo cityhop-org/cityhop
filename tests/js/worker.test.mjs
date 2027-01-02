@@ -59,6 +59,8 @@ test('street networks are map files too, and nothing beside them', async () => {
   const env = { MAPS: { get: async () => ({ body: 'x' }) } },
     code = async (p) => (await worker.fetch(new Request('https://x.test/us/' + p), env)).status;
   assert.equal(await code('ways/36029/0123456789.ways.json.gz'), 200);
+  assert.equal(await code('roads/36029/0123456789.roads.json.gz'), 200);
+  assert.equal(await code('roads/36029/0123456789.roads.pack'), 404);
   for (const p of ['ways/36029/0123456789.ways.json', 'ways/36029/', 'ways/3602/0123456789.ways.json.gz'])
     assert.equal(await code(p), 404);
 });

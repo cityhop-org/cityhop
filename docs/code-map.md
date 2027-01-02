@@ -101,6 +101,14 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     tools/ways-read.mjs    reads a county's street files whole, for that check and the tests
     web/src/ways-file.ts   what is in those files, and the check for them
     web/src/walks.ts       real walks to what is nearby, and the guess where there are no streets to follow
+    pipeline/roads.py      the main roads of each county in one small file, from the squares of ways.py
+    pipeline/commute.py    where each county is and how much longer the rush hour makes a trip, from sources/rush.csv
+    web/src/my-places.ts   one or two places that matter to someone, kept in their browser only
+    web/src/my-places-panel.ts   where they enter them, and lookup.ts, which finds the spot of an address or a place
+    web/src/own-trips.ts   their place on the home card. It loads the rest only for someone who has entered a place
+    web/src/drive-part.ts  the trips by car on the card, and drive-words.ts, what is said about them
+    web/src/trips.ts       works each trip out once, for the card and for the saved homes
+    web/src/drive.ts       which files a trip needs, and how long it takes. commute-file.ts checks the one for the whole US
     web/src/route.ts       asks how long a trip takes: fetches the squares of streets around it and hands the question to the worker
     web/src/route-worker.ts  the worker, packed on its own, so that nobody downloads it before the first question
     web/src/route-graph.ts   joins squares, also of several counties, and finds the quickest way. The speeds are in here

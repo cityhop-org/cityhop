@@ -85,6 +85,12 @@ ways-water:     ## the bridges, causeways and tunnels that are in no county's ma
 	  w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link
 	uv run python -m pipeline.ways water --out raw/us/ways
 
+roads:          ## the main roads of every county in one small file each, for trips by car. Made from what make ways wrote, in about ten minutes
+	uv run python -m pipeline.roads $(or $(COUNTY),all)
+
+commute:        ## where each county is, and the rush hour of 55 metro areas from sources/rush.csv, for the whole site
+	uv run python -m pipeline.commute
+
 ways-check: node ## do those files work in the game? Tries two trips in each
 	node tools/ways-check.mjs raw/us/ways $(COUNTY)
 
