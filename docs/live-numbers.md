@@ -51,7 +51,12 @@ So the first limit to end is the one that the maps need too. That is why check-i
 
 Counting takes a fifth of the free requests at most, and one more for each visit after that. With the key below, we also know how many requests the maps took. From 60,000 a day pages check in every 5 minutes, and from 80,000 not at all.
 
-MEASURED
+**How many visits a day fit, maps and counting together.** Measured on the live site on 2 January 2027: New York takes no request at all. Opening Las Vegas took 23, and 35 after 170 metres, where the ride ran into a wall. How many a long ride takes is not measured, so the second row is a guess. *Worked out* for visits of half an hour that all go to a county:
+
+| Requests for maps in one visit | Visits a day without counting | With it |
+|---|---|---|
+| 35, a short look | about 2,850 | about 2,200 |
+| 150, a long ride (a guess) | about 670 | about 580 |
 
 When the 100,000 are used up, Cloudflare refuses everything under `/us/` until midnight UTC: no county maps, and no counting. New York is made of plain files, which are free, and goes on. The paid plan is $5 a month with [10 million requests](https://developers.cloudflare.com/workers/platform/pricing/).
 

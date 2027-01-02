@@ -296,8 +296,8 @@ function page(t, answer) {
 }
 test('a page says it is here once a minute, its first time and each state once', async (t) => {
   const { sent, it, wait } = page(t, () => ({ again: 60 }));
-  await wait(5000);
-  assert.equal(sent.length, 0, 'not while the map still comes');
+  await wait(1000);
+  assert.equal(sent.length, 0);
   await wait(3 * MINUTE);
   it.state = '34';
   await wait(MINUTE);

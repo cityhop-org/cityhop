@@ -6,7 +6,7 @@ import { now } from './county.ts';
 import { VERSION } from './project.ts';
 import { between, fields, parsed } from './read.ts';
 import { town } from './town.ts';
-const FIRST = 10e3, // ms until the first time
+const FIRST = 2e3, // ms until the first time. This file itself comes 8 seconds after the first picture
   AGAIN = 60e3, // when one failed
   TRIES = 3,
   IDLE = 15 * 60e3, // a page that nobody has touched for so long is not someone who is here
