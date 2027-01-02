@@ -20,7 +20,8 @@ export interface Finish {
 }
 const TOWER = 24, // metres
   GLASS = ['#8fa3ad', '#7f9a9a', '#a9a08f', '#98a2ab', '#b3aa9b'].map(rgb),
-  MIRROR = ['#c99a45', '#9c6b3c', '#5f7f96', '#7c93a3', '#4d6a72'].map(rgb),
+  // No gold or bronze among the guesses: people know which hotels are golden, so only the map may say it.
+  MIRROR = ['#5f7f96', '#7c93a3', '#4d6a72', '#8b979c', '#6d8288'].map(rgb),
   RENDER = ['#d9c7a2', '#e3d6bb', '#cdb493', '#ead9c0', '#c9b9a4'].map(rgb),
   LIGHT = ['#ffb24d', '#ff3d9a', '#3fb6ff', '#a45bff', '#ffe2a8', '#36e0c0', '#ff5a3c'].map(rgb);
 const pick = <A>(a: A[], r: number) => a[Math.min(a.length - 1, Math.floor(r * a.length))];
