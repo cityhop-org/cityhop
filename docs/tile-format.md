@@ -318,6 +318,27 @@ One per county (`us/<code>.zones.json.gz`) and one for New York, made by `pipeli
 - Zones that touch the county are in the file as a whole, so a home at a county line can be told about the one over there.
 - A spot without a zone is not "no school": nobody has published one there.
 
+## `people.json.gz`, who lives around a home
+
+One per county (`us/<code>.people.json.gz`) and one for New York, made by `pipeline/us_people.py` from the American Community Survey. Fetched when a home card opens. About an area of some 4,000 people, never about one home: see [around-here.md](around-here.md).
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence` | whom to credit |
+| `years` | `"2020 to 2024"`. Show it beside the numbers |
+| `places` | codes of the Census: first the county, with five digits, then its tracts, with eleven. New York has several counties |
+| `names` | of the counties |
+| `land` | hectares of each tract |
+| `rings` | of each tract, `[[x, y, dx, dy, ...], ...]` in whole metres from the county's origin. A spot is inside when it is inside an odd number of them. Neighbours share their border, made simpler by at most 5 m |
+| `values` | `{name: [number, ...]}`, one for each of `places`. `null`: too unsure to show |
+| `margins` | the same for the margin of error, in the same steps. `null` beside a number: it is at the open end of the scale of the Census, such as an income over $250,000 |
+
+Shares are whole percents, years are years. `people` is a count, `age` and `size` (people in a home) are in tenths, `income` in hundreds of dollars, `rent` is the percent of income that goes to rent. Which columns of the Census each name adds up is in `SHARES` and `MEDIANS` in the builder.
+
+## `ethnicity.json.gz`
+
+Race and ethnicity of the same places, table B03002: `source`, `url`, `licence`, `years`, `places`, `values` and `margins` as above. A file of its own so that nobody gets it who did not turn it on. It has no borders and is of no use without the other one.
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -360,6 +381,8 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 ## status/live.json
 
 No file: `worker/people.ts` answers it. `online` (`null`: paused for today), `today` and `month` (visits), `since` (the day counting began), `states` (`[[code, visits], ...]`, from ten up), `connected` (whether the Worker has a key to ask Cloudflare) and `cloud`: `null`, or `at` (when Cloudflare was asked), `requests` (today), `reads` and `writes` (this month), `files` and `bytes`, each `null` when not known. Days and months are in UTC.
+
+For the graphs, oldest first and without holes, `null` where nobody counted: `days` with `first` (a day), `visits`, `requests` and `bytes`, equally long and 400 at most, the last one today. And `hours` with `first` (a time) and `online`, the most people at once in each of the last 48 hours, the last one this hour.
 
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
@@ -443,6 +466,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | school zones | a source, a link, terms, a school year and the note on choice | school-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
+| around here, race and ethnicity | a source, a link and the years. Every list is as long as `places` | people.ts looks numbers up by the place in the list | the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |

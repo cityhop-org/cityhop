@@ -57,6 +57,24 @@ const RUN = {
     connected: true,
     cloud: CLOUD,
   },
+  // 400 days and 48 hours for the graphs, the last of them now.
+  N = 400,
+  YEAR = {
+    days: {
+      first: new Date(Date.now() - (N - 1) * 864e5).toISOString().slice(0, 10),
+      visits: Array.from({ length: N }, (_, i) => (i === N - 3 ? null : i)),
+      requests: Array.from({ length: N }, (_, i) => i * 200),
+      bytes: Array.from({ length: N }, (_, i) => 2e10 + i * 1e7),
+    },
+    hours: {
+      first: new Date((Math.floor(Date.now() / 36e5) - 47) * 36e5).toISOString(),
+      online: Array.from({ length: 48 }, (_, i) => i % 9),
+    },
+  },
+  FIRST = {
+    days: { first: new Date().toISOString().slice(0, 10), visits: [1], requests: [18816], bytes: [29e9] },
+    hours: { ...YEAR.hours, online: YEAR.hours.online.map((_, i) => (i < 47 ? null : 1)) },
+  },
   FILES = {
     good: [
       {
@@ -74,6 +92,9 @@ const RUN = {
     missing: [null, null, null],
     'not connected': [null, null, { ...PEOPLE, online: 0, today: 0, connected: false, cloud: null }],
     paused: [null, null, { ...PEOPLE, online: null, cloud: null }],
+    'the first day': [null, null, { ...PEOPLE, today: 1, ...FIRST }],
+    'a year': [null, null, { ...PEOPLE, ...YEAR }],
+    'broken days': [null, null, { ...PEOPLE, days: { ...FIRST.days, bytes: [] }, hours: 'x' }],
   },
   SAYS = {
     good: [
@@ -101,6 +122,13 @@ const RUN = {
     ],
     'not connected': ['About 0', 'Not connected yet', 'Nothing is wrong'],
     paused: ['Paused', 'has not told us yet', 'About 345'],
+    'the first day': [
+      'About 1 visit today so far. This is the first day',
+      '19% of what is free',
+      '29 GB now. This is the first',
+    ],
+    'a year': ['About 399 visits today so far. The most was 398', '80% of what is free', 'more than on'],
+    'broken days': ['About 345', '12,345', 'Streets and buildings'],
     missing: [
       'The counter does not answer at the moment',
       'do not load at the moment',
@@ -110,6 +138,42 @@ const RUN = {
       'Version',
     ],
   };
+// How many graphs each of them has. The list of jobs is one.
+const GRAPHS = { good: 1, 'a broken record': 1, 'the first day': 4, 'a year': 4 };
+// The same number with the mouse, with a finger and with the keys, and in the table.
+async function graphsWork(page) {
+  const visits = page.locator('#numbers .graph').first(),
+    tag = visits.locator('.tag'),
+    bars = () => visits.locator('svg rect.bar').count();
+  await visits.scrollIntoViewIfNeeded();
+  assert.equal(await bars(), 29, 'thirty days, and one of them was not counted');
+  const { width, height } = await visits.boundingBox();
+  await visits.hover({ position: { x: width - 3, y: height / 2 } });
+  assert.match(await tag.innerText(), /^399 visits\s+Today/);
+  await page.mouse.move(0, 0);
+  assert.ok(!(await tag.isVisible()), 'it goes when the mouse does');
+  await visits.dispatchEvent('pointerdown', {
+    pointerType: 'touch',
+    clientX: (await visits.boundingBox()).x + width - 3,
+  });
+  assert.match(await tag.innerText(), /^399 visits/);
+  const was = await page.evaluate(() => ride.me.dist);
+  await visits.focus();
+  for (const k of ['ArrowLeft', 'ArrowLeft']) await page.keyboard.press(k);
+  assert.match(await tag.innerText(), /^Not counted/);
+  await page.keyboard.press('ArrowLeft');
+  assert.match(await visits.getAttribute('aria-valuetext'), /^\w+ \d+, \d+: 396 visits$/);
+  assert.equal(await page.evaluate(() => ride.me.dist), was, 'the keys do not ride');
+  await page.click('#numbers .span button:last-of-type');
+  await visits.focus();
+  await page.keyboard.press('Home');
+  assert.match(await visits.getAttribute('aria-valuetext'), /: 0 visits$/);
+  await page.locator('#numbers summary:has-text("as a table")').first().click();
+  const rows = page.locator('#numbers .rows').first().locator('tbody tr');
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 400);
+  assert.match(await rows.nth(2).innerText(), /Not counted/);
+}
 async function numbersWindow(browser, url) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } }),
     errors = [];
@@ -139,6 +203,8 @@ async function numbersWindow(browser, url) {
       return d.scrollWidth - d.clientWidth;
     });
     assert.ok(wide <= 0, `${kind}: wider than a phone by ${wide} px`);
+    assert.equal(await page.locator('#numbers .graph').count(), GRAPHS[kind] ?? 0, `${kind}: graphs`);
+    if (kind === 'a year') await graphsWork(page);
     await page.click('#numbers header button');
     assert.equal(await page.locator('dialog[open]').count(), 0, 'back to the ride, with no window left behind it');
   }

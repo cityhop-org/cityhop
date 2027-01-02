@@ -157,8 +157,9 @@ It is a separate file so that a new month of sales never touches the maps. Uploa
 The button beside the search box opens one panel that decides which homes show, in the 3D view, on the price pins and on the small map. It offers only filters that this place has data for: New York's sales do not say what kind of home it is, so that filter is missing there.
 
 - **A filter is one line** in `FILTERS` in `web/src/filter.ts`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records. A record that does not say, `null`, is hidden by a filter on that field.
-- **Everything asks two functions:** `passes(record)` and `colourOf(month)`. A new source makes records like `{of: 'sold', price, month, home}` and draws what passes.
-- **Colour is how long ago it sold**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for colour-blind people, and keeps clear of the yellow of a chosen home.
+- **Everything asks two functions:** `passes(record)` and `colourOf(month, newest)`. A new source makes records like `{of: 'sold', since, price, month, home}` and draws what passes.
+- **Each place counts from its own newest month.** `since` in a record is the newest month of the county its file is of, or of New York. So "within 12 months" can mean since December 2025 on one side of a county line and since February 2024 on the other, in one view. The panel names the month of the county the rider is in.
+- **Colour is how long ago it sold**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record of that place and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for colour-blind people, and keeps clear of the yellow of a chosen home.
 - **Choosing recolours, it never rebuilds.** Squares get new colours a few at a time, 2 ms a frame.
 
 Homes for sale and for rent are not in yet, and the panel says so.

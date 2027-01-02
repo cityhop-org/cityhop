@@ -11,11 +11,13 @@ import {
   isCount,
   isString,
   list,
+  maybe,
   mendFields,
   mending,
   orNull,
   saved,
   sift,
+  spare,
   tuple,
 } from './read.ts';
 import type { Check, Of } from './read.ts';
@@ -25,6 +27,24 @@ import { versionTag, LINKS, VERSION } from './project.ts';
 import { el } from './element.ts';
 import { dialog } from './panel.ts';
 import { STATES } from './states.ts';
+import { columns, count, CSS as GRAPHS, lanes, share } from './graphs.ts';
+import type { Columns, Graph, Lane } from './graphs.ts';
+import {
+  dayColumns,
+  FEW,
+  FREE_REQUESTS,
+  hourColumns,
+  hourWords,
+  isDays,
+  isHours,
+  isLong,
+  requestWords,
+  runWords,
+  storageWords,
+  timeline,
+  visitWords,
+} from './graph-words.ts';
+import type { Days } from './graph-words.ts';
 
 // A day, a month or a year that exists, or null. A moment: 2027-01-08T08:41:00Z.
 const isDate = (x: unknown): x is string =>
@@ -32,8 +52,9 @@ const isDate = (x: unknown): x is string =>
   isMoment = (x: unknown): x is string =>
     isString(x) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x) && Number.isFinite(Date.parse(x));
 const isInstant = (x: unknown): x is string => isString(x) && Number.isFinite(Date.parse(x));
-// From worker/people.ts. online: null while too many are here to ask. cloud: null when Cloudflare has not told us.
-export const isPeople = fields({
+// From worker/people.ts. online: null while too many are here to ask. cloud: null when Cloudflare has not told us. days and hours are for the
+// graphs, and when something is wrong with them the other numbers still show.
+const isPeopleParts = fields({
   online: orNull(isCount),
   today: isCount,
   month: isCount,
@@ -50,8 +71,11 @@ export const isPeople = fields({
       bytes: orNull(isCount),
     }),
   ),
+  days: maybe(isDays),
+  hours: maybe(isHours),
 });
-export type People = Of<typeof isPeople>;
+export const isPeople = mending(isPeopleParts, mendFields({ days: spare(isDays), hours: spare(isHours) }));
+export type People = Of<typeof isPeopleParts>;
 const isRun = fields({
   start: isMoment,
   seconds: isCount,
@@ -82,7 +106,6 @@ const isVersions = fields({ versions: list(fields({ mark: isString })) });
 
 const DAY = 864e5,
   PATIENCE = 3, // days a job on GitHub may be late, as in records.py
-  count = (n: number) => n.toLocaleString('en-US'),
   many = (n: number, one: string, more: string) => `${count(n)} ${n === 1 ? one : more}`;
 export function size(bytes: number) {
   const units = ['bytes', 'KB', 'MB', 'GB'],
@@ -221,6 +244,84 @@ const fact = (name: string, value: string, more: string) =>
   facts = (...all: HTMLElement[]) => el('dl', { className: 'facts' }, ...all),
   known = (n: number | null, words = count) => (n === null ? 'Not known' : words(n)),
   month = (moment: string) => new Date(moment).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+// How many days the graphs show, for all of them together, and the graphs to draw again when that changes.
+interface Shown {
+  most: number;
+  graphs: Graph[];
+}
+function dayGraph(shown: Shown, days: Days, values: (number | null)[], o: Omit<Columns, 'heads' | 'all' | 'shown'>) {
+  const g = columns({
+    ...o,
+    heads: ['Day', o.question],
+    all: () => dayColumns(days.first, values),
+    shown: () => dayColumns(days.first, values, shown.most),
+  });
+  shown.graphs.push(g);
+  return g.box;
+}
+function spanPart(shown: Shown, days: Days) {
+  const choices: [string, number][] = [
+      [`Last ${FEW} days`, FEW],
+      [`All ${count(days.visits.length)} days`, Infinity],
+    ],
+    buttons = choices.map(([textContent, most]) => {
+      const b = el('button', { type: 'button', textContent, ariaPressed: String(most === shown.most) });
+      b.addEventListener('click', () => {
+        shown.most = most;
+        for (const other of buttons) other.ariaPressed = String(other === b);
+        for (const g of shown.graphs) g.redraw();
+      });
+      return b;
+    }),
+    row = el('div', { className: 'span' }, el('span', { textContent: 'Graphs by day show' }), ...buttons);
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'How many days the graphs show');
+  return row;
+}
+function peopleGraphs({ days, hours }: People, shown: Shown) {
+  const visits = (n: number) => many(n, 'visit', 'visits');
+  return [
+    days &&
+      dayGraph(shown, days, days.visits, {
+        question: 'How many visits are there each day?',
+        answer: visitWords(days),
+        say: visits,
+        short: count,
+      }),
+    hours &&
+      columns({
+        question: 'When are people here?',
+        answer: hourWords(hours),
+        heads: ['Hour, in your time', 'Most people at the same time'],
+        say: (n) => (n ? `${many(n, 'person', 'people')} at the same time` : 'Nobody'),
+        short: count,
+        all: () => hourColumns(hours),
+        shown: () => hourColumns(hours),
+      }).box,
+  ].filter((e) => e !== undefined);
+}
+function cloudGraphs({ days }: People, shown: Shown) {
+  if (!days) return [];
+  const has = (n: (number | null)[]) => n.some((x) => x !== null);
+  return [
+    has(days.requests) &&
+      dayGraph(shown, days, days.requests, {
+        question: 'How close do we get to the free requests of a day?',
+        answer: requestWords(days),
+        say: (n) => many(n, 'request', 'requests'),
+        short: count,
+        limit: { at: FREE_REQUESTS, text: `${count(FREE_REQUESTS)} are free` },
+      }),
+    has(days.bytes) &&
+      dayGraph(shown, days, days.bytes, {
+        question: 'How much is stored?',
+        answer: storageWords(days, size),
+        say: size,
+        short: (n) => (n ? size(n).replace('.0', '') : '0'),
+        hill: true,
+      }),
+  ].filter((e) => e !== false);
+}
 const COUNTED = LINKS.source + '/blob/main/docs/live-numbers.md',
   // What Cloudflare gives away: developers.cloudflare.com/workers/platform/pricing and /r2/pricing
   FREE = {
@@ -228,7 +329,7 @@ const COUNTED = LINKS.source + '/blob/main/docs/live-numbers.md',
     reads: '10 million a month are free',
     writes: '1 million a month are free',
   };
-function peoplePart(got: Got<People>) {
+function peoplePart(got: Got<People>, shown: Shown) {
   const title = 'People',
     how = el('a', { textContent: 'What is counted', href: COUNTED, target: '_blank', rel: 'noopener noreferrer' });
   if (typeof got === 'string')
@@ -253,6 +354,7 @@ function peoplePart(got: Got<People>) {
         from ? `Counted since ${date(got.since)}` : 'Since the 1st',
       ),
     ),
+    ...peopleGraphs(got, shown),
     ...(named.length ? [text(`Visits this month that came to a state, from ten up: ${named.join(', ')}.`)] : []),
     el(
       'p',
@@ -263,16 +365,23 @@ function peoplePart(got: Got<People>) {
     ),
   );
 }
-function cloudPart(got: Got<People>) {
+function cloudPart(got: Got<People>, shown: Shown) {
   const title = 'Map storage and requests';
   if (typeof got === 'string') return part(title, text('These numbers do not load at the moment.'));
-  const c = got.cloud;
+  const c = got.cloud,
+    graphs = cloudGraphs(got, shown);
   if (!got.connected)
     return part(
       title,
       text('Not connected yet. Reads, writes and requests will show here once they are. Nothing is wrong.'),
+      ...graphs,
     );
-  if (!c) return part(title, text('Cloudflare, where the map is stored, has not told us yet. Look again in a while.'));
+  if (!c)
+    return part(
+      title,
+      text('Cloudflare, where the map is stored, has not told us yet. Look again in a while.'),
+      ...graphs,
+    );
   const m = month(c.at);
   return part(
     title,
@@ -286,11 +395,31 @@ function cloudPart(got: Got<People>) {
         c.files === null ? 'Number of files not known' : many(c.files, 'file', 'files'),
       ),
     ),
+    ...graphs,
     el('p', {
       className: 'note',
       textContent: `Counted by Cloudflare, asked ${ago(Date.now() - Date.parse(c.at))}. Days and months are in UTC.`,
     }),
   );
+}
+// One line for each job that has run. A list keeps the last ten runs, so a line can begin later than the job did.
+function jobsGraph(jobs: Job[]) {
+  const all = jobs
+    .filter((j) => j.runs.length)
+    .map((j): Lane => ({
+      name: j.name,
+      runs: j.runs
+        .map((r) => ({
+          at: Date.parse(r.start),
+          ok: r.ok,
+          name: day(r.start),
+          value: r.ok ? `Worked. ${changed(r)}` : `Did not work: ${r.reason ?? 'we do not know why'}`,
+        }))
+        .sort((a, b) => a.at - b.at),
+    }));
+  if (!all.length) return [];
+  const { from, feet } = timeline(all, Date.now());
+  return [lanes('When did the jobs run, and did they work?', runWords(all), all, from, feet).box];
 }
 function jobsPart(got: Got<Of<typeof isJobs>>) {
   const title = 'Data jobs';
@@ -308,6 +437,7 @@ function jobsPart(got: Got<Of<typeof isJobs>>) {
     text(
       `Programs that fetch public data and bring it here. ${bad ? `${many(bad, 'needs', 'need')} a look.` : 'None needs a look.'} A job by hand shows up after the next upload.`,
     ),
+    ...jobsGraph(got.jobs),
     table(['Job', 'State', 'Last run', 'Changed', 'Newest data', 'Next run'], shown),
     ...(silent.length ? [el('p', { className: 'per', textContent: `No record yet: ${silent.join(', ')}.` })] : []),
   );
@@ -345,23 +475,27 @@ function countiesPart(got: Got<CoverageFile>) {
   const title = 'Counties';
   if (got === 'none' || got === 'broken')
     return part(title, text('The list of counties did not load. Close this and try again.'));
+  const kinds = totals(got)
+      .filter((t) => t.counties)
+      .sort((a, b) => b.counties - a.counties),
+    full = kinds.filter((t) => t.counties === t.of).length;
   return part(
     title,
-    text(`How many of the US counties have each kind of data. Counted on ${date(got.made)}.`),
+    el('h4', { textContent: 'How much of the US has each kind of data?' }),
+    text(
+      `${full} of ${many(kinds.length, 'kind is', 'kinds are')} in every county. A full bar is all of them. Counted on ${date(got.made)}.`,
+    ),
     table(
       ['Kind', 'Counties', 'Newest data'],
-      totals(got)
-        .filter((t) => t.counties)
-        .sort((a, b) => b.counties - a.counties)
-        .map((t) =>
-          el(
-            'tr',
-            { className: 'yes' },
-            el('th', { scope: 'row' }, el('b', { textContent: t.name })),
-            cell('Counties', reached(t)),
-            cell('Newest data', t.newest),
-          ),
+      kinds.map((t) =>
+        el(
+          'tr',
+          { className: 'yes' },
+          el('th', { scope: 'row' }, el('b', { textContent: t.name })),
+          cell('Counties', reached(t), share(t.counties, t.of)),
+          cell('Newest data', t.newest),
         ),
+      ),
     ),
   );
 }
@@ -408,7 +542,7 @@ export async function numbers() {
   document.getElementById('numbers')?.remove();
   const body = el('div', { className: 'in' }, text('Loading')),
     { d, show } = dialog({ id: 'numbers', title: 'Live numbers' }, [], body);
-  d.prepend(el('style', { textContent: CSS }));
+  d.prepend(el('style', { textContent: CSS + GRAPHS }));
   show();
   const [people, jobs, stored, counties, versions] = await Promise.all([
     get('us/status/live.json', isPeople),
@@ -417,10 +551,13 @@ export async function numbers() {
     get('coverage.json.gz', isCoverage),
     get('versions.json', isVersions),
   ]);
+  const shown: Shown = { most: FEW, graphs: [] },
+    days = typeof people === 'string' ? undefined : people.days;
   body.replaceChildren(
     el('p', { textContent: 'How Cityhop itself is doing. We count visits and follow nobody.' }),
-    peoplePart(people),
-    cloudPart(people),
+    ...(days && isLong(days) ? [spanPart(shown, days)] : []),
+    peoplePart(people, shown),
+    cloudPart(people, shown),
     jobsPart(jobs),
     storedPart(stored),
     countiesPart(counties),
