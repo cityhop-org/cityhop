@@ -94,6 +94,7 @@ export function shareButton(b: HTMLElement, link: () => string) {
   const label = b.lastElementChild;
   if (label) label.textContent = menu() ? 'Share' : 'Copy link';
   b.title = 'A link to this exact spot';
+  b.setAttribute('aria-label', 'Copy link');
   b.hidden = false;
   b.onclick = () => {
     b.blur();

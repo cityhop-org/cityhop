@@ -1,0 +1,75 @@
+{
+ "name": "Homes sold in Maryland",
+ "source": "Maryland State Department of Assessments and Taxation and Department of Planning",
+ "url": "https://opendata.maryland.gov/d/ed4q-f8tm",
+ "license": "Public Domain",
+ "share": true,
+ "kind": "socrata",
+ "address": "https://opendata.maryland.gov/resource/ed4q-f8tm.json",
+ "where": "sales_segment_1_how_conveyed_ind_mdp_field_convey1_sdat_field_87 = 'Private arms-length transfer, Improved (1)'",
+ "date_format": "%Y.%m.%d",
+ "since": "{column} > '{first:%Y.%m.%d}'",
+ "months": 24,
+ "late": 3,
+ "counties": [
+  "24001",
+  "24003",
+  "24005",
+  "24009",
+  "24011",
+  "24013",
+  "24015",
+  "24017",
+  "24019",
+  "24021",
+  "24023",
+  "24025",
+  "24027",
+  "24029",
+  "24031",
+  "24033",
+  "24035",
+  "24037",
+  "24039",
+  "24041",
+  "24043",
+  "24045",
+  "24047",
+  "24510"
+ ],
+ "columns": {
+  "point": [
+   "mdp_latitude_mdp_field_digycord_converted_to_wgs84",
+   "mdp_longitude_mdp_field_digxcord_converted_to_wgs84"
+  ],
+  "address": [
+   "mdp_street_address_mdp_field_address",
+   "mdp_street_address_units_mdp_field_strtunt"
+  ],
+  "price": "sales_segment_1_consideration_mdp_field_considr1_sdat_field_90",
+  "date": "sales_segment_1_transfer_date_yyyy_mm_dd_mdp_field_tradate_sdat_field_89",
+  "deed": [
+   "deed_reference_1_liber_mdp_field_dr1liber_sdat_field_30",
+   "deed_reference_1_folio_mdp_field_dr1folio_sdat_field_31"
+  ],
+  "parcel": "account_id_mdp_field_acctid"
+ },
+ "types": [
+  [
+   "additional_c_a_m_a_data_dwelling_type_mdp_field_strubldg_sdat_field_265",
+   ".*(Parking|Boat Slip|Storage).*",
+   null
+  ],
+  [
+   "land_use_code_mdp_field_lu_desclu_sdat_field_50",
+   "Residential Condominium .*",
+   "condo"
+  ],
+  [
+   "land_use_code_mdp_field_lu_desclu_sdat_field_50",
+   "(Residential|Town House) \\(.*",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

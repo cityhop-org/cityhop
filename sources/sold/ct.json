@@ -8,6 +8,7 @@
  "address": "https://data.ct.gov/resource/5mzw-sjtu.json",
  "where": "propertytype='Residential' AND nonusecode IS NULL",
  "months": 24,
+ "late": 18,
  "counties": ["09110", "09120", "09130", "09140", "09150", "09160", "09170", "09180", "09190"],
  "columns": {"point": "geo_coordinates", "address": "address", "price": "saleamount", "date": "daterecorded", "type": "residentialtype"},
  "types": {"Single Family": "house", "Condo": "condo", "Two Family": "multi", "Three Family": "multi", "Four Family": "multi"},

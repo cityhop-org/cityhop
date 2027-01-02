@@ -1,0 +1,46 @@
+{
+ "name": "Homes sold in Ottawa County, Michigan",
+ "source": "Data provided by Ottawa County, Michigan (Geospatial Insights & Solutions). Changed: only homes, newest sale of each. Retrieved {today}",
+ "url": "https://www.arcgis.com/home/item.html?id=d0d8cad4b70f40119c8f8773c8c5400b",
+ "license": "Ottawa County open data terms: copy, modify, publish and distribute, with credit",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/d0d8cad4b70f40119c8f8773c8c5400b?f=json",
+   "says": "download, copy, modify, publish, distribute, and build derivative products or applications (including commercial applications)"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://services2.arcgis.com/ixRLoNIl4gmM9jgg/arcgis/rest/services/Ottawa_County_Arms_Length_Sales/FeatureServer/0",
+ "where": "saleprice >= 20000 AND otherparcelsinsaleflag = 0",
+ "since": "saledate > DATE '{first}'",
+ "months": 24,
+ "late": 2,
+ "counties": [
+  "26139"
+ ],
+ "columns": {
+  "point": "",
+  "address": "PropertyAddress",
+  "price": "saleprice",
+  "date": "saledate"
+ },
+ "types": [
+  [
+   "PropertyClassDescription",
+   "RESIDENTIAL CONDOMINIUMS",
+   "condo"
+  ],
+  [
+   "{PropertyClassDescription} {iscondo}",
+   "RESIDENTIAL-IMPROVED TRUE",
+   "condo"
+  ],
+  [
+   "PropertyClassDescription",
+   "RESIDENTIAL-IMPROVED",
+   "house"
+  ]
+ ],
+ "added_by": "claude"
+}

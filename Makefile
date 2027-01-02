@@ -65,6 +65,9 @@ schools:        ## public and private schools of every finished county, once a y
 districts:      ## school district borders of every finished county and New York, once a year, from raw/us/districts/. See docs/tile-format.md
 	uv run python -m pipeline.us_districts
 
+zones:          ## which school an address belongs to, where a publisher lets anyone reuse that. ONLY=chicago for one. See docs/school-zones.md
+	uv run python -m pipeline.us_zones $(ONLY)
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
