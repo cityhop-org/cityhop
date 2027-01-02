@@ -26,6 +26,7 @@ from .borders import middle
 from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
 from .geo import TILE, Projection, distance_to_segment, tile_of
+from .terrain import mend
 
 RAW, OUT = "raw/us", "us"
 AT_ONCE = 60e6  # bytes of map file read in one go; a larger county is built in strips
@@ -89,7 +90,7 @@ class Coarse(sources.Terrain):
     def tile(self, tx, ty):
         if (tx, ty) not in self.tiles:
             a = np.asarray(Image.open(self.fetch(tx, ty)).convert("RGB"), np.float32)
-            self.tiles[tx, ty] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+            self.tiles[tx, ty] = mend(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768)
         return self.tiles[tx, ty]
 
 

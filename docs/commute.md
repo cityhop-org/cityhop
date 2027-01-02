@@ -136,7 +136,7 @@ Its weak spot is real traffic. For that, the link to Google Maps is honest and f
 
 - Driving speed on most streets, waiting at lights, and time to park. Turns that are not allowed are ignored at first.
 - Rush hour: one number for a whole metro area, or none.
-- Whether a walk is pleasant or has a sidewalk. That is [issue 22](https://github.com/cityhop-org/cityhop/issues/22).
+- Whether a walk is pleasant or has a sidewalk all the way. The home card says it of the home's own street only, and for most streets nobody knows: see `sw` in [tile-format.md](tile-format.md).
 - The door: we start at the nearest point of the nearest street.
 - Hills are ignored, which matters for bikes.
 

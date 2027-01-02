@@ -821,7 +821,7 @@ function besideRoad(
       clear = false;
     for (let i = 0; i < 4 && !clear; i++) {
       const r = nearest(roads, X, Y, 15),
-        need = r ? r.w / 2 + 0.75 : 0;
+        need = r ? r.w / 2 + (r.walk ?? 0) + (r.walk ? 0.3 : 0.75) : 0;
       if (!r || r.d >= need) clear = true;
       else if (r.d < 0.05) break;
       else {

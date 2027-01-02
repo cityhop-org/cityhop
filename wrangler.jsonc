@@ -7,6 +7,8 @@
   "assets": {"directory": "./dist", "binding": "FILES", "run_worker_first": ["/us/*"]},
   // Answers about the weather are kept for everyone, as long as their cache-control says. Never switch this on for "default": the cache takes
   // the ranges out of a question, and map files are only given out in ranges.
-  "exports": {"Weather": {"type": "worker", "cache": {"enabled": true}}},
+  // People: one object that holds a few totals, see worker/people.ts. Cloudflare makes it with the first deploy.
+  "exports": {"Weather": {"type": "worker", "cache": {"enabled": true}}, "People": {"type": "durable-object", "storage": "sqlite"}},
+  "durable_objects": {"bindings": [{"name": "PEOPLE", "class_name": "People"}]},
   "r2_buckets": [{"binding": "MAPS", "bucket_name": "cityhop-public"}]
 }

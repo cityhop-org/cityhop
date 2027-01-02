@@ -247,3 +247,15 @@ def test_streets_for_feet_are_there_and_a_long_covered_one_has_a_roof():
     square = tiles.encode_tile(found[0, 0], 0, 0, lambda x, y: 0, [])
     assert [r[:1] + r[2:3] for r in square["r"]] == [[60, 1]] * 3, "for feet, and a square is no street"
     assert square["a"] == [[100, 500, 2000, 0]]
+
+
+def test_a_house_as_high_as_a_mountain_gets_the_usual_height():
+    """One in Georgia had its house number as its number of floors, and stood 3,285 m high."""
+    ring = [(0, 0), (12, 0), (12, 10), (0, 10), (0, 0)]
+    made = lambda **tags: read_building({"id": 1, "tags": {k.replace("_", ":"): v for k, v in tags.items()}}, ring)
+    for levels in ("1095", "101", "-1", "11"):
+        assert made(building="house", building_levels=levels).height == made(building="house").height == 5.6, levels
+    assert made(building="house", height="330").height == 5.6
+    assert made(building="house", height="330").measured == 0  # or it would come back for a dense city
+    assert made(building="house", building_levels="4").height == 12
+    assert made(building="residential", building_levels="30").height == 90  # a tower with homes

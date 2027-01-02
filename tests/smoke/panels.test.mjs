@@ -44,6 +44,19 @@ const RUN = {
     next: null,
   },
   JOB = { id: 'sold', name: 'Homes sold', where: 'On GitHub', old_after: null, runs: [RUN] },
+  CLOUD = { at: new Date().toISOString(), requests: 12345, reads: 678901, writes: 2345, files: 91234, bytes: 31e9 },
+  PEOPLE = {
+    online: 12,
+    today: 345,
+    month: 6789,
+    since: '2027-01-03',
+    states: [
+      ['36', 4321],
+      ['32', 210],
+    ],
+    connected: true,
+    cloud: CLOUD,
+  },
   FILES = {
     good: [
       {
@@ -51,20 +64,51 @@ const RUN = {
         jobs: [JOB, { ...JOB, name: 'Schools', runs: [{ ...RUN, ok: false, reason: 'a source did not answer' }] }],
       },
       { made: RUN.start, kinds: [{ name: 'Aerial photos', files: 32, bytes: 5e8 }] },
+      PEOPLE,
     ],
-    'a broken record': [{ made: RUN.start, jobs: [{ ...JOB, runs: [{ start: 5 }, RUN] }, 7] }, '<html>'],
-    missing: [null, null],
+    'a broken record': [
+      { made: RUN.start, jobs: [{ ...JOB, runs: [{ start: 5 }, RUN] }, 7] },
+      '<html>',
+      '{"online":"many"}',
+    ],
+    missing: [null, null, null],
+    'not connected': [null, null, { ...PEOPLE, online: 0, today: 0, connected: false, cloud: null }],
+    paused: [null, null, { ...PEOPLE, online: null, cloud: null }],
   },
   SAYS = {
-    good: ['1 needs a look', 'A source did not answer', '32 files, 500 MB', 'Streets and buildings', 'Version'],
+    good: [
+      'About 12',
+      'About 6,789',
+      'New York 4,321, Nevada 210',
+      '12,345',
+      '678,901',
+      '91,234 files',
+      '31 GB',
+      'just now',
+      '1 needs a look',
+      'A source did not answer',
+      '32 files, 500 MB',
+      'Streets and buildings',
+      'Version',
+    ],
     'a broken record': [
+      'The counter does not answer at the moment',
       'Homes sold',
       'None needs a look',
       'what is stored did not load',
       'Streets and buildings',
       'Version',
     ],
-    missing: ['No job has written down', 'Nobody has counted it yet', 'Streets and buildings', 'Version'],
+    'not connected': ['About 0', 'Not connected yet', 'Nothing is wrong'],
+    paused: ['Paused', 'has not told us yet', 'About 345'],
+    missing: [
+      'The counter does not answer at the moment',
+      'do not load at the moment',
+      'No job has written down',
+      'Nobody has counted it yet',
+      'Streets and buildings',
+      'Version',
+    ],
   };
 async function numbersWindow(browser, url) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } }),
@@ -72,7 +116,7 @@ async function numbersWindow(browser, url) {
   let files;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/us/status/*.json', (r) => {
-    const body = files[r.request().url().endsWith('jobs.json') ? 0 : 1];
+    const body = files[['jobs', 'storage', 'live'].findIndex((n) => r.request().url().endsWith(`/${n}.json`))];
     return body === null
       ? r.fulfill({ status: 404 })
       : r.fulfill({ body: typeof body === 'string' ? body : JSON.stringify(body) });
@@ -183,6 +227,49 @@ test('every window opens on the first click', async (t) => {
       assert.deepEqual(errors, [], `${name}: #${button}`);
       await page.close();
     }
+});
+
+// Counting people, see here.ts. It waits for the first picture, and the game must not notice when the counter is away.
+test('a page says it is here after the first picture, and goes on without an answer', async (t) => {
+  const { open } = await play(t),
+    answers = {
+      works: (r) => r.fulfill({ json: { again: 60 } }),
+      missing: (r) => r.fulfill({ status: 404 }),
+      broken: (r) => r.fulfill({ body: '<html>' }),
+      blocked: (r) => r.abort('blockedbyclient'),
+      silent: () => {},
+    };
+  for (const [kind, answer] of Object.entries(answers)) {
+    const said = [],
+      { page, errors, asked } = await open('?count', (page) =>
+        page.route('**/us/here', async (r) => {
+          said.push({
+            body: r.request().postDataJSON(),
+            cookie: (await r.request().allHeaders()).cookie,
+            drawn: await page.evaluate(() => ride.stats().firstMs > 0),
+          });
+          await answer(r);
+        }),
+      );
+    for (let i = 0; i < 80 && !said.length; i++) await page.waitForTimeout(250);
+    assert.deepEqual(said, [{ body: { first: true, state: '36' }, cookie: undefined, drawn: true }], kind);
+    assert.ok(asked.some((u) => u.endsWith('/here.ts')));
+    const was = await page.evaluate(() => ride.me.dist);
+    await page.keyboard.down('w');
+    await page.waitForFunction((d) => ride.me.dist > d + 1, was, { timeout: 8000 });
+    await page.keyboard.up('w');
+    assert.deepEqual(errors, [], kind);
+    assert.deepEqual(
+      await page.evaluate(() => [document.cookie, Object.keys(localStorage).join()]),
+      ['', 'cityhop-homes'],
+      'nothing is kept in the browser',
+    );
+    await page.close();
+  }
+  const { page, asked } = await open('');
+  await page.waitForTimeout(12e3);
+  assert.ok(!asked.includes('/us/here'), 'a copy that is not published counts nobody');
+  await page.close();
 });
 
 // The panels beside the city, which all come from panel.ts.

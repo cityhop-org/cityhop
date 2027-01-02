@@ -20,7 +20,7 @@ import { objects, homes as homesSold, numbers, findable, pointsOf, started } fro
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
-import { missing, open, stream, where, openGates, tiles, world, index, plain as land } from './world.ts';
+import { missing, open, stream, where, openGates, renew, tiles, world, index, plain as land } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
 import { S } from './tile-mesh.ts';
@@ -30,7 +30,7 @@ import { begin, end, timed, health, frames } from './frames.ts';
 import { arriveIn, hopTo, notReady } from './hop.ts';
 import { refine } from './buildings/detail.ts';
 import { on, onSource, quick } from './sources.ts';
-import { rich } from './materials.ts';
+import { ground, rich } from './materials.ts';
 import { ui, setConfig, loadConfig, onConfig, FALLBACK } from './config.ts';
 import { active } from './filter.ts';
 import { sea } from './water.ts';
@@ -105,6 +105,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
   };
 R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.append(R.domElement);
+R.domElement.addEventListener('webglcontextrestored', renew);
 controls(R.domElement, sight, tapped);
 // The outline of the home under the mouse, see hover.ts. Nothing is loaded for it on a phone.
 let pointed: ReturnType<typeof hover> | null = null;
@@ -768,7 +769,7 @@ function frame(now: number) {
   test?.(dt, gap);
   step(dt, cam);
   rest?.step(dt);
-  sea(scene, tiles, me, now);
+  sea(scene, tiles, me, now, ground);
   rest?.over(tick);
   opened?.move();
   light.follow(me, dt);

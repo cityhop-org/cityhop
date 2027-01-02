@@ -65,7 +65,7 @@ export function reaches(rings: Point[][], box: Box) {
   return all.some(([a, b]) => inBox(a, b, box)) || holds(all, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
 }
 // For points in this square: which side's county holds them. -1 for none. Only the edges that can matter here are looked at.
-function keeper(sides: Side[], X: number, Y: number) {
+function keeper(sides: Pick<Side, 'border'>[], X: number, Y: number) {
   const near = sides.map((s) =>
     edges(s.border).filter(
       ([a, b]) => Math.max(a[1], b[1]) >= Y && Math.min(a[1], b[1]) <= Y + S && Math.max(a[0], b[0]) >= X,
@@ -73,43 +73,79 @@ function keeper(sides: Side[], X: number, Y: number) {
   );
   return (x: number, y: number) => near.findIndex((list) => holds(list, x, y));
 }
-// How high the ground is at a point of this page, as a side has it, and how far its closest square is. That is 0 where it has one.
+// A county and where its squares are, without what is in them.
+export interface Plot extends Pick<Side, 'by' | 'border'> {
+  parts: Pick<Part, 'i' | 'j'>[];
+}
+// Whose square says how high the ground is at a spot, as places in the lists, and how far that square is. That is 0 where it holds the spot.
+interface Source {
+  side: number;
+  part: number;
+  off: number;
+}
+const NOBODY: Source = { side: -1, part: -1, off: Infinity };
 const ROOM = 0.02; // metres: a point on the edge of two squares is in both
-function groundOf(side: Side) {
-  const sheets = side.parts.map((p) => ({ i: p.i, j: p.j, H: heights(p.o) }));
+function closest({ by, parts }: Plot, side: number, x: number, y: number) {
+  const [u, v] = back(by, x, y);
+  let best = NOBODY;
+  for (let part = 0; part < parts.length; part++) {
+    const a = u - parts[part].i * S,
+      b = v - parts[part].j * S,
+      far = Math.hypot(Math.max(0, -a, a - S), Math.max(0, -b, b - S)),
+      off = far < ROOM ? 0 : far;
+    if (off < best.off) best = { side, part, off };
+    if (!off) break;
+  }
+  return best;
+}
+// The county the spot lies in says it. Where that one has no square, or is not here, it is the first that has one, and where nobody has, the
+// closest square of any. So the answer goes by the spot alone and never by the square that asks: two squares side by side get the same one for
+// the edge between them. For that every square has to ask the same counties, in the same order.
+function judge(plots: Plot[], X: number, Y: number) {
+  const whose = keeper(plots, X, Y);
   return (x: number, y: number) => {
-    const [u, v] = back(side.by, x, y);
-    let best = { h: 0, off: Infinity };
-    for (const t of sheets) {
-      const a = u - t.i * S,
-        b = v - t.j * S,
-        off = Math.hypot(Math.max(0, -a, a - S), Math.max(0, -b, b - S));
-      if (off < best.off) best = { h: hgt(t, a, b), off: off < ROOM ? 0 : off };
-      if (!best.off) break;
+    const own = whose(x, y);
+    let best = own < 0 ? NOBODY : closest(plots[own], own, x, y);
+    for (let n = 0; best.off && n < plots.length; n++) {
+      const other = closest(plots[n], n, x, y);
+      if (other.off < best.off) best = other;
     }
     return best;
   };
 }
-const closest = (all: { h: number; off: number }[]) => all.reduce((a, b) => (b.off < a.off ? b : a));
 const CELLS = 33,
   CELL = 16;
-function land(around: Side[], X: number, Y: number) {
-  const ground = around.map(groundOf),
-    whose = keeper(around, X, Y),
+function corners(i: number, j: number, f: (x: number, y: number) => void) {
+  for (let b = 0; b < CELLS; b++) for (let a = 0; a < CELLS; a++) f(i * S + a * CELL, j * S + b * CELL);
+}
+// For how many corners of the square i_j each of those squares says how high the ground is, by county. whole: whether they hold all of it.
+export function sources(i: number, j: number, plots: Plot[]) {
+  const from = judge(plots, i * S, j * S),
+    count = plots.map(({ parts }) => parts.map(() => 0));
+  let whole = true;
+  corners(i, j, (x, y) => {
+    const { side, part, off } = from(x, y);
+    if (off) whole = false;
+    if (side >= 0) count[side][part]++;
+  });
+  return { whole, count };
+}
+function land(around: Side[], i: number, j: number) {
+  const from = judge(around, i * S, j * S),
+    sheets = around.map((s) => s.parts.map((p) => ({ H: heights(p.o) }))),
     h: number[] = [];
   let last = 0;
-  for (let b = 0; b < CELLS; b++)
-    for (let a = 0; a < CELLS; a++) {
-      const x = X + a * CELL,
-        y = Y + b * CELL,
-        own = whose(x, y),
-        mine = own < 0 ? null : ground[own](x, y),
-        // Its county has no square there, or is not here: the closest square of any.
-        { h: high } = mine?.off === 0 ? mine : closest(ground.map((f) => f(x, y))),
-        dm = Math.round(high * 10);
-      h.push(dm - last);
-      last = dm;
+  corners(i, j, (x, y) => {
+    const { side, part } = from(x, y);
+    let dm = last;
+    if (side >= 0) {
+      const { by, parts } = around[side],
+        [u, v] = back(by, x, y);
+      dm = Math.round(hgt(sheets[side][part], u - parts[part].i * S, v - parts[part].j * S) * 10);
     }
+    h.push(dm - last);
+    last = dm;
+  });
   return { base: 0, h };
 }
 interface Seen {
@@ -170,6 +206,8 @@ class Seam {
   declare Y: number;
   declare o: Square;
   declare walls: string;
+  declare walks: string[];
+  declare asked: boolean; // whether any of them has been asked about its sidewalks
   declare tops: unknown[];
   declare years: number[];
   declare seen: Seen[];
@@ -180,8 +218,10 @@ class Seam {
     this.X = i * S;
     this.Y = j * S;
     this.whose = keeper(sides, this.X, this.Y);
-    this.o = { ...land(around, this.X, this.Y), b: [], r: [], names: [], p: [], t: [] };
+    this.o = { ...land(around, i, j), b: [], r: [], names: [], p: [], t: [] };
     this.walls = '';
+    this.walks = [];
+    this.asked = false;
     this.tops = [];
     this.years = [];
     this.seen = [];
@@ -266,13 +306,15 @@ class Seam {
   }
   // Cut at the edge of this square, as the pipeline does, so that each piece follows the ground it lies on.
   streets(o: Square, at: (x: number, y: number) => Point, fresh: [string, Point[]][]) {
-    for (const [w, name, path, line] of o.r) {
+    this.asked ||= o.sw !== undefined;
+    for (const [n, [w, name, path, line]] of o.r.entries()) {
       const key = `${w} ${path} ${o.names[name]}`,
         P = un(line).map(([x, y]) => at(x, y));
       for (const Q of runs(P)) {
         if (this.known(key, Q)) continue;
         fresh.push([key, Q]);
         this.o.r.push([w, this.name(o.names[name]), path, toLine(Q)]);
+        this.walks.push(o.sw?.[n] ?? '0');
       }
     }
   }
@@ -331,6 +373,7 @@ class Seam {
     const { o, walls, tops } = this;
     if (o.scan) o.t = o.t.filter((_, n) => !looked(o.scan, o.t[n & ~1] * 2 + 1, o.t[n | 1] * 2 + 1));
     if (/[^0]/.test(walls)) o.w = walls;
+    if (this.asked) o.sw = this.walks.join('');
     if (this.years.length) o.y = o.b.map((_, n) => this.years[n] ?? 0);
     if (tops.some((t) => t !== 0)) o.roofs = tops;
     o.used = [...this.used].sort().join();
@@ -370,9 +413,8 @@ function toLine(P: Point[]): Road[3] {
   }
   return out;
 }
-// The square i_j of this page. sides: the counties in it, the one whose squares are this page's own first. around: the same
-// counties with the squares that touch this one too, which say how high the ground is. Two squares ask them the same about the edge between
-// them, so they meet there. Where nobody has ground it is as high as the closest that has.
+// The square i_j of this page. sides: the counties in it, the one whose squares are this page's own first. around: every county that is here,
+// with the squares that say how high the ground is, see sources().
 export function merge(i: number, j: number, sides: Side[], around = sides): Square {
   const s = new Seam(i, j, sides, around);
   sides.forEach((side, n) => {

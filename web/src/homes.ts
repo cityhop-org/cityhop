@@ -15,6 +15,7 @@ import { parse } from './addresses.ts';
 import { area, match } from './sold-homes.ts';
 import { dollars } from './prices.ts';
 import { homeLinks } from './links.ts';
+import { sidewalkOf } from './home-sidewalk.ts';
 const OFFICE = 0,
   HOUSE = 1,
   ROW = 2,
@@ -561,6 +562,7 @@ export function facts(q: Home, known: Known = {}) {
     what: { ...what, source: what.source === 'sale' ? from : what.source },
     place: q.flat ? whereabouts(q.flat) : null, // of the flat that was clicked
     rows: [last, tax, ...ageRows(q, known.record)].filter((r) => r !== null),
+    sidewalk: sidewalkOf(q, tiles.values()),
     sales: allSales(q),
     typical: typicalIn(zip, known.prices),
     links: homeLinks(address, zip, guess),

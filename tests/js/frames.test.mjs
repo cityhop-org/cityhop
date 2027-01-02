@@ -24,7 +24,7 @@ test('the street grid finds exactly what checking every street finds', () => {
     segs = Array.from({ length: 300 }, () => {
       const dx = (r() - 0.5) * 120,
         dy = (r() - 0.5) * 120;
-      return { x: r() * 600 - 40, y: r() * 600 - 40, dx, dy, l2: dx * dx + dy * dy, w: r() * 10 };
+      return { x: r() * 600 - 40, y: r() * 600 - 40, dx, dy, l2: dx * dx + dy * dy, w: r() * 10, walk: r() };
     });
   const slow = (x, y, max) => {
     let b = null,
@@ -36,7 +36,7 @@ test('the street grid finds exactly what checking every street finds', () => {
         d = Math.hypot(X - x, Y - y);
       if (d < bd) {
         bd = d;
-        b = { d, x: X, y: Y, w: q.w };
+        b = { d, x: X, y: Y, w: q.w, walk: q.walk };
       }
     }
     return b;
