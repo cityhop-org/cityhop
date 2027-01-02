@@ -1,5 +1,6 @@
 {
  "name": "Maryland SDAT and Maryland Department of Planning",
+ "credit": "Outlines of the land: State of Maryland, MD iMAP, Maryland Department of Planning and SDAT.",
  "url": "https://opendata.maryland.gov/d/ed4q-f8tm",
  "licence": "Public domain",
  "licence_url": "https://opendata.maryland.gov/d/ed4q-f8tm",
@@ -10,76 +11,148 @@
  },
  "counties": {
   "24001": {
-   "where": "jurisdiction_code_mdp_field_jurscode='ALLE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='ALLE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='ALLE' AND ACCTID <> 'ROW'"
+   }
   },
   "24003": {
-   "where": "jurisdiction_code_mdp_field_jurscode='ANNE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='ANNE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='ANNE' AND ACCTID <> 'ROW'"
+   }
   },
   "24005": {
-   "where": "jurisdiction_code_mdp_field_jurscode='BACO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='BACO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='BACO' AND ACCTID <> 'ROW'"
+   }
   },
   "24510": {
-   "where": "jurisdiction_code_mdp_field_jurscode='BACI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='BACI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='BACI' AND ACCTID <> 'ROW'"
+   }
   },
   "24009": {
-   "where": "jurisdiction_code_mdp_field_jurscode='CALV' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='CALV' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='CALV' AND ACCTID <> 'ROW'"
+   }
   },
   "24011": {
-   "where": "jurisdiction_code_mdp_field_jurscode='CARO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='CARO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='CARO' AND ACCTID <> 'ROW'"
+   }
   },
   "24013": {
-   "where": "jurisdiction_code_mdp_field_jurscode='CARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='CARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='CARR' AND ACCTID <> 'ROW'"
+   }
   },
   "24015": {
-   "where": "jurisdiction_code_mdp_field_jurscode='CECI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='CECI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='CECI' AND ACCTID <> 'ROW'"
+   }
   },
   "24017": {
-   "where": "jurisdiction_code_mdp_field_jurscode='CHAR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='CHAR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='CHAR' AND ACCTID <> 'ROW'"
+   }
   },
   "24019": {
-   "where": "jurisdiction_code_mdp_field_jurscode='DORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='DORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='DORC' AND ACCTID <> 'ROW'"
+   }
   },
   "24021": {
-   "where": "jurisdiction_code_mdp_field_jurscode='FRED' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='FRED' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='FRED' AND ACCTID <> 'ROW'"
+   }
   },
   "24023": {
-   "where": "jurisdiction_code_mdp_field_jurscode='GARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='GARR' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='GARR' AND ACCTID <> 'ROW'"
+   }
   },
   "24025": {
-   "where": "jurisdiction_code_mdp_field_jurscode='HARF' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='HARF' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='HARF' AND ACCTID <> 'ROW'"
+   }
   },
   "24027": {
-   "where": "jurisdiction_code_mdp_field_jurscode='HOWA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='HOWA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='HOWA' AND ACCTID <> 'ROW'"
+   }
   },
   "24029": {
-   "where": "jurisdiction_code_mdp_field_jurscode='KENT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='KENT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='KENT' AND ACCTID <> 'ROW'"
+   }
   },
   "24031": {
-   "where": "jurisdiction_code_mdp_field_jurscode='MONT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='MONT' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='MONT' AND ACCTID <> 'ROW'"
+   }
   },
   "24033": {
-   "where": "jurisdiction_code_mdp_field_jurscode='PRIN' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='PRIN' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='PRIN' AND ACCTID <> 'ROW'"
+   }
   },
   "24035": {
-   "where": "jurisdiction_code_mdp_field_jurscode='QUEE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='QUEE' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='QUEE' AND ACCTID <> 'ROW'"
+   }
   },
   "24037": {
-   "where": "jurisdiction_code_mdp_field_jurscode='STMA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='STMA' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='STMA' AND ACCTID <> 'ROW'"
+   }
   },
   "24039": {
-   "where": "jurisdiction_code_mdp_field_jurscode='SOME' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='SOME' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='SOME' AND ACCTID <> 'ROW'"
+   }
   },
   "24041": {
-   "where": "jurisdiction_code_mdp_field_jurscode='TALB' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='TALB' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='TALB' AND ACCTID <> 'ROW'"
+   }
   },
   "24043": {
-   "where": "jurisdiction_code_mdp_field_jurscode='WASH' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='WASH' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='WASH' AND ACCTID <> 'ROW'"
+   }
   },
   "24045": {
-   "where": "jurisdiction_code_mdp_field_jurscode='WICO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='WICO' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='WICO' AND ACCTID <> 'ROW'"
+   }
   },
   "24047": {
-   "where": "jurisdiction_code_mdp_field_jurscode='WORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'"
+   "where": "jurisdiction_code_mdp_field_jurscode='WORC' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
+   "places": {
+    "where": "JURSCODE='WORC' AND ACCTID <> 'ROW'"
+   }
   }
  },
  "columns": {
@@ -91,7 +164,8 @@
   "area": "c_a_m_a_system_data_structure_area_sq_ft_mdp_field_sqftstrc_sdat_field_241",
   "storeys": "additional_c_a_m_a_data_building_style_code_and_description_mdp_field_strustyl_descstyl_sdat_field_264",
   "wall": "additional_c_a_m_a_data_dwelling_construction_code_mdp_field_strucnst_sdat_field_263",
-  "units": "c_a_m_a_system_data_number_of_dwelling_units_mdp_field_bldg_units_sdat_field_239"
+  "units": "c_a_m_a_system_data_number_of_dwelling_units_mdp_field_bldg_units_sdat_field_239",
+  "key": "account_id_mdp_field_acctid"
  },
  "types": {
   "DWEL Standard Unit (0001)": "house",
@@ -127,5 +201,14 @@
   "Stone (110)": "stone",
   "Block (112)": "block"
  },
- "added_by": "zackasaurus"
+ "added_by": "zackasaurus",
+ "places": {
+  "kind": "arcgis",
+  "address": "https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0",
+  "item": "b33e5f03d50844b8819a4046ecfe0d97",
+  "says": "The Data can be freely distributed as long as the metadata entry is not modified or deleted",
+  "columns": {
+   "key": "ACCTID"
+  }
+ }
 }

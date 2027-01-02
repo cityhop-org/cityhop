@@ -214,7 +214,9 @@ def test_a_county_from_start_to_finish(tmp_path, monkeypatch, capsys):
     (us / "00001.pack").write_bytes(data)
     tiles.write_json(us / "00001.json.gz", {"origin": [40, -100], "squares": {"0_0": [0, len(data)]}})
     rows = [row(105, 105, BEDS=3), row(150, 105, BEDS=4)]
-    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("cc-zero", "2026-01-02"), lambda at, columns: iter([rows])))
+    monkeypatch.setitem(
+        facts.READERS, "ckan", (lambda at: ("cc-zero", "2026-01-02"), lambda at, columns, folder, done: iter([rows]))
+    )
     facts.county(SETTINGS, "test", "00001", (str(us), str(tmp_path / "raw"), str(out)))
     about = json.loads(gzip.decompress((out / "00001.facts.json.gz").read_bytes()))
     assert about["count"] == 1 and about["known"] == {"year": 1, "area": 1, "beds": 1}
@@ -258,7 +260,9 @@ def test_a_map_server_is_read_by_row_number_to_the_end(monkeypatch):
 
 def test_terms_on_a_page_of_their_own_are_read_there(tmp_path, monkeypatch):
     s = {**SETTINGS, "licence": "Own terms", "terms_at": "https://example.org/terms", "says": "you may share"}
-    monkeypatch.setitem(facts.READERS, "ckan", (lambda at: ("", ""), lambda at, columns: iter([[{"A": 1}]])))
+    monkeypatch.setitem(
+        facts.READERS, "ckan", (lambda at: ("", ""), lambda at, columns, folder, done: iter([[{"A": 1}]]))
+    )
     monkeypatch.setattr(facts, "download", lambda *a, **k: b"<p>Here <b>you</b> may&nbsp;share it</p>")
     assert list(facts.table(s, {}, [], str(tmp_path / "a"))) == [{"A": 1}]
     monkeypatch.setattr(facts, "download", lambda *a, **k: b"Ask us first")
@@ -267,8 +271,21 @@ def test_terms_on_a_page_of_their_own_are_read_there(tmp_path, monkeypatch):
 
 
 def test_homes_on_the_same_outline_are_flats():
-    given, _ = facts.by_land([record(square(0, 0, 40)), record(square(0, 0, 40))], [house(10, 10)])
+    homes = [record(square(0, 0, 40)), record(square(0, 0, 40))]
+    homes[1].address = "3 Oak St"
+    given, _ = facts.by_land(homes, [house(10, 10)])
     assert facts.certain(given, [house(10, 10)])[0] == {0: ({"year": 1950}, 2, "")}
+
+
+def test_a_house_listed_with_its_shed_is_one_house():
+    land = square(0, 0, 40)
+    one = lambda *homes: {n: (len(g), g[0].values) for n, g in facts.by_land(list(homes), [house(10, 10)])[0].items()}
+    main = record(land, area=1500)
+    assert one(main, record(land, area=1500)) == {}, "listed twice, or two homes side by side"
+    assert one(*(record(land, kind="flat", area=900) for _ in range(3))) == {0: (3, {"year": 1950, "area": 900})}
+    assert one(record(land, area=300), main, record(land, area=800)) == {0: (1, {"year": 1950, "area": 1500})}
+    assert one(main, record(land, area=1400)) == {}, "two houses: which of them is this?"
+    assert one(record(land, area=120), record(land, area=300)) == {}, "only sheds"
 
 
 def test_flats_can_be_told_by_a_word_in_the_type():
@@ -351,3 +368,78 @@ def test_the_window_about_sources_counts_them(tmp_path):
     tiles.write_json(paths[1], {"count": 7, "source": {"date": "2026-12-04"}})
     live = {"24031": {"facts": sync.fingerprint(paths, {})}}
     assert coverage.counties(live, {"facts": str(tmp_path)}, {}, {})["24031"]["facts"][:2] == [7, "2026-12-04"]
+
+
+def test_a_stopped_run_goes_on_where_it_was_unless_the_table_changed(tmp_path, monkeypatch):
+    monkeypatch.setattr(facts, "PAUSE", 0)
+    asked, broken, whole = [], [True], server([5, 7, 9, 12, 11])
+
+    def ask(url, **query):
+        if "objectIds" in query:
+            if broken[0] and len(asked) == 1:
+                raise OSError("busy")
+            asked.append(query["objectIds"])
+        return whole(url, **query)
+
+    monkeypatch.setattr(facts, "ask", ask)
+    day = ["2026-01-02"]
+    monkeypatch.setitem(facts.READERS, "arcgis", (lambda at: ("cc-zero", day[0]), facts.arcgis))
+    get = lambda: [
+        r["BUILT"]
+        for r in facts.table({**SETTINGS, "kind": "arcgis"}, {"address": "x"}, ["BUILT"], str(tmp_path / "a"))
+    ]
+    with pytest.raises(OSError, match="busy"):
+        get()
+    broken[0] = False
+    assert get() == [5, 7, 9, 11, 12] and asked == ["5,7", "9,11", "12"]
+    (tmp_path / "a/done.json").unlink()
+    day[0] = "2026-02-03"
+    assert get() == [5, 7, 9, 11, 12] and asked[3:] == ["5,7", "9,11", "12"]
+
+
+def test_land_and_points_together_and_flats_share_the_land_of_one():
+    found = [house(10, 10), house(110, 10), house(210, 10)]
+    land = [record(square(0, 0, 40)), record(square(100, 0, 40), kind="flat")]
+    dots = [
+        record(spot=(115, 15), kind="flat"),
+        record(spot=(215, 15), kind="flat"),
+        record(spot=(15, 15), kind="flat"),
+    ]
+    given, left = facts.give(land + dots, found)
+    assert {n: len(g) for n, g in given.items()} == {0: 1, 1: 2, 2: 1}
+    assert left["a point on land that has a record"] == 1
+
+
+def test_the_outlines_may_be_of_another_server_with_its_own_terms(tmp_path, monkeypatch):
+    asked = []
+    at = {"kind": "arcgis", "address": "y", "says": "freely", "columns": {"key": "ID"}, "where": "C=1"}
+    lon, lat = zip(*(PROJECTION.to_latlon(x, y)[::-1] for x, y in [(0, 0), (40, 0), (40, 40), (0, 40), (0, 0)]))
+    rows = [{"ID": 7, "rings": [list(zip(lon, lat))]}]
+    monkeypatch.setitem(
+        facts.READERS,
+        "arcgis",
+        (lambda at: asked.append(at["where"]) or ("may be Freely used", ""), lambda *a: iter([rows])),
+    )
+    places = facts.spots(SETTINGS, at, str(tmp_path / "p"), PROJECTION)
+    assert asked == ["C=1"] and places["7"][0][0][2] == pytest.approx((40, 40), abs=0.01)
+    homes, left = facts.homes_in(
+        [{**row(0, 0), "K": 7}, {**row(5, 5), "K": 8}, {**row(5, 5, USE="CONDO"), "K": 8}],
+        {**SETTINGS, "columns": {**SETTINGS["columns"], "key": "K"}},
+        PROJECTION,
+        places,
+    )
+    assert [bool(h.rings) for h in homes] == [True, False] and left["no position"] == 1
+
+
+def test_a_record_of_a_shed_is_not_used_for_the_house():
+    homes, left = facts.homes_in(
+        [row(0, 0, SQFT=96), row(0, 0, SQFT=0), row(0, 0, SQFT=380, USE="CONDO")], SETTINGS, PROJECTION
+    )
+    assert [h.values for h in homes] == [{"year": 1950}, {"year": 1950, "area": 380}]
+    assert left == {"smaller than a home": 1}
+
+
+def test_stories_are_whole_or_half():
+    of = lambda text: facts.read({"BUILT": 1950, "STYLE": text}, {**SETTINGS, "storeys": None}).get("storeys")
+    assert [of(s) for s in ("2.1", "1.8", "1.75", "1", "0", None)] == [2, 2, 2, 1, None, None]
+    assert of("1.5") == 1.5
