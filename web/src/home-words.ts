@@ -101,8 +101,8 @@ function moreOf(f: Facts): string[] {
   return [
     ...shortOf(f, hidden(f)),
     ...(worth ? [`${WORTH}, ${worth.year}: ${worth.value}. Not an asking price.`] : []),
-    ...(tax ? [`${TAX}, ${tax.year}: ${tax.value} for the year.`] : []),
     ...(worth?.more ? [worth.more] : []),
+    ...(tax ? [`${TAX}, ${tax.year}: ${tax.value}.`] : []),
     ...((worth ?? tax) && lot?.more ? [`${lot.more}.`] : []),
   ];
 }

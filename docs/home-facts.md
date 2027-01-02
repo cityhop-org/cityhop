@@ -1,4 +1,4 @@
-# Facts about homes: size, rooms, year built, walls
+# Facts about homes: size, rooms, year built, walls, lot, value for tax
 
 Part of [issue 16](https://github.com/cityhop-org/cityhop/issues/16). Tax offices write down how large each home is, how many bedrooms it has and when it was built. Some let anyone reuse that. This page says which, and how the facts get to the right building. The files are described in [tile-format.md](tile-format.md).
 
@@ -97,15 +97,57 @@ Good to know:
 - **San Antonio and Bexar County give the size only,** no year.
 - **OpenStreetMap is thin in places.** In Bexar County, TX, Cleveland and Leon County, FL more than half of the homes have no building on our map yet.
 
+## Lot, value for tax and tax
+
+Counted on 2 January 2027 from the publishers' own lists of columns ([#218](https://github.com/cityhop-org/cityhop/issues/218)). "Value" is what the office works the property tax out from. It is never an asking price, and what it means differs from place to place, so each source has a `note` that the card shows with it.
+
+| Source | Counties | Lot | Value for tax, and what the publisher says it is | Its year | Tax of a year | Bedrooms, bathrooms |
+|---|---|---|---|---|---|---|
+| Florida | 67, made: 1 | the outline of the land. Also a column, `LND_SQFOOT` | `JV`, the "just value", which is the market value. Tax may be on less | `ASMNT_YR` | no | no |
+| Los Angeles County, CA | 1 | the outline of the land | land and house of the tax roll, by California's rule (below) | `Roll_Year` | no | yes |
+| New Jersey | 21 | `CALC_ACRE`, "size of the parcel in acres" | `NET_VALUE`, land and house as the town assessed them, less small exemptions. Each town has its own level | 2024 (below) | `LAST_YR_TX`, "net amount of tax", 2024 | no |
+| Maryland | 24 | `LANDAREA`, with its unit | land and improvements of the current cycle: the market value, looked at every three years | the month it was assessed | no | no |
+| Connecticut | 9 | the outline. `Land_Acres` holds whole acres only | `Assessed_Total`, 70% of the market value at the town's last revaluation | the year the town handed it in. `Valuation_Year` has years that are still to come, so it is not used | no | yes |
+| Twin Cities, MN | 7 | `ACRES_POLY`, "the calculated acreage of the parcel polygon" | `EMV_TOTAL`, "the combined estimated market value of the land and building(s)" | `MKT_YEAR`. Carver and Hennepin leave it empty | `TOTAL_TAX`, "paid or due to be paid", with `TAX_YEAR`. Not in Carver and Hennepin | no |
+| Utah | 24 | `PARCEL_ACRES` | `TOTAL_MKT_VALUE`, the market value. Tax is on a part of it | the day of the county's copy, 2024 to 2026. The roll of a year is ready on 22 May | no | no |
+| San Antonio and Bexar County, TX | 1 | `LandSqft` | none in this table | | no | no |
+| Portland, OR | 3 | `GIS_ACRES`, "calculated from the feature polygon" | `ASSESSVAL`, "the value used to calculate tax". Often far below `TOTALVAL`, the market value | 2026: "certified tax roll data for the coming year is included in the November update" | no | no |
+| Allegheny County, PA | 1 | `LOTAREA`, "total square footage of land" | `LOCALTOTAL`, "for schools and municipalities", at the prices of 2012 | `TAXYEAR` | no | yes |
+| San Francisco, CA | 1 | `lot_area`, "square footage of lot" | assessed land and improvements, by California's rule | `closed_roll_year`, 2025 for 2025-26 | no | yes |
+| Denver, CO | 1 | `land_area` | there are three, and **no year** with any of them: left out | | no | no |
+| Boston, MA | 1 | `LAND_SF` | `TOTAL_VALUE`, "as of 1/1/20" | 2021, as the table is called | `GROSS_TAX`, 2021 | yes |
+| Sonoma County, CA | 1 | `LandSizeSqft` | `Value601TotalLI`, by California's rule | `Value601RollYear` | no | yes |
+| Cleveland, OH | 1 | `parcel_lot_size` | there are six, without a description, and the years beside them do not agree (this one 2026, the last one 2024): left out | | `net_tax_total`, left out for the same reason | no |
+| Worcester, MA | 1 | `Lot_Size`, in acres | `Total_Value` | `Fiscal_Year`, 2027 | no | no, only all rooms together |
+| Napa County, CA | 1 | `Acres`, "legal stated acreage" | `TotalLandImprValue`, by California's rule | "current tax year": 2026 until 30 June 2027 | no | yes |
+
+- **California's rule:** a home is valued at what it cost at its last sale, and after that by at most 2% a year more. Two equal houses side by side can differ tenfold.
+- **New Jersey's year.** The publisher joined "the MOD-IV data for the 2024 tax year". We checked it: in four towns the tax divided by the value is exactly the state's [general tax rate of 2024](https://www.nj.gov/treasury/taxation/lpt/taxrate.shtml), and not that of 2023 or 2025.
+- **Bedrooms and bathrooms** are in no source that we did not use for them already: 15 counties.
+- **A lot must fit.** One that is less than half or more than twice the outline of its land is left out, and so is one smaller than the house. Lots are rounded to three digits, values to $1,000.
+- **Measured lots.** Where the lot comes from the outline, the card says so under More.
+- Money without a year is left out by `pipeline/facts.py`. Years set by hand have an end (`until`), so that a later download does not get the year of this one.
+
+COUNTS
+
 ## How the card shows it
 
 `web/src/home-facts.ts` finds the record and `web/src/home-words.ts` makes the line:
 
-> House · Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 2 stories
+> House · Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 6,210 sq ft lot · More
+
+A click on More (`web/src/more-part.ts`) opens what has no room in two lines:
+
+> 2 stories
+> Value for property tax, 2026: $412K. Not an asking price.
+> The county's estimate of the market value.
+> Property tax, 2025: $5,120.
 
 | In the file | On the card |
 |---|---|
 | a value is 0, or its list is missing | nothing. No "0 bed", no "unknown" |
+| `lot` | square feet, and acres from half an acre up |
+| `worth`, `tax` | only with their year, and only behind More. Without them there is no More, and the stories stay in the line |
 | `homes` is 2 or more, with an address | "Building with 3 homes · Built 1924 · 7 bed in all · 3,200 sq ft in all" |
 | `homes` is 2 or more, without an address | "Building with 120 homes · Built 2005". Size and rooms of a flat are not known |
 | `address` | the title. Where records are matched by a point only, it is used when its number is the one we had, and else "About" and our own estimate stay |
@@ -194,7 +236,10 @@ Copy the file in `sources/homes/` that is most like it. `kind` is `socrata`, `ar
 | `says` | the publisher's own words. Each new download looks for them, and stops if they are gone. `terms_at` is the page to look at when it is not the table's own |
 | `table`, `counties` | where the table is, and for each Census county code what is different there: another address, or a `where` that picks the county |
 | `places` | a second table with the position or outline of each parcel, joined by `key`. It may be on another kind of server, and then has a `says` of its own |
-| `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point |
+| `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point. A column added later is asked for alone, without the outlines, and kept in `more` beside the first download. `--kept` does without it, for a slow server |
+| `lot_in`, `units_of_land` | `acres` when the lot is not in square feet, or what each word in the column `lot_unit` means. `lot_from`: `outline` measures the land instead |
+| `worth`, `tax` in `columns` | the value for tax (several columns are added up) and the tax of a year. Each needs a year: a column `worth_year` or `tax_year`, or one for all in `years`, which may have a `from` and an `until` |
+| `note` | what the value means there, in one or two sentences. Shown on the card |
 | `types` | which words in `type` are a home: `house`, `flat`, or a number for a building with that many homes. Others are left out. `flats` is a pattern for sources with too many words to list |
 | `credit` | the exact words a source asks for, when its name is not enough. Shown on the card under Sources |
 | `upload` | `false`: not online before the owner has agreed to the terms |

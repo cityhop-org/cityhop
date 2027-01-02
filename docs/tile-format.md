@@ -373,6 +373,9 @@ Only for counties whose tax office lets anyone reuse its records, made by `pipel
 | `sure` | `recorded`, one of the five words in [world.md](world.md#3-buildings-first) |
 | `match` | how a record was given to a building: `land` by the outline of its land, or `point` because a point lies in the building. By a point it is sometimes the neighbour's, so its address is then only shown when it agrees with the one we had |
 | `count`, `known` | buildings in the file, and how many of them have each value: `{"year": 900, "beds": 850}` |
+| `years` | `{"worth": 2026, "tax": 2025}` where all of the county is of one year. Else each square has lists of its own |
+| `note` | what `worth` means there, a sentence or two to show with it |
+| `lot` | `outline` when the lots were measured on the map of the land. Missing: the office wrote them down |
 | `squares` | `{"i_j": [first byte, bytes, buildings]}` in the pack |
 
 A square in the pack is gzipped on its own. It is one object of lists that are equally long, one entry for each building:
@@ -385,10 +388,15 @@ A square in the pack is gzipped on its own. It is one object of lists that are e
 | `beds`, `baths` | bedrooms and bathrooms. Half a bathroom counts 0.5 |
 | `storeys` | may be a half, such as 1.5 |
 | `wall` | outside wall, with the numbers of `w` in a square |
+| `lot` | size of the land in square feet, to three digits |
+| `worth`, `worth_year` | the value the property tax is worked out from, in dollars, and its year. Not a price |
+| `tax`, `tax_year` | property tax of one year in dollars, and which |
 | `homes` | homes in the building, when a square has any with more than one. Left out means 1 for all |
 | `address` | number and street, or `""` |
 
 - **0 means not known.** A list that would be all 0 is left out. Say nothing then. Never show 0 bedrooms.
+- **Money without a year is not shown,** neither from a list nor from `years`.
+- **All but the first lists may be missing,** and a page from before a list was added skips it. `lot`, `worth` and `tax` came in January 2027.
 - **The point says which building it is.** It lies inside the outline the facts were matched to, so there is no fingerprint (`pipeline/match.py`). When the map is built again and the building is gone, the point is in no building and the facts are not shown. In a row of townhouses it lies in the right home.
 - **More than one home:** with an address, size and rooms are those of the whole building. Without one, the records are of single flats, and only what is the same for all of them is given.
 - A building that is not in the file had no record, or the match was not certain.

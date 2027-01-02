@@ -184,8 +184,8 @@ test('the lot stands beside the size, and the value for tax behind a click, with
   assert.deepEqual(w.more, [
     '2 stories',
     'Value for property tax, 2026: $412K. Not an asking price.',
-    'Property tax, 2025: $5,120 for the year.',
     'The estimate of the county.',
+    'Property tax, 2025: $5,120.',
   ]);
   assert.doesNotMatch(line(w), /\$/, 'no money among the facts, where it reads like a price');
   assert.deepEqual(w.prices, []);

@@ -419,8 +419,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.deepEqual(await more.locator('li').allTextContents(), [
       '2 stories',
       'Value for property tax, 2026: $412K. Not an asking price.',
-      'Property tax, 2025: $5,120 for the year.',
       'The estimate of the county.',
+      'Property tax, 2025: $5,120.',
     ]);
     await home.click('#home .facts button:has-text("More")');
     assert.deepEqual(await size(), before, 'closed, it is as it was');
@@ -428,7 +428,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(await home.textContent('#home .cost'), /^Sold Sep 2025\$412K/, 'the same address is not said twice');
     await home.click('#home nav button:not(.more)');
     const source = home.locator('#home .src li', { hasText: 'Maple County' });
-    assert.match(await source.textContent(), /size, stories, lot, value for property tax, property tax: Maple County, tax records, Nov 12, 2026, terms: CC0$/);
+    assert.match(
+      await source.textContent(),
+      /size, stories, lot, value for property tax, property tax: Maple County, tax records, Nov 12, 2026, terms: CC0$/,
+    );
     assert.equal(await source.locator('a').last().getAttribute('href'), 'https://example.org/cc0');
     await home.click('#home .save');
     await home.waitForSelector('#home .save.on');
