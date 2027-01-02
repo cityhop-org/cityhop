@@ -180,8 +180,9 @@ const money = { lot: [6210, 65300], worth: [412000, 90000], tax: [5120, 0] },
   once = { years: { worth: 2026, tax: 2025 }, note: 'The estimate of the county.' };
 test('the lot stands beside the size, and the value for tax behind a click, with its year and called what it is', () => {
   const w = say(record(money, once));
-  assert.match(line(w), /1,556 sq ft \u00b7 6,210 sq ft lot \u00b7 2 stories$/);
-  assert.deepEqual(w.taxes, [
+  assert.match(line(w), /1,556 sq ft \u00b7 6,210 sq ft lot$/);
+  assert.deepEqual(w.more, [
+    '2 stories',
     'Value for property tax, 2026: $412K. Not an asking price.',
     'Property tax, 2025: $5,120 for the year.',
     'The estimate of the county.',
@@ -198,7 +199,7 @@ test('a large lot is in acres', () => {
   );
 });
 test('money without its year is not shown, and a year of its own goes before that of the county', () => {
-  assert.deepEqual(say(record(money)).taxes, []);
+  assert.deepEqual(say(record(money)).more, []);
   const own = record({ ...money, worth_year: [2024, 2026] }, once);
   assert.deepEqual(
     [own.worth, own.tax],
@@ -209,11 +210,11 @@ test('money without its year is not shown, and a year of its own goes before tha
   );
 });
 test('a lot that was measured says so', () => {
-  assert.match(say(record(money, { ...once, lot: 'outline' })).taxes.at(-1), /measured on the map of the county/);
+  assert.match(say(record(money, { ...once, lot: 'outline' })).more.at(-1), /measured on the map of the county/);
 });
 test('an older file is read as before, and a strange new field does not lose the rest', () => {
   const r = record();
-  assert.deepEqual([r.lot, r.worth, r.tax, say(r).taxes], [0, null, null, []]);
+  assert.deepEqual([r.lot, r.worth, r.tax, say(r).more], [0, null, null, []]);
   assert.ok(!isPiece(piece({ lot: [1] })) && !isPiece(piece({ worth: ['1', 2] })));
   const f = saved(isFacts, file({ years: 'x', note: 5, lot: 1 }));
   assert.deepEqual([f.years, f.note, f.lot, f.match], [undefined, undefined, undefined, 'land']);

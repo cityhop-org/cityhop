@@ -26,7 +26,7 @@ export interface Words {
   prices: Price[]; // one or two
   note: string; // that they are not of this home
   facts: Said[]; // a new one only needs its place in factsOf
-  taxes: string[]; // the value for tax, the tax of a year and what they mean. A click opens them, see tax-part.ts
+  more: string[]; // what has no room among the facts, such as the value for tax. A click opens it, see more-part.ts
   sidewalk: string; // of its street: yes or no, and '' where the map does not say
   sales: OneSale[]; // all those in the building, when there is more than one
   sources: Source[];
@@ -76,26 +76,34 @@ const all = (v: string, what: string) => v.replace(/^(\S+)/, `$1 ${what}`),
     Lot: (v) => `${v.replace(/acres$/, 'acre')} lot`,
     Stories: (v) => `${v} ${v === '1' ? 'story' : 'stories'}`,
   };
+const rowOf = (f: Facts, label: string) => f.rows.find((r) => r.label === label);
+const shortOf = (f: Facts, labels: string[]) =>
+  labels.flatMap((label) => {
+    const row = rowOf(f, label);
+    return row ? [SHORT[label](row.value)] : [];
+  });
+// Two lines have room for so many facts. The stories make place for the lot where "More" can have them.
+const hidden = (f: Facts) => ((rowOf(f, WORTH) ?? rowOf(f, TAX)) ? ['Stories'] : []);
 function factsOf(f: Facts): Said[] {
-  const rest = f.rows.filter((r) => !r.deal && !r.year && !Object.hasOwn(SHORT, r.label));
+  const rest = f.rows.filter((r) => !r.deal && !r.year && !Object.hasOwn(SHORT, r.label)),
+    later = hidden(f);
   return [
-    ...Object.entries(SHORT).flatMap(([label, short]) => {
-      const row = f.rows.find((r) => r.label === label);
-      return row ? [{ text: short(row.value) }] : [];
-    }),
+    ...shortOf(
+      f,
+      Object.keys(SHORT).filter((label) => !later.includes(label)),
+    ).map((text) => ({ text })),
     ...rest.map((r) => ({ text: `${r.label}: ${r.value}`, why: why(r.more, `Source: ${r.source}`) })),
   ];
 }
 // Money with its year, called what it is: someone could take the value for a price.
-function taxesOf(f: Facts): string[] {
-  const row = (label: string) => f.rows.find((r) => r.label === label && r.year),
-    [worth, tax, lot] = [row(WORTH), row(TAX), f.rows.find((r) => r.label === 'Lot')];
-  if (!worth && !tax) return [];
+function moreOf(f: Facts): string[] {
+  const [worth, tax, lot] = [rowOf(f, WORTH), rowOf(f, TAX), rowOf(f, 'Lot')];
   return [
+    ...shortOf(f, hidden(f)),
     ...(worth ? [`${WORTH}, ${worth.year}: ${worth.value}. Not an asking price.`] : []),
     ...(tax ? [`${TAX}, ${tax.year}: ${tax.value} for the year.`] : []),
     ...(worth?.more ? [worth.more] : []),
-    ...(lot?.more ? [`${lot.more}.`] : []),
+    ...((worth ?? tax) && lot?.more ? [`${lot.more}.`] : []),
   ];
 }
 // Most streets have no word about it on the map. Then the card leaves it out.
@@ -162,7 +170,7 @@ export function words(f: Facts): Words {
     prices,
     note: !own && prices.length ? `in this zip, not this ${/house$/i.test(kind.text) ? 'house' : 'building'}` : '',
     facts,
-    taxes: taxesOf(f),
+    more: moreOf(f),
     sidewalk: walkable(f),
     sales: f.sales.length > 1 ? f.sales : [],
     sources: sourcesOf(f),

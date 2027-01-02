@@ -14,7 +14,7 @@ import { ui } from './config.ts';
 import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
-import { taxPart } from './tax-part.ts';
+import { morePart } from './more-part.ts';
 import { schoolPart } from './school-part.ts';
 import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
@@ -256,7 +256,7 @@ export function homeCard(
       sources = sourceList(w.sources),
       open = el('button', { type: 'button', textContent: 'Sources' }),
       [others, sales] = othersOf(w),
-      [tax, taxes] = taxPart(w.taxes);
+      [item, more] = morePart(w.more);
     // The search for the address is one more way to look things up, and rarely the first.
     sources.append(...f.links.slice(2).map((l) => el('li', {}, site(l))));
     opener(open, sources, (is) => {
@@ -266,9 +266,9 @@ export function homeCard(
     body.replaceChildren(
       heading(w.title, keep?.button, place),
       numbersOf(w),
-      factsList(w, [tax, others], why),
+      factsList(w, [item, others], why),
       ...why,
-      ...[taxes, sales].filter((e) => !!e),
+      ...[more, sales].filter((e) => !!e),
       ...(keep ? [keep.rest] : []),
       school ?? '',
       ...(around ? [around.root, trips.root] : []),
