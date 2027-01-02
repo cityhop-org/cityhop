@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from pipeline import county, elevation
+from pipeline import county, elevation, parts
 from pipeline.geo import TILE, Projection
 
 SIDE, PIXEL = 1024, 1 / 1000  # a file of 2 x 2 blocks, a bit wider than a degree, with a height about every 100 m
@@ -125,6 +125,13 @@ def test_the_old_source_fills_what_the_model_leaves_out(tmp_path, model, old_sou
     nowhere = terrain(tmp_path, 31, -116)  # no file at all, like Mexico
     nowhere.fetch_for([(0, 0)])
     assert heights(nowhere, 0, 0) == pytest.approx(300)
+
+
+def test_a_bridge_begins_on_the_same_ground_as_the_county(tmp_path, model, old_source, monkeypatch):
+    monkeypatch.setattr(parts, "RAW", str(tmp_path))
+    ground = terrain(tmp_path, 33.5, -84.5)
+    at = TILE + 5 * 16, 2 * TILE + 7 * 16
+    assert parts.Ground(ground.projection).height(*at) == heights(ground, 1, 2)[7, 5]
 
 
 def test_the_floor_of_the_sea_is_not_taken_for_ground(tmp_path, model, old_source):

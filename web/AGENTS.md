@@ -16,6 +16,7 @@ What the browser loads: one page, one stylesheet, and TypeScript in `src/` with 
 - **The same numbers in the same order.** A building's look comes from a random generator with a fixed seed. One call more or less, and every building after it changes.
 - **Code that runs each frame** makes no new objects or lists if it can be helped. A square is built in a worker, with a time budget for what is left.
 - **The first picture within a second.** `main.ts` and what it imports is all that a visitor waits for, so it only has what the first picture needs. What people see or use right after it goes in `second.ts`, which comes by itself. The rest is loaded on first use with `import()`. `tests/js/start.test.mjs` has the list of what may not be in the start, and `make perf` the limits.
+- **One of each.** A piece of the page is made with `el()` from `src/element.ts`. A panel beside the city is `panel()` from `src/panel.ts`, and a large window `dialog()`: they bring the title, the X or the way back, Escape, the focus, and that only one is open. Only the contents and their styles are yours. Something else that needs an X takes `shutter()`, or `closer()` in a corner. `tests/js/shared.test.mjs` fails for a second one.
 - **Say what is estimated or simulated**, in the interface itself.
 - `index.html` names `src/main.ts` and asks early for the first files. `pipeline/site.py` and `tools/bundle.mjs` look for some lines word for word, and stop the build when they are gone.
 

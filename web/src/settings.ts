@@ -3,15 +3,8 @@ import type { Config } from './config.ts';
 import { ui, setConfig, resetConfig, onConfig } from './config.ts';
 import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
+import { dialog } from './panel.ts';
 // The settings that hold this kind of value.
 type Having<V> = { [K in keyof Config]: Config[K] extends V ? K : never }[keyof Config];
 const put = <K extends keyof Config>(k: K, v: Config[K]) => {
@@ -89,10 +82,7 @@ const PRESETS: Record<string, Partial<Config>> = {
 
 // Makes the window and gives back how to open it. main.ts does both with the first click on its button.
 export function settings() {
-  const d = el('dialog', { id: 'custom' }),
-    sync: (() => void)[] = [],
-    h = el('h2', { textContent: 'Customize', tabIndex: -1, id: 'ct' });
-  d.setAttribute('aria-labelledby', 'ct');
+  const sync: (() => void)[] = [];
   const check = (text: string, get: () => boolean, set: (on: boolean) => void) => {
     const i: HTMLInputElement = el('input', {
       type: 'checkbox',
@@ -129,19 +119,9 @@ export function settings() {
     return el('label', {}, el('span', { textContent: text }), s);
   };
   const group = (t: string, ...k: Node[]) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
-  d.append(
-    el(
-      'header',
-      {},
-      h,
-      el('button', {
-        type: 'button',
-        textContent: 'Back to the ride',
-        onclick: () => {
-          d.close();
-        },
-      }),
-    ),
+  const { show } = dialog(
+    { id: 'custom', title: 'Customize' },
+    [],
     el(
       'div',
       { className: 'row' },
@@ -252,15 +232,8 @@ export function settings() {
     ),
     el('p', { textContent: 'Press H while riding to hide or show everything on screen.' }),
   );
-  document.body.append(d);
   onConfig(() => {
     for (const f of sync) f();
   });
-  d.onclick = (e) => {
-    if (e.target === d) d.close();
-  };
-  return () => {
-    d.showModal();
-    h.focus();
-  };
+  return show;
 }

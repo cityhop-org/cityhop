@@ -4,7 +4,7 @@ import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
 import type { Piece } from './lit-flats.ts';
-import type { Building, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
+import type { Building, Looks, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
 export type Vec3 = [number, number, number];
@@ -44,6 +44,7 @@ export interface Site {
   drives: [path: Point[], width: number][];
   lawns: [from: Point, to: Point, width: number][];
   stalls?: Stall[]; // written by places/lots.ts
+  looks?: Map<number, { colour?: number; glass: boolean; hotel: boolean }>; // what the map says of a building, by its place
   ground: Ground;
   solid: (x: number, y: number, me?: number) => boolean;
   blocked: (a: Point, b: Point, me?: number) => boolean;
@@ -73,6 +74,7 @@ export interface Hull extends Rect {
 export interface Solid {
   P: Point[];
   top: number;
+  low?: number; // where it begins, for what stands above the street
 }
 export interface Wall extends Solid {
   box: [x0: number, y0: number, x1: number, y1: number];
@@ -179,7 +181,16 @@ export interface Item {
   start: number;
   count: number;
   mesh: T.Mesh | null;
+  gone?: boolean; // drawn in parts instead, see parts.ts
   keep?: T.TypedArray;
+}
+// The buildings of a square that are drawn in parts, see parts.ts.
+export interface InParts {
+  mesh: T.Mesh;
+  of: Map<number, { walls: Wall[]; count: number; guessed: boolean }>; // by their place in the list
+  also: Set<number>; // buildings that are in one of them
+  guess: Point[]; // which corners of the mesh are a guess: from, to
+  alone: Wall[]; // what is no building, such as the tower of a bridge
 }
 // A square that is loaded or on its way. Until build() in tile-mesh.ts has run, only the first three are there.
 export interface Tile {
@@ -197,9 +208,11 @@ export interface Tile {
   outlines?: (Point[] | null)[];
   moved?: Map<number, Point[]>; // the walls of those that are not drawn on their outline
   entries?: Building[];
+  looks?: Looks[]; // what the map says about the looks of some of them
   doors?: Point[];
   taxed?: TaxRecord[];
   years?: number[];
+  cells?: number[]; // where its trees stand, as in the file
   walls?: string; // what each is made of by the records, one digit each
   walks?: Point[][];
   lines?: [path: Point[], wide: boolean][];
@@ -214,6 +227,8 @@ export interface Tile {
   sharp?: boolean | 'in'; // true: asked for, 'in': on the ground
   used?: string; // its sources, see square.ts
   stale?: boolean | 'coming'; // has to be built again, or that is under way
+  parts?: InParts;
+  unbury?: () => void; // gives back the street on the water below a bridge, see deck.ts
   hulls?: (Hull | null)[];
   solids?: Map<string, Wall[]>; // in a grid, by cell
   sold?: SoldBuilding[];

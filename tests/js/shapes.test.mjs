@@ -82,6 +82,12 @@ test('the desk sends only what is needed, closest first, two at a time, and give
   assert.ok(d.ready);
   assert.deepEqual(
     w.sent.map((m) => m.o.base),
+    [100],
+    'one at a time while the game helps',
+  );
+  d.alone();
+  assert.deepEqual(
+    w.sent.map((m) => m.o.base),
     [100, 300],
   );
   assert.ok(!('p' in w.sent[0].o) && !('homes' in w.sent[0].o));
@@ -98,6 +104,20 @@ test('the desk sends only what is needed, closest first, two at a time, and give
   answer(3, 1);
   answer(4, 2);
   assert.deepEqual([await got[3], await got[0]], [1, 2]);
+});
+test('until the first picture the game takes squares from the line that the picture waits for, and no others', async () => {
+  const w = fake(),
+    d = desk(() => w);
+  w.onmessage({ data: { ready: true } });
+  const first = d.shape({ ...o, base: 1 }, null, 0, false),
+    far = d.shape({ ...o, base: 2 }, null, 900),
+    second = d.shape({ ...o, base: 3 }, null, 100, false);
+  assert.equal(d.help(), true);
+  assert.equal(await second, null, 'no shape: the game makes it when it builds the square');
+  assert.equal(d.help(), false, 'the far one can wait for the worker');
+  w.onmessage({ data: { id: w.sent[0].id, d: 'a' } });
+  w.onmessage({ data: { id: w.sent[1].id, d: 'b' } });
+  assert.deepEqual([await first, await far], ['a', 'b']);
 });
 test('a worker that fails, is silent or cannot be made leaves the work to the game', async () => {
   const w = fake(),
