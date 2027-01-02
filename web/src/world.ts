@@ -81,9 +81,10 @@ function buildOne(w: Waiting) {
     } else lost(w.k, e);
   }
 }
-// Someone fast needs what lies ahead: squares are asked for around the whole way of the next seconds, up to so many metres.
+// Someone fast needs what lies ahead: squares are asked for around the whole way of the next seconds, up to so many metres. Farther, such as
+// 1,200, brought a third more squares and left no fewer of them missing: they only wait for each other then.
 const LEAD = 4,
-  MOST = 1200;
+  MOST = 650;
 export const lead = (v: number) => Math.max(-300, Math.min(MOST, v * LEAD));
 type Course = Pick<Rider, 'x' | 'y' | 'a' | 'v'>;
 // How far a square is from the way ahead, in metres.

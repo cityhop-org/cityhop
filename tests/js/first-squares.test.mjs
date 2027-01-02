@@ -35,8 +35,8 @@ test('at speed what lies ahead goes first, and standing still the closest', () =
 });
 test('squares are asked for along the whole way ahead', () => {
   assert.equal(offWay(me(0), 0, 2), 768);
-  assert.equal(offWay(me(447), 0, 2), 0);
+  assert.equal(offWay(me(447), 0, 2), 118);
   assert.equal(offWay(me(447), 2, 1), 768, 'beside the way it is the distance to it');
   assert.equal(offWay(me(447), 0, -2), 768, 'behind them too');
-  assert.ok(lead(20) < 100 && lead(900) < 1500);
+  assert.ok(lead(20) < 100 && lead(900) < 700);
 });
