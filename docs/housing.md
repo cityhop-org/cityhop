@@ -23,26 +23,26 @@ Homes for sale or rent right now are not public records. They belong to listing 
 
 | Place | People | Homes | Newest | Updated | Licence |
 |---|---:|---:|---|---|---|
-| [Florida](https://floridarevenue.com/property/Pages/DataPortal.aspx) | 23.35 M | 487,648 | 2026-06-01 | Once a year | No restrictions on the use of tax rolls, Florida Department of Revenue |
-| [Illinois](https://illinois-edp.data.socrata.com/d/it54-y4c6) | 12.42 M | 234,043 | 2026-12-23 | Weekly | Public Domain |
-| [New Jersey](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.50 M | 132,911 | 2025-01-23 | About once a year | Anyone may view, copy or distribute, State of New Jersey conditions of use |
-| [New York City](https://data.cityofnewyork.us/d/usep-8jbt) | 6.82 M | 29,603 | 2026-11-30 | Monthly | No restrictions on use, NYC Administrative Code 23-502 |
-| [Maryland](https://opendata.maryland.gov/d/ed4q-f8tm) | 6.26 M | 121,184 | 2026-11-30 | Monthly | Public Domain |
-| [Connecticut](https://data.ct.gov/d/5mzw-sjtu) | 3.68 M | 62,065 | 2025-09-30 | Once a year | Public Domain |
-| [Around Minneapolis and St. Paul](https://www.arcgis.com/home/item.html?id=9c1267487c5e48c287262c21665d0389) | 3.20 M | 78,736 | 2026-09-28 | Not stated | Public domain under the Minnesota Government Data Practices Act |
-| [Around Portland, Oregon](https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c) | 1.83 M | 40,733 | 2026-10-01 | Every three months | RLIS Open Database End User License Agreement |
-| [Allegheny County, Pennsylvania](https://data.wprdc.org/dataset/real-estate-sales) | 1.23 M | 18,623 | 2026-11-13 | Daily | CC0 |
-| [Denver](https://data.colorado.gov/d/tsdg-z9uy) | 0.73 M | 16,955 | 2026-12-23 | Daily | Public Domain |
-| [Washington, DC](https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92) | 0.70 M | 8,693 | 2026-12-17 | Daily | CC BY 4.0 |
-| [Cleveland](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.37 M | 12,110 | 2026-12-25 | Weekly | ODbL |
-| [Ottawa County, Michigan](https://www.arcgis.com/home/item.html?id=d0d8cad4b70f40119c8f8773c8c5400b) | 0.31 M | 6,379 | 2026-12-23 | Not stated | Ottawa County open data terms: copy, modify, publish and distribute, with credit |
-| [Worcester, Massachusetts](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.21 M | 2,754 | 2026-11-12 | Not stated | May be freely distributed, with credit to the City of Worcester |
-| [Pitkin County, Colorado](https://www.arcgis.com/home/item.html?id=61a4e9c245214fe9aea167cae4fdd943) | 0.02 M | 853 | 2026-09-03 | Not stated | CC BY 4.0 |
-| **All** | **71 M, 21 % of the US** | **1,253,290** | | | |
+| [Florida](https://floridarevenue.com/property/Pages/DataPortal.aspx) | 23.35 M | 486,891 | 2026-06-01 | Once a year | No restrictions on the use of tax rolls, Florida Department of Revenue |
+| [Illinois](https://illinois-edp.data.socrata.com/d/it54-y4c6) | 12.42 M | 233,557 | 2026-12-23 | Weekly | Public Domain |
+| [New Jersey](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.50 M | 131,467 | 2025-01-23 | About once a year | Anyone may view, copy or distribute, State of New Jersey conditions of use |
+| [New York City](https://data.cityofnewyork.us/d/usep-8jbt) | 6.82 M | 28,617 | 2026-11-30 | Monthly | No restrictions on use, NYC Administrative Code 23-502 |
+| [Maryland](https://opendata.maryland.gov/d/ed4q-f8tm) | 6.26 M | 120,945 | 2026-11-30 | Monthly | Public Domain |
+| [Connecticut](https://data.ct.gov/d/5mzw-sjtu) | 3.68 M | 60,769 | 2025-09-30 | Once a year | Public Domain |
+| [Around Minneapolis and St. Paul](https://www.arcgis.com/home/item.html?id=9c1267487c5e48c287262c21665d0389) | 3.20 M | 77,536 | 2026-09-28 | Not stated | Public domain under the Minnesota Government Data Practices Act |
+| [Around Portland, Oregon](https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c) | 1.83 M | 40,275 | 2026-10-01 | Every three months | RLIS Open Database End User License Agreement |
+| [Allegheny County, Pennsylvania](https://data.wprdc.org/dataset/real-estate-sales) | 1.23 M | 18,621 | 2026-11-13 | Daily | CC0 |
+| [Denver](https://data.colorado.gov/d/tsdg-z9uy) | 0.73 M | 16,655 | 2026-12-23 | Daily | Public Domain |
+| [Washington, DC](https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92) | 0.70 M | 8,691 | 2026-12-17 | Daily | CC BY 4.0 |
+| [Cleveland](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.37 M | 11,585 | 2026-12-25 | Weekly | ODbL |
+| [Ottawa County, Michigan](https://www.arcgis.com/home/item.html?id=d0d8cad4b70f40119c8f8773c8c5400b) | 0.31 M | 6,316 | 2026-12-23 | Not stated | Ottawa County open data terms: copy, modify, publish and distribute, with credit |
+| [Worcester, Massachusetts](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.21 M | 2,718 | 2026-11-12 | Not stated | May be freely distributed, with credit to the City of Worcester |
+| [Pitkin County, Colorado](https://www.arcgis.com/home/item.html?id=61a4e9c245214fe9aea167cae4fdd943) | 0.02 M | 785 | 2026-09-03 | Not stated | CC BY 4.0 |
+| **All** | **71 M, 21 % of the US** | **1,245,428** | | | |
 
 Seen on 1 and 2 January 2027. "People" is everyone who lives there, in the Census estimate for 2024, without counties where hardly any sale could be placed. Each home counts once, with its newest sale, from 24 months: 12 in New York and 18 in Florida, where the source holds no more. All have a price, a day or month, and an address. Manhattan is not in this table: it has its own file, made by `pipeline/sales.py`.
 
-A few Illinois counties stay almost empty, such as Champaign, because the address list that places the sales has no addresses there. Connecticut and New Jersey come out late.
+A few Illinois counties stay almost empty, such as Champaign, because the address list that places the sales has no addresses there. Connecticut and New Jersey come out late, and the filter panel says so: "Newest record: Jan 2025, 2 years ago".
 
 **What is left out.** Prices under $20,000 everywhere, which takes out the $0 and $1 deeds. Where the source says more, we use it:
 
@@ -58,6 +58,35 @@ A few Illinois counties stay almost empty, such as Champaign, because the addres
 | Denver | warranty and bargain-and-sale deeds |
 | New York City | $100,000 and more, because the city marks no family transfers |
 | New Jersey, Minneapolis and St. Paul, Portland, Cleveland, Worcester, Pitkin County | the source does not say, so some family or multi-parcel deeds may be among them |
+
+**One price for many homes.** Who buys forty homes with one deed pays one price, and the records often give it to each of the forty. `pipeline/deals.py` leaves such sales out:
+
+- homes on the same deed, with the same day and price, where the source gives the number of the deed: Florida, Illinois, New Jersey, Maryland, Allegheny County, Denver, Pitkin County. A flat and its parking space at one address count as one home
+- elsewhere, three homes or more with one day and price, when chance cannot explain it and they lie apart or cost 1.6 times what homes around them do. Eight new houses in one street at the usual price stay
+- two neighbours with one price of 1.6 times the usual
+
+Then it leaves out what costs less than a tenth, or more than 25 times, what homes of its kind within about 1.5 km do: half a house, a parking space or a typing error. Villas among villas stay.
+
+| | Left out as one deal | Too far from every price around |
+|---|---:|---:|
+| Florida | 346 | 364 |
+| Illinois | 12 | 542 |
+| New Jersey | 715 | 383 |
+| New York City | 944 | 20 |
+| Maryland | 16 | 87 |
+| Connecticut | 0 | 40 |
+| Around Minneapolis and St. Paul | 1,308 | 89 |
+| Around Portland, Oregon | 199 | 78 |
+| Allegheny County, Pennsylvania | 0 | 2 |
+| Denver | 413 | 8 |
+| Washington, DC | 2 | 1 |
+| Cleveland | 542 | 1 |
+| Ottawa County, Michigan | 0 | 4 |
+| Worcester, Massachusetts | 98 | 20 |
+| Pitkin County, Colorado | 44 | 31 |
+| **All** | 4,639 | 1,670 |
+
+What has no house number, such as "R/W" or "No situs", and parking and storage spaces are left out too.
 
 **Places by address.** Illinois and Washington, DC give no position. They are looked up in the US [National Address Database](https://www.transportation.gov/gis/national-address-database). A sale counts only when number, street and, where given, zip code are the same and all such addresses lie within 60 m. New York and Allegheny County go by lot or parcel number first. What is not certain is left out.
 
