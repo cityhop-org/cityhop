@@ -492,9 +492,8 @@ SECOND = 0.6  # the next building on the same land must be smaller than this sha
 
 
 def one_home(group):
-    """The records of one piece of land, as what they are: flats, or one house. Some offices list each shed of a house, and some list the
-    same house twice. The house is the largest by far. Where none is, nobody knows which one it is."""
-    group = list({(*sorted(h.values.items()), h.address, h.homes): h for h in group}.values())
+    """The records of one piece of land, as what they are: flats, or one house. Some offices list each shed of a house as a building. The
+    house is then the largest by far. Where none is, nobody knows which one it is."""
     if len(group) == 1:
         return group
     if any(h.kind == "flat" for h in group) or len({h.address for h in group}) > 1:

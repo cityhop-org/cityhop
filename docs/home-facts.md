@@ -78,7 +78,12 @@ Good to know:
 
 - **Size is not counted the same everywhere.** Utah's has no note on what it includes. Show the source beside it.
 - **Walls** come from Maryland and Allegheny County only. Utah has a column with codes such as `So` and `Br`, but no key to them, so it is not used.
-- **Maryland and Allegheny give only points,** in the middle of the land. With deep gardens that is seldom in the house.
+- **Maryland's records have only a point,** in the middle of the land. Since January 2027 they get the outline of the land from a second table of the state, joined by account number. Flats whose building is listed once keep the point.
+- **Allegheny County has only points.** With deep gardens those are seldom in the house. Its outlines have no clear terms, see below.
+- **Some offices list sheds as buildings.** Davis County, Utah has a row for each. Of several rows with one address the house is the one that is far larger than the rest; where none is, the home is left out. So is a record under 400 square feet, because its year is that of the shed. Weber County, Utah is not used: nearly all its sizes are of sheds.
+- **A number of homes is only shown where the source counts homes.** Utah's column counts buildings, so it is not used.
+- **San Antonio and Bexar County give the size only,** no year.
+- **OpenStreetMap is thin in places.** In Bexar County, TX, Cleveland and Leon County, FL more than half of the homes have no building on our map yet.
 
 ## How the card shows it
 
@@ -114,13 +119,11 @@ The four sources with terms of their own, Los Angeles County, Florida, New Jerse
 |---|---|---|---|---|
 | [Texas, TxGIO land parcels](https://geographic.texas.gov/stratmap/land-parcels.html) | 31.3 million | "Creative Commons Zero v1.0 Universal" in [its catalogue](https://api.tnris.org/api/v1/collections/?search=land%20parcels) | year, in the counties that send it | the map server does not answer questions, and the files for download hold owners' names. Ask for one without |
 | [New York City, PLUTO](https://data.cityofnewyork.us/d/64uk-42ks) | 8.5 million | city law: open data comes ["without any registration requirement, license requirement or restrictions on their use"](https://nycadmincode.readthedocs.io/t23/c05/index.html) | year, size, floors, point | the page has New York's building years already, in a format of its own. Size would be new |
-| [Denver](https://data.colorado.gov/d/tsdg-z9uy) | 0.7 million | "Public Domain" in the state's catalogue. [The city's own page](https://www.arcgis.com/home/item.html?id=7c53bd0894134e80ae1e478c0789bf49) gives only a disclaimer | year, size, outline | next |
 | [Sonoma County, CA](https://creativecommons.org/licenses/by-sa/3.0/) | 0.5 million | CC BY-SA 3.0 according to OpenAddresses. Not seen on the county's own page | year, size, beds, baths, storeys, outline | check the licence. Share alike: a file of its own |
 | [Boston](https://data.boston.gov/dataset/property-assessment) | 0.7 million | "Open Data Commons Public Domain Dedication and License (PDDL)" | year, size, beds, baths, walls, outline | the site refuses programs, so the licence cannot be checked on each run |
 | [District of Columbia](https://opendata.dc.gov) | 0.7 million | "licensed under a Creative Commons Attribution 4.0 International License" | year, size, beds, baths, storeys, walls | the table of houses was empty that day. Needs a second table for the position |
-| [Cleveland, OH](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.4 million | "Open Data Commons Open Database License (ODbL)" | size, rooms, storeys, age, outline | called a public draft |
-| [Worcester, MA](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.2 million | "can be freely distributed as long as the metadata entry is not modified or deleted" | year, size, storeys, rooms, outline | next |
-| [Clermont County, OH](https://internal.opendata.clermontauditor.org/d/dh49-9zqk) | 0.2 million | "Public Domain" | year, size, beds, baths, storeys, walls, point | next |
+| [Clermont County, OH](https://internal.opendata.clermontauditor.org/d/dh49-9zqk) | 0.2 million | "Public Domain" | year, size, beds, baths, storeys, walls | its column for the position is empty. The other two columns need a conversion we do not have |
+| [Wake County, NC](https://data-wake.opendata.arcgis.com) (Raleigh) | 1.2 million | CC BY 4.0 in the federal catalogue | year and size, as we remember them: not checked | the server does not answer us |
 
 Nothing about homes in it: the statewide parcels of Indiana. The same, with a clear licence: those of Washington ("may be freely used, copied, modified, redistributed") and Virginia (CC0). East Baton Rouge, LA has building outlines in the public domain with height (182,198 of 197,273) and floors (162,087), but a year for only 1,714. That fits [#66](https://github.com/cityhop-org/cityhop/issues/66).
 
@@ -136,17 +139,28 @@ These publish what we want, but no licence that clearly lets others share it. No
 | [Cook County, IL](https://datacatalog.cookcountyil.gov/d/x54s-btds) | 5.2 million | no licence | year, size, beds, baths, walls |
 | [King County, WA](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) | 2.3 million | "no one is permitted to sell this information". Seattle publishes a part of it as PDDL | year, size, beds, storeys |
 | [Collin](https://data.texas.gov/d/nne4-8riu) and [Williamson](https://data.wcad.org/d/cvyp-ab5t) counties, TX | 2.0 million | no licence | year, size. Williamson also beds and baths |
-| [Philadelphia](https://opendataphilly.org) | 1.6 million | "reserves all rights", on its map data | not checked |
+| [Philadelphia](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history) | 1.6 million | "The City of Philadelphia reserves all rights in the database and any data contained therein" | year, size, beds, baths, storeys: as we know them, not read |
 | [Orange County, FL](https://ocgis4.ocfl.net/arcgis/rest/services/InfoMap_Public_Layers/MapServer/160) | 1.5 million | nothing. OpenAddresses says public domain, without a link | beds, baths and storeys, which the state's table lacks |
 | Las Vegas: [Clark County Assessor, NV](https://www.clarkcountynv.gov/government/assessor/datafiles.php) | 2.4 million | sold on request: "submit a signed letter requesting one time access". Its notice about use could not be read, the server did not answer. The county's map office says of its own files: "the data may not be resold, and is attained solely for the use of that Company/Agency" | size, beds, baths, storeys, year, and sales since 1994 |
 | [City of Las Vegas, NV](https://www.arcgis.com/home/item.html?id=1a89b7b4de56414088c854c4f785e3e7), only the city | 0.7 million | open data, but only "makes no warranty, representation or guarantee of any kind". No word on reuse. State law ([NRS 239.010](https://law.justia.com/codes/nevada/2013/chapter-239/statute-239.010/), in a copy of 2013 that a search showed us; the page of today refuses programs) is broad: public records may be copied and used "in any other way to the advantage of the governmental entity or of the general public". The best one to ask | year, last sale with price and date, land use. No size or rooms |
 | [Fairfax County, VA](https://www.arcgis.com/home/item.html?id=da6bb6ab92d44a80ba1e77dd32a0f3cb) | 1.2 million | "all rights are reserved" but for "internal or personal use" | year, size, beds, baths, walls |
 
-**Outlines and rooms to ask for.** Maryland's [parcel outlines](https://www.arcgis.com/home/item.html?id=b33e5f03d50844b8819a4046ecfe0d97) and Allegheny County's come with a disclaimer only. With them, far more homes there would find their building. [Miami-Dade](https://www.arcgis.com/home/item.html?id=bf92e51f90a8426cae904ebc15018067) (2.8 million) adds beds and baths to what the state has, also with a disclaimer only.
+**Outlines and rooms to ask for.** [Allegheny County's parcels](https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=1214): the county's own metadata says "Call for details". The federal catalogue calls them CC0, but the county does not. [Miami-Dade](https://www.arcgis.com/home/item.html?id=bf92e51f90a8426cae904ebc15018067) (2.8 million) adds beds and baths to what the state has, with a disclaimer only.
+
+**The other counties over a million people** we looked at:
+
+| Place | People | What it says |
+|---|---|---|
+| [Harris County, TX](https://hcad.org/hcad-online-services/pdata/) (Houston) | 5.0 million | "All Rights Reserved", and that the files are there "for import into other applications". Nothing about sharing |
+| [Dallas County, TX](https://www.dallascad.org/DataProducts.aspx) | 2.7 million | "All Rights Reserved" |
+| [Riverside County, CA](https://www.arcgis.com/home/item.html?id=9721d1fafe3b418bac46e0fe031187e6) | 2.5 million | "Public Use", no more. It has year, size, beds, baths and storeys, so worth a letter |
+| [Wayne County, MI](https://www.arcgis.com/home/item.html?id=3c784c118e5c4083b37038e9b38573df), Detroit only | 0.6 million | nothing |
+| [Kern County, CA](https://www.arcgis.com/home/item.html?id=d56d136772674db8a328a8deeb79f7cf) | 0.9 million | may be passed on with its disclaimer, but that table has no facts about homes |
+| Tarrant, Travis, Denton (TX), Orange, San Bernardino, Santa Clara, Alameda, Contra Costa (CA), Clark (NV), Pima (AZ), Oakland (MI), Franklin (OH), Fulton, Gwinnett (GA), Honolulu (HI), St. Louis (MO), Marion (IN) | 26 million | no table with these facts and clear terms turned up in the search of ArcGIS and of the federal catalogue. That is not the same as none |
 
 **Not possible:** Maricopa County, AZ (4.7 million). Copies of its table say "for non-commercial use only".
 
-**Not checked:** the site of Milwaukee, WI refuses programs, and Ramsey County, MN asks for a robot check. Ramsey is in the Twin Cities table anyway. San Diego points to an agreement we did not read. We did not get to Harris, Dallas, Tarrant and Bexar (TX), Orange and Riverside (CA), Wayne (MI) and the other large counties, nor to the rest of the 50 states. They may have something.
+**Not checked:** the site of Milwaukee, WI refuses programs. San Diego points to an agreement we did not read. We searched for clear licences in the federal catalogue (1,213 records about parcels and assessments) and in the most seen tables on ArcGIS, and not office by office. Smaller counties may have something.
 
 ## The whole country
 
@@ -168,7 +182,7 @@ Copy the file in `sources/homes/` that is most like it. `kind` is `socrata`, `ar
 | `licence`, `licence_url` | CC0, PDDL, Public domain, CC BY or Own terms, and a link to it |
 | `says` | the publisher's own words. Each new download looks for them, and stops if they are gone. `terms_at` is the page to look at when it is not the table's own |
 | `table`, `counties` | where the table is, and for each Census county code what is different there: another address, or a `where` that picks the county |
-| `places` | a second table with the position of each parcel, joined by `key` |
+| `places` | a second table with the position or outline of each parcel, joined by `key`. It may be on another kind of server, and then has a `says` of its own |
 | `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point |
 | `types` | which words in `type` are a home: `house`, `flat`, or a number for a building with that many homes. Others are left out. `flats` is a pattern for sources with too many words to list |
 | `credit` | the exact words a source asks for, when its name is not enough. Shown on the card under Sources |

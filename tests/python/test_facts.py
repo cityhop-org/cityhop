@@ -277,11 +277,12 @@ def test_homes_on_the_same_outline_are_flats():
     assert facts.certain(given, [house(10, 10)])[0] == {0: ({"year": 1950}, 2, "")}
 
 
-def test_a_house_listed_with_its_shed_or_twice_is_one_house():
+def test_a_house_listed_with_its_shed_is_one_house():
     land = square(0, 0, 40)
     one = lambda *homes: {n: (len(g), g[0].values) for n, g in facts.by_land(list(homes), [house(10, 10)])[0].items()}
     main = record(land, area=1500)
-    assert one(main, record(land, area=1500)) == {0: (1, {"year": 1950, "area": 1500})}
+    assert one(main, record(land, area=1500)) == {}, "listed twice, or two homes side by side"
+    assert one(*(record(land, kind="flat", area=900) for _ in range(3))) == {0: (3, {"year": 1950, "area": 900})}
     assert one(record(land, area=300), main, record(land, area=800)) == {0: (1, {"year": 1950, "area": 1500})}
     assert one(main, record(land, area=1400)) == {}, "two houses: which of them is this?"
     assert one(record(land, area=120), record(land, area=300)) == {}, "only sheds"
