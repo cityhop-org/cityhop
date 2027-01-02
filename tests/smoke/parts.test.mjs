@@ -125,5 +125,17 @@ test('the Chrysler Building has its spire', async (t) => {
       facts.join(),
     );
   });
+  await t.test('who asks for less motion never sees the old block sink', async () => {
+    const calm = await browser.newPage({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
+    // The clock stands still, as in the golden pictures: a block that began to sink would stay, over the new walls.
+    await calm.addInitScript(() => {
+      const ask = requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (f) => ask(() => f(1e9));
+    });
+    await calm.goto(`http://127.0.0.1:${server.address().port}/${AT}`);
+    await calm.waitForFunction(() => window.ride?.parts?.count() > 0, null, { timeout: 60000 });
+    assert.equal(await calm.evaluate(() => ride.parts.sinking()), 0);
+    await calm.close();
+  });
   assert.deepEqual(errors, []);
 });

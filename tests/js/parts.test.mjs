@@ -200,10 +200,14 @@ test('the deck of a bridge counts from the sea, and cars, walls and the street b
     heights(d.mesh.geometry).every((h) => h > 47.9 && h < 53.1),
     'not 10 m higher, where the land is',
   );
-  const n = d.mesh.geometry.attributes.normal;
+  const { normal, color } = d.mesh.geometry.attributes,
+    red = (i) => color.getX(i) > 1.5 * color.getY(i),
+    corners = [...Array(normal.count).keys()],
+    ends = corners.filter((i) => Math.abs(normal.getX(i)) > 0.9);
+  assert.ok(ends.length && !ends.some(red), 'its ends look like the street, or a red line shows between two pieces');
   assert.ok(
-    Array.from({ length: n.count }, (_, i) => Math.abs(n.getX(i))).every((x) => x < 0.5),
-    'no wall across the street, or a line shows where two pieces meet',
+    corners.some((i) => Math.abs(normal.getY(i)) + Math.abs(normal.getZ(i)) > 0.9 && red(i)),
+    'its sides are red',
   );
   assert.ok(d.alone.every((w) => w.low === 48 && w.top > 50 && w.top < 53));
   decks.push(
