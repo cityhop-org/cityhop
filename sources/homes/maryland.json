@@ -32,7 +32,8 @@
    "where": "jurisdiction_code_mdp_field_jurscode='BACI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
    "places": {
     "where": "JURSCODE='BACI' AND ACCTID <> 'ROW'"
-   }
+   },
+   "lot_from": "outline"
   },
   "24009": {
    "where": "jurisdiction_code_mdp_field_jurscode='CALV' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
