@@ -102,8 +102,9 @@ function dressed(
   known?: Look,
 ) {
   const [color, skin] = walling(S, r, k);
-  const more = S.shop || !known ? null : extra.desert?.finishOf({ seed: (key * 0.618) % 1, height, ...known });
+  const more = known ? extra.desert?.finishOf({ seed: (key * 0.618) % 1, height, ...known }) : null;
   if (!more) return { color, skin, style: S.tower ? 1 : 0, glow: null, screen: null };
+  if (S.shop) return { color, skin, style: 0, glow: more.glow, screen: null }; // its front is its own, only the light is the hotel's
   const { wall, kind, style, glow, screen } = more;
   return { color: wall, skin: kind, style, glow, screen };
 }

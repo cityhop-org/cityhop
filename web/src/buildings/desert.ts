@@ -111,7 +111,7 @@ function around({ x, y, u, yard }: Planned, solid: (x: number, y: number) => boo
   run([x1, front], [right, front]);
 }
 const TALL = 300; // decimetres
-// In a casino city the map often names one building of a hotel. What stands close to it and is tall or very wide belongs to it. That is a guess.
+// In a casino city the map often names one building of a hotel. What stands close to it and is a shop, tall or very wide belongs to it. That is a guess.
 const BESIDE = 110, // metres
   WIDE = 4500; // square metres
 export function resorts(looks: NonNullable<Site['looks']>, all: Building[], outlines: (Point[] | null)[]) {
@@ -125,8 +125,8 @@ export function resorts(looks: NonNullable<Site['looks']>, all: Building[], outl
     });
   outlines.forEach((P, n) => {
     const [high, kind] = all[n];
-    if (!P?.length || looks.has(n) || kind === 1 || kind === 3) return;
-    if (high < TALL && Math.abs(area(P)) < WIDE) return;
+    if (!P?.length || looks.has(n) || kind === 1) return;
+    if (kind !== 3 && high < TALL && Math.abs(area(P)) < WIDE) return;
     // To its closest corner: the halls of a casino reach far from the tower above them.
     if (hotels.some((h) => P.some((q) => Math.hypot(h[0] - q[0], h[1] - q[1]) < BESIDE)))
       looks.set(n, { glass: false, hotel: true });
