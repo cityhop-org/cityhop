@@ -81,7 +81,7 @@ test('colors are written into the meshes that stand, and come off again to the l
     before = [color.array.slice(), own.geometry.attributes.color.array.slice()],
     blue = inkOf('#2466ae'),
     coat = { of: (n) => (n ? blue : null), row: () => undefined };
-  paintTile(t, coat);
+  for (const _ of paintTile(t, coat));
   const grey = [...color.array.slice(0, 3)],
     dyed = [...color.array.slice(16, 19)];
   assert.ok(grey[0] === grey[1] && grey[1] === grey[2], 'without a value it is grey');
@@ -89,7 +89,7 @@ test('colors are written into the meshes that stand, and come off again to the l
   assert.notDeepEqual(own.geometry.attributes.color.array, before[1], 'the one close by too');
   assert.equal(far.geometry.attributes.position, position);
   const once = color.array.slice();
-  paintTile(t, coat);
+  for (const _ of paintTile(t, coat));
   paintItem(t.items[1], coat);
   assert.deepEqual(color.array, once, 'a second time changes nothing');
   unpaint(t);

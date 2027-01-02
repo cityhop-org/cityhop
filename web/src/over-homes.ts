@@ -67,11 +67,16 @@ function middles(labels: Label[]): Label[] {
     return own.reduce((a, b) => (off(b) < off(a) ? b : a));
   });
 }
-function dress(t: Tile, show: Show, stamp: string) {
+const SOME = 50; // homes between two looks at the clock
+function* dress(t: Tile, show: Show, stamp: string): Generator<undefined, void> {
   const of = new Map<number, Ink | null>(),
     rows = new Map<number, { x: number; y: number; ink: Ink | null }[]>(),
     labels: Label[] = [];
-  for (const k of known(t).homes) {
+  const { homes } = known(t);
+  yield;
+  let n = 0;
+  for (const k of homes) {
+    if (++n % SOME === 0) yield;
     const { q } = k,
       said = passing(k) ? say(show, k, learned) : null,
       ink = said && inkFor(said.step.color),
@@ -88,39 +93,53 @@ function dress(t: Tile, show: Show, stamp: string) {
       return r && r.length > 1 ? r : undefined;
     },
   };
-  paintTile(t, coat);
+  yield* paintTile(t, coat);
   const areas = labels.filter((l) => l.said.area);
   worn.set(t, { stamp, coat, labels: areas.length ? [] : labels, areas: middles(areas) });
 }
-// Brings a square up to date. False when it was already.
-function fit(t: Tile) {
+// What is being done to a square, and what for.
+interface Job {
+  t: Tile;
+  stamp: string;
+  steps: Generator<undefined, void>;
+}
+const stampOf = (t: Tile) => `${chosen} ${more} ${asks && known(t).ready}`;
+// What a square needs to be up to date, null when it is.
+function jobFor(t: Tile): Job | null {
   const show = lensNow(),
     was = worn.get(t);
   if (asks) void lookUp(t, arrived);
   if (!show) {
-    if (!was) return false;
+    if (!was) return null;
     unpaint(t);
     worn.delete(t);
-    return true;
+    return null;
   }
-  const stamp = `${chosen} ${more} ${asks && known(t).ready}`;
-  if (was?.stamp === stamp) return false;
-  dress(t, show, stamp);
-  return true;
+  const stamp = stampOf(t);
+  return was?.stamp === stamp ? null : { t, stamp, steps: dress(t, show, stamp) };
 }
-let busy = false;
+let busy = false,
+  job: Job | null = null;
 // Colors the squares that are not up to date, the nearest first, a few at a time, so that no frame is late because of it.
 function work(me: Looker) {
   busy = false;
-  const t0 = performance.now(),
+  const end = performance.now() + BUDGET,
     far = (t: Tile) => Math.hypot((t.i + 0.5) * S - me.x, (t.j + 0.5) * S - me.y);
   timed('colors over homes', () => {
-    const list = [...tiles.values()].filter((t) => t.g && t.H).sort((a, b) => far(a) - far(b));
-    for (const t of list)
-      if (fit(t) && performance.now() - t0 > BUDGET) {
-        later(me);
-        return;
+    // Something else was chosen, or the square went away, in the middle of it.
+    if (job && (!lensNow() || !job.t.g?.parent || job.stamp !== stampOf(job.t))) job = null;
+    const list = job ? [] : [...tiles.values()].filter((t) => t.g && t.H).sort((a, b) => far(a) - far(b));
+    for (const t of list) {
+      job = jobFor(t);
+      if (job || performance.now() > end) break;
+    }
+    if (!job) return;
+    while (performance.now() < end)
+      if (job.steps.next().done) {
+        job = null;
+        break;
       }
+    later(me);
   });
 }
 function later(me: Looker) {

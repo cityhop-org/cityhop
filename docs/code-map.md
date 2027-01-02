@@ -77,7 +77,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/config.ts      on-screen setup, with each person's own choices on top
     web/src/settings.ts    the "Customize" window, with its first click
     web/src/filter.ts      which records show, and the colour for how long ago a home sold
-    web/src/filterpanel.ts the panel for both, built from the list in filter.ts
+    web/src/filterpanel.ts the panel for what shows over homes, built from the lists in lenses.ts and filter.ts
+    web/src/lenses.ts      what can show over homes, one at a time: names, steps and colors
+    web/src/over-need.ts   which of them shows now, and whether the next three are needed. Everybody has this one
+    web/src/over-homes.ts  keeps the squares colored by it, with the labels and the legend. Loaded with the first choice that needs it
+    web/src/home-lens.ts   finds the value of each home for it, and what a place has no data for
+    web/src/paint.ts       writes the colors into the meshes that stand, and takes them off again
     web/src/markers.ts     icons and names over places
     web/src/datatab.ts     the live Data tab: disk, network, graphics memory
     web/src/stack.ts       "Build a street": the sources piling up, one by one

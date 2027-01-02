@@ -89,11 +89,22 @@ export function paintItem(it: Item, coat: Coat) {
   stroke(g, 0, g.attributes.position.count, it.n, coat);
   sent(g);
 }
-// A whole square, far and near.
-export function paintTile(t: Tile, coat: Coat) {
+const SOME = 2000; // corners between two looks at the clock
+// A whole square, far and near, in steps that are short enough for one frame. What is done shows with the last one.
+export function* paintTile(t: Tile, coat: Coat): Generator<undefined, void> {
   const g = t.far?.geometry;
   if (g) {
-    for (const [n, [from, to]] of spansOf(t, g)) stroke(g, from, to, n, coat);
+    const all = spansOf(t, g);
+    yield;
+    kept(g);
+    let done = 0;
+    for (const [n, [from, to]] of all) {
+      stroke(g, from, to, n, coat);
+      done += to - from;
+      if (done < SOME) continue;
+      done = 0;
+      yield;
+    }
     sent(g);
   }
   if (t.close) for (const it of t.items ?? []) if (it.mesh) paintItem(it, coat);
