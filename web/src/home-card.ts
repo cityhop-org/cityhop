@@ -27,7 +27,6 @@ import { words } from './home-words.ts';
 import type { Said, Source, Words } from './home-words.ts';
 import { placeOf } from './home-place.ts';
 import { dress } from './home-look.ts';
-import { colourOf } from './filter.ts';
 import { rideOn } from './keys.ts';
 import { saveButton, showSaved } from './saved-home.ts';
 import type { Go } from './nearby.ts';
@@ -206,9 +205,9 @@ export function homeCard(
         { className: wide ? 'wide' : '' },
         ...w.prices.map((p) => {
           const big = el('dd', { className: /^\$/.test(p.big) ? '' : 'word' }, p.big);
-          if (p.date) {
+          if (p.colour) {
             big.classList.add('own');
-            big.style.setProperty('--age', colourOf(p.date));
+            big.style.setProperty('--age', p.colour);
           }
           return el('div', {}, el('dt', {}, ...said({ text: p.label, why: p.why }, notes)), big);
         }),
@@ -231,7 +230,7 @@ export function homeCard(
             el('small', { textContent: s.month }),
             s.price,
           );
-          li.style.setProperty('--age', colourOf(s.date));
+          li.style.setProperty('--age', s.colour);
           return li;
         }),
       ),

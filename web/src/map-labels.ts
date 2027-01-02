@@ -8,7 +8,7 @@ import { S } from './tile-mesh.ts';
 import { money, when, alike, MANY } from './sold.ts';
 import { typeOf, isSchool } from './place-types.ts';
 import type * as SchoolDots from './map-schools.ts';
-import { passes, record, version } from './filter.ts';
+import { passes, records, version } from './filter.ts';
 export const MOST = 12,
   FEW = 4,
   SAME = 60,
@@ -74,16 +74,17 @@ export function building(t: { i: number; j: number }, b: Sold): Label | null {
   };
 }
 // Sales of one square of a county: rows of [x, y, price in $1000, month, kind, address].
-export function rows(k: string, list: Sale[]): (Label & { sale: SaleRecord })[] {
-  const [i, j] = k.split('_').map(Number);
-  return list.map((s) => {
+export function rows(k: string, list: Sale[], newest: string): (Label & { sale: SaleRecord })[] {
+  const [i, j] = k.split('_').map(Number),
+    all = records(list, newest);
+  return list.map((s, n) => {
     const one =
       alike(list.filter((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < SAME).map((o) => ({ price: o[2], month: o[3] })))(
         { price: s[2], month: s[3] },
       ) < MANY;
     return {
       kind: 'sold',
-      sale: record(s),
+      sale: all[n],
       x: i * S + s[0],
       y: j * S + s[1],
       text: one ? money(s[2]) : '',
@@ -172,6 +173,7 @@ const schoolLabel = ({ x, y, name, grades }: SchoolDots.Dot): Label => ({
 });
 export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   let squares: Record<string, Sale[] | undefined> = {},
+    newest = '',
     mouse: Point | null = null,
     taught: Paint['taught'] = null,
     near: Label[] = [],
@@ -180,6 +182,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   const fill = () => {
     void homes().then((d) => {
       squares = d.squares ?? {};
+      newest = d.newest ?? '';
       spot = null;
       made.clear();
     });
@@ -195,7 +198,7 @@ export function mapLabels(canvas: Canvas, tiles: Map<string, Tile>) {
   canvas.addEventListener?.('pointerleave', () => (mouse = null));
   const county = (k: string, list: Sale[]) => {
     let l = made.get(k);
-    if (!l) made.set(k, (l = rows(k, list)));
+    if (!l) made.set(k, (l = rows(k, list, newest)));
     return l;
   };
   type Add = (q: Label) => void;

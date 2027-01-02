@@ -12,7 +12,7 @@ import { segments } from './tile-shape.ts';
 import { piecesOf } from './lit-flats.ts';
 import { seenFrom } from './flat-walls.ts';
 import { REACH, facing, middle, tint, when } from './sold.ts';
-import { colourOf, inkOf, money, passes, version } from './filter.ts';
+import { colourOf, inkOf, money, newestInCity, passes, version } from './filter.ts';
 const S = 512,
   LEVEL = 60; // metres up or down from the eye: further off a piece has no pin
 // A piece of wall as triangles, between two heights.
@@ -143,7 +143,14 @@ export function addPins(found: Shown[], t: Tile, b: SoldBuilding, me: Looker, ey
     if (!o)
       now.pins.set(
         key,
-        (o = { d: { kind: 'unit', text: title }, price, more, colour: colourOf(month), ink: inkOf(month), flat }),
+        (o = {
+          d: { kind: 'unit', text: title },
+          price,
+          more,
+          colour: colourOf(month, newestInCity()),
+          ink: inkOf(month, newestInCity()),
+          flat,
+        }),
       );
     o.d.x = t.i * S + at[0];
     o.d.y = t.j * S + at[1];

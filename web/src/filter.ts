@@ -1,10 +1,10 @@
 // Which records are shown, and the one colour scale for how long ago a home was sold. No drawing here: the 3D view, the price pins and
-// the small map all ask passes(record) and colourOf(month). A new filter, or a field of a new source, is one more line in FILTERS.
-// A record is a plain object: {of: 'sold', price in $1000, month: '2026-07', home: 0 house, 1 condo, 2 two to four homes}. A field that its
+// the small map all ask passes(record) and colourOf(month, newest). A new filter, or a field of a new source, is one more line in FILTERS.
+// A record is a plain object: {of: 'sold', since, price in $1000, month: '2026-07', home: 0 house, 1 condo, 2 two to four homes}. A field that its
 // source never has is left out, and filters on it then let the record through. null means this one record does not say, and is not let through.
 import { ui, onConfig } from './config.ts';
 import type { Chosen } from './config.ts';
-import type { Sale, SaleRecord } from './formats.ts';
+import type { Sale, SaleRecord, Since } from './formats.ts';
 export const money = (k: number) =>
   k >= 1000 ? '$' + (k / 1000).toFixed(k < 10000 ? 2 : 1).replace(/\.?0+$/, '') + 'M' : `$${k}K`;
 export const months = (a: string, b: string) =>
@@ -20,31 +20,35 @@ export const AGES: [months: number, colour: string, ink: string][] = [
   [12, '#466f73', '#fff'],
   [Infinity, '#4b5660', '#fff'],
 ];
-// The newest sale known here. "Within 3 months" counts back from it and not from today, since some records come out a year late.
-let newest = '',
-  stamp = 0;
+// "Within 3 months" counts back from the newest sale of the place a record is from, and not from today, since some come out a year late. Two
+// counties side by side can be two years apart, so every record says which month is its own. A county's file names it. New York's sales come
+// with its squares, so its month rises while they load.
+const city: Since = { newest: '' };
+let stamp = 0;
 const hear: (() => void)[] = [];
 const told = () => {
   stamp++;
   for (const f of hear) f();
 };
-export const newestSale = () => newest;
-export function learn(month: string) {
-  if (month && month.slice(0, 7) > newest) {
-    newest = month.slice(0, 7);
+export const newestInCity = () => city.newest;
+// A sale of New York as a record.
+export function cityRecord(price: number | null, month: string): SaleRecord {
+  if (month.slice(0, 7) > city.newest) {
+    city.newest = month.slice(0, 7);
     told();
   }
+  return { of: 'sold', since: city, price, month };
 }
 export const forgetNewest = () => {
-  newest = '';
+  city.newest = '';
   told();
 };
-export const ageOf = (month: string | null | undefined, from = newest) =>
-  month && from ? Math.max(0, months(month, from)) : 0;
-const step = (month: string | null | undefined, from?: string) =>
-  AGES.find(([top]) => ageOf(month, from) < top) ?? AGES[AGES.length - 1];
-export const colourOf = (month: string | null | undefined, from?: string) => step(month, from)[1];
-export const inkOf = (month: string | null | undefined, from?: string) => step(month, from)[2];
+export const ageOf = (month: string | null | undefined, newest: string) =>
+  month && newest ? Math.max(0, months(month, newest)) : 0;
+const step = (month: string | null | undefined, newest: string) =>
+  AGES.find(([top]) => ageOf(month, newest) < top) ?? AGES[AGES.length - 1];
+export const colourOf = (month: string | null | undefined, newest: string) => step(month, newest)[1];
+export const inkOf = (month: string | null | undefined, newest: string) => step(month, newest)[2];
 // read takes the value from a record. A choice is one value, by default the same one; a range is [from, to], null for no limit.
 interface Base {
   id: string;
@@ -75,7 +79,7 @@ export const FILTERS: Filter[] = [
       [6, '6 months'],
       [12, '12 months'],
     ],
-    read: (r) => (r.month == null ? r.month : ageOf(r.month)),
+    read: (r) => (r.month == null ? r.month : ageOf(r.month, r.since.newest)),
     fits: (age, most) => age < most,
   },
   {
@@ -161,19 +165,23 @@ onConfig((u) => {
   told();
 });
 // Sales as they come from a county file, [x, y, price, month, kind, address], as records. The same price and month three times or more at one
-// address may be one deal written down for each home, so the price of each is not known.
+// address may be one deal written down for each home, so the price of each is not known. newest: what their county's file says. A record is made
+// once, so who has only the sale gets the same one from record(sale).
 const made = new WeakMap<Sale, SaleRecord>();
-export function record(sale: Sale): SaleRecord {
+const make = (sale: Sale, since: Since) => {
   let r = made.get(sale);
-  if (!r) made.set(sale, (r = { of: 'sold', price: sale[2], month: sale[3], home: sale[4] }));
+  if (!r) made.set(sale, (r = { of: 'sold', since, price: sale[2], month: sale[3], home: sale[4] }));
   return r;
-}
-export function records(sales: Sale[], many = 3) {
+};
+const unknown: Since = { newest: '' };
+export const record = (sale: Sale) => make(sale, unknown);
+export function records(sales: Sale[], newest: string, many = 3) {
+  const since = { newest: newest.slice(0, 7) };
   const n = new Map<string, number>(),
     key = (s: Sale) => [s[0], s[1], s[2], s[3]].join();
   for (const s of sales) n.set(key(s), (n.get(key(s)) ?? 0) + 1);
   return sales.map((s) => {
-    const r = record(s);
+    const r = make(s, since);
     if ((n.get(key(s)) ?? 0) >= many) r.price = null;
     return r;
   });

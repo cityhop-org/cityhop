@@ -1,11 +1,11 @@
 // Homes sold, outside New York: a soft glow around the house and a price pin over it. The data is one file per county, see
 // docs/housing.md. A sale's position is often the street in front, so each one looks for the building it most likely means.
-import type { Building, Houses, Sale } from './formats.ts';
+import type { Building, CountySales, Houses, Sale } from './formats.ts';
 import type { Ground, Looker, Pin, Point, SoldHome, Tile } from './types.ts';
 import type { Shown } from './sold.ts';
 import * as T from '../vendor/three.module.min.js';
 import { money, when, facing, hulls, alike, MANY, tint } from './sold.ts';
-import { months, passes, records, record, colourOf, inkOf, learn, version } from './filter.ts';
+import { ageOf, months, passes, records, record, colourOf, inkOf, version } from './filter.ts';
 export { months };
 import { sides } from './addresses.ts';
 import type { Side } from './addresses.ts';
@@ -181,16 +181,15 @@ export const forget = () => {
 // Called once per tile while it is built: all glows of the tile in one mesh, or nothing.
 export function soldHomes(
   t: Tile,
-  data: { sales: Sale[]; newest: string },
+  data: CountySales[],
   entries: Building[],
   outlines: (Point[] | null)[],
   ground: Ground,
 ) {
-  const { sales, newest } = data,
+  const sales = data.flatMap((d) => d.sales),
     homes: SoldHome[] = (t.homes = []),
     list: Glow[] = [];
-  records(sales);
-  learn(newest);
+  for (const d of data) records(d.sales, d.newest);
   const boxes = (t.hulls ??= hulls(entries, outlines, ground));
   t.again = sideOf ? null : () => soldHomes(t, data, entries, outlines, ground);
   for (const [n, sold] of match(
@@ -203,7 +202,12 @@ export function soldHomes(
     if (!P) continue;
     const high = entries[n][0] / 10;
     homes.push({ P, top: Math.max(...P.map(([x, y]) => ground(x, y))) + high, q: boxes[n], sales: sold });
-    list.push({ P, high, sales: sold, strength: Math.max(0.5, 1 - months(sold[0][3], newest) / 48) });
+    list.push({
+      P,
+      high,
+      sales: sold,
+      strength: Math.max(0.5, 1 - ageOf(sold[0][3], record(sold[0]).since.newest) / 48),
+    });
   }
   return (t.soldMesh = glow(list, ground));
 }
@@ -219,6 +223,7 @@ function salesOf(h: SoldHome) {
 // The pin over a home at x, y.
 function pinOf(h: SoldHome, seen: Sale[], x: number, y: number): Pin {
   const [, , price, month] = seen[0],
+    { newest } = record(seen[0]).since,
     same = alike(h.sales.map((s) => ({ price: s[2], month: s[3] })))({ price, month });
   return {
     d: {
@@ -233,8 +238,8 @@ function pinOf(h: SoldHome, seen: Sale[], x: number, y: number): Pin {
     price: same < MANY ? money(price) : 'Sold',
     more: seen.length > 1 ? `${seen.length} sold` : when(month),
     z: h.top + 2,
-    colour: colourOf(month),
-    ink: inkOf(month),
+    colour: colourOf(month, newest),
+    ink: inkOf(month, newest),
   };
 }
 export function homesNear(tiles: Tile[], me: Looker) {
