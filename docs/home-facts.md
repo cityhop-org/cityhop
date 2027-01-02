@@ -50,6 +50,30 @@ Good to know:
 - **Walls** come from Maryland and Allegheny County only. Utah has a column with codes such as `So` and `Br`, but no key to them, so it is not used.
 - **Maryland and Allegheny give only points,** in the middle of the land. With deep gardens that is seldom in the house.
 
+## How the card would show it
+
+Nothing of this is in the page yet. The card (`web/src/home-card.ts`) has a line of short facts, and already says "Built 1956" and "3 bed" when a tax record in the square has them. With these files the line can read:
+
+> Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 2 storeys
+
+| In the file | On the card |
+|---|---|
+| a value is 0, or its list is missing | nothing. No "0 bed", no "unknown" |
+| `homes` is 1 or missing | as above |
+| `homes` is 2 or more, with an address | "3 homes · Built 1924 · 7 bed in all · 3,200 sq ft in all" |
+| `homes` is 2 or more, without an address | "120 homes in the records · Built 2005". Size and rooms of a flat are not known |
+| `address` | the title, without "About": the record is of this very building |
+| `source` | under Sources: "Year built, bedrooms, size: State of Connecticut, 12 November 2026". Portland needs its whole credit line |
+
+What the page has to do:
+
+1. When a card opens, load `<county>.facts.json.gz` once, up to 100 KB, and the piece of the one square, mostly under 4 KB. Counties without the file have none of this, as with exact house numbers.
+2. Find the entry whose point lies inside the clicked building. In a row of townhouses, inside the clicked home. No entry: show what the card shows today.
+3. `factsOf` in `home-words.ts` gives baths, size and storeys their place after the bedrooms. No mark for an estimate: they are on record.
+4. A check in `formats.ts`, and the files on the lists of the uploader, the Worker and the window about sources.
+
+Walls and storeys can later also make the drawn house look right ([#98](https://github.com/cityhop-org/cityhop/issues/98)). That is another step, since those are needed before anybody clicks.
+
 ## Clear licence, not read yet
 
 | Source | People | In the publisher's words | Facts | Why not yet |
