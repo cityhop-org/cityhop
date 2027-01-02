@@ -26,6 +26,7 @@ import { compass } from './compass.ts';
 import { lamps } from './flat-mesh.ts';
 import { lightWith } from './sold.ts';
 import { flight, BUNNY, WALLS } from './flight.ts';
+import { LANDMARKS } from './landmark-list.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
 import { showLinks } from './links.ts';
@@ -193,17 +194,15 @@ function gated(scene: T.Scene) {
   onJoin(again);
   return all;
 }
-// Landmarks made by hand, see landmarks.ts. Their list is small and comes some seconds after the start, what draws them only near one.
+// Landmarks made by hand, see landmarks.ts. Their list is small and comes along here, what draws them only near one.
 function famous(parts: ReturnType<typeof buildingParts>) {
   const LATER = 1200,
     NEAR = 4000; // metres, farther than anyone sees
   let here: ReturnType<typeof landmarks> | null = null,
-    spots: [lat: number, lon: number][] | null = null,
     busy = false;
   const ask = async () => {
-    spots ??= (await import('./landmark-list.ts')).LANDMARKS.map((l) => l.at);
-    const near = spots.some((p) => {
-      const [x, y] = toLocal(...p);
+    const near = LANDMARKS.some((l) => {
+      const [x, y] = toLocal(...l.at);
       return Math.hypot(x - me.x, y - me.y) < NEAR;
     });
     if (near) here = (await import('./landmarks.ts')).landmarks(parts);

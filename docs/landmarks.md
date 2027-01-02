@@ -28,4 +28,4 @@ No names, signs or logos on it, and no picture that someone else made. What move
 
 ## How it gets on the page
 
-`second.ts` asks for the list some seconds after the start, and for the code that draws only within 4 km of one. `parts.ts` then puts it in place of the block, before what the map has of that building in parts. People can switch them off under "Landmarks made by hand".
+The list comes with `second.ts`, right after the first picture, and the code that draws only within 4 km of a landmark. Should the list ever grow past some 20 KB, give it a file of its own by area. `parts.ts` then puts it in place of the block, before what the map has of that building in parts. People can switch them off under "Landmarks made by hand".
