@@ -58,6 +58,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
+    web/src/buildings/sheet.ts  the letters and icons of all shop signs, on one picture. signs.ts says which ones a sign has, mSign in materials.ts puts them together
+    web/src/chip.ts        lets go of the numbers of a shape once the graphics chip has them
+    web/src/device.ts      whether this device can do less, and then sees less far
     web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city
     web/src/buildings/finish.ts   what a tall building is made of: the map's color and glass first, then a guess
     web/src/planting.ts    where hedges, trees, parked cars and other estimated things stand, by rules, in the worker
