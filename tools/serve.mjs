@@ -13,7 +13,14 @@ const ROOT = join(import.meta.dirname, '..'),
   SOLD = join(ROOT, 'sold'), // from make sold
   port = +process.argv[2] || 8933,
   open = process.argv.includes('--plain'),
-  worker = open ? null : (await import('../worker/index.ts')).default; // not at the top: need-node.mjs has to come first
+  online = open ? null : await import('../worker/index.ts'), // not at the top: need-node.mjs has to come first
+  worker = online?.default;
+// The counter of people, in memory. This copy only counts a page that is opened with ?count.
+const kept = new Map(),
+  counter =
+    online &&
+    new online.People({ storage: { get: async (k) => kept.get(k), put: async (k, v) => kept.set(k, v) } }, {}),
+  PEOPLE = { getByName: () => counter };
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -84,7 +91,16 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`),
     path = normalize(url.pathname);
   if (worker && path.startsWith('/us/')) {
-    const r = await worker.fetch(new Request(url, { headers: { range: req.headers.range || '' } }), { MAPS });
+    let body = '';
+    if (req.method === 'POST') for await (const part of req) body += part;
+    const r = await worker.fetch(
+      new Request(url, {
+        method: req.method,
+        headers: { range: req.headers.range || '' },
+        ...(req.method === 'POST' && { body }),
+      }),
+      { MAPS, PEOPLE },
+    );
     return res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
   }
   const file = path === '/' ? join(ROOT, 'web/index.html') : join(ROOT, 'web', path);

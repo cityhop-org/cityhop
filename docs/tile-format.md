@@ -322,6 +322,10 @@ A run, newest first and ten at most: `start` (time, UTC), `seconds`, `ok`, `reas
 
 `{"made": time, "kinds": [{"name", "files", "bytes"}, ...]}`, made by `count` in `pipeline/sync.py` after an upload. The names are as the page shows them.
 
+## status/live.json
+
+No file: `worker/people.ts` answers it. `online` (`null`: paused for today), `today` and `month` (visits), `since` (the day counting began), `states` (`[[code, visits], ...]`, from ten up), `connected` (whether the Worker has a key to ask Cloudflare) and `cloud`: `null`, or `at` (when Cloudflare was asked), `requests` (today), `reads` and `writes` (this month), `files` and `bytes`, each `null` when not known. Days and months are in UTC.
+
 ## `<county>.facts.pack` and `<county>.facts.json.gz`, facts about homes
 
 Only for counties whose tax office lets anyone reuse its records, made by `pipeline/facts.py` and read by `web/src/home-facts.ts`. The page asks for them when somebody opens a home, not before: the index once, and the one square with that home.

@@ -1,89 +1,84 @@
-# Counting people and reads without following anyone
+# Counting people and storage without following anyone
 
-A plan for the rest of [issue 54](https://github.com/cityhop-org/cityhop/issues/54), not what runs today. Cloudflare's pages were read on 1 January 2027. *Not checked* means we could not confirm it at the source. *Worked out* means our own sum from the numbers in the sources.
+What the window "Live numbers" shows about people and about Cloudflare, how it works, and where it ends. [Issue 54](https://github.com/cityhop-org/cityhop/issues/54). Cloudflare's pages were read on 2 January 2027. *Worked out* means our own sum. *Not checked* means we could not confirm it.
 
-**In short:** let the Worker write one anonymous line for each check-in and each read from storage into Workers Analytics Engine. Show the totals on the page "Live numbers" from a small file that is made once an hour. It fits in the free level at our size, needs no cookies, and the owner creates one key that can only read statistics. An exact "online now" is left out at first.
+## What is counted
 
-What the page shows today needs none of this: jobs, storage, counties and version come from files that are public anyway.
-
-## What we want to know
-
-| Number | Exact or roughly | Needed for |
+| On the page | How | Exact? |
 |---|---|---|
-| People online now | roughly is fine | curiosity |
-| Visits today and this month | roughly is fine | is anyone using it |
-| Reads from storage by kind | roughly is fine | cost, and what people use |
-| How near we are to the daily limit | close | the county maps stop when it is used up |
+| Online now | pages that said "still here" and are not due again yet | no |
+| Visits today and this month | pages that said it for the first time. Days and months are in UTC | no |
+| Visits that came to a state | once for each page and state, shown from ten up | no |
+| Requests, reads, writes, files, size | Cloudflare counts them itself. We ask it at most once in 15 minutes | estimates by Cloudflare |
 
-## The limit that matters most
+**What a page sends:** ten seconds after the first picture, and then about once a minute, `{"first": true, "state": "36"}`. `first` is true once, and `state` is there once for each state. Nothing else: no cookie, no name, no position, and no number that would say that two of these came from the same page.
 
-The free level of Workers allows [100,000 requests a day](https://developers.cloudflare.com/workers/platform/pricing/). Plain files of the site are free and do not count. Each `/us/...` file does, and so would each check-in. So counting people takes requests away from the maps.
+**What is stored:** ten or so totals, in one place. No list of pages or visits exists, so nobody can be found in it.
 
-*Worked out:* one check-in a minute, as the issue proposes, is 60 requests an hour for each person. 100 people who each play half an hour a day use 3,000, and 1,000 people use 30,000, a third of everything. One every five minutes, and only while the page is in front, makes that 600 and 6,000.
+**Addresses.** Every web server sees the address of who asks. Ours keeps it in memory for ten minutes at most, only to refuse someone who sends far too many, and never writes it down. Of a long address (IPv6) it takes the first half.
 
-## The options
+**When it is quiet:** a page in the background, or one that nobody touched for 15 minutes, says nothing. Neither does a copy on someone's own computer, nor a browser driven by a program.
 
-| | What it gives | Free level | After that | Good to know |
-|---|---|---|---|---|
-| **[Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)** | a line for each event, with our own columns, asked with SQL | 100,000 lines written and 10,000 questions a day | on the $5 plan 10 million lines and 1 million questions a month, then $0.25 and $1.00 a million. Cloudflare says it does not bill for it yet | [kept for three months](https://developers.cloudflare.com/analytics/analytics-engine/limits/). Large numbers are [sampled](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/), so totals are estimates. Asking needs a key |
-| **[Web Analytics](https://developers.cloudflare.com/web-analytics/about/)** | page views, visits, load times, in Cloudflare's dashboard | free, [up to 10 sites](https://developers.cloudflare.com/web-analytics/limits/) that do not run through Cloudflare's proxy | free | a script from Cloudflare on our page, which [ad blockers can stop](https://developers.cloudflare.com/web-analytics/faq/). Dashboard goes back six months. Nobody "online now", no reads by kind |
-| **[R2 metrics](https://developers.cloudflare.com/r2/platform/metrics-analytics/)** | reads and writes of the bucket, size, number of files | no extra price on the page (*not checked* whether there is a limit) | the same | nothing to build: they are there already. One question covers 31 days at most. It names each file, not our kinds. Asking needs a key |
-| **[Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)** | an exact "online now", over an open connection | 100,000 requests and 13,000 GB-s a day | on the $5 plan 1 million requests a month, then $0.15 a million | 20 incoming messages count as one request, and a sleeping object costs no time. More code, and one more thing that can break |
+Anyone can send made-up check-ins. One address gets 30 visits and 200 check-ins in ten minutes, so one person can move the numbers a little, and someone with many addresses can move them more. That is why the page says "about". Someone who uses up the day's check-ins pauses the count, not the maps.
 
-Writing lines in the Worker costs no extra request when the file is asked for anyway. Files that the browser or Cloudflare still has in its cache do not reach the Worker and are not counted.
+## How it works
 
-## Privacy
+    page (web/src/here.ts) -- POST us/here --> Worker --> one Durable Object "People" (worker/people.ts)
+    Live numbers           -- us/status/live.json -->     the same object -- at most every 15 minutes --> Cloudflare's analytics
 
-- **No cookies and nothing kept in the browser.** Each open page would make up a random number that is gone when it closes. It is only there to count one page once. With it, a visit that loads the page again counts twice. That is fine.
-- **No addresses.** The Worker sees the address of whoever asks, as every web server does. It must not write it, or a scrambled form of it: a scrambled address can often be worked back.
-- **Only coarse facts.** For a check-in: the random number and the state someone is riding in, never the county, the position, the search text or the browser. Show a state only from ten people up.
-- **Web Analytics** says it [uses no cookies or localStorage and does not fingerprint people](https://www.cloudflare.com/web-analytics/), and that it [does not collect or use personal data](https://developers.cloudflare.com/web-analytics/about/). The script still comes from Cloudflare, and it is one more thing to trust.
-- **Say it in the game.** The page says "We do not count or follow the people who play". That sentence has to change on the day counting starts, with a link to what is counted.
-- Anyone can send a made-up check-in, so these numbers are called approximate.
-- Whether a country asks for more, such as a notice, is a question for a lawyer. *Not checked.*
+The object holds the totals and writes them as one row per check-in. It answers with how many seconds to wait until the next one. When it is away, blocked or broken, a page tries three times and then leaves it. Nothing else in the game waits for it.
 
-## What it costs as it grows
+**Why a Durable Object.** All check-ins have to meet in one place to be added up. KV allows too few writes on the free plan, and Analytics Engine needs the key to read back even the number of people. On the free plan an object has to be one with SQLite, and ours is.
 
-*Worked out*, for people who each play 30 minutes a day, check in every five minutes and load 150 county files. The 150 is a guess: measure it first.
+## Where the free plan ends
 
-| People a day | Requests a day | Lines a day | A month |
-|---|---|---|---|
-| 100 | 15,600 | 15,600 | $0 |
-| 600 | 93,600 | 93,600 | $0, and just under both limits |
-| 1,000 | 156,000 | 156,000 | $5: the maps themselves need the paid plan |
-| 10,000 | 1,560,000 (47 million a month) | the same | $5 and about $11 for requests. Lines: $0 now, about $9 once Cloudflare bills them |
+| Free each day, until midnight UTC | Limit | We use |
+|---|---|---|
+| [Requests to Workers](https://developers.cloudflare.com/workers/platform/limits/), shared with the map files | 100,000 | one for each check-in, one for each look at the page |
+| [Requests to Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 | the same |
+| Rows written | 100,000 | at most one for each check-in |
+| Rows read | 5 million | two when the object wakes |
+| Time an object is awake | 13,000 GB-s | at most 11,060, if it never slept (*worked out*: 24 hours of 128 MB) |
 
-The reads from R2 come on top, with or without counting: [10 million a month are free, then $0.36 a million](https://developers.cloudflare.com/r2/pricing/), so at most $13 in the last row. CPU time is left out.
+So the first limit to end is the one that the maps need too. That is why check-ins slow down by themselves (`PACES` in `worker/people.ts`):
 
-The maps reach the limit before the counting does. To halve the lines, write one for every tenth read and multiply.
+| Check-ins so far today | A page checks in | Visits of half an hour until here (*worked out*) |
+|---|---|---|
+| up to 8,000 | every minute | about 270 |
+| up to 13,000 | every 2 minutes | about 600 |
+| up to 20,000 | every 5 minutes | about 1,770 |
+| more | once, and then not before midnight UTC. "Online now" says "Paused", visits still count | |
 
-## What we recommend
+Counting takes a fifth of the free requests at most, and one more for each visit after that. With the key below, we also know how many requests the maps took. From 60,000 a day pages check in every 5 minutes, and from 80,000 not at all.
 
-**Workers Analytics Engine, with a small file made once an hour.**
+MEASURED
 
-1. The Worker writes one line for each `/us/...` file it hands out: the kind, and whether it was found.
-2. A new address `/us/here` takes the check-in: one every five minutes while the page is in front. It answers with nothing. If it fails, the game does not notice.
-3. A scheduled job asks for the totals with SQL and writes them to `status/people.json` in storage. The page reads that file like the two others. Visitors never ask the database, so a busy day cannot use up the questions, and the key never gets near the public Worker.
-4. "Online now" becomes "people in the last hour". If we want it live later, a Durable Object can be added for that alone.
+When the 100,000 are used up, Cloudflare refuses everything under `/us/` until midnight UTC: no county maps, and no counting. New York is made of plain files, which are free, and goes on. The paid plan is $5 a month with [10 million requests](https://developers.cloudflare.com/workers/platform/pricing/).
 
-Why not the others: Web Analytics is quicker, but cannot show numbers in the game without a key either, and says nothing about storage. R2 metrics are good to check our own count against. Durable Objects are the most work for the number we need least.
+## Connecting Cloudflare's numbers
 
-## What the owner would have to do
+Until this is done, the page says "Not connected yet". People are counted without it.
 
-Nothing is needed for the page as it is now. For the plan above:
+**The key.** An API token named `cityhop-analytics-read` with one permission: **Account, Account Analytics, Read**, for the one account the site is in. It can read statistics and change nothing. It cannot open files or the site's code. Cloudflare has no smaller one: it reads the statistics of the whole account.
 
-1. Say yes to counting, and to the sentence that tells people.
-2. In Cloudflare, create an API token with one permission, **Account, Account Analytics, Read**. That is what the [SQL page](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/) asks for. It can read the statistics of the whole account, and change nothing.
-3. Keep it in GitHub as the secret `CLOUDFLARE_ANALYTICS_TOKEN`, in the environment `map-storage` that [uploading by itself](housing.md#uploading-by-itself) needs as well.
+**Where it lives.** As a secret of the Worker `cityhop`, with the name `CLOUDFLARE_ANALYTICS_TOKEN`. Beside it, as a second secret, `CLOUDFLARE_ACCOUNT_ID`, so that the number of the account is not in this repository. Only the Worker can read them. It sends the key to `api.cloudflare.com` and nowhere else, and never writes it or an error text into an answer or a log. A test looks for that.
 
-The dataset needs no click: it is [made by the first line written](https://developers.cloudflare.com/analytics/analytics-engine/get-started/). The binding is two lines in `wrangler.jsonc`. *Not checked:* whether the key that publishes the site today may add such a binding.
+Not in GitHub: a job there would have to run every hour, would need the key of the storage as well to write its answer, and its logs are public.
 
-To look before anything is built: in Cloudflare, open R2, the bucket, then Metrics.
+**Steps, once:**
+
+1. In Cloudflare: Manage account, Account API tokens, Create Token, then Custom token, Get started.
+2. Name: `cityhop-analytics-read`. Permissions: Account, Account Analytics, Read. If it asks for account resources: only this account. Continue, Create Token, and copy it. It is shown once. Keep it in a password manager.
+3. Workers & Pages, `cityhop`, Settings, Variables and Secrets, Add. Type **Secret**, name `CLOUDFLARE_ANALYTICS_TOKEN`, paste. Add another **Secret**, `CLOUDFLARE_ACCOUNT_ID`, with the account ID, 32 letters and digits, from the overview of Workers & Pages. Then Deploy.
+4. Open "Live numbers". The numbers are there at once, or within 15 minutes.
+
+Choose Secret and not Text: the next release removes a text that is not in `wrangler.jsonc`.
+
+To stop: delete the token in Cloudflare. The page then says that Cloudflare has not told us.
+
+**The first release with counting** makes the object by itself, from `exports` in `wrangler.jsonc`. The key that publishes the site needs nothing new: a Durable Object [is part of its Worker](https://developers.cloudflare.com/workers/authorization/), and the permission to edit Workers covers it. *Not checked* against our own key. After that release one cannot [roll back](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) to a version from before it with the button in Cloudflare. Undo the change in git and publish again.
 
 ## What we could not check
 
-- How many county files one visit loads. All sums above hang on it.
-- Whether Analytics Engine has to be switched on once for an account before the first line.
-- How long Cloudflare keeps R2 metrics. The page only says that one question covers 31 days.
-- What happens to lines over 100,000 a day: refused, or dropped without a word.
-- How much GitHub's scheduler slips for an hourly job. Our page would say when the file was made.
+- The question to Cloudflare follows its examples for [storage](https://developers.cloudflare.com/r2/platform/metrics-analytics/) and [Workers](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/), and was only tried against a stand-in, because there is no key yet.
+- Whether the law of some country asks for a notice, also for counts without cookies. That is a question for a lawyer.
