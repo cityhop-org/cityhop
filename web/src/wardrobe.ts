@@ -70,12 +70,18 @@ export function like(o: T.Mesh, m: T.Material | T.Material[]) {
     twin.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3);
   return twin;
 }
-// A material with the shader this one has now, to be changed without anyone seeing it.
+// A material with the shader this one has now, to be changed without anyone seeing it. It wears the same: its stand-in is in the scene for a
+// moment, and whoever looks for what is not dressed yet must not put a layer on it twice.
 export function copy(m: T.Material) {
   const twin = m.clone(),
-    key = m.customProgramCacheKey();
-  twin.onBeforeCompile = shaderOf(m);
+    w = all.get(m),
+    key = w?.key ?? m.customProgramCacheKey();
+  twin.onBeforeCompile = w?.before ?? shaderOf(m);
   twin.customProgramCacheKey = () => key;
+  for (const l of ORDER) {
+    const on = w?.on[l];
+    if (on) wear(twin, l, on.name, on.change);
+  }
   return twin;
 }
 // Materials that say the same here have the same shader, so one stand-in is enough for them.
@@ -104,4 +110,6 @@ export async function rehearse(
     await nextFrame();
     scene.remove(job);
   }
+  // Nobody takes anything off them any more.
+  for (const { material } of jobs) for (const m of Array.isArray(material) ? material : [material]) all.delete(m);
 }

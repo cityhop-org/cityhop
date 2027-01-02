@@ -9,7 +9,7 @@ import { change, kindOf, swap } from '../../web/src/fine/light.ts';
 import { LOOKS } from '../../web/src/fine/looks.ts';
 import { ground, mBuild, mLeaf, mRoad, mTree } from '../../web/src/materials.ts';
 import { LONG, SLOW, watch } from '../../web/src/graphics.ts';
-import { strip, wear, wears } from '../../web/src/wardrobe.ts';
+import { copy, strip, wear, wears } from '../../web/src/wardrobe.ts';
 const shaderOf = (m) => {
   const s = {
     uniforms: {},
@@ -79,4 +79,18 @@ test('it is called slow only after some seconds in a row, and not when Normal wa
   assert.equal(slow(SLOW + 5), true);
   const thirty = watch(33.3); // a screen or a battery that allows 30
   for (let i = 0; i < 3 * LONG; i++) assert.equal(thirty(33.4), false);
+});
+test('a stand-in wears what its material wears, once, whoever comes by', () => {
+  const m = new T.MeshLambertMaterial(),
+    seen = [];
+  wear(m, 'weather', 'rain', () => seen.push('weather'));
+  const twin = copy(m);
+  assert.ok(wears(twin, 'weather'), 'so weather.ts leaves it alone');
+  wear(twin, 'light', 'high', () => seen.push('light'));
+  shaderOf(twin);
+  assert.deepEqual(seen, ['light', 'weather']);
+  wear(m, 'light', 'high', () => {});
+  assert.equal(twin.customProgramCacheKey(), m.customProgramCacheKey(), 'and it made the shader that m needs');
+  strip('light');
+  strip('weather');
 });
