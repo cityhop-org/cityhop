@@ -102,15 +102,31 @@ def last_id(url, field):
     return arcgis(f"{url}/query", where="1=1", outStatistics=most)["features"][0]["attributes"]["most"]
 
 
-def ids_in_steps(folder, t, where):
-    """The same for a layer so large that the server gives up on a filter: so many rows of it at a time."""
+def in_steps(folder, t, where, columns, shape):
+    """Every row of a layer so large that the server gives up on a filter or a list of numbers: so many of its rows at a time."""
     step, field, out = t["step"], t.get("id", "OBJECTID"), []
     last = last_id(folder, t["address"], field)
     for at in range(0, last + 1, step):
-        out += ids_of(folder, t["address"], f"{field} >= {at} AND {field} < {at + step} AND {where}")
+        out += between(folder, t["address"], field, at, at + step, where, columns, shape)
         if at // step % 50 == 49:
             print(f"{folder}: looked through {at + step:,} of {last:,} rows", file=sys.stderr, flush=True)
     return out
+
+
+def between(folder, url, field, first, end, where, columns, shape):
+    """The rows from one number to another. When they are too many for one answer, or for the server, each half is asked for."""
+    try:
+        found = rows_of(folder, url, f"{field} >= {first} AND {field} < {end} AND {where}", columns, shape)
+    except (OSError, RuntimeError, ValueError):
+        found = None
+    if found is not None:
+        return found
+    if end - first < 500:
+        raise RuntimeError(f"{url} does not give rows {first} to {end}")
+    half = (first + end) // 2
+    return [
+        row for a, b in ((first, half), (half, end)) for row in between(folder, url, field, a, b, where, columns, shape)
+    ]
 
 
 def ids_in(folder, t, where, box, deep=3):
@@ -127,11 +143,11 @@ def ids_in(folder, t, where, box, deep=3):
 
 
 @kept
-def rows_of(url, ids, columns, shape, factor=1):
-    """The facts and the position of some rows. Of an outline only its middle is kept."""
+def rows_of(url, which, columns, shape, factor=1):
+    """The facts and the position of some rows, by their numbers or by a filter. Of an outline only its middle is kept."""
     answer = arcgis(
         f"{url}/query",
-        objectIds=",".join(map(str, ids)),
+        **({"where": which} if isinstance(which, str) else {"objectIds": ",".join(map(str, which))}),
         outFields=",".join(columns),
         outSR=4326,
         geometryPrecision=6,
@@ -208,7 +224,9 @@ def read(t, folder, wanted, where="1=1", box=None):
             "supportsReturningGeometryCentroid"
         ):
             shape = "middle"
-        ids = ids_in_steps(folder, t, where) if "step" in t else ids_in(folder, t, where, box)
+        if "step" in t:
+            return in_steps(folder, t, where, wanted, shape)
+        ids = ids_in(folder, t, where, box)
         size = min(about.get("maxRecordCount") or 1000, 2000)
         factor, out = t.get("pages_at_once", 1), []
         for at in range(0, len(ids), size * factor):

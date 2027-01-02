@@ -237,13 +237,18 @@ def test_a_map_server_gives_rows_by_number_with_their_place(layer, shape, monkey
 def test_a_very_large_layer_is_looked_through_in_steps(monkeypatch):
     asked = []
 
-    def answer(url, where, **query):
-        asked.append(where)
-        return {"objectIds": [len(asked)]} if "returnIdsOnly" in query else {"features": [{"attributes": {"most": 25}}]}
+    def answer(url, where="", **query):
+        if "outStatistics" in query:
+            return {"features": [{"attributes": {"most": 2500}}]}
+        first, end = (int(part.split()[-1]) for part in where.split(" AND ")[:2])
+        asked.append((first, end))
+        too_many = first == 1000 and end == 2000
+        return {"features": [{"attributes": {"n": first}}], "exceededTransferLimit": too_many}
 
     monkeypatch.setattr(tables, "arcgis", answer)
-    assert tables.ids_in_steps("x", {**MAP, "step": 10}, "a = 1") == [2, 3, 4]
-    assert asked[1:] == [f"OBJECTID >= {n} AND OBJECTID < {n + 10} AND a = 1" for n in (0, 10, 20)]
+    found = tables.in_steps("x", {**MAP, "step": 1000}, "a = 1", ["n"], "none")
+    assert [r["n"] for r in found] == [0, 1000, 1500, 2000], "no row twice, and none left out"
+    assert asked == [(0, 1000), (1000, 2000), (1000, 1500), (1500, 2000), (2000, 3000)]
 
 
 def test_a_box_with_too_many_rows_is_asked_for_in_quarters(monkeypatch):
