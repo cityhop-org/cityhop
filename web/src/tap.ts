@@ -27,6 +27,10 @@ export function press() {
       if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) > STILL) p.tap = false;
     },
     drives: (now: number) => !!p && (!p.tap || now - p.t > HOLD),
+    // Nothing is pressed any more, whatever was heard of it.
+    drop() {
+      p = null;
+    },
     mine: (e: Id) => p?.id === e.pointerId,
     up(e: Id & Pick<PointerEvent, 'type'>, now: number) {
       const tap = p?.id === e.pointerId && e.type !== 'pointercancel' && p.tap && now - p.t <= HOLD;

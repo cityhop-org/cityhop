@@ -402,7 +402,8 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
 addEventListener('keydown', (e) => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.repeat || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(),
-    n = Number(k) - 1;
+    // With Shift held a digit has another name, such as & for 7.
+    n = Number(e.code.startsWith('Digit') ? e.code.slice(5) : k) - 1;
   if (rides[n]) ride(n);
   else if (Object.hasOwn(KEYS, k)) KEYS[k](e);
 });
@@ -769,7 +770,7 @@ function extras() {
 }
 function frame(now: number) {
   const gap = now - last,
-    dt = Math.min(0.05, gap / 1000);
+    dt = Math.max(0, Math.min(0.05, gap / 1000)); // the first frame can have a time from before the start
   last = now;
   begin(now, net.files);
   const from = performance.now();
