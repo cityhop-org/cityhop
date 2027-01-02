@@ -51,11 +51,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/crossing.ts    "Now in DeKalb County", once
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
     web/src/border.ts      watches how far the county line is, and fetches the next file when it is close
-    web/src/beyond.ts      lines.ts and horizon.ts as one file to fetch
+    web/src/beyond.ts      lines.ts and what it needs, as one file to fetch
     web/src/lines.ts       riding over it: which counties are here, and what the squares of this page are made of
     web/src/seam.ts        one square from the squares of several counties
     web/src/shift.ts       from one county's metres to another's
-    web/src/horizon.ts     plain land or water where no square is, so that the ground never ends in the sky
+    web/src/horizon.ts     plain land or water where no square stands, or none yet, so that the ground never ends in the sky. rider.ts rides over it
+    web/src/appear.ts      lets the houses and trees of a square that comes while you ride rise out of its ground
     web/src/tile-mesh.ts   tile data to meshes
     web/src/buildings/     houses, townhouses, offices, shops, signs, trees
     web/src/buildings/desert.ts   palms, walls around yards and lit hotels, loaded only for a desert or a casino city

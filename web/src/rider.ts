@@ -2,11 +2,10 @@
 import type { Rider, Spot, Vec3 } from './types.ts';
 import type { Kind } from './physics.ts';
 import * as T from '../vendor/three.module.min.js';
-import { tiles, at, index } from './world.ts';
+import { tiles, at, index, passable, plain } from './world.ts';
 import { toCome } from './county.ts';
-import { S } from './tile-mesh.ts';
 import { ui, onConfig } from './config.ts';
-import { fall, lift, onHill } from './physics.ts';
+import { fall, lift, onHill, ease } from './physics.ts';
 import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
 import { ownCar } from './cars.ts';
@@ -403,20 +402,48 @@ function advance(dt: number) {
     [nx, ny] = slide([me.x, me.y], [nx, ny], list, me.h + me.z);
     if (want > 1e-6) me.v += (me.v * Math.min(1, Math.hypot(nx - me.x, ny - me.y) / want) - me.v) * Math.min(1, dt * 8);
   }
-  if (at(nx, ny) !== null) {
+  // Where a square is still to come they ride over the plain land, see horizon.ts.
+  if (at(nx, ny) !== null || passable(nx, ny)) {
     me.dist += Math.hypot(nx - me.x, ny - me.y);
     me.x = nx;
     me.y = ny;
-  } else if (!index().set.has(`${Math.floor(nx / S)}_${Math.floor(ny / S)}`) && !toCome(nx, ny)) me.v = 0;
+  } else if (!toCome(nx, ny)) me.v = 0;
   return list;
+}
+// The ground at a spot, be it plain. null where there is none yet.
+const ground = (x: number, y: number) => at(x, y) ?? plain.height?.(x, y) ?? null;
+// How much higher they are kept than the ground would have them. When a square takes the place of the plain land, or that is laid again, the
+// ground under them is another one from one frame to the next. This keeps them where they are, and then goes away.
+let slip = 0;
+const last: { x: number; y: number; h: number | null } = { x: 0, y: 0, h: null };
+// Follows the ground. Returns how fast it goes up, in metres a second.
+function follow(dt: number) {
+  const h = ground(me.x, me.y),
+    old = me.h,
+    // By how much the ground itself went up since the last frame, where they were then.
+    before = last.h,
+    moved = before === null ? 0 : (ground(last.x, last.y) ?? before) - before;
+  last.x = me.x;
+  last.y = me.y;
+  last.h = h;
+  if (h === null) return 0;
+  if (old === null) {
+    slip = 0;
+    me.h = h;
+    return 0;
+  }
+  // Ground where there was none a moment ago is taken as it is.
+  const was = before === null ? h : old - slip + moved,
+    hill = was + (h - was) * Math.min(1, dt * 10);
+  slip = ease(old - was, dt, me.z);
+  me.h = hill + slip;
+  return dt ? Math.min(30, Math.max(-30, (hill - was) / dt)) : 0;
 }
 // Follows the ground, and then goes up or down. Returns the height of the ground.
 function rise(dt: number, list: ReturnType<typeof around>) {
-  const h = at(me.x, me.y),
-    old = me.h;
-  if (h !== null) me.h = old === null ? h : old + (h - old) * Math.min(1, dt * 10);
-  const H = me.h ?? 300,
-    up = old === null || h === null || !dt ? 0 : Math.min(30, Math.max(-30, (H - old) / dt));
+  const old = me.h,
+    up = follow(dt),
+    H = me.h ?? 300;
   slope += ((Math.abs(me.v) > 0.5 ? up / me.v : 0) - slope) * Math.min(1, dt * 4);
   // At high speed over a hill the ground can fall away by more than a step in one frame, and the roof must still hold.
   const roof = list.length ? roofUnder(me.x, me.y, list, Math.max(H, old ?? H) + me.z) : null;
@@ -457,7 +484,7 @@ function stand(dt: number, H: number, turn: number) {
   );
   const raise =
     me.z < 30
-      ? lift(bike.position.y, bike.rotation.x, (d) => at(me.x + Math.sin(me.a) * d, me.y + Math.cos(me.a) * d))
+      ? lift(bike.position.y, bike.rotation.x, (d) => ground(me.x + Math.sin(me.a) * d, me.y + Math.cos(me.a) * d))
       : 0;
   bike.position.y += raise;
   return raise;
@@ -467,7 +494,7 @@ function chase(cam: T.PerspectiveCamera, H: number, base: number) {
   const [d, hi, look] = ride.cam,
     bx = me.x - Math.sin(me.a) * d,
     by = me.y - Math.cos(me.a) * d;
-  cam.position.set(bx, Math.max(base + me.z, at(bx, by) ?? H) + hi + me.z * 0.012, -by);
+  cam.position.set(bx, Math.max(base + me.z, ground(bx, by) ?? H) + hi + me.z * 0.012, -by);
   cam.lookAt(me.x + Math.sin(me.a) * 8, base + look + me.z - Math.min(2.2, me.z * 0.03), -(me.y + Math.cos(me.a) * 8));
   // High up, a farther near plane keeps road paint and kerbs from flickering through each other. A wider view adds a sense of speed.
   const near = 0.4 + Math.min(2, me.z * 0.05),

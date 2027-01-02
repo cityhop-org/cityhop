@@ -50,6 +50,10 @@ interface Waiting {
 // A square that did not come is asked for again after these waits, in ms. One hiccup of the network must not leave a hole in the city.
 // After the last one it is left out for the rest of the visit.
 export const AGAIN = [500, 1500, 4000];
+// Those that were left out. The plain land of horizon.ts stays there, and one can ride over it.
+const never = new Set<string>();
+// Whether a square stands or is still to come.
+export const coming = (k: string) => index().set.has(k);
 const tries = new Map<string, { times: number; from: number }>();
 // How many squares wait for another try.
 export const missing = () => tries.size;
@@ -77,6 +81,41 @@ function buildOne(w: Waiting) {
     } else lost(w.k, e);
   }
 }
+// Someone fast needs what lies ahead: squares are asked for around the whole way of the next seconds, up to so many metres. Farther, such as
+// 1,200, brought a third more squares and left no fewer of them missing: they only wait for each other then.
+const LEAD = 4,
+  MOST = 650;
+export const lead = (v: number) => Math.max(-300, Math.min(MOST, v * LEAD));
+type Course = Pick<Rider, 'x' | 'y' | 'a' | 'v'>;
+// How far a square is from the way ahead, in metres.
+export function offWay(me: Course, i: number, j: number) {
+  const s = Math.sin(me.a),
+    c = Math.cos(me.a),
+    x = (i + 0.5) * S - me.x,
+    y = (j + 0.5) * S - me.y,
+    to = lead(me.v),
+    along = Math.max(Math.min(0, to), Math.min(Math.max(0, to), x * s + y * c)),
+    dx = Math.max(0, Math.abs(x - s * along) - S / 2),
+    dy = Math.max(0, Math.abs(y - c * along) - S / 2);
+  return Math.sqrt(dx * dx + dy * dy);
+}
+// Which square is needed first: the closest. At speed one beside or behind them counts as farther away than it is, up to three times.
+export function rank(me: Course, i: number, j: number) {
+  const x = (i + 0.5) * S - me.x,
+    y = (j + 0.5) * S - me.y,
+    dx = Math.max(0, Math.abs(x) - S / 2),
+    dy = Math.max(0, Math.abs(y) - S / 2),
+    d = Math.sqrt(dx * dx + dy * dy),
+    fast = Math.min(1, Math.abs(me.v) / 60),
+    ahead = ((x * Math.sin(me.a) + y * Math.cos(me.a)) * Math.sign(me.v)) / (Math.sqrt(x * x + y * y) || 1);
+  return d * (1 + fast * (1 - ahead));
+}
+// The same for one that is on its way. Infinity when it is not wanted any more.
+const farNow = (k: string, t: Tile) => {
+  const has = tiles.get(k);
+  if (!has || (has !== t && has.stale !== 'coming')) return Infinity;
+  return rider ? rank(rider, t.i, t.j) : 0;
+};
 // Building a square takes a while, so do one per frame once the ride has begun, nearest first. Before that, all at once.
 // Which finished square is put up next: the ones the first picture waits for, then the nearest. Where the ride begins can change after a square
 // was asked for, so its distance from back then does not say whether it is close now.
@@ -85,10 +124,14 @@ interface Turn {
   d: number;
 }
 export const inTurn = (a: Turn, b: Turn) => Number(!!b.t.near) - Number(!!a.t.near) || a.d - b.d;
+const line = () => {
+  for (const w of waiting) w.d = farNow(w.k, w.t);
+  waiting.sort(inTurn);
+};
 function buildSome() {
   building = false;
   const t0 = performance.now();
-  waiting.sort(inTurn);
+  line();
   // At the start a far square that came in early waits: the ride begins when the close ones stand.
   if (!world.firstMs && !waiting[0]?.t.near && [...tiles.values()].some((t) => t.near && !t.g)) return;
   do {
@@ -118,6 +161,7 @@ function lost(k: string, e: unknown) {
   tries.delete(k);
   index().set.delete(k);
   index().at = null;
+  never.add(k);
 }
 export async function open(sc: T.Scene) {
   scene = sc;
@@ -128,6 +172,13 @@ const hasHeights = (t: Tile | undefined): t is Tile & Heights => t?.H !== undefi
 export const at = (x: number, y: number) => {
   const t = tiles.get(`${Math.floor(x / S)}_${Math.floor(y / S)}`);
   return hasHeights(t) ? hgt(t, ((x % S) + S) % S, ((y % S) + S) % S) : null;
+};
+// The land where no square stands, once it is there: see horizon.ts.
+export const plain: { height: ((x: number, y: number) => number | null) | null } = { height: null };
+// Whether one can ride to a spot: a square stands there, is on its way, or never came.
+export const passable = (x: number, y: number) => {
+  const k = `${Math.floor(x / S)}_${Math.floor(y / S)}`;
+  return coming(k) || never.has(k);
 };
 // A switch for something inside the squares: the ones it touches are built again, nearest first, two at a time. The old one stays until the
 // new one stands, so there is never a hole.
@@ -213,14 +264,6 @@ function free(t: Tile) {
 }
 // From higher up you can see farther, so load farther.
 export const reach = (z: number) => Math.min(800, Math.max(0, z) * 6);
-// Whether the map ends within view: a square there is on no list, or did not come.
-export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
-  const far = VIEW + reach(z),
-    { set } = index();
-  for (let i = Math.floor((x - far) / S); i <= Math.floor((x + far) / S); i++)
-    for (let j = Math.floor((y - far) / S); j <= Math.floor((y + far) / S); j++) if (!set.has(`${i}_${j}`)) return true;
-  return false;
-}
 // A county this close is worth getting ready for, in metres: farther than anyone sees from the ground. From the air they see more. And some
 // seconds of the way ahead.
 export const CLOSE = 1500,
@@ -228,12 +271,9 @@ export const CLOSE = 1500,
 export const reachOf = (me: Pick<Rider, 'v' | 'z'>) => CLOSE + reach(me.z) + Math.abs(me.v) * AHEAD;
 const gapTo = ({ i, j }: Tile, { x, y }: Rider) =>
   Math.hypot(Math.max(i * S - x, 0, x - i * S - S), Math.max(j * S - y, 0, y - j * S - S));
-// The squares that have to be there and are not, nearest first, and how many close by wait for another try.
+// The squares that have to be there and are not, the one needed first in front, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
-  const ahead = Math.max(-300, Math.min(650, me.v * 4)),
-    lx = me.x + Math.sin(me.a) * ahead,
-    ly = me.y + Math.cos(me.a) * ahead,
-    want: [far: number, key: string, i: number, j: number][] = [],
+  const want: [far: number, key: string, i: number, j: number, rank: number][] = [],
     idx = index();
   let held = 0;
   idx.at ??= [...idx.set].map((k) => {
@@ -241,12 +281,12 @@ function wanted(me: Rider, far: number) {
     return [k, i, j];
   });
   for (const [k, i, j] of idx.at) {
-    const d = Math.hypot(Math.max(i * S - lx, 0, lx - i * S - S), Math.max(j * S - ly, 0, ly - j * S - S));
+    const d = offWay(me, i, j);
     if (d >= VIEW - 350 + far || tiles.has(k)) continue;
-    if (!early(k)) want.push([d, k, i, j]);
+    if (!early(k)) want.push([d, k, i, j, rank(me, i, j)]);
     else if (d < START) held++;
   }
-  return { want: want.sort((a, b) => a[0] - b[0]), held };
+  return { want: want.sort((a, b) => a[4] - b[4]), held };
 }
 function ask(want: ReturnType<typeof wanted>['want'], most: number) {
   // At the start the close ones are asked for alone, or a county would send them in one long answer with the far ones. Those follow a frame later.
@@ -258,6 +298,8 @@ function ask(want: ReturnType<typeof wanted>['want'], most: number) {
     load(k, t, d);
   }
 }
+// A square is kept until it is this much farther away than where it came into view, so that nobody asks for it twice, in metres.
+const KEEP = 500;
 // How many squares may be on their way at once. A county sends many in one answer.
 function atOnce(me: Rider) {
   if (index().squares) return 32;
@@ -281,8 +323,7 @@ export function stream(me: Rider, begin = true) {
   sharpen(me);
   const ready = !later && close.every((t) => t.g) && (close.length || (!want.length && !busy));
   if (begin && !world.firstMs && ready) start();
-  for (const [k, t] of tiles)
-    if (t.g && Math.hypot(t.i * S + 256 - me.x, t.j * S + 256 - me.y) > VIEW + 800 + far) drop(k, t);
+  for (const [k, t] of tiles) if (offWay(me, t.i, t.j) > VIEW + KEEP + far) drop(k, t);
 }
 // Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.
 let helping = false;
@@ -314,7 +355,7 @@ function load(k: string, t: Tile, d: number, old?: Tile) {
     async ([o, x]) => {
       await need(o.county, !!o.a);
       const wet = o.water ? mask(o.water) : null,
-        shaped = shapes.shape(o, wet?.spots, d, !t.near);
+        shaped = shapes.shape(o, wet?.spots, () => farNow(k, t), !t.near);
       help();
       const made = await shaped;
       waiting.push({ t, k, d, o, x, made, wet, old });
