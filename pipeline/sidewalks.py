@@ -46,6 +46,7 @@ class Beside:
 
     def __init__(self):
         self.cells = defaultdict(list)
+        self.close = {}  # the pieces in a cell and the eight around it, kept because a street asks for the same ones again
 
     def add(self, points):
         for a, b in zip(points, points[1:]):
@@ -64,18 +65,22 @@ class Beside:
     def at(self, x, y, ux, uy, far):
         """Whether one runs along (left, right) of this spot of a street that goes towards ux, uy."""
         left = right = False
-        i, j = int(x // CELL), int(y // CELL)
-        for cell in ((i + di, j + dj) for di in (-1, 0, 1) for dj in (-1, 0, 1)):
-            for px, py, vx, vy, length in self.cells.get(cell, ()):
-                if abs(vx * ux + vy * uy) < 0.9:
-                    continue
-                along = (x - px) * vx + (y - py) * vy
-                if not -1 <= along <= length + 1:
-                    continue
-                off = (py + vy * along - y) * ux - (px + vx * along - x) * uy
-                if 2 < abs(off) < far:
-                    left, right = left or off > 0, right or off < 0
+        for px, py, vx, vy, length in self.around(int(x // CELL), int(y // CELL)):
+            if abs(vx * ux + vy * uy) < 0.9:
+                continue
+            along = (x - px) * vx + (y - py) * vy
+            if not -1 <= along <= length + 1:
+                continue
+            off = (py + vy * along - y) * ux - (px + vx * along - x) * uy
+            if 2 < abs(off) < far:
+                left, right = left or off > 0, right or off < 0
         return left, right
+
+    def around(self, i, j):
+        if (i, j) not in self.close:
+            cells = ((i + di, j + dj) for di in (-1, 0, 1) for dj in (-1, 0, 1))
+            self.close[i, j] = list({piece for cell in cells for piece in self.cells.get(cell, ())})
+        return self.close[i, j]
 
     def along(self, points, width):
         """Whether one runs along nearly all of the (left, right) of a street."""

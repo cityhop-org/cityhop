@@ -237,6 +237,15 @@ export function homeCard(
     opener(button, list)(false);
     return [el('li', {}, button), list];
   };
+  // What is known of the home, and below it or behind it the sidewalk of its street.
+  const factsList = (w: Words, others: Node | null, why: Node[]) =>
+    el(
+      'ul',
+      { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed && !w.sidewalk },
+      ...w.facts.map((s) => el('li', {}, ...said(s, why))),
+      others,
+      w.sidewalk ? el('li', { className: 'walk', textContent: w.sidewalk }) : null,
+    );
   function show(q: Home, f: ReturnType<typeof facts>) {
     const w = words(f),
       why: Node[] = [],
@@ -252,12 +261,7 @@ export function homeCard(
     body.replaceChildren(
       heading(w.title, keep?.button, place),
       numbersOf(w),
-      el(
-        'ul',
-        { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed },
-        ...w.facts.map((s) => el('li', {}, ...said(s, why))),
-        others,
-      ),
+      factsList(w, others, why),
       ...why,
       ...(sales ? [sales] : []),
       ...(keep ? [keep.rest] : []),

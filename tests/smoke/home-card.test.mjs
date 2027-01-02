@@ -459,19 +459,30 @@ test('a click on a house shows a label over it and a card', async (t) => {
       let arrive;
       hold = { path: '.facts.pack', until: new Promise((ok) => (arrive = ok)) };
       const home = await visit(),
-        height = () => home.evaluate(() => document.querySelector('#home .in').getBoundingClientRect().height);
+        places = () =>
+          home.evaluate(() =>
+            ['.in', '.cost', '.walk', '#homeschool', '.quick'].map((s) => {
+              const { top, height } = document.querySelector(`#home ${s}`).getBoundingClientRect();
+              return [s, Math.round(top), Math.round(height)];
+            }),
+          );
       await home.mouse.click(...(await stand(home)));
       await home.waitForSelector('#home .quick li');
       await home.waitForFunction(() => document.querySelector('#homet').textContent === '12 Maple St');
       await home.waitForTimeout(300);
       assert.equal(await home.textContent('#home .facts'), `HouseSidewalk: ${says}`);
-      const before = await height();
+      const before = await places();
       arrive();
       await home.waitForFunction(() => /1956/.test(document.querySelector('#home .facts').textContent), null, {
         timeout: 10000,
       });
       assert.equal(await home.locator('#home .facts li').last().textContent(), `Sidewalk: ${says}`);
-      assert.equal(await height(), before, 'nothing moves');
+      assert.deepEqual(await places(), before, 'nothing moves');
+      const [inside, all] = await home.evaluate(() => {
+        const b = document.getElementById('home');
+        return [b.clientHeight, b.scrollHeight];
+      });
+      assert.ok(all <= inside, `the card fits: ${all} in ${inside}`);
       assert.equal(/sidewalk/i.test(await home.textContent('#home .src')), credit, 'who says so');
       await home.close();
     }

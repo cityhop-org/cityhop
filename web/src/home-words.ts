@@ -25,6 +25,7 @@ export interface Words {
   prices: Price[]; // one or two
   note: string; // that they are not of this home
   facts: Said[]; // a new one only needs its place in factsOf
+  sidewalk: string; // of its street. "not known" is said too, and '' is for a map that was never asked
   sales: OneSale[]; // all those in the building, when there is more than one
   sources: Source[];
   label: [title: string, line: string];
@@ -138,13 +139,13 @@ export function words(f: Facts): Words {
     facts = factsOf(f);
   if (f.title) facts.unshift(kind);
   if (f.place) facts.unshift({ text: f.place.text, why: why(f.place.why) });
-  if (f.sidewalk) facts.push({ text: `Sidewalk: ${f.sidewalk}` }); // of its street, and "not known" is said too
   if (f.note && !unsure) facts.push({ text: f.note });
   return {
     title,
     prices,
     note: !own && prices.length ? `in this zip, not this ${/house$/i.test(kind.text) ? 'house' : 'building'}` : '',
     facts,
+    sidewalk: f.sidewalk ? `Sidewalk: ${f.sidewalk}` : '',
     sales: f.sales.length > 1 ? f.sales : [],
     sources: sourcesOf(f),
     label: [title.text + (title.why ? MARK : ''), labelLine(f, last?.deal, kind)],

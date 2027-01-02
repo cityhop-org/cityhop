@@ -141,12 +141,12 @@ test('the sidewalk of the street: yes, no, and not known said as plainly', () =>
     const q = building(1);
     if (sw !== undefined) q.t.walkways = { r: [[80, 0, 0, [0, 900, 5120, 0]]], names: ['Made-up Street'], sw };
     const w = say(q);
-    return [w.facts.at(-1)?.text, w.sources.some((s) => /sidewalk/i.test(s.what))];
+    return [w.sidewalk, w.sources.some((s) => /sidewalk/i.test(s.what))];
   };
   assert.deepEqual(said('a'), ['Sidewalk: yes', true]);
   assert.deepEqual(said('5'), ['Sidewalk: no', true]);
   assert.deepEqual(said(''), ['Sidewalk: not known', false]);
-  assert.doesNotMatch(String(said()[0]), /Sidewalk/, 'a map from before anyone asked');
+  assert.deepEqual(said(), ['', false], 'a map from before anyone asked');
 });
 test('the label stands above the roof, and stays inside the free part of the window', () => {
   const free = { left: 8, top: 100, right: 900, bottom: 700 },
