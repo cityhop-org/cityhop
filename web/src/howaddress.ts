@@ -8,15 +8,7 @@ import type { Found } from './search.ts';
 import { suggest } from './streets.ts';
 import { gz, net } from './net.ts';
 import { exactOf, numbersOf, streetPiece } from './files.ts';
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
+import { el } from './element.ts';
 // The piece of street that holds a number: {low, high, share, right}, share being how far along it the house stands.
 export function blockOf(list: Houses[], number: number, street: string, zip: string) {
   for (const [name, z, p] of list) {

@@ -111,11 +111,13 @@ function addPool({ R, L, D }: Pool, ground: Ground, pos: number[], col: number[]
     }
 }
 // The shape of the light under its lit roofs. A spec asks for it with pool: {R, L, D}, a rectangle in tile metres.
-export function pools(specs: Planned[], ground: Ground) {
+// more: adds light of its own, as corners, colours and triangles.
+export function pools(specs: Planned[], ground: Ground, more?: (pos: number[], col: number[], idx: number[]) => void) {
   const pos: number[] = [],
     col: number[] = [],
     idx: number[] = [];
   for (const { pool } of specs) if (pool) addPool(pool, ground, pos, col, idx);
+  more?.(pos, col, idx);
   if (!idx.length) return null;
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));

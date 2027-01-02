@@ -26,7 +26,7 @@ from . import tiles as tile_files
 from .borders import middle
 from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
-from .geo import TILE, Projection, inside, tile_of
+from .geo import TILE, Projection, distance_to_segment, inside, tile_of
 
 RAW, OUT = "raw/us", "us"
 TERRAIN_ZOOM = 12  # about 30 m per pixel, like the source data in most of the US
@@ -322,9 +322,11 @@ def build(code, county, most=AT_ONCE):
 
 
 def made_up(b):
-    """A roof colour for a building nobody has a photo of: always the same one, because it is picked with the map's id."""
+    """A roof colour for a building nobody has a photo of: the one on the map, else made up, always the same one, because it is picked with the map's id."""
     relation, _, part = str(b.id).removeprefix("r").partition("/")
     colours = ROOFS if b.kind == HOUSE else FLAT
+    if b.top:
+        return b.top  # the map knows
     return colours[(int(relation) + int(part or 1) - 1) % 1009 % len(colours)]
 
 
@@ -356,6 +358,32 @@ def scanned(code, squares):
     return lambda b: known.get(id(b), (0, None))
 
 
+def is_dense(buildings):
+    """Whether a square is a dense city: 30 percent of it is built on, and not with houses that stand alone. New neighborhoods in the
+    Southwest are that full too, and they are no downtown."""
+    if sum(b.area for b in buildings) <= 0.3 * TILE * TILE:
+        return False
+    alone = sum(b.area for b in buildings if b.kind == HOUSE and stands_alone(b, buildings))
+    return alone < 0.5 * sum(b.area for b in buildings)
+
+
+def stands_alone(b, buildings, gap=0.6):
+    """No other building is closer than this, in metres. Houses in a row share a wall."""
+    (x0, y0), (x1, y1) = (tuple(f(p[a] for p in b.ring) for a in (0, 1)) for f in (min, max))
+    for o in buildings:
+        if o is b:
+            continue
+        near = [p for p in o.ring if x0 - 60 < p[0] < x1 + 60 and y0 - 60 < p[1] < y1 + 60]
+        if near and any(
+            distance_to_segment(p, q, r) < gap
+            for ps, ring in ((near, b.ring), (b.ring, o.ring))
+            for p in ps
+            for q, r in zip(ring, [*ring[1:], ring[0]])
+        ):
+            return False
+    return True
+
+
 def add(code, path, projection, columns, pack, index, streets, lanes, search, starts):
     """Read one map file and append its squares to the pack, only those in these columns if any are given."""
     elements = read(path)
@@ -382,7 +410,7 @@ def add(code, path, projection, columns, pack, index, streets, lanes, search, st
     starts.append(start_point(squares, keys))
     for i, j in keys:
         tile, here = squares[i, j], painted.get((i, j), [])
-        dense = sum(b.area for b in tile.buildings) > 0.3 * TILE * TILE
+        dense = is_dense(tile.buildings)
         for b in tile.buildings:
             if dense:
                 big_city(b)
