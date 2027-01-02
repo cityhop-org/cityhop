@@ -6,7 +6,10 @@ import type { Point, Rider, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { VIEW, coming, groundOf, plain, reach } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
-import { ground } from './materials.ts';
+import { ground, paved, trustOf } from './materials.ts';
+import { isDry } from './buildings/region.ts';
+import { now } from './county.ts';
+import { county } from './town.ts';
 const CELL = 64, // metres between the points in the middle of a piece
   FINE = 16, // and along its edges: as far apart as those of a square, so that the two meet
   // It also goes a little way under the squares around it, so that no crack shows.
@@ -29,9 +32,43 @@ interface Look {
 }
 const key = (i: number, j: number) => `${i}_${j}`;
 const linear = new T.Color();
+const mix = (a: number, b: number, k: number) => a + (b - a) * k,
+  blend = (a: Rgb, b: Rgb, k: number): Rgb => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)],
+  times = (a: Rgb, k: number): Rgb => [a[0] * k, a[1] * k, a[2] * k],
+  step = (from: number, to: number, v: number) => {
+    const k = Math.max(0, Math.min(1, (v - from) / (to - from)));
+    return k * k * (3 - 2 * k);
+  };
+// What the shader of the ground makes of a colour of its picture, seen from far: grass, gravel in a desert, or pavement. The same sums as in
+// ground() of materials.ts, where the words are explained.
+export function painted(c: Rgb, city: number, dry: number, trust: number): Rgb {
+  const light = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1,
+    lush = step(0.084, 0.112, c[1] - 0.5 * (c[0] + c[2]));
+  let grass = blend([0.05, 0.085, 0.02], [0.17, 0.25, 0.075], step(0, 0.35, light)),
+    much = step(-0.01, 0.035, c[1] - c[0]),
+    own = c;
+  if (dry) {
+    grass = blend(blend([0.27, 0.2, 0.135], [0.56, 0.46, 0.34], step(0.02, 0.34, light)), times(grass, 1.15), lush);
+    much = dry > 1 ? -0.3 : 1;
+    if (dry > 1) own = [c[0] * 1.34, c[1] * 1.26, c[2] * 1.12];
+  }
+  const green = mix(1, step(0.012, 0.04, own[1] - Math.max(own[0], own[2])), city),
+    slab = times([0.4, 0.39, 0.37], 0.75 + 0.5 * step(0, 0.4, light)),
+    land = blend(own, grass, (0.45 + 0.5 * much) * trust);
+  return blend(slab, trust < 0.9 ? [land[0] * 0.82, land[1] * 0.8, land[2] * 0.66] : land, green);
+}
+// As dryIn() in tile-mesh.ts.
+function dryness(t: Tile) {
+  const k = key(t.i, t.j);
+  if (!isDry((now.beyond?.of(k) ?? county ?? '').split(',')[0])) return 0;
+  return t.used?.split(',').includes('photo') ? 2 : 1;
+}
 // The picture of the ground, made small. Pictures from a file lie upside down, those painted here do not.
 function colours(t: Tile, g: CanvasRenderingContext2D): Rgb[] | null {
-  const map = groundOf(t)?.material.map,
+  const m = groundOf(t)?.material,
+    map = m?.map,
+    trust = (m && trustOf(m)?.value) ?? 1,
+    dry = dryness(t),
     image: unknown = map?.image,
     bitmap = image instanceof ImageBitmap;
   if (!bitmap && !(image instanceof HTMLCanvasElement)) return null;
@@ -41,7 +78,7 @@ function colours(t: Tile, g: CanvasRenderingContext2D): Rgb[] | null {
     const row = Math.floor(n / PIXELS),
       at = ((bitmap ? row : PIXELS - 1 - row) * PIXELS + (n % PIXELS)) * 4;
     linear.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, T.SRGBColorSpace);
-    return [linear.r, linear.g, linear.b];
+    return painted([linear.r, linear.g, linear.b], paved.value, dry, trust);
   });
 }
 const spot = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor((v / S) * n)));

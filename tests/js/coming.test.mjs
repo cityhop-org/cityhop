@@ -7,7 +7,7 @@ globalThis.innerWidth = 1280;
 globalThis.innerHeight = 900;
 globalThis.ImageBitmap ??= class {};
 globalThis.HTMLCanvasElement ??= class {};
-const { horizon, pattern } = await import('../../web/src/horizon.ts'),
+const { horizon, painted, pattern } = await import('../../web/src/horizon.ts'),
   { tiles, world, plain, at } = await import('../../web/src/world.ts'),
   { step, me, pick, RIDES } = await import('../../web/src/rider.ts'),
   { appear, sunk } = await import('../../web/src/appear.ts'),
@@ -155,4 +155,14 @@ test('houses come up out of the ground, while someone rides', async () => {
   came();
   assert.equal(house.position.y, 0, 'nor one that is only made again');
   world.firstMs = 0;
+});
+test('it has the colour that the ground shader makes of the picture', () => {
+  const lawn = [0.1, 0.18, 0.05],
+    gravel = [0.3, 0.27, 0.22],
+    warm = ([r, g, b]) => r > g && g > b;
+  assert.ok(painted(lawn, 0, 0, 1)[1] > painted(lawn, 0, 0, 1)[0], 'a lawn is green');
+  assert.ok(painted(lawn, 1, 0, 1)[1] > painted(lawn, 1, 0, 1)[0], 'also in a city');
+  assert.ok(warm(painted(gravel, 0, 1, 1)) && warm(painted(gravel, 0, 2, 1)), 'a desert is sand');
+  const [r, , b] = painted(gravel, 1, 0, 1);
+  assert.ok(Math.abs(r - b) < 0.05, 'between the houses of a city it is paved');
 });

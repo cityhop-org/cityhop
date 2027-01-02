@@ -108,16 +108,19 @@ test('land is there before its squares are, and one rides over it', async (t) =>
   assert.ok(steps.length > 60, `${steps.length} spots along an edge`);
   assert.ok(Math.max(...steps) < 0.15, `a step of ${Math.max(...steps)} m`);
   // On the ground, out of the squares that stand, over the land.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    window.at = (await import('/src/world.ts')).at;
     const me = ride.me,
-      log = (window.log = { stops: 0, jump: 0, flung: 0, was: null, go: true });
+      log = (window.log = { stops: 0, fell: 0, deep: 0, flung: 0, was: null, go: true });
     Object.assign(me, { a: 0.5, z: 0, vz: 0 });
     const look = () => {
       if (log.go) me.v = 40;
       const { was } = log,
         high = me.h + me.z;
       if (was && log.go && Math.hypot(me.x - was.x, me.y - was.y) < 0.001) log.stops++;
-      if (was) log.jump = Math.max(log.jump, Math.abs(high - was.high));
+      const low = window.at(me.x, me.y);
+      if (was) log.fell = Math.max(log.fell, was.high - high);
+      if (low !== null) log.deep = Math.max(log.deep, low - high);
       log.flung = Math.max(log.flung, me.z);
       log.was = { x: me.x, y: me.y, high };
       requestAnimationFrame(look);
@@ -142,14 +145,16 @@ test('land is there before its squares are, and one rides over it', async (t) =>
   });
   await page.waitForTimeout(500);
   assert.equal(await page.evaluate(() => ride.ground(ride.me.x, ride.me.y)), 'plain');
-  await page.evaluate(() => Object.assign(window.log, { flung: 0 }));
+  await page.evaluate(() => Object.assign(window.log, { flung: 0, fell: 0, deep: 0 }));
   hold = false;
   for (const go of held.splice(0)) go();
   await page.waitForFunction(() => ride.ground(ride.me.x, ride.me.y) === 'square', null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   const end = await page.evaluate(() => ({ ...window.log, z: ride.me.z }));
   assert.ok(end.flung < 0.3 && end.z < 0.3, `thrown ${end.flung} m up`);
-  assert.ok(end.jump < 3, `${end.jump} m in one frame`);
+  // Higher ground lifts them at once, or they would be in it. To lower ground they sink softly.
+  assert.ok(end.fell < 1, `${end.fell} m down in one frame`);
+  assert.ok(end.deep < 0.3, `${end.deep} m in the ground`);
   // And where they never come the land stays.
   broken = true;
   await page.evaluate(() => Object.assign(ride.me, { x: 9000, y: -9000, h: null }));
