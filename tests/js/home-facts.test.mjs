@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import './fake-canvas.mjs';
-import { tiles } from '../../web/src/world.ts';
+import { tiles, world } from '../../web/src/world.ts';
+import { toLatLon, toLocal } from '../../web/src/geo.ts';
 import { buildings, facts } from '../../web/src/homes.ts';
 import { words } from '../../web/src/home-words.ts';
 import { now } from '../../web/src/county.ts';
@@ -138,4 +139,38 @@ test('only the list and one square are asked for, once, and a card asks again af
   assert.equal((await recordOf(q)).address, '12 Maple St');
   assert.equal((await recordOf(q)).year, 1956);
   assert.deepEqual(asked, ['01001.facts.json.gz', '01001.facts.pack?5']);
+});
+test('over the county line the record is found in the file of that county, which counts from another middle', async (t) => {
+  const here = [40, -100],
+    there = [40.05, -100.07],
+    from = (origin, f) => {
+      world.idx = { origin };
+      const made = f();
+      world.idx = { origin: here };
+      return made;
+    };
+  const q = (from(here, () => null), building()),
+    [x, y] = toLocal(...toLatLon(...q.at), there),
+    [i, j] = [x, y].map((v) => Math.floor(v / 512)),
+    data = gzipSync(
+      JSON.stringify(piece({ x: [Math.round((x - i * 512) * 10), 0], y: [Math.round((y - j * 512) * 10), 0] })),
+    );
+  const list = { name: 'Elm', state: 'AL', origin: there, bytes: 0, squares: {} };
+  t.mock.method(globalThis, 'fetch', async (u) => {
+    if (/versions/.test(u)) return new Response('{}');
+    if (/facts\.json/.test(u))
+      return new Response(gzipSync(JSON.stringify(file({ squares: { [`${i}_${j}`]: [0, data.length, 2] } }))));
+    return new Response(/pack/.test(u) ? data : gzipSync(JSON.stringify(list)), { status: 200 });
+  });
+  now.beyond = {
+    at: () => '01003',
+    codes: () => ['01001', '01003'],
+    move: { spot: (_, p) => toLocal(...from(there, () => toLatLon(...p))) },
+  };
+  t.after(() => {
+    now.beyond = null;
+    world.idx = null;
+  });
+  assert.ok(i !== 0 || j !== 0, 'another square than on this page');
+  assert.equal((await recordOf(q)).address, '12 Maple St');
 });
