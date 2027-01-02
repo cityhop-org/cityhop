@@ -211,6 +211,8 @@ export function ends({ x, y, z }: Pick<Rider, 'x' | 'y' | 'z'>) {
 export const CLOSE = 1500,
   AHEAD = 6;
 export const reachOf = (me: Pick<Rider, 'v' | 'z'>) => CLOSE + reach(me.z) + Math.abs(me.v) * AHEAD;
+const gapTo = ({ i, j }: Tile, { x, y }: Rider) =>
+  Math.hypot(Math.max(i * S - x, 0, x - i * S - S), Math.max(j * S - y, 0, y - j * S - S));
 // The squares that have to be there and are not, nearest first, and how many close by wait for another try.
 function wanted(me: Rider, far: number) {
   const ahead = Math.max(-300, Math.min(650, me.v * 4)),
@@ -249,6 +251,8 @@ function atOnce(me: Rider) {
 // begin is false when a finished square only makes room for the next: the ride starts from the frame loop, which then also names the street.
 export function stream(me: Rider, begin = true) {
   rider = me;
+  // Where the ride begins may only be known now: see main.ts.
+  if (!world.firstMs) for (const t of tiles.values()) t.near = gapTo(t, me) < START;
   const far = reach(me.z),
     { want, held } = wanted(me, far);
   ask(want, atOnce(me));
@@ -265,8 +269,19 @@ export function stream(me: Rider, begin = true) {
   for (const [k, t] of tiles)
     if (t.g && Math.hypot(t.i * S + 256 - me.x, t.j * S + 256 - me.y) > VIEW + 800 + far) drop(k, t);
 }
+// Before the first picture the squares it waits for are shared between the worker and the page, which would only wait.
+let helping = false;
+function help() {
+  if (helping || world.firstMs) return;
+  helping = true;
+  setTimeout(() => {
+    helping = false;
+    if (!world.firstMs && shapes.help()) help();
+  });
+}
 // The close squares stand: the ride begins.
 function start() {
+  shapes.alone();
   world.firstMs = Math.round(performance.now());
   world.firstBytes = net.bytes;
   began();
@@ -283,7 +298,9 @@ function load(k: string, t: Tile, d: number, old?: Tile) {
   (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
     async ([o, x]) => {
       const wet = o.water ? mask(o.water) : null,
-        made = await shapes.shape(o, wet?.spots, d, !t.near);
+        shaped = shapes.shape(o, wet?.spots, d, !t.near);
+      help();
+      const made = await shaped;
       waiting.push({ t, k, d, o, x, made, wet, old });
       if (!building) {
         building = true;

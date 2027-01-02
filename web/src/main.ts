@@ -618,6 +618,11 @@ if (spot && looked) {
       });
 }
 const wish = !shared && county && nearSpot(location.search);
+// The list of streets is large, and they land on one close to this spot. So its squares are asked for meanwhile.
+if (wish) {
+  [me.x, me.y] = toLocal(...wish);
+  stream(me, false);
+}
 if (wish && wishing)
   spot = await wishing
     .then((f) =>

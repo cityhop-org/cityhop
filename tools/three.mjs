@@ -1,7 +1,7 @@
 // Makes web/vendor/three.module.min.js: three.js with only the parts our code names. The whole of it is a third larger, and every visitor
 // downloads and reads it before the first picture. node tools/three.mjs, or make three, after using a new part of it or raising its version.
 // tests/js/vendor.test.mjs says so when that was forgotten.
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as whole from 'three';
 import { rolldown } from 'rolldown';
@@ -20,6 +20,72 @@ export const used = () =>
   ]
     .filter((n) => n in whole)
     .sort();
+// Parts of the renderer that are always in it, for things Cityhop has none of: headsets, reflections, cast shadows and bodies that change
+// shape. Each is replaced by the little that the rest of the renderer asks of it. Needed after all? Take it off this list.
+const WITHOUT = {
+  'webxr/WebXRManager.js': `export class WebXRManager {
+    enabled = false; isPresenting = false; cameraAutoUpdate = false;
+    addEventListener() {} removeEventListener() {} setAnimationLoop() {} dispose() {}
+    hasDepthSensing() { return false; } getEnvironmentBlendMode() { return 'opaque'; }
+  }`,
+  'webgl/WebGLCubeMaps.js': 'export const WebGLCubeMaps = function () { return { get: (t) => t, dispose() {} }; };',
+  'webgl/WebGLCubeUVMaps.js': 'export const WebGLCubeUVMaps = function () { return { get: (t) => t, dispose() {} }; };',
+  'webgl/WebGLMorphtargets.js': 'export const WebGLMorphtargets = function () { return { update() {} }; };',
+  'webgl/WebGLShadowMap.js':
+    'export const WebGLShadowMap = function () { return { enabled: false, autoUpdate: false, needsUpdate: false, type: 1, render() {} }; };',
+};
+// The materials our code uses, by the name of their shader. The others, and the pieces of shader only they have, stay out.
+const SHADERS = ['basic', 'lambert', 'points', 'sprite'],
+  // Pieces that only do something for what is not there either: a map for bumps or baked light, a reflection, a shadow, a skeleton.
+  IDLE =
+    /^(envmap|cube_uv|shadowm|morph|skin|batching|bumpmap|normalmap|displacementmap|specularmap|aomap|lightmap|lights_lambert_none|gradientmap|metalnessmap|roughnessmap|iridescence|clearcoat|transmission|clipping)/;
+// Cuts a piece out of a file of the library, and stops when it is not what it was.
+function cut(code, from, to, put) {
+  const a = code.indexOf(from),
+    b = code.indexOf(to, a);
+  if (a < 0 || b < 0 || code.indexOf(from, a + 1) >= 0)
+    throw Error(`three.js has changed near "${from}": update tools/three.mjs`);
+  return code.slice(0, a) + put + code.slice(b);
+}
+const LIB = realpathSync(join(ROOT, 'node_modules/three/src/renderers')) + '/';
+// The names of the pieces of shader that are reached from some.
+function pieces(names, all, seen = new Set()) {
+  for (const n of names)
+    if (!seen.has(n)) {
+      if (!(n in all)) throw Error(`three.js has no piece of shader called ${n}`);
+      seen.add(n);
+      pieces(
+        [...all[n].matchAll(/#include <(\w+)>/g)].map((m) => m[1]),
+        all,
+        seen,
+      );
+    }
+  return seen;
+}
+const CHANGES = {
+  'shaders/ShaderLib.js': (code) => {
+    let out = cut(code, 'ShaderLib.physical = {', 'export {', '');
+    for (const [, name] of code.matchAll(/^\t(\w+): \{$/gm))
+      if (!SHADERS.includes(name)) out = out.replace(new RegExp(`^\\t${name}: \\{\\n[^]*?^\\t\\}(,|$)`, 'm'), '');
+    return out;
+  },
+  'shaders/ShaderChunk.js': (code) => {
+    const all = whole.ShaderChunk,
+      keep = pieces(
+        SHADERS.flatMap((s) =>
+          [s === 'basic' || s === 'lambert' ? `mesh${s}` : s].flatMap((n) => [`${n}_vert`, `${n}_frag`]),
+        ),
+        all,
+      );
+    return code.replace(/^\t(\w+): .*?,?$/gm, (line, name) => {
+      if (!keep.has(name)) return '';
+      return IDLE.test(name) ? `\t${name}: '',` : line;
+    });
+  },
+  // Our sky is one colour.
+  'webgl/WebGLBackground.js': (code) =>
+    cut(code, 'function addToRenderList(', 'function setClear(', 'function addToRenderList() {}\n'),
+};
 if (import.meta.main) {
   const bundle = await rolldown({
       input: LIST,
@@ -32,7 +98,10 @@ if (import.meta.main) {
           load: (id) =>
             id === LIST
               ? `export { ${used().join(', ')} } from '${join(ROOT, 'node_modules/three/src/Three.js')}';`
-              : null,
+              : id.startsWith(LIB) && Object.hasOwn(WITHOUT, id.slice(LIB.length))
+                ? WITHOUT[id.slice(LIB.length)]
+                : null,
+          transform: (code, id) => (id.startsWith(LIB) && CHANGES[id.slice(LIB.length)]?.(code)) || null,
         },
       ],
     }),
