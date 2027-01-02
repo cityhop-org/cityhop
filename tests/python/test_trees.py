@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import math
 
 import numpy as np
 
@@ -123,3 +124,11 @@ def test_a_county(tmp_path, monkeypatch):
     at, size, count = index["squares"]["1_0"]
     found = unpack((tmp_path / "13089.trees.pack").read_bytes()[at : at + size])
     assert count == len(found) == 1 and abs(found[0][0] - 200) <= 1 and found[0][2] == 12
+
+
+def test_cranes_among_palms_are_no_trees_and_tall_oaks_are():
+    palms, oaks = np.linspace(4, 20, 300), np.linspace(12, 38, 300)
+    assert 30 <= trees.too_tall([*palms, 45, 60]) < 45
+    assert trees.too_tall(oaks) > 48
+    assert trees.too_tall(np.linspace(3, 6, 300)) == 30, "one old tree among young ones stays"
+    assert trees.too_tall([5, 6, 58]) == math.inf, "a few say nothing"

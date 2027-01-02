@@ -10,7 +10,7 @@ import { signs } from './buildings/signs.ts';
 import { trees } from './buildings/trees.ts';
 import { soldFloors } from './sold.ts';
 import { soldHomes } from './sold-homes.ts';
-import { coarse, mask } from './water.ts';
+import { coarse, JETS, mask } from './water.ts';
 import { walkwaysOf } from './sidewalks.ts';
 import { S, hgt, un, plans, shape, unpack } from './tile-shape.ts';
 export { S, hgt };
@@ -99,6 +99,7 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
+const jetsIn = (o: Square) => o.water?.flatMap(([kind, ...rings]) => (kind === JETS ? rings.flat() : []));
 const dryIn = (o: Square) => {
   if (!isDry(o.county ?? county)) return 0;
   return o.photo ? 2 : 1;
@@ -126,6 +127,7 @@ export function build(
   t.H = H;
   t.sea = d.sea;
   t.wet = coarse(wet);
+  t.jets = jetsIn(o);
   add(d.ground, ground(tex, wet?.texture, dryIn(o)), -2); // ground first, then roads, then everything else
   t.far = add(d.far, mBuild);
   add(d.cover, mBuild, 0, 'mapped cover');
