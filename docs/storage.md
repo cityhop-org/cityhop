@@ -15,6 +15,8 @@ near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "Wh
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
 districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
 zones/17031/d0e1....zones.json.gz     school zones, only where a publisher allows it, see school-zones.md
+people/06073/e1f2....people.json.gz  own or rent, ages, households and more by census tract, once a year, see around-here.md
+ethnicity/06073/f3a4....ethnicity.json.gz  race and ethnicity of the same tracts, only asked for by who turned it on
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
 names/5f259eaf3a/dis.json.gz         places, neighbourhoods and landmarks of the whole US starting with "dis", with where to stand and how well known
 roofs/06073/f6a7....roofs.json.gz     wall heights and roof shapes from laser scans, for a test area only
@@ -47,7 +49,39 @@ Files from before January 2027 have no fingerprint. There only the number of bui
 
 Everything in this storage is public. So before anything is sent, gitleaks looks for keys and passwords in the files. When it finds one, or is not installed, nothing goes up. Packs are not checked: they hold numbers and pictures.
 
-`make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again.
+`make sync` compares each county with `versions/`, sends what differs and updates the list last. If it stops halfway, riders keep seeing the old version. `python -m pipeline.sync watch` repeats this while counties are being built. `python -m pipeline.sync back 13 2027-01-06` makes an earlier version live again. It needs Node, in the version of `.nvmrc`, for the game's own checks.
+
+**Two uploads at once.** A list in `versions/` is only replaced when it is still the one that was read. R2 compares and writes [in one step](https://developers.cloudflare.com/r2/api/s3/conditional-operations/). If somebody else was quicker, the uploader reads the list again, adds only what it changed itself, and tries again, up to eight times. Going back to an earlier version and the list of jobs work the same way. When both changed the same file of a county, the later one is live and the other is in `history/`. When one brings a new map of a county and the other something that goes by a building's place, the second stops and says so: run it again.
+
+**Are the new files good?** The uploader takes the smallest and the largest county of each kind in an upload.
+
+1. Before anything is sent, the game's own checks open them (`tools/opens.mjs`). If one does not open, nothing of that state goes up.
+2. Once the list is live, they are fetched from the live site and compared with what was sent, packs at both ends. A wrong or missing file is asked for again for a minute.
+
+| What the site says | What happens |
+|---|---|
+| The same bytes | All is well |
+| Other bytes, or "not found", for a minute | The list from before goes back, and the job fails. The broken list is not kept in `history/` |
+| The same, but somebody else has published since | Nothing goes back, and the job fails and says so. A person has to look |
+| No answer, or too busy | The new version stays, and the job fails because it could not check. No further state is sent. Running it again sends the rest, but does not look at this state again |
+
+An old copy in a cache is never taken for a broken file: map files have a name made from their content, and the lists, which browsers keep for a minute, are not part of this check.
+
+Every upload has to come from code that knows this. An older checkout still writes the list without looking.
+
+## Files nobody needs
+
+An upload that stopped or went back leaves files that no list names. `python -m pipeline.sync unused` shows them, `unused 13` those of one state. It only reads.
+
+`python -m pipeline.sync clean 13 --delete` deletes them. **There is no way back.** Without `--delete` it does nothing. What it keeps:
+
+- everything the live list names, and every earlier list that was replaced in the last 90 days, and always the last five of a state. Older lists are deleted, and then their files. So going back further than that is over
+- files younger than a week: they may belong to an upload that is still running
+- states without a list, and all files that no state's list could name, such as the search lists of the whole US
+
+Right before it deletes, it reads the lists again and looks at each file once more. Still, don't run it while something uploads: R2 has no delete with a condition, so a moment remains. The numbers are `KEEP_DAYS`, `KEEP_LAST` and `WAIT_DAYS` in `pipeline/sync.py`.
+
+## The key
 
 It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. Use a key that can read and write objects in this one bucket and nothing else. Keep it in a password manager that passes it to the command, not in a file. We use 1Password: `envrc.example` shows the one local setting, and `make upload` does the rest.
 
@@ -55,7 +89,7 @@ It needs four settings: `R2_ACCOUNT`, `R2_BUCKET`, `R2_KEY_ID` and `R2_SECRET`. 
 
 Every job that fetches or uploads data writes a small record when it ends, also when it fails: when it started, how long it took, whether it worked, how many counties, files and bytes it wrote, the newest date in the data, and when it runs next. `pipeline/records.py` does this, and its list `JOBS` names them all. A job that only changes files we already have, such as `make lanes`, writes none, and neither does a trial with `--out`. When some counties fail and the others go on, the record says how many did.
 
-**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once [uploading by itself](housing.md#uploading-by-itself) is on. When two uploads end in the same second, one record can get lost.
+**Where they are.** A job leaves its record in `raw/records/`. The next upload, by hand or on GitHub, adds what waits there to `status/jobs.json` in this storage and keeps the last ten runs of each job. They are not in the repository because every record would then be a change to `main`: a review, all checks and a new release of the site, for one line. In storage the page reads it at once, and only the uploader, which has a key anyway, can write it. The cost: a job that ran by hand shows up after the next upload, and scheduled jobs only once [uploading by itself](housing.md#uploading-by-itself) is on. When two uploads end in the same second, both records are kept.
 
 **What is in them.** Only numbers, dates and sentences from a list in `pipeline/records.py`, such as "a source did not answer". Never the text of an error, because that can hold a folder, a name or an address with a key. What the error said is in the log.
 
