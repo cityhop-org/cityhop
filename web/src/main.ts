@@ -16,7 +16,7 @@ import { fields, isNumber, maybe } from './read.ts';
 import * as T from '../vendor/three.module.min.js';
 import { typing } from './keys.ts';
 import { ask, net, latency } from './net.ts';
-import { objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
+import { AT_HOME, objects, homes as homesSold, numbers, findable, pointsOf, started } from './files.ts';
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
@@ -268,8 +268,8 @@ const soon = <V>(p: Promise<V>) => {
   },
   opening = soon(open(scene)),
   spawn = soon(
-    ask(DATA + 'spawn.json')
-      .then((r): unknown => (r.ok ? r.json() : null))
+    (AT_HOME ? ask(DATA + 'spawn.json') : Promise.resolve(null))
+      .then((r): unknown => (r?.ok ? r.json() : null))
       .then((x) => (isSpawn(x) ? x : null))
       .catch(() => null),
   ),

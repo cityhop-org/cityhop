@@ -227,6 +227,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website
+    pipeline/first.py      where the first squares of each county are, for hints/, so that the page asks for them at once (docs/storage.md)
     pipeline/keep.py       adds the code of earlier versions to a release, for pages that are still open. GitHub runs it before publishing
     pipeline/layers.py     checks and packs layers/<town>/*.json
     pipeline/schools.py    New York school results, as a layer

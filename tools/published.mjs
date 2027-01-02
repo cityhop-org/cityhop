@@ -1,5 +1,6 @@
 // The website as it goes online, for the tools that measure it: built with pipeline/site.py and served the way Cloudflare does,
-// over HTTP/2 with compressed code, US counties under /us/ by version, and a pack only in pieces. wait adds ms to each answer.
+// over HTTP/2 with compressed code, US counties under /us/ by version, and a pack only in pieces. wait adds ms to each answer: a
+// number, or a function of the address.
 import { execFileSync } from 'node:child_process';
 import {
   closeSync,
@@ -15,7 +16,7 @@ import {
 import { createHash, createPublicKey } from 'node:crypto';
 import { createSecureServer } from 'node:http2';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const TYPES = {
@@ -82,12 +83,18 @@ export const TRUST =
     .digest('base64');
 
 // root is a checkout. us: the folder with the counties, or several: the first one that has a file counts. Returns {url, sent: {bytes, code, requests}, close}.
-export async function publish(root, { us, wait = 0 } = {}) {
+// quiet: answers come in rounds. What is asked for is held back until nobody has asked for anything else for so many ms, and then all of it is
+// answered at once. So rounds, a list of the addresses of each round, says what waited for what, and is the same on a fast and a slow computer.
+export async function publish(root, { us, wait = 0, quiet = 0 } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'cityhop-')),
     dist = join(home, 'dist'),
     zipped = new Map(),
-    sent = { bytes: 0, code: 0, requests: 0 };
+    sent = { bytes: 0, code: 0, requests: 0 },
+    rounds = [];
+  let held = [],
+    timer;
   execFileSync('python3', ['-m', 'pipeline.site', '--out', dist], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+  // Where the first squares are, of the counties as they are here. A checkout from before pipeline/first.py does not ask.
   const folders = us ? [us].flat() : [],
     counties = [
       ...new Set(
@@ -102,6 +109,11 @@ export async function publish(root, { us, wait = 0 } = {}) {
       const f = folders.find((f) => existsSync(join(f, name)));
       return f && join(f, name);
     };
+  if (existsSync(join(root, 'pipeline/first.py')))
+    for (const f of [...folders].reverse())
+      execFileSync('python3', ['-m', 'pipeline.first', '--local', resolve(f), '--out', join(dist, 'data/first')], {
+        cwd: root,
+      });
   const live = (state) =>
     JSON.stringify(
       Object.fromEntries(
@@ -143,16 +155,28 @@ export async function publish(root, { us, wait = 0 } = {}) {
       f = openSync(file);
     readSync(f, body, 0, body.length, from);
     closeSync(f);
-    done(part ? 206 : 200, type, body);
+    done(part ? 206 : 200, { ...type, ...(part && { 'content-range': `bytes ${from}-${to}/${size}` }) }, body);
   };
   const server = createSecureServer({ ...KEYS, allowHTTP1: true }, (req, res) => {
     sent.requests++;
-    setTimeout(answer, wait, req, res);
+    if (quiet) {
+      held.push([req, res]);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const all = held;
+        held = [];
+        rounds.push(all.map(([r]) => r.url));
+        for (const [req, res] of all) answer(req, res);
+      }, quiet);
+      return;
+    }
+    setTimeout(answer, typeof wait === 'function' ? wait(new URL(req.url, 'https://x').pathname) : wait, req, res);
   });
   await new Promise((go) => server.listen(0, '127.0.0.1', go));
   return {
     url: `https://127.0.0.1:${server.address().port}/`,
     sent,
+    rounds,
     close() {
       server.close();
       rmSync(home, { recursive: true, force: true });

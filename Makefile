@@ -133,6 +133,9 @@ sync:           ## upload changed counties to R2, see docs/storage.md
 upload:         ## the same again and again while counties are built, with the key from 1Password. Ctrl+C stops it
 	caffeinate -i op run --env-file=raw/us/r2.refs -- uv run python -m pipeline.sync watch 2>&1 | tee -a raw/us/log/sync.log
 
+first:          ## after an upload of maps or photos: where the first squares of each county are, see docs/storage.md
+	uv run python -m pipeline.first
+
 public-data: layers dates ## copy the map files anyone may see into public-data/, which is committed. Run after building a town
 	uv run python -m pipeline.publish
 

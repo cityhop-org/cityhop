@@ -84,7 +84,30 @@ async function ride(name, query) {
   measured[`${name}: whole visit, KB`] = sent.bytes / 1e3;
   await context.close();
 }
+// How many times in a row the first picture waits for an answer. Far from our servers each costs a quarter of a second, and in a place where nobody
+// was lately a file of a county can take longer than that. Code, lists and the first squares count. What comes after them is not waited for.
+async function inARow(name, query) {
+  const slow = await publish(ROOT, { us: join(ROOT, 'tests/fixtures/counties'), quiet: 700 }),
+    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.goto(`${slow.url}${query}`);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+  await page.close();
+  slow.close();
+  const first = (is) => slow.rounds.findIndex((all) => all.some((u) => is.test(u))) + 1,
+    needed = [
+      /\/main\.js$/,
+      /\/start-[^/]+\.js$/,
+      /three\.module/,
+      /\/index\.json|\/us\/map\/.*json\.gz$/,
+      /\.pack|\d_-?\d+\.json/,
+    ];
+  const at = needed.map(first);
+  if (at.includes(0)) throw Error(`${name}: not all of the start was asked for: ${at}`);
+  measured[`${name}, before the first picture: answers in a row`] = Math.max(...at);
+}
 await ride('New York', 'nyc');
+await inARow('New York', '');
+await inARow('A county', '?town=08031');
 await browser.close();
 site.close();
 

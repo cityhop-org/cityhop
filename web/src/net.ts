@@ -107,11 +107,11 @@ const inPack = (u: string) => {
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
 // The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
-const fetchPiece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => {
+const fetchPiece = async (u: string, at: number, n: number, early?: Promise<Response>): Promise<ArrayBuffer> => {
   const all = whole.get(u);
   if (all) return (await all).slice(at, at + n);
   const t0 = performance.now(),
-    r = await fetch(`${u}?${at}`, { headers: { Range: `bytes=${at}-${at + n - 1}` } });
+    r = await (early ?? fetch(`${u}?${at}`, { headers: { Range: `bytes=${at}-${at + n - 1}` } }));
   if (!r.ok) throw Error(`${u} ${r.status}`);
   seen(r);
   if (r.status === 206) {
@@ -138,7 +138,7 @@ const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => 
     done?.();
   }
 };
-export const part = (u: string, at: number, n: number) =>
+const line = (u: string, at: number, n: number) =>
   new Promise<ArrayBuffer>((ok, no) => {
     queue.push({ u, at, n, ok, no });
     if (queue.length === 1)
@@ -157,3 +157,18 @@ export const part = (u: string, at: number, n: number) =>
             );
       }, 8);
   });
+// A piece the page asked for before this code was there, see index.html: the squares around the start. It can hold more than one of them.
+const opened = new Map<object, Promise<ArrayBuffer>>();
+const early = (u: string, at: number, n: number) => {
+  const e = globalThis.earlyPieces?.find((e) => e.u === u && at >= e.at && at + n <= e.at + e.n);
+  if (!e) return null;
+  const known = opened.get(e) ?? fetchPiece(u, e.at, e.n, e.p);
+  opened.set(e, known);
+  return known.then((b) => {
+    if (b.byteLength !== e.n) throw Error(`${u} came in part`);
+    return b.slice(at - e.at, at - e.at + n);
+  });
+};
+// Some bytes of a pack.
+export const part = (u: string, at: number, n: number) =>
+  early(u, at, n)?.catch(() => line(u, at, n)) ?? line(u, at, n);

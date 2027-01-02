@@ -11,11 +11,16 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
   for(const[i,k]of[['map','minimap'],['ll','position'],['sp','speed'],['data','data'],['cost','prices'],['compass','compass']])$(i).hidden=!is(k,true);let m='';try{m=localStorage.getItem('cityhop-homes')||''}catch{}$('saves').hidden=!m.includes('"at":');r.dataset.still=''}}</script>
 <style>html:not([data-still]) body{visibility:hidden}</style>
 <script>
-// Asks for the files every start needs while the code is still on its way. net.ts and config.ts pick the answers up.
-{let off=[];try{off=[].concat(JSON.parse(localStorage.getItem('city-ride-ui')).off||[])}catch{}const early=window.early={},ask=u=>{const p=early[u]=fetch(u);p.catch(()=>{});return p},q=new URLSearchParams(location.search),c=q.get('town')||'nyc',us=/^\d{5}$/.test(c);ask('ui.json');
- if(us||c==='nyc')for(const f of['spawn'])ask(`data/${us?'us/':''}${c}/${f}.json`);
- if(c==='nyc')for(const f of['index','water'])if(!off.includes(f))ask(`data/nyc/${f}.json.gz`);
- if(us)window.earlyList=ask(`us/versions/${c.slice(0,2)}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['roofs','roofs.json.gz'],['trees','trees.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(v[c]?.[k]&&!off.includes(k=='trees'?'scan':k))ask(`us/${k}/${c}/${v[c][k]}.${end}`)}).catch(()=>{})}
+// Asks for the files every start needs while the code is still on its way. net.ts and config.ts pick the answers up. data/first/ says where the
+// squares of a start are, see pipeline/first.py: so they are asked for at once too, and not after two lists that say the same. It is only a
+// hint: what is used goes by the lists, and a wrong one costs a request and nothing else. The squares of New York are in tests/js/early.test.mjs.
+{let off=[];try{off=[].concat(JSON.parse(localStorage.getItem('city-ride-ui')).off||[])}catch{}const early=window.early={},ask=u=>{if(u in early)return early[u];const p=early[u]=fetch(u);p.catch(()=>{});return p},q=new URLSearchParams(location.search),c=q.get('town')||'nyc',us=/^\d{5}$/.test(c),start=!['near','at','spot'].some(k=>q.has(k))&&!location.hash,st=c.slice(0,2);ask('ui.json');
+ if((us||c==='nyc')&&/^(localhost|127\.|\[::1\])/.test(location.hostname))ask(`data/${us?'us/':''}${c}/spawn.json`);
+ if(c==='nyc'){for(const f of['index','water'])if(!off.includes(f))ask(`data/nyc/${f}.json.gz`);if(start)for(const k of['-1_-2','-1_-1'])for(const f of['json.gz',...(off.includes('photo')?[]:['webp'])])ask(`data/nyc/${k}.${f}`)}
+ if(us){const lists=f=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['roofs','roofs.json.gz'],['trees','trees.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(f?.[k]&&!off.includes(k=='trees'?'scan':k))ask(`us/${k}/${c}/${f[k]}.${end}`)},
+  pieces=(u,all)=>{for(const[at,n]of all||[]){const p=fetch(`${u}?${at}`,{headers:{Range:`bytes=${at}-${at+n-1}`}});p.catch(()=>{});(window.earlyPieces??=[]).push({u,at,n,p})}};
+  fetch(`data/first/${st}.json`).then(r=>r.ok?r.json():{}).then(v=>{const f=v[c];lists(f);if(f&&start){pieces(`us/map/${c}/${f.map}.pack`,f.squares);if(f.photo&&!off.includes('photo'))pieces(`us/photo/${c}/${f.photo}.photo.pack`,f.photos)}}).catch(()=>{});
+  window.earlyList=ask(`us/versions/${st}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>lists(v[c])).catch(()=>{})}}
 </script><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="stylesheet" href="style.css"></head><body>
 <div id="hop" class="soft" aria-hidden="true"></div><div id="load" role="status"><i></i><span></span></div><script>try{const v=sessionStorage.getItem('city-ride-view');sessionStorage.removeItem('city-ride-view');if(v&&v.startsWith('data:image/jpeg'))document.getElementById('hop').style.backgroundImage='url('+v+')'}catch{}</script>
 <div id="marks"></div>

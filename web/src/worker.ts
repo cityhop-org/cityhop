@@ -20,6 +20,7 @@ const answer = async ({ id, o, wet, city }: Question) => {
   }
   say({ id, d }, [...buffers(d)]);
 };
+need().catch(() => {}); // the same file as the page, asked for before the first square comes
 onmessage = ({ data }: MessageEvent<Question>) => {
   void answer(data);
 };

@@ -170,6 +170,8 @@ function lost(k: string, e: unknown) {
 }
 export async function open(sc: T.Scene) {
   scene = sc;
+  // In a desert it takes one more file of code, and the first square would only then find out. need() says so again when it did not come.
+  need().catch(() => {});
   world.idx = await openIndex();
   paved.value = world.idx.city ? 1 : 0;
 }

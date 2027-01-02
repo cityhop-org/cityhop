@@ -227,8 +227,8 @@ export const originOf = (code: string): Promise<Point | null> =>
     .then((i) => i.origin)
     .catch(() => null);
 // On your own computer the lists are where they were built. Online there is one place, so a missing piece is asked for once.
-const spot: Partial<Location> | undefined = 'location' in globalThis ? location : undefined,
-  AT_HOME = !spot || /^(localhost|127\.|\[::1\]|$)/.test(spot.hostname ?? '');
+const spot: Partial<Location> | undefined = 'location' in globalThis ? location : undefined;
+export const AT_HOME = !spot || /^(localhost|127\.|\[::1\]|$)/.test(spot.hostname ?? '');
 const gone = (e: unknown) => e instanceof Error && / 404$/.test(e.message);
 // Exact house numbers, for the few counties that publish them: first a small list of where each street is, then only the piece with the
 // street that was typed. null when there are none, or when they did not come: then the ranges of numbersOf have to do.
