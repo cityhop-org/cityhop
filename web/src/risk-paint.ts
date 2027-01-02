@@ -220,7 +220,7 @@ export function drawFire(g: CanvasRenderingContext2D, v: View, d: FireMap) {
   }
   g.restore();
 }
-const CSS = `.risk-key{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;padding:6px 12px 8px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key b{flex-basis:100%;font-weight:600}.risk-key div{display:flex;align-items:center;gap:6px}.risk-key i{flex:none;width:24px;height:13px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{flex-basis:100%;margin:0;color:var(--muted)}`;
+const CSS = `.risk-key{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;padding:6px 12px 8px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key b{font-weight:600}.risk-key div{display:flex;align-items:center;gap:6px}.risk-key i{flex:none;width:24px;height:13px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{flex-basis:100%;margin:0;color:var(--muted)}`;
 let worn = false;
 // What the patterns mean. which: the layers that are on.
 export function legend(which: { flood: boolean; fire: boolean }) {

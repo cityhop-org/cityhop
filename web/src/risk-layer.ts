@@ -53,7 +53,7 @@ void main() {
 void main() {
   gl_FragColor = texture2D(map, vUv);
   vec2 edge = smoothstep(vec2(0.), vec2(.06), .5 - abs(vUv - .5));
-  gl_FragColor.a *= .8 * edge.x * edge.y * (1. - smoothstep(haze.x, haze.y, vFar));
+  gl_FragColor.a *= .6 * edge.x * edge.y * (1. - smoothstep(haze.x, haze.y, vFar));
   if (gl_FragColor.a < .01) discard;
   #include <colorspace_fragment>
 }`,

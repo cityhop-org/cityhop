@@ -60,11 +60,11 @@ export async function switches(open: () => boolean, name = 'src-') {
   const all = el('ul', { className: 'sources' }),
     lines = el('ul', { className: 'sources' }),
     shades = el('ul', { className: 'sources' });
-  const risky = el('div', {}, el('h3', { textContent: 'Flood and wildfire' }), shades);
+  const risky = el('h3', { textContent: 'Flood and wildfire' });
   const fill = () => {
     all.replaceChildren(...rows.filter((r) => !r.s.line && !r.s.shade).map((r) => r.li));
     shades.replaceChildren(...rows.filter((r) => r.s.shade).map((r) => r.li));
-    risky.hidden = !shades.childElementCount;
+    risky.hidden = shades.hidden = !shades.childElementCount;
     lines.replaceChildren(...rows.filter((r) => r.s.line).map((r) => r.li));
   };
   fill();
@@ -115,6 +115,7 @@ export async function switches(open: () => boolean, name = 'src-') {
       el('h3', { textContent: 'Lines where areas end' }),
       lines,
       risky,
+      shades,
       el('h3', { textContent: 'What the city is made of' }),
       all,
     ),
