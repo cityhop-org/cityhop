@@ -44,3 +44,16 @@ test('a piece of shader is only left out when it says nothing for us', () => {
   assert.ok(!idle(ShaderChunk.specularmap_fragment), 'this one gives specularStrength its value');
   assert.ok(!idle(ShaderChunk.emissivemap_fragment), 'signs are lit by it');
 });
+test('every piece of shader that our copy asks for is in it', () => {
+  const text = readFileSync(join(ROOT, 'web/vendor/three.module.min.js'), 'utf8'),
+    asked = new Set(
+      [...text.matchAll(/#include <(\w+)>/g), ...text.matchAll(/\.((?:\w+_)?pars_fragment)\b/g)].map((m) => m[1]),
+    );
+  assert.ok(
+    asked.has('fog_fragment') && asked.has('colorspace_pars_fragment'),
+    'also those the renderer adds by itself',
+  );
+  // The list of pieces is an object: name:text.
+  const missing = [...asked].filter((n) => n in ShaderChunk && !text.includes(`${n}:`));
+  assert.deepEqual(missing, []);
+});

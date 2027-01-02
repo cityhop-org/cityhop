@@ -94,9 +94,16 @@ const CHANGES = {
   'shaders/ShaderChunk.js': (code) => {
     const all = whole.ShaderChunk,
       keep = pieces(
-        SHADERS.flatMap((s) =>
-          [s === 'basic' || s === 'lambert' ? `mesh${s}` : s].flatMap((n) => [`${n}_vert`, `${n}_frag`]),
-        ),
+        [
+          ...SHADERS.flatMap((s) => [s, `mesh${s}`].filter((n) => `${n}_vert` in all)).flatMap((n) => [
+            `${n}_vert`,
+            `${n}_frag`,
+          ]),
+          // Some the renderer adds by itself, such as how colors reach the screen.
+          ...globSync('webgl/*.js', { cwd: LIB }).flatMap((f) =>
+            [...readFileSync(LIB + f, 'utf8').matchAll(/ShaderChunk\[ *'(\w+)' *\]/g)].map((m) => m[1]),
+          ),
+        ],
         all,
       );
     return code.replace(/^\t(\w+): .*?,?$/gm, (line, name) => {
