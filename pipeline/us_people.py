@@ -29,8 +29,24 @@ from .us_districts import simplify, surface
 YEAR = 2024  # the last of five. A newer one: https://www.census.gov/programs-surveys/acs/news/data-releases.html
 TABLES = "https://www2.census.gov/programs-surveys/acs/summary_file/{y}/table-based-SF/data/5YRData/acsdt5y{y}-{t}.dat"
 TRACTS = "https://www2.census.gov/geo/tiger/GENZ{y}/shp/cb_{y}_us_tract_500k.zip"
+LABELS = "https://www2.census.gov/programs-surveys/acs/summary_file/{y}/table-based-SF/documentation/ACS{y}5YR_Table_Shells.txt"
 RAW, US, TOWN = "raw/us/people", "us", "public-data/nyc"
 NEW_YORK = ("36061", "36005", "36047", "36081", "36085")
+# What these columns have to be called, or the years on the card would be wrong: the Census moves them on now and then.
+CALLED = {
+    "B25038_003": "Moved in 2023 or later",
+    "B25038_004": "Moved in 2020 to 2022",
+    "B25038_005": "Moved in 2010 to 2019",
+    "B25038_006": "Moved in 2000 to 2009",
+    "B25034_002": "Built 2020 or later",
+    "B25034_004": "Built 2000 to 2009",
+    "B25034_005": "Built 1990 to 1999",
+    "B25034_008": "Built 1960 to 1969",
+    "B25034_009": "Built 1950 to 1959",
+    "B11012_003": "With children of the householder under 18 years",
+    "B08301_021": "Worked from home",
+    "B03002_012": "Hispanic or Latino:",
+}
 ERROR = 5  # metres that a border may move when it is made simpler
 SPECK = 2000  # square metres
 CREDIT = {
@@ -109,6 +125,15 @@ def read(path):
                 place, *values = row.rstrip("\n").split("|")
                 out[place[9:]] = np.array([float(v) if v not in ("", ".") else np.nan for v in values])
     return out
+
+
+def same_labels(path):
+    """Stops when a column means something else than it did."""
+    with open(path, encoding="utf-8") as f:
+        rows = [r.rstrip("\n").split("|") for r in f]
+    found = {r[3]: r[4] for r in rows if len(r) > 4}
+    if moved := [f"{k} is {found.get(k)!r}, not {v!r}" for k, v in CALLED.items() if found.get(k) != v]:
+        raise ValueError("The Census changed its columns: " + "; ".join(moved))
 
 
 def total(row, columns):
@@ -203,6 +228,7 @@ def fetch(year=YEAR, folder=RAW):
     os.makedirs(folder, exist_ok=True)
     names = sorted({t for t, *_ in [*SHARES.values(), *MEDIANS.values(), *ETHNICITY.values()]})
     want = {t: (f"{folder}/{t}.dat", TABLES.format(y=year, t=t)) for t in names}
+    want["labels"] = (f"{folder}/shells.txt", LABELS.format(y=year))
     want["tracts"] = (f"{folder}/tracts.zip", TRACTS.format(y=year))
     for path, url in want.values():
         if not os.path.exists(path):
@@ -210,6 +236,7 @@ def fetch(year=YEAR, folder=RAW):
             with open(path + ".part", "wb") as f:
                 f.write(download(url, timeout=900))
             os.replace(path + ".part", path)
+    same_labels(want["labels"][0])
     return {t: want[t][0] for t in names}, want["tracts"][0]
 
 

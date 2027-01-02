@@ -58,6 +58,13 @@ JOBS = {
     "schools": about("Schools", None, ["us/?????.schools.json.gz"], 730, "make schools"),
     "districts": about("School districts", None, ["us/?????.districts.json.gz"], 730, "make districts"),
     "zones": about("School zones", None, ["us/?????.zones.json.gz"], 730, "make zones"),
+    "people": about(
+        "Around here, from the Census",
+        None,
+        ["us/?????.people.json.gz", "us/?????.ethnicity.json.gz"],
+        1460,
+        "make people",
+    ),
     "photo": about("Aerial photos", None, ["us/?????.photo.pack", "us/?????.photo.json.gz"], how="make photos"),
     "objects": about("Street lights, signs and bins", None, ["us/?????.objects.json.gz"], how="pipeline.mapillary"),
     "roofs": about("Measured heights", None, ["us/?????.roofs.json.gz"], how="pipeline.laser"),
