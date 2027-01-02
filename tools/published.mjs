@@ -42,6 +42,7 @@ const ENDS = {
   trees: 'trees.json.gz',
   schools: 'schools.json.gz',
   ways: 'ways.json.gz',
+  roads: 'roads.json.gz',
   districts: 'districts.json.gz',
   facts: 'facts.json.gz',
 };

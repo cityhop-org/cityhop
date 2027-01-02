@@ -1,0 +1,36 @@
+{
+ "name": "City and County of Denver, Assessment Division, through the Colorado Information Marketplace",
+ "url": "https://data.colorado.gov/d/tsdg-z9uy",
+ "licence": "Public domain",
+ "licence_url": "https://data.colorado.gov/d/tsdg-z9uy",
+ "says": "Public Domain",
+ "kind": "socrata",
+ "counties": {
+  "08031": {
+   "address": "https://data.colorado.gov/resource/tsdg-z9uy.json",
+   "where": "res_orig_year_built > 1600"
+  }
+ },
+ "columns": {
+  "shape": "the_geom",
+  "address": "situs_address_line1",
+  "type": "d_class_cn",
+  "year": "res_orig_year_built",
+  "area": "res_above_grade_area",
+  "units": "tot_units"
+ },
+ "types": {
+  "SFR Grade A": "house",
+  "SFR Grade B": "house",
+  "SFR Grade C": "house",
+  "SFR Grade D or E": "house",
+  "SFR Grade A or X, w/RK": "house",
+  "SFR Grade B w/RK": "house",
+  "SFR Grade C, D, or E, w/RK": "house",
+  "RESIDENTIAL-ROWHOUSE": "house",
+  "RESIDENTIAL-CONDOMINIUM": "flat",
+  "RESIDENTIAL-DUPLEX": "2",
+  "RESIDENTIAL-TRIPLEX": "3"
+ },
+ "added_by": "zackasaurus"
+}

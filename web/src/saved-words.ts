@@ -4,8 +4,15 @@ import type { SavedFacts, SavedHome } from './saved.ts';
 import { QUICK, timeTo } from './nearby.ts';
 import { wayOf } from './walks.ts';
 import type { Walk } from './walks.ts';
+import type { Trip } from './drive-words.ts';
+import { wordsOf } from './drive-words.ts';
 export const UNKNOWN = 'Unknown',
   SALE = 'Last sale';
+// A place that matters to someone, and the trips by car to it, one for each home.
+export interface Drives {
+  name: string;
+  trips: Trip[];
+}
 // best: the lowest price or the closest of its row. unsure: an estimate or a best match, see the card of that home.
 export interface Cell {
   text: string; // '' when it is not known
@@ -46,8 +53,21 @@ function wayTo({ near, walks }: SavedFacts, kind: string): [far: number, walk?: 
   const w = walks && Object.hasOwn(walks, kind) ? walks[kind] : undefined;
   return [near[kind], w && { seconds: w[0], metres: w[1] }];
 }
+// … while it is on its way, and nothing where there is no answer: then the line below says why.
+const byCar = ({ name, trips }: Drives): Line => ({
+  label: `${name}, by car`,
+  best: 'quickest',
+  first: false,
+  cells: mark(
+    trips.map((t) => {
+      const { big, more } = wordsOf(t);
+      return cell(big === '–' ? '' : big, more);
+    }),
+    trips.map(({ drive }) => drive?.seconds ?? null),
+  ),
+});
 // The same rows in the same order for every home. Each group is a line of its own, and its first row that is left begins it.
-export function compare(homes: readonly SavedHome[]): Line[] {
+export function compare(homes: readonly SavedHome[], drives: readonly Drives[] = []): Line[] {
   const row = (label: string, of: (f: SavedFacts) => Cell): Line => ({
       label,
       best: '',
@@ -86,6 +106,7 @@ export function compare(homes: readonly SavedHome[]): Line[] {
       row('Bedrooms', (f) => cell(f.beds)),
       row('Bathrooms', (f) => cell(f.baths)),
     ],
+    drives.map(byCar),
     NEAR.map(near),
     [
       {
@@ -97,7 +118,7 @@ export function compare(homes: readonly SavedHome[]): Line[] {
     ],
   ];
   return groups.flatMap((g) =>
-    g.filter(({ cells }) => cells.some((c) => c.text)).map((line, i) => ({ ...line, first: !i })),
+    g.filter(({ cells }) => cells.some((c) => c.text || c.more)).map((line, i) => ({ ...line, first: !i })),
   );
 }
 // The one line under a home in the list.
@@ -110,8 +131,8 @@ export const day = (ms: number) =>
   ms ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'an unknown day';
 export const nameOf = ({ facts: f }: SavedHome) => f.title || `${f.kind || 'Home'} without an address`;
 // For an email or a message. It has the same rows, and no link: that would hold the address.
-export function asText(homes: readonly SavedHome[]) {
-  const rows = compare(homes),
+export function asText(homes: readonly SavedHome[], drives: readonly Drives[] = []) {
+  const rows = compare(homes, drives),
     one = (h: SavedHome, i: number) =>
       [
         nameOf(h) + (h.facts.about ? ' (estimated address)' : ''),
@@ -122,5 +143,5 @@ export function asText(homes: readonly SavedHome[]) {
         ...(h.note ? [`Note: ${h.note}`] : []),
         `Facts from ${day(h.seen)}`,
       ].join('\n');
-  return `Saved homes, from Cityhop. A time with ~ is a guess.\n\n${homes.map(one).join('\n\n')}\n`;
+  return `Saved homes, from Cityhop. A time with ~ is a guess.${drives.length ? ' Times by car are without traffic.' : ''}\n\n${homes.map(one).join('\n\n')}\n`;
 }

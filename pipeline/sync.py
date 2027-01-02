@@ -45,6 +45,7 @@ PARTS = {
     "parts": ("parts.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
     "ways": ("ways.pack", "ways.json.gz"),
+    "roads": ("roads.json.gz",),
 }  # what goes up together
 KINDS = {
     "map": "Streets and buildings",
@@ -64,6 +65,7 @@ KINDS = {
     "parts": "Buildings in parts",
     "trees": "Measured trees",
     "ways": "Streets as a network",
+    "roads": "Main roads as a network",
     "sold": "Homes sold",
     "facts": "Size, rooms and year built",
     "streets": "Search list of streets",
