@@ -3,7 +3,7 @@
 import { reflected, swap } from './light.ts';
 import type { Look } from './looks.ts';
 // u: the spot on the glass in metres from the lower left corner, r: the way the eye looks, with z into the room, size: of the room.
-const ROOM = `vec3 inside(vec2 u,vec3 r,vec3 z,float id,out float lamp){r.z=max(r.z,.02);vec3 t=vec3((r.x>0.?z.x-u.x:-u.x)/(abs(r.x)<1e-4?1e-4:r.x),(r.y>0.?z.y-u.y:-u.y)/(abs(r.y)<1e-4?1e-4:r.y),z.z/r.z);
+const ROOM = `vec3 inside(vec2 u,vec3 r,vec3 z,float id,out float lamp){r.z=max(r.z,.02);vec3 t=vec3((r.x>0.?z.x-u.x:u.x)/max(abs(r.x),1e-4),(r.y>0.?z.y-u.y:u.y)/max(abs(r.y),1e-4),z.z/r.z);
 float m=min(t.x,min(t.y,t.z));vec3 p=vec3(u,0.)+r*m,w=mix(vec3(.30,.27,.22),vec3(.24,.27,.29),h2(vec2(id,2.)))*(.7+.6*h2(vec2(id,9.)));float deep=exp(-p.z*.38);
 vec3 c;if(m==t.z){c=w*.8;float f=h2(vec2(id,floor(p.x*1.1)));c*=p.y<.5+f*1.3?.35+.5*f:1.;c=mix(c,vec3(.25,.17,.12),step(abs(p.x-z.x*.5),.45)*step(abs(p.y-1.65),.3)*step(.5,f));}
 else if(m==t.x){c=w*.9;c*=p.y<.9&&h2(vec2(id,floor(p.z)))>.5?.5:1.;}else if(r.y>0.){c=vec3(.42);}else c=mix(vec3(.16,.10,.06),vec3(.2,.2,.19),step(.5,h2(vec2(id,4.))))*(.8+.3*step(.5,fract(p.x*3.)));

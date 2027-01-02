@@ -4,7 +4,7 @@
 // The page has no copy of a mesh that is on the graphics chip, see chip.ts, and this needs none.
 import type { Item, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
-import { onlyOnChip } from './chip.ts';
+import { dropList, onlyOnChip } from './chip.ts';
 import { Kit } from './buildings/kit.ts';
 import { mBuild, shared, wallShader, walls } from './materials.ts';
 // Red, green and blue as the meshes have them: 0 to 255, the root of the light. See Kit in buildings/kit.ts.
@@ -144,6 +144,6 @@ export function unpaint(t: Tile) {
   for (const mesh of [t.far, ...(t.items ?? []).map((it) => it.mesh)]) {
     if (mesh?.material !== mPaint) continue;
     mesh.material = mBuild;
-    mesh.geometry.deleteAttribute('aP');
+    dropList(mesh.geometry, 'aP');
   }
 }

@@ -67,6 +67,24 @@ const pick = async (page, name) => {
   await page.waitForFunction((on) => ride.picture.ready() === on, name !== 'Normal', { timeout: 30000 });
   await settle(page);
 };
+// The most dots of one line that are white while those above and below are not: no thing in the city looks like that.
+const whiteDots = (page, a) =>
+  page.evaluate(async (s) => {
+    const i = new Image();
+    i.src = 'data:image/png;base64,' + s;
+    await i.decode();
+    const c = new OffscreenCanvas(i.width, i.height).getContext('2d');
+    c.drawImage(i, 0, 0);
+    const d = c.getImageData(0, 0, i.width, i.height).data,
+      low = (x, y) => Math.min(...[0, 1, 2].map((k) => d[(y * i.width + x) * 4 + k]));
+    let most = 0;
+    for (let y = 1; y < i.height - 1; y++) {
+      let n = 0;
+      for (let x = 0; x < i.width; x++) if (low(x, y) > 235 && low(x, y - 1) < 190 && low(x, y + 1) < 190) n++;
+      most = Math.max(most, n);
+    }
+    return most;
+  }, a.toString('base64'));
 // New York on a small web server, and a page to look at it.
 async function start(t, deviceScaleFactor = 1) {
   const asked = [],
@@ -249,7 +267,16 @@ test('painted homes look right on High, whichever comes first, and with rain and
         const [{ mPaint }, { mBuild }] = await Promise.all([import('/src/paint.ts'), import('/src/materials.ts')]);
         return [mPaint, mBuild].map((m) => m.customProgramCacheKey().split(' in ').slice(1).join());
       });
-  const plain = await look();
+  // Buildings in parts take the place of plain blocks with the first steps of the clock.
+  await page.evaluate(() => (window.flow = true));
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => (window.flow = false));
+  const plain = await look(),
+    bytes = () => page.evaluate(() => window.gpu.bytes);
+  // Once up and down, so that all there is has been in sight.
+  await pick(page, 'High');
+  await pick(page, 'Normal');
+  const had = await bytes();
   await paint(true);
   const painted = await look();
   await pick(page, 'High');
@@ -259,6 +286,8 @@ test('painted homes look right on High, whichever comes first, and with rain and
   assert.equal(own, walls, 'painted walls wear all that plain ones do');
   await paint(false);
   const high = await look();
+  const dots = await whiteDots(page, high);
+  assert.ok(dots < 40, `${dots} white dots in one line: where one looks level at a window`);
   assert.ok((await differ(page, high, paintFirst)) > 3, 'one sees the paint');
   await paint(true);
   await same(paintFirst, await look(), 'paint before High, and after it');
@@ -280,19 +309,16 @@ test('painted homes look right on High, whichever comes first, and with rain and
   assert.match(walls, /weather/);
   assert.equal(own, walls, 'also in the rain');
   await weather('clear');
-  await page.waitForFunction(
-    async () => {
-      const { mBuild } = await import('/src/materials.ts');
-      return !mBuild.customProgramCacheKey().includes('weather');
-    },
-    null,
-    { timeout: 30000 },
-  );
+  for (let n = 0; n < 100 && /weather/.test((await worn())[1]); n++) await page.waitForTimeout(200);
+  [own, walls] = await worn();
+  assert.deepEqual([/weather/.test(own), /weather/.test(walls)], [false, false], 'dry again');
   await page.evaluate(() => (window.flow = false));
   await pick(page, 'Normal');
   await same(painted, await look(), 'painted on Normal, before and after');
   await paint(false);
   await same(plain, await look(), 'and without paint');
   assert.deepEqual(wrong, []);
-  assert.ok(!(await page.evaluate(() => Object.keys(window.gpu.sizes).some((s) => /^(2048|4096) x \1$/.test(s)))));
+  const more = (await bytes()) - had,
+    drops = (4200 + 5200) * (48 + 64 + 24); // of the rain and the flakes, which weather.ts keeps
+  assert.ok(Math.abs(more - drops) < 3e5, `${more} bytes more on the chip, of colors and shadows that nobody sees`);
 });
