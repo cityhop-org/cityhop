@@ -62,7 +62,7 @@ export type TaxRecord = [
   units: number,
   address: string,
 ];
-// 0 water, 1 sand, 2 sea, and its rings.
+// 0 water, 1 sand, 2 sea, and its rings. 3 the jets of fountains, one ring of points.
 export type Water = [kind: number, ...rings: number[][]];
 // Wall heights and roof shapes from laser scans, for one square. print: of the version of the square it was made for.
 export type Measured = [buildings: number, heights: number[], roofs: number[], print?: number];
@@ -359,8 +359,9 @@ export const isBeside: Check<Record<string, string[] | undefined>> = table(list(
 // Which files each county has, by kind, and the mark in their names.
 export const isVersions: Check<Record<string, Record<string, string>>> = table(table(isString));
 // A shape of a kind we don't know is left out. Drawing it as water could flood a street.
+const WATERS: unknown[] = [0, 1, 2, 3];
 const isWater = (x: unknown): x is Water =>
-  Array.isArray(x) && (x[0] === 0 || x[0] === 1 || x[0] === 2) && x.slice(1).every((r) => isPairs(r));
+  Array.isArray(x) && WATERS.includes(x[0]) && x.slice(1).every((r) => isPairs(r));
 const isWaters = list(isWater);
 export const isWaterFile = mending(
   fields({ squares: maybe(table(isWaters)) }),

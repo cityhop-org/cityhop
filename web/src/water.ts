@@ -7,7 +7,8 @@ const N = 256,
   S = 512;
 export const WATER = 0,
   SAND = 1,
-  SEA = 2;
+  SEA = 2,
+  JETS = 3; // its one ring is no outline but the jets of fountains, see fountains.ts
 // Red is water, green is sand. Sand comes last: the two sources disagree a little on where the tide is, and a beach should show.
 export function mask(shapes: Water[]) {
   const c = document.createElement('canvas');
@@ -19,7 +20,7 @@ export function mask(shapes: Water[]) {
   g.fillRect(0, 0, N, N);
   for (const kind of [WATER, SAND])
     for (const [what, ...rings] of shapes) {
-      if ((what === SAND) !== (kind === SAND)) continue;
+      if (what === JETS || (what === SAND) !== (kind === SAND)) continue;
       g.fillStyle = what === SAND ? '#0f0' : '#f00';
       g.beginPath();
       for (const r of rings) {
