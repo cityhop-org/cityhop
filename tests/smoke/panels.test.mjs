@@ -26,6 +26,7 @@ const WINDOWS = {
   sky: '#weather:not([hidden]) .kinds button',
   cover: '#covers .sources input',
   live: '#numbers[data-ready] .cover',
+  cust: '#custom[open] fieldset',
 };
 // Live numbers reads files that only the real site has. One that is missing or broken must not take the other parts away.
 const RUN = {
@@ -129,7 +130,7 @@ async function play(t) {
     server.close();
   });
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const open = async (query) => {
+  const open = async (query, before) => {
     const page = await browser.newPage({ viewport: { width: 1100, height: 800 } }),
       errors = [],
       asked = [];
@@ -138,6 +139,7 @@ async function play(t) {
       if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
     });
     page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await before?.(page);
     await page.goto(url + query);
     await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
     return { page, errors, asked };
@@ -157,7 +159,7 @@ test('every window opens on the first click', async (t) => {
       );
       assert.ok(opened, `${name}: #${button} did not open. ${errors.join(' | ')}`);
       // It stays open while riding, also after a click on a switch in it.
-      if (!['cover', 'live'].includes(button)) {
+      if (!['cover', 'live', 'cust'].includes(button)) {
         const panel = { lay: '#layered', filt: '#filter', saves: '#saved', dbg: '#debug', sky: '#weather' }[button],
           choice = page.locator(`${panel} label:has(input[type=checkbox]):visible`).first();
         if (await choice.count()) await choice.click();
@@ -218,16 +220,77 @@ test('time and weather change while riding, are kept, and nothing of the weather
   assert.equal(of('weather'), 1);
   assert.equal((await kept()).weather, 'snow');
   // The time of the place, whatever the computer of the person playing says.
+  assert.equal(asked.filter((p) => p.includes('/us/weather/')).length, 0, 'tests have a fixed hour and clear weather');
   await page.click('#weather .at button');
-  const there = await page.evaluate(() => {
-      const [h, m] = new Date()
-        .toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' })
-        .split(':');
-      return +h * 60 + +m;
-    }),
-    set = Math.round((await kept()).hour * 60);
-  assert.ok((there - set + 1440) % 1440 <= 1, `${set} is not ${there}`);
+  const there = await page.evaluate(() =>
+    new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }),
+  );
+  await page.waitForFunction(
+    (t) => document.querySelector('#weather output').textContent === t,
+    there.toLowerCase().replace(/\s/, ' '),
+    {
+      timeout: 8000,
+    },
+  );
+  assert.equal((await kept()).real, true);
   await page.click('#weather button:has-text("Clear")');
   await dressed(false);
+  assert.deepEqual(errors, []);
+});
+
+// ?real switches on what is off in tests. The clock and the answer are made up.
+const REPORT = { kind: 'snow', at: '2027-01-02T19:51:00.000Z', station: 'Central Park', c: 1 };
+async function thereAt(t, when, answer) {
+  const { open } = await play(t),
+    asked = [],
+    stood = [], // was there a picture when it was asked?
+    { page, errors } = await open('?real', async (page) => {
+      await page.clock.setFixedTime(new Date(when));
+      await page.route('**/us/weather/**', async (r) => {
+        stood.push(await page.evaluate(() => window.ride?.stats?.().firstMs));
+        asked.push(new URL(r.request().url()).pathname);
+        return answer ? r.fulfill({ json: answer }) : r.fulfill({ status: 503 });
+      });
+    }),
+    says = (words) =>
+      page.waitForFunction((w) => document.getElementById('sky').getAttribute('aria-label') === w, words, {
+        timeout: 15000,
+      });
+  return { page, errors, asked, stood, says };
+}
+test('it starts with the time and the weather there, and what someone picks wins', async (t) => {
+  const { page, errors, asked, stood, says } = await thereAt(t, '2027-01-02T20:00:00Z', REPORT);
+  await says('Time and weather: 3:00 pm, snow');
+  assert.deepEqual(asked, ['/us/weather/40.7,-74.0.json'], 'only which few miles, and once');
+  assert.ok(stood[0] > 0, 'asked after the first picture');
+  await page.click('#sky');
+  await page.waitForSelector('#weather:not([hidden])');
+  const panel = () => page.innerText('#weather');
+  assert.match(await panel(), /Weather there now: snow, 34\u00b0F, at 2:51 pm in Central Park\./);
+  assert.match(await panel(), /National Weather Service\. The picture of it is ours/);
+  await page.click('#weather .kinds button:has-text("Fog")');
+  await says('Time and weather: 3:00 pm, fog');
+  assert.match(await panel(), /Your own pick, not the weather there now/);
+  assert.doesNotMatch(await panel(), /National Weather Service/);
+  await page.click('#weather .at button');
+  await says('Time and weather: 3:00 pm, snow');
+  assert.equal(asked.length, 1, 'the answer is kept');
+  assert.deepEqual(errors, []);
+});
+test('at night it starts by day and offers the night, and without an answer the sky is clear', async (t) => {
+  const { page, errors, asked, says } = await thereAt(t, '2027-01-03T03:40:00Z', null);
+  await page.waitForSelector('#said.on button', { timeout: 15000 });
+  assert.match(await page.innerText('#said'), /It\u2019s 10:40 pm there/);
+  await says('Time and weather: 1:00 pm, clear');
+  await page.click('#sky');
+  await page.waitForSelector('#weather:not([hidden])');
+  const now = page.locator('#weather .at button');
+  assert.match(await page.innerText('#weather'), /10:40 pm and dark there\. You see it by day/);
+  assert.equal(await now.getAttribute('aria-pressed'), 'false');
+  await page.click('#said button');
+  await says('Time and weather: 10:40 pm, clear');
+  assert.equal(await now.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.innerText('#weather'), /There is no weather report from there right now/);
+  assert.equal(asked.length, 1, 'never asked again by itself');
   assert.deepEqual(errors, []);
 });

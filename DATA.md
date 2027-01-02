@@ -17,6 +17,7 @@ Only add a source whose terms allow reuse, and list it here. "Anyone can view it
 | [State of Connecticut](https://data.ct.gov/d/5mzw-sjtu) | Homes sold in Connecticut | Public domain |
 | Zillow Research | Typical home values and rents by zip | Free with credit |
 | [Mapillary](https://www.mapillary.com) | Street lights, poles, signals, bins, hydrants and some signs, found in street photos. Two test areas. No photos are kept | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): credit with their name and a link, share under the same licence. Kept in `objects.json.gz`, a file of its own |
+| [National Weather Service](https://www.weather.gov/documentation/services-web-api) | The weather there now: the newest report of an airport close by, else the hourly forecast. Asked by our own Worker for a grid of 0.1 degree, so they do not learn who looks where. Kept 15 minutes, and nowhere else | US government, public domain. Name them as the source, and never so that it looks as if they made or approve of our picture |
 | Three.js | Drawing | MIT |
 
 Public tax records can include people's names. Never download, store or show them.
