@@ -107,7 +107,7 @@ test('the shaders change only while the weather is not clear, and every place to
     was = all.map((m) => m.onBeforeCompile),
     keys = all.map((m) => m.customProgramCacheKey()),
     made = [],
-    chip = { compileAsync: (group) => Promise.resolve(made.push(group.children[0].material.type)) },
+    chip = { compileAsync: (group) => Promise.resolve(made.push(...group.children.map((o) => o.material.type))) },
     falls = weather(scene, cam, chip, light.air, me),
     settle = async () => {
       for (let i = 0; i < 30; i++) {

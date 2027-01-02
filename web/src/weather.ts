@@ -278,8 +278,9 @@ export function weather(
       put(twin, m);
       jobs.push(like(o, twin));
     }
+    const group = new T.Group();
+    if (jobs.length) await R.compileAsync(group.add(...jobs), cam, scene);
     for (const job of jobs) {
-      await R.compileAsync(new T.Group().add(job), cam, scene);
       scene.add(job);
       await nextFrame();
       await nextFrame();
