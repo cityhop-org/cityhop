@@ -220,38 +220,46 @@ export function drawFire(g: CanvasRenderingContext2D, v: View, d: FireMap) {
   }
   g.restore();
 }
-const CSS = `.risk-key{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;padding:6px 12px 8px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key b{font-weight:600}.risk-key div{display:flex;align-items:center;gap:6px}.risk-key i{flex:none;width:24px;height:13px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{flex-basis:100%;margin:0;color:var(--muted)}`;
+const CSS = `.risk-key{margin:0;padding:5px 12px 7px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key div{display:flex;flex-wrap:wrap;gap:0 9px}.risk-key b{font-weight:600}.risk-key i{display:inline-block;width:16px;height:11px;margin-right:4px;vertical-align:-1px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{margin:0;color:var(--muted)}#layered .risk-key{padding:0 16px 12px;border:0}`;
 let worn = false;
-// What the patterns mean. which: the layers that are on.
-export function legend(which: { flood: boolean; fire: boolean }) {
+// What the patterns mean. short: on the small map, where a layer has one line and only what is drawn somewhere near is named. Each pattern is
+// named in full beside the switches, see sourcepanel.ts.
+export function legend(flooded: Look[] | null, burned: Look[] | null, short: boolean) {
   if (!worn) document.head.append(el('style', { textContent: CSS }));
   worn = true;
-  const row = (look: Look) => {
-      const i = el('i');
-      i.style.backgroundImage = `url(${tile(look).toDataURL()})`;
-      return el('div', {}, i, look.name);
-    },
-    parts = (title: string, looks: Look[], empty: string) => [
+  const line = (title: string, looks: Look[]) =>
+    el(
+      'div',
+      {},
       el('b', { textContent: title }),
-      ...looks.map(row),
-      el('p', { textContent: empty }),
-    ];
+      ...looks.map((look) => {
+        const i = el('i');
+        i.style.backgroundImage = `url(${tile(look).toDataURL()})`;
+        return el('span', { title: look.name }, i, short ? look.short : look.name);
+      }),
+    );
   return el(
     'div',
     { className: 'risk-key' },
-    ...(which.flood
-      ? parts(
-          'Flood zones',
-          [FLOOD_LOOK.high, FLOOD_LOOK.coast, FLOOD_LOOK.moderate, FLOOD_LOOK.levee, FLOOD_LOOK.unmapped],
-          'No pattern: minimal hazard on FEMA\u2019s map, not \u201cno risk\u201d.',
-        )
-      : []),
-    ...(which.fire
-      ? parts(
-          'Wildfire',
-          [...FIRE_LOOK.filter((l) => l !== null), NO_FIRE],
-          'Compared with the US. No pattern: low, not \u201cno risk\u201d.',
-        )
-      : []),
+    flooded && line('Flood', flooded),
+    burned && line('Wildfire', burned),
+    el('p', {
+      textContent: short
+        ? 'No pattern: low, not \u201cno risk\u201d'
+        : 'No pattern: FEMA says minimal hazard, the Forest Service low. Neither says \u201cno risk\u201d.',
+    }),
   );
 }
+// All there are, in order, each look once.
+export const FLOODED = [FLOOD_LOOK.high, FLOOD_LOOK.coast, FLOOD_LOOK.moderate, FLOOD_LOOK.levee, FLOOD_LOOK.unmapped];
+export const BURNED = [...FIRE_LOOK.filter((l) => l !== null), NO_FIRE];
+// Those that a county has anywhere.
+export const looksIn = (floods: FloodMap[], fires: FireMap[], unknown: boolean): [flood: Look[], fire: Look[]] => {
+  const kinds = new Set(floods.flatMap((d) => d.zones.map((z) => (z.kind === 'water' ? '' : FLOOD_LOOK[z.kind].name)))),
+    letters = new Set(fires.flatMap((d) => d.rows.flatMap((r) => [...new Set(r)]))),
+    has = (l: Look) => kinds.has(l.name) || (unknown && l === FLOOD_LOOK.unmapped);
+  return [
+    FLOODED.filter(has),
+    BURNED.filter((l) => (l === NO_FIRE ? letters.has('-') : FIRE_LOOK.some((m, i) => m === l && letters.has(`${i}`)))),
+  ];
+};

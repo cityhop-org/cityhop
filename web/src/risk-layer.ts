@@ -5,12 +5,11 @@ import type { Paint } from './border-map.ts';
 import type { FireMap, FloodMap } from './risk-files.ts';
 import * as T from '../vendor/three.module.min.js';
 import { counties, countyAt, now, unpack } from './county.ts';
-import { onConfig } from './config.ts';
 import { el } from './element.ts';
 import { smallMap } from './files.ts';
 import { onMap } from './minimap.ts';
 import { fire, flood } from './risk-files.ts';
-import { drawFire, drawFlood, drawUnknown, legend } from './risk-paint.ts';
+import { drawFire, drawFlood, drawUnknown, legend, looksIn } from './risk-paint.ts';
 import type { View } from './risk-paint.ts';
 import { on } from './sources.ts';
 import { at } from './world.ts';
@@ -130,6 +129,17 @@ export function riskLayer(scene: T.Scene, tiles: Map<string, Tile>) {
   };
   const outline = async (code: string): Promise<Point[][]> =>
     (await smallMap(code))?.counties.slice(0, 1).flatMap(([, , rings]) => rings.map(unpack)) ?? [];
+  // Below the small map, in one line for each layer.
+  const explain = () => {
+    const [flooded, burned] = looksIn(
+      known.flatMap((d) => d.flood ?? []),
+      known.flatMap((d) => d.fire ?? []),
+      known.some((d) => d.land.length > 0),
+    );
+    key.replaceChildren(
+      ...(known.length ? [legend(on('flood') ? flooded : null, on('fire') ? burned : null, true)] : []),
+    );
+  };
   const learn = async (me: Rider) => {
     const which = { flood: on('flood'), fire: on('fire') },
       codes = which.flood || which.fire ? wanted(me) : [],
@@ -151,6 +161,7 @@ export function riskLayer(scene: T.Scene, tiles: Map<string, Tile>) {
     if (k !== asked) return;
     known = found;
     version++;
+    explain();
   };
   onMap.shade = (g, { w, h, r, v }: Paint) => {
     if (!known.length || !v.k) return;
@@ -166,11 +177,6 @@ export function riskLayer(scene: T.Scene, tiles: Map<string, Tile>) {
     }
     g.drawImage(still.c, 0, 0, w, h);
   };
-  onConfig(() => {
-    const which = { flood: on('flood'), fire: on('fire') };
-    key.hidden = !which.flood && !which.fire;
-    key.replaceChildren(...(key.hidden ? [] : [legend(which)]));
-  });
   return {
     frame(me: Rider, fog: T.Scene['fog']) {
       if (tick++ % 15) return;

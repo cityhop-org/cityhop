@@ -250,10 +250,11 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.match(await page.textContent('#home .quick'), /Groceries~\d+ min/);
     assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^about \d+ minute (walk|drive)$/);
   });
-  await t.test('flood and wildfire are two lines, with no word cut off', async () => {
-    const lines = page.locator('#homerisk .says > span');
-    assert.deepEqual(await lines.allTextContents(), ['Flood zone: no digital map', 'Wildfire: medium to very high']);
-    assert.ok(await lines.evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth)));
+  await t.test('flood and wildfire are one line, with no word cut off', async () => {
+    const says = page.locator('#homerisk .says');
+    assert.match(await says.textContent(), /^No (digital )?flood map, (wild)?fire (medium|up) to very high$/);
+    assert.ok(await says.evaluate((e) => e.scrollWidth <= e.clientWidth));
+    assert.ok((await page.evaluate(() => document.getElementById('homerisk').offsetHeight)) <= 28);
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
@@ -681,11 +682,11 @@ test('a click on a house shows a label over it and a card', async (t) => {
       };
       // The X of the card stays in the corner while the card is scrolled. Wherever that puts this line, the two share no pixel, and each answers
       // where it is drawn.
-      const apart = async (page, how) => {
-        const wrong = await page.evaluate(() => {
+      const apart = async (page, how, id = 'homepeople') => {
+        const wrong = await page.evaluate((id) => {
           const box = document.getElementById('home'),
             x = box.querySelector('.closer button'),
-            line = document.querySelector('#homepeople > button'),
+            line = document.querySelector(`#${id} > button`),
             tall = document.createElement('div'),
             bad = [];
           tall.style.height = '900px'; // so that there is something to scroll, whatever else is on the card
@@ -708,8 +709,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
           tall.remove();
           box.scrollTop = 0;
           return bad;
-        });
-        assert.deepEqual(wrong, [], how);
+        }, id);
+        assert.deepEqual(wrong, [], `${id} ${how}`);
       };
       const requests = (kind) => asked.filter((p) => p.includes(`.${kind}.`)).length;
       let arrive;
@@ -742,6 +743,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
       assert.ok(line <= 28, `one line, not ${line} pixels`);
       assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
       await apart(home, 'closed');
+      await apart(home, 'closed', 'homerisk');
       // By keyboard. What it opens is a table with headers, for a screen reader.
       const button = home.locator('#homepeople > button'),
         more = home.locator('#homepeople .more-people');
@@ -788,6 +790,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
         /62% own/.test(document.querySelector('#homepeople button')?.textContent ?? ''),
       );
       await apart(phone, 'closed, on a phone');
+      await apart(phone, 'closed, on a phone', 'homerisk');
       await phone.evaluate(() => document.querySelector('#homepeople > button').click());
       await apart(phone, 'open, on a phone');
       await phone.close();

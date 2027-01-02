@@ -73,6 +73,7 @@ const LATER = [
     'risk-files.ts',
     'risk-layer.ts',
     'risk-paint.ts',
+    'risk-words.ts',
     'people.ts',
     'people-part.ts',
   ],

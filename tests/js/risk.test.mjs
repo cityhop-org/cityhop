@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fireAt, floodAt, isFire, isFlood, readFlood } from '../../web/src/risk-files.ts';
 import { FIRE, FLOOD, MEANS } from '../../web/src/risk-kinds.ts';
 import { closed } from '../../web/src/risk-paint.ts';
+import { riskLines } from '../../web/src/risk-words.ts';
 import worker from '../../worker/index.ts';
 const SAME = { s: 1, x: 0, y: 0 },
   about = {
@@ -48,19 +49,50 @@ test('no word for what is not known says that there is no risk', () => {
     assert.match(MEANS[k][1], /nothing about the risk|flooding is possible|not the same as no risk/, k);
   }
 });
-test('every line about a zone fits on the card', () => {
-  for (const [k, zones] of [
-    ['coast', ['VE', 'V']],
-    ['high', ['AE', 'A99']],
-    ['floodway', ['AE']],
-    ['moderate', ['X']],
-    ['levee', ['X']],
-    ['minimal', ['X']],
-    ['unknown', ['D']],
-    ['elsewhere', ['']],
-  ])
-    for (const z of zones) assert.ok(`Flood zone ${z}: ${MEANS[k][0]}`.length <= 33, k);
-  assert.ok(Math.max(...FIRE.map((w) => `Wildfire: ${w} to very high`.length)) <= 33);
+const ROOM = 35; // letters on the card of a laptop, in the widest of our fonts
+test('the line on the card fits whatever there is to say, and always names the worst', () => {
+  const near = { kind: 'high', name: 'AE', far: 9 },
+    floods = [
+      'none',
+      'lost',
+      'no map',
+      ...[...FLOOD, 'minimal', 'elsewhere'].flatMap((kind) => {
+        const name =
+          { coast: 'VE', high: 'A99', floodway: 'AE', unknown: 'D' }[kind] ??
+          (/mapped|water|elsewhere/.test(kind) ? '' : 'X');
+        return [
+          { kind, name, near: null },
+          { kind, name, near },
+        ];
+      }),
+    ],
+    fires = ['none', 'lost', null];
+  for (let level = 0; level < 5; level++) for (let worst = level; worst < 5; worst++) fires.push({ level, worst });
+  for (const a of floods)
+    for (const b of fires) {
+      const all = riskLines(a, b);
+      if (a === 'none' && b === 'none') {
+        assert.deepEqual(all, []);
+        continue;
+      }
+      const fits = all.find((l) => l.length <= ROOM),
+        what = JSON.stringify([a, b, all]);
+      assert.ok(fits, what);
+      assert.match(fits, /^[A-Z]/, what);
+      if (b?.worst !== undefined) assert.ok(fits.includes(FIRE[b.worst]), what);
+      if (['coast', 'high', 'floodway'].includes(a.kind)) assert.ok(fits.includes(a.name), what);
+      if (a === 'none') assert.doesNotMatch(fits, /flood/i, what);
+      else assert.match(fits, /flood|levee|water/i, what);
+      assert.doesNotMatch(all.join(), /no risk|safe/i);
+    }
+  assert.equal(
+    riskLines({ kind: 'high', name: 'AE', near: null }, { level: 0, worst: 1 }).find((l) => l.length <= ROOM),
+    'Flood AE high risk, wildfire low',
+  );
+  assert.equal(
+    riskLines('no map', { level: 2, worst: 4 }).find((l) => l.length <= ROOM),
+    'No flood map, fire up to very high',
+  );
 });
 test('a file with a line missing, a zone nobody knows or no date is refused as a whole', () => {
   for (const bad of [

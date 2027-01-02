@@ -472,7 +472,7 @@ test('school zones: the card names the schools, warns near a border, and the lin
   assert.deepEqual(errors, []);
   await page.close();
 });
-test('flood and wildfire: two short lines on the card, what it means behind it, and two layers with a legend', async (t) => {
+test('flood and wildfire: one line on the card, what it means behind it, and two layers with a legend', async (t) => {
   // Made-up zones in the metres of Denver's file: AE from 15 m east of a house on, and west of that 100 m of zone X with moderate risk.
   // The squares of the fire map are medium, and very high from 700 m east of the county line on.
   const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
@@ -542,17 +542,18 @@ test('flood and wildfire: two short lines on the card, what it means behind it, 
     await route.continue();
   });
   await openHome(page, line, 300);
-  await opened(/^Flood and wildfire risk/);
+  await opened(/^Flood and wildfire/);
   await page.waitForTimeout(1500);
   const before = await layoutOf(page, 'homerisk');
-  assert.ok(before[0] < 60, `two lines, not ${before[0]}`);
+  assert.ok(before[0] <= 28, `one line, not ${before[0]}`);
   go();
-  await opened(/^Flood zone AE: high risk/);
-  assert.match(await says(), /Wildfire: medium to very high$/);
+  await opened(/^Flood (zone )?AE/);
+  assert.match(await says(), /, (wild)?fire (medium|up) to very high$/);
   assert.deepEqual(await layoutOf(page, 'homerisk'), before, 'nothing moved');
-  const cut = await page.evaluate(() =>
-    [...document.querySelectorAll('#homerisk .says>span')].some((e) => e.scrollWidth > e.clientWidth),
-  );
+  const cut = await page.evaluate(() => {
+    const e = document.querySelector('#homerisk .says');
+    return e.scrollWidth > e.clientWidth;
+  });
   assert.ok(!cut, 'no word is cut off');
   await page.unroute('**/*flood.json.gz');
   const button = page.locator('#homerisk button'),
@@ -571,12 +572,12 @@ test('flood and wildfire: two short lines on the card, what it means behind it, 
   await button.press('Enter');
   // Just outside AE, and then in a county without a digital map: neither may read as safe.
   await openHome(page, line, 160);
-  await opened(/^Flood zone X, near AE/);
+  await opened(/^Flood (zone X |X )?near AE, /);
   await both(page, line, 'seen from Denver');
   await openHome(page, line, -300);
-  await opened(/^Flood zone: no digital mapWildfire: no data yet$/);
+  await opened(/^No digital flood map$/);
   await button.press('Enter');
-  assert.match(await more.innerText(), /says nothing about the risk/);
+  assert.match(await more.innerText(), /says nothing about the risk.*no wildfire map of this county yet/s);
   await page.keyboard.press('Escape');
   // The layers are off at first. Then they are on the ground and on the small map, with a legend below it.
   assert.equal(await page.evaluate(() => ride.risks?.() ?? null), null);
@@ -585,11 +586,31 @@ test('flood and wildfire: two short lines on the card, what it means behind it, 
   await page.click('#lay-flood');
   await until(page, () => ride.risks?.()?.corners > 0);
   const key = page.locator('#map .risk-key');
-  assert.match(await key.textContent(), /Flood zones.*High.*Moderate.*not mapped.*not \u201cno risk\u201d/s);
+  // Only what is drawn near here, and in full beside the switches.
+  await until(page, () => /moderate/.test(document.querySelector('#map .risk-key')?.textContent ?? ''));
+  assert.match(await key.textContent(), /^Flood *high *moderate.*not \u201cno risk\u201d$/s);
+  assert.match(await page.textContent('#layered .risk-key'), /High.*with waves.*Moderate.*Behind a levee.*not mapped/s);
   assert.doesNotMatch(await key.textContent(), /Wildfire/);
   await page.click('#lay-fire');
   await until(page, () => /Wildfire/.test(document.querySelector('#map .risk-key')?.textContent ?? ''));
   await until(page, () => ride.risks().painted === 'flood fire');
+  // The small map grows with it, and still covers nothing of the readout: small and large, in two heights of a window.
+  await page.click('#layered .x');
+  for (const height of [800, 720]) {
+    await page.setViewportSize({ width: 1280, height });
+    for (let n = 0; n < 2; n++) {
+      const [end, top, lines] = await page.evaluate(() => [
+        document.getElementById('hud').getBoundingClientRect().bottom,
+        document.getElementById('map').getBoundingClientRect().top,
+        [...document.querySelectorAll('#map .risk-key > div')].map((e) => e.offsetHeight),
+      ]);
+      assert.ok(top >= end, `the map begins at ${top}, the readout ends at ${end}, in ${height}`);
+      assert.equal(lines.length, 2);
+      await page.click('#mapx');
+    }
+  }
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.click('#lay');
   await page.click('#lay-flood');
   await page.click('#lay-fire');
   await until(page, () => document.querySelector('#map .risk-key') === null && ride.risks().corners === 0);
