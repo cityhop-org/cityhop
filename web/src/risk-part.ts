@@ -8,7 +8,9 @@ import { toLatLon } from './geo.ts';
 import { away, el, opener } from './home-parts.ts';
 import { fire, fireAt, flood, floodAt } from './risk-files.ts';
 import { COMPARED, FIRE, MEANS, isHigh } from './risk-kinds.ts';
-const CSS = `#home #homerisk{padding:0}#homerisk>button{display:flex;align-items:flex-start;width:100%;min-height:54px;padding:7px 18px;border:0;border-radius:0;background:none;color:var(--text);font:14px/20px var(--ui);letter-spacing:0;text-align:left;text-transform:none}#homerisk>button:hover,#homerisk>[aria-expanded=true]{background:color-mix(in srgb,var(--text) 8%,transparent)}#homerisk>button:focus-visible{outline-offset:-2px}#homerisk .says{flex:1;min-width:0}#homerisk .says>span{display:block;min-height:20px;white-space:nowrap}#homerisk .turn{flex:none;margin:5px 2px 0 8px}#home #homerisk [aria-expanded=true] .turn{margin:9px 2px 0 8px}#home .more-risk{padding:8px 18px 10px;font-size:13px;color:var(--muted)}#home .more-risk p+p{margin-top:4px}#home .more-risk b{color:var(--text);font-weight:600}`;
+// The card was full without these lines. So where the window is low, and only then, its parts stand closer together.
+const LOW = `@media(max-height:780px) and (min-width:701px){#home .in:has(#homerisk:not([hidden])){& .cost{padding-top:8px}& .facts{padding-top:6px}& .near{margin-top:6px;padding-bottom:2px}& :is(#homeschool,#homerisk)>button{min-height:46px;padding-block:3px}& #homerisk{margin-top:0}}}`;
+const CSS = `#home #homerisk{padding:0}#homerisk>button{display:flex;align-items:flex-start;width:100%;min-height:54px;padding:7px 18px;border:0;border-radius:0;background:none;color:var(--text);font:14px/20px var(--ui);letter-spacing:0;text-align:left;text-transform:none}#homerisk>button:hover,#homerisk>[aria-expanded=true]{background:color-mix(in srgb,var(--text) 8%,transparent)}#homerisk>button:focus-visible{outline-offset:-2px}#homerisk .says{flex:1;min-width:0}#homerisk .says>span{display:block;min-height:20px;white-space:nowrap}#homerisk .turn{flex:none;margin:5px 2px 0 8px}#home #homerisk [aria-expanded=true] .turn{margin:9px 2px 0 8px}#home #homeschool:not([hidden])+#homerisk{margin-top:0}#home .more-risk{padding:8px 18px 10px;font-size:13px;color:var(--muted)}#home .more-risk p+p{margin-top:4px}#home .more-risk b{color:var(--text);font-weight:600}`;
 let worn = false,
   count = 0;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -109,7 +111,7 @@ export function aboutFire(got: Got<FireMap>, at: Point): Told {
   };
 }
 export function riskPart(at: Point) {
-  if (!worn) document.head.append(el('style', { textContent: CSS }));
+  if (!worn) document.head.append(el('style', { textContent: CSS + LOW }));
   worn = true;
   const flooded = el('span', { textContent: 'Flood and wildfire risk\u2026' }),
     burned = el('span'),

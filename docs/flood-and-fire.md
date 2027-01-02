@@ -88,7 +88,7 @@ Both keep what they download and go on where they stopped.
 | Wildfire, one county | 1 to 25 KB | 0.1 to 13 MB | 4 to 50 seconds |
 | Wildfire, lower 48 states and Hawaii, estimated from 24 counties | 21 MB | 7 GB | 7 hours |
 
-On the page `risk-part.ts` writes the line on the card, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange. High risk is striped and not filled, for a blue street looks like one under water.
+On the page `risk-part.ts` writes two lines on the card, each at most 33 letters, for more does not fit, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange. High risk is striped and not filled, for a blue street looks like one under water.
 
 The simpler lines were checked against the source's own shapes at 12,000 spots in four counties, half of them close to a line: 309 came out in another zone, all but 3 of them within 15 m of a line.
 
