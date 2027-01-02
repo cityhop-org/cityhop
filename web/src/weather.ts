@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import type { Air } from './sky.ts';
 import { copy, isMesh, like, nextFrame, rehearse, sameShader, strip, wear, wears } from './wardrobe.ts';
 import type { Shader } from './wardrobe.ts';
-import { mBuild, mGlow, mHere, mLeaf, mPool, mRoad, mSold, mTree, paved, trustOf } from './materials.ts';
+import { mGlow, mHere, mLeaf, mPool, mRoad, mSold, mTree, paved, trustOf, walls } from './materials.ts';
 const wet = { value: 0 },
   snow = { value: 0 },
   haze = { value: new T.Color() },
@@ -49,7 +49,7 @@ const SHINE = `vec3 own=gl_FragColor.rgb;
 #include <fog_fragment>
 gl_FragColor.rgb=mix(gl_FragColor.rgb,own,.4);`;
 const kindOf = (m: T.Material): Kind => {
-  if (m === mBuild) return 'build';
+  if (walls.has(m)) return 'build';
   if (m === mRoad) return 'road';
   if (m === mLeaf || m === mTree) return 'tree';
   return trustOf(m) ? 'ground' : 'thing';

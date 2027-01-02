@@ -98,6 +98,22 @@ async function start(t, deviceScaleFactor = 1) {
   });
   return { page, asked, at: `http://127.0.0.1:${server.address().port}/?town=nyc&spot=40.740929,-73.988288,118` };
 }
+// In the page, before its own code.
+function frozen() {
+  // The clock of the scene stands still, so two pictures of the same are the same. It only goes on while window.flow is set.
+  const ask = requestAnimationFrame.bind(window);
+  let at = 1e9,
+    last = 0;
+  window.requestAnimationFrame = (f) =>
+    ask((now) => {
+      if (window.flow) at += Math.min(50, now - last);
+      last = now;
+      f(at);
+    });
+  Math.random = () => 0.5;
+  if (!localStorage.getItem('city-ride-ui'))
+    localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, traffic: false, pedestrians: false }));
+}
 test('graphics up and down again', async (t) => {
   const { page, asked, at } = await start(t),
     wrong = [];
@@ -106,14 +122,7 @@ test('graphics up and down again', async (t) => {
     if (/THREE|WebGL|GL_|graphics/i.test(m.text())) wrong.push(m.text().slice(0, 600));
   });
   await page.addInitScript(countGpu);
-  await page.addInitScript(() => {
-    // The clock of the scene stands still, so two pictures of the same are the same.
-    const ask = requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (f) => ask(() => f(1e9));
-    Math.random = () => 0.5;
-    if (!localStorage.getItem('city-ride-ui'))
-      localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, traffic: false, pedestrians: false }));
-  });
+  await page.addInitScript(frozen);
   const open = async () => {
       await page.goto(at);
       await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
@@ -201,4 +210,89 @@ test('High that is too slow draws fewer dots, and then offers Normal', async (t)
   await page.waitForFunction(() => !ride.picture.ready());
   assert.equal(await wide(), 1680, 'as Normal always has');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).graphics), 'normal');
+});
+// Painted homes have a second version of the material of walls, see paint.ts. Whatever comes first, it has to be as good as that one.
+test('painted homes look right on High, whichever comes first, and with rain and X-ray in between', async (t) => {
+  const { page, at } = await start(t),
+    wrong = [];
+  page.on('pageerror', (e) => wrong.push(e.message));
+  page.on('console', (m) => {
+    if (/THREE|WebGL|GL_|graphics|plain light|weather/i.test(m.text())) wrong.push(m.text().slice(0, 300));
+  });
+  await page.addInitScript(countGpu);
+  await page.addInitScript(frozen);
+  await page.goto(at);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => document.getElementById('credit').textContent.includes('Street lights'));
+  await settle(page);
+  const paint = async (yes) => {
+      await page.evaluate(async (yes) => {
+        const { inkOf, paintTile, unpaint } = await import('/src/paint.ts'),
+          coat = { of: (n) => (n % 2 ? inkOf('#257de0') : inkOf('#f47230')), row: () => undefined };
+        for (const q of ride.tiles.values())
+          if (!yes) unpaint(q);
+          else for (const _ of paintTile(q, coat));
+      }, yes);
+      await settle(page);
+    },
+    look = async () => {
+      await page.waitForTimeout(400); // reflections take a few drawings to get there
+      return picture(page);
+    },
+    same = async (a, b, what) => {
+      const d = await differ(page, a, b);
+      assert.ok(d < 1, `${what}: ${d.toFixed(2)}% of the picture differ`);
+    },
+    // Which shader painted walls and plain ones have.
+    worn = () =>
+      page.evaluate(async () => {
+        const [{ mPaint }, { mBuild }] = await Promise.all([import('/src/paint.ts'), import('/src/materials.ts')]);
+        return [mPaint, mBuild].map((m) => m.customProgramCacheKey().split(' in ').slice(1).join());
+      });
+  const plain = await look();
+  await paint(true);
+  const painted = await look();
+  await pick(page, 'High');
+  const paintFirst = await look();
+  let [own, walls] = await worn();
+  assert.match(walls, /the light/);
+  assert.equal(own, walls, 'painted walls wear all that plain ones do');
+  await paint(false);
+  const high = await look();
+  assert.ok((await differ(page, high, paintFirst)) > 3, 'one sees the paint');
+  await paint(true);
+  await same(paintFirst, await look(), 'paint before High, and after it');
+  await page.evaluate(() => ride.picture.hide(true));
+  await same(painted, await look(), 'Normal while X-ray shows');
+  await page.evaluate(() => ride.picture.hide(false));
+  await page.waitForFunction(() => ride.picture.ready(), null, { timeout: 30000 });
+  await same(paintFirst, await look(), 'High after X-ray');
+  const weather = (w) =>
+    page.evaluate(async (w) => {
+      const { setConfig } = await import('/src/config.ts');
+      setConfig({ real: false, weather: w });
+    }, w);
+  await page.evaluate(() => (window.flow = true));
+  await weather('rain');
+  await page.waitForFunction(() => ride.readied(), null, { timeout: 30000 });
+  await page.waitForTimeout(3000);
+  [own, walls] = await worn();
+  assert.match(walls, /weather/);
+  assert.equal(own, walls, 'also in the rain');
+  await weather('clear');
+  await page.waitForFunction(
+    async () => {
+      const { mBuild } = await import('/src/materials.ts');
+      return !mBuild.customProgramCacheKey().includes('weather');
+    },
+    null,
+    { timeout: 30000 },
+  );
+  await page.evaluate(() => (window.flow = false));
+  await pick(page, 'Normal');
+  await same(painted, await look(), 'painted on Normal, before and after');
+  await paint(false);
+  await same(plain, await look(), 'and without paint');
+  assert.deepEqual(wrong, []);
+  assert.ok(!(await page.evaluate(() => Object.keys(window.gpu.sizes).some((s) => /^(2048|4096) x \1$/.test(s)))));
 });
