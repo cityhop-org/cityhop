@@ -152,15 +152,38 @@ Clicking a building opens a card with its sale (`web/src/homes.ts`), and a label
 
 It is a separate file so that a new month of sales never touches the maps. Upload and going back to an earlier version work as in [storage](storage.md).
 
-## Filters and colours
+## What shows over homes
 
-The button beside the search box opens one panel that decides which homes show, in the 3D view, on the price pins and on the small map. It offers only filters that this place has data for: New York's sales do not say what kind of home it is, so that filter is missing there.
+The button beside the search box opens one panel. In it one thing is chosen that colors and labels the homes, and then filters narrow it down.
 
-- **A filter is one line** in `FILTERS` in `web/src/filter.ts`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records. A record that does not say, `null`, is hidden by a filter on that field.
+| Choice | From | Exact? |
+|---|---|---|
+| Sold price and when | the sales files. The start, where there are any | yes |
+| Year built, size | the [tax records](home-facts.md), in New York the city's list of buildings | yes |
+| Typical price of the area | Zillow, by zip code | marked with `~` |
+| School zone, school district | their [borders](school-zones.md) | the panel says to ask the school |
+| Minutes to work, or to another place someone saved | the streets of the map, by car without traffic | marked with `~` |
+| Nothing | | |
+
+- **Only homes and places, never people.** Nothing about who lives somewhere may color, label, filter or sort homes: no age, family, income, race or ethnicity. That would steer people, which fair housing law is about. `tests/js/over-homes.test.mjs` looks at the words of every choice and filter.
+- **A choice is one entry** in `LENSES` in `web/src/lenses.ts`, and a line in `say()` in `web/src/home-lens.ts` that finds the value of a home. What a place has no data for can't be picked and says why, see `missing()` there.
+- **Painted homes.** The homes themselves take the color, and what is not known or filtered out turns pale grey (`web/src/paint.ts`). The meshes that stand get one more list, a color for each corner, and a second version of the material of buildings reads it, 3 ms a frame. So no square is built again and nothing more is drawn. Homes sold keep their glow.
+- **At most eight labels,** the nearest homes that are not hidden. For areas it is one label for each.
+- **Over a county line** each home goes by the records of its own county. Where the county someone is in has none, the legend says so, and the homes behind keep their color.
+- **The colors** of a scale go from light to dark, so that the lightness alone tells the steps apart. Four others are for areas, and two areas side by side never share one.
+- **Nothing of it is fetched at the start.** `web/src/over-homes.ts` comes with the first choice that needs it, tax records only for the squares that stand, and streets only for minutes.
+- **Kept and shared.** The choice stays in the browser. A shared link carries it, `&show=year&only=year.2000.`, for that visit only: the own choice comes back with the next one. Someone's places are never in a link.
+
+![Homes in Denver colored by the year they were built](images/over-homes.jpg)
+
+**Filters**
+
+- **A filter is one entry** in `FILTERS` in `web/src/filter.ts`: its name, a choice or a range, which records it is for and how to read the value. The panel, the count and saving it need no more code. A field that a source never has is left out of its records, and filters nothing. A record that does not say, `null`, is hidden by a filter on that field.
+- **Year, size and bedrooms** are looked up for the homes in the squares around the rider. With such a filter on, the small map shows only sales there.
 - **Everything asks two functions:** `passes(record)` and `colourOf(month, newest)`. A new source makes records like `{of: 'sold', since, price, month, home}` and draws what passes.
 - **Each place counts from its own newest month.** `since` in a record is the newest month of the county its file is of, or of New York. So "within 12 months" can mean since December 2025 on one side of a county line and since February 2024 on the other, in one view. The panel names the month of the county the rider is in.
-- **Colour is how long ago it sold**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record of that place and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for colour-blind people, and keeps clear of the yellow of a chosen home.
-- **Choosing recolours, it never rebuilds.** Squares get new colours a few at a time, 2 ms a frame.
+- **The color of a sale is how long ago it was**, from bright to dark green: 1, 3, 6, 12 months and older, counted from the newest record of that place and not from today, because Connecticut's come out a year late. The panel names the real months. One hue that only gets darker also works for color-blind people, and keeps clear of the yellow of a chosen home.
+- **Choosing recolors, it never rebuilds.** Squares get new colors a few at a time, 2 ms a frame.
 
 Homes for sale and for rent are not in yet, and the panel says so.
 
