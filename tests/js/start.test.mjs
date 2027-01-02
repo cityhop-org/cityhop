@@ -49,6 +49,10 @@ const LATER = [
   ...[
     'coverage.ts',
     'filterpanel.ts',
+    'over-homes.ts',
+    'home-lens.ts',
+    'lenses.ts',
+    'paint.ts',
     'sourcepanel.ts',
     'debug-panel.ts',
     'xray.ts',

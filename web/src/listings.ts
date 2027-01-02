@@ -24,6 +24,7 @@ const COL: Record<string, string | undefined> = { rent: '#12a150', sale: '#1f6fe
     sold: 'Sold',
     unit: 'Sold',
     here: 'You looked up',
+    over: '', // what someone chose to show, see over-homes.ts
   },
   ROOF = 9,
   HIGH = 26,
@@ -167,7 +168,7 @@ export function pins(
       stem = document.createElement('i'),
       tag = document.createElement('b'),
       more = document.createElement('small');
-    e.className = 'pin ' + (WORD[kind] ? kind : 'rent');
+    e.className = 'pin ' + (WORD[kind] === undefined ? 'rent' : kind);
     tag.append(o.price, more);
     more.textContent = o.more;
     if (o.colour) {

@@ -134,7 +134,7 @@ function pinOf(l: Label): Pin {
   const { q } = l.k,
     { over, guess } = lensOf(lensNow() ?? 'none');
   return (l.pin ??= {
-    d: { kind: 'unit', x: q.at[0], y: q.at[1], text: [over, guess].filter(Boolean).join('. ') },
+    d: { kind: 'over', x: q.at[0], y: q.at[1], text: [over, guess].filter(Boolean).join('. ') },
     price: l.said.text,
     more: '',
     z: q.top + 2,
