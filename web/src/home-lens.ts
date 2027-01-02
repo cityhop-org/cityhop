@@ -44,8 +44,9 @@ interface Square {
 }
 // What the tax office may know, as the filters have it.
 type Field = 'year' | 'size' | 'beds';
-const FIELDS: Field[] = ['year', 'size', 'beds'],
-  codeOf = (t: Tile) => countyAt((t.i + 0.5) * S, (t.j + 0.5) * S);
+const FIELDS: Field[] = ['year', 'size', 'beds'];
+// The county a home stands in. A square on a county line has homes of both.
+const codeOf = ({ q }: Known) => countyAt(...q.at);
 const squares = new WeakMap<Tile, Square>();
 const nobody: Since = { newest: '' };
 // A sale goes by the address in the records where both are known: the building it was given can be the one next door.
@@ -62,8 +63,9 @@ const valuesOf = ({ fact, q }: Known): Record<Field, number> => {
   return { year: fact?.year || q.tax?.[3] || q.year, size: one?.area ?? 0, beds: one?.beds ?? 0 };
 };
 // Writes what the tax office knows into the records that the filters ask.
-function learn(k: Known, fields: ReadonlySet<Field>) {
-  const values = valuesOf(k);
+function learn(k: Known) {
+  const values = valuesOf(k),
+    fields = saidIn(codeOf(k));
   k.rows.forEach((r, i) => {
     const sale = k.q.sales?.at(i),
       own = !sale || !k.fact || !differ(sale[5], k.fact.address);
@@ -96,41 +98,43 @@ export function known(t: Tile): Square {
 // Asks the tax records for them, once. done is called when they are here.
 export const lookUp = (t: Tile, done: () => void) => {
   const sq = known(t);
-  return (sq.asked ??= ask(t, sq).then(done));
+  return (sq.asked ??= ask(sq).then(done));
 };
 const readyIn = (t: Tile) => {
   const sq = squares.get(t);
   return sq?.ready ? sq.homes : [];
 };
-async function ask(t: Tile, sq: Square) {
-  const code = codeOf(t);
-  if (await hasRecords(code))
+// Every home around the rider that was looked up.
+export const knownHomes = () => [...tiles.values()].flatMap(readyIn);
+async function ask(sq: Square) {
+  const codes = [...new Set(sq.homes.map(codeOf))],
+    has = await Promise.all(codes.map(hasRecords));
+  if (has.includes(true))
     await Promise.all(
       sq.homes.map(async (k) => {
         k.fact = await recordOf(k.q);
       }),
     );
   sq.ready = true;
-  const before = saidIn(code),
-    fields = new Set(before);
+  const more = new Set<string>(); // the counties whose records say something for the first time
   for (const k of sq.homes) {
-    const values = valuesOf(k);
-    for (const f of FIELDS) if (values[f]) fields.add(f);
+    const code = codeOf(k),
+      values = valuesOf(k),
+      fields = FIELDS.filter((f) => values[f] && !saidIn(code).has(f));
+    if (!fields.length) continue;
+    said.set(code, new Set([...saidIn(code), ...fields]));
+    more.add(code);
   }
-  said.set(code, fields);
-  for (const k of sq.homes) learn(k, fields);
-  if (fields.size === before.size) return;
+  for (const k of sq.homes) learn(k);
   // The first home with a bedroom count, say, shows that the records have them: so it is missing in those read before.
-  for (const o of tiles.values()) if (o !== t && codeOf(o) === code) for (const k of readyIn(o)) learn(k, fields);
-  blank(code, fields);
+  if (more.size) for (const k of knownHomes()) if (more.has(codeOf(k))) learn(k);
+  for (const code of more) blank(code, saidIn(code));
 }
 // Someone rode into another county, whose sales nobody has looked through yet.
 export const entered = () => {
   const code = now.county ?? '';
   blank(code, saidIn(code));
 };
-// Every home around the rider that was looked up.
-export const knownHomes = () => [...tiles.values()].flatMap(readyIn);
 export const passing = (k: Known) => k.rows.some((r) => passes(r));
 // The areas of a kind around here, with a color each.
 interface Parts {

@@ -169,6 +169,7 @@ The button beside the search box opens one panel. In it one thing is chosen that
 - **A choice is one entry** in `LENSES` in `web/src/lenses.ts`, and a line in `say()` in `web/src/home-lens.ts` that finds the value of a home. What a place has no data for can't be picked and says why, see `missing()` there.
 - **Painted homes.** The homes themselves take the color, and what is not known or filtered out turns pale grey (`web/src/paint.ts`). It writes over the colors in the meshes that stand, 3 ms a frame, and keeps the own ones. So no square is built again and nothing more is drawn. Homes sold keep their glow.
 - **At most eight labels,** the nearest homes that are not hidden. For areas it is one label for each.
+- **Over a county line** each home goes by the records of its own county. Where the county someone is in has none, the legend says so, and the homes behind keep their color.
 - **The colors** of a scale go from light to dark, so that the lightness alone tells the steps apart. Four others are for areas, and two areas side by side never share one.
 - **Nothing of it is fetched at the start.** `web/src/over-homes.ts` comes with the first choice that needs it, tax records only for the squares that stand, and streets only for minutes.
 - **Kept and shared.** The choice stays in the browser. A shared link carries it, `&show=year&only=year.2000.`, for that visit only: the own choice comes back with the next one. Someone's places are never in a link.

@@ -8,9 +8,9 @@ import type { Coat, Ink } from './paint.ts';
 import { active, changed } from './filter.ts';
 import { onConfig } from './config.ts';
 import { raised } from './buildings/detail.ts';
-import { onEnter } from './county.ts';
+import { countyAt, onEnter } from './county.ts';
 import { timed } from './frames.ts';
-import { entered, findTimes, known, lookUp, passing, placeFor, say } from './home-lens.ts';
+import { entered, findTimes, known, lookUp, missing, passing, placeFor, saidIn, say } from './home-lens.ts';
 import { OTHERS, lensOf } from './lenses.ts';
 import { lensNow } from './over-need.ts';
 import { inkOf, paintItem, paintTile, unpaint } from './paint.ts';
@@ -210,6 +210,7 @@ function homesAhead(me: Looker): Found[] {
 // The legend on the screen: what the colors mean, and the way to the panel.
 function legend() {
   let named: Found[] = [],
+    lack = '', // why nothing of it is known where someone is
     was = '';
   const box = el('button', {
       id: 'overkey',
@@ -233,7 +234,7 @@ function legend() {
       place = placeFor(show),
       steps = lens.scale?.steps ?? named.slice(0, 4).map(({ l }) => l.said.step),
       title = place ? `Minutes to ${place.name}` : lens.over,
-      rest = active().length ? 'All others' : 'Not known',
+      rest = lack || (active().length ? 'All others' : 'Not known'),
       now = [title, rest, ...steps.map((s) => s.text)].join('|');
     if (now === was) return;
     was = now;
@@ -241,13 +242,30 @@ function legend() {
   };
   onConfig(draw);
   onMine(draw);
-  return (f: Found[]) => {
-    named = f;
-    draw();
+  return {
+    name(f: Found[]) {
+      named = f;
+      draw();
+    },
+    lacks(why: string) {
+      lack = why;
+      draw();
+    },
   };
 }
 export function overHomes() {
-  const name = legend();
+  const key = legend();
+  let asked = '';
+  // Whether this county has what is chosen. Asked again in another one, and once its records say more than before.
+  const check = (me: Looker, show: Show) => {
+    const code = countyAt(me.x, me.y),
+      now = [show, code, saidIn(code).size].join();
+    if (asked === now) return;
+    asked = now;
+    void missing(me).then((m) => {
+      if (asked === now) key.lacks(m[show] ?? '');
+    });
+  };
   onMine(learned);
   onEnter(() => {
     learned();
@@ -270,7 +288,7 @@ export function overHomes() {
       if (!show) return [];
       const areas = areasAhead(me),
         all = areas.length ? areas : homesAhead(me);
-      name(areas);
+      key.name(areas);
       return all.map(({ l, far }) => ({ o: pinOf(l), far, q: null }));
     },
     // A few times a second.
@@ -282,6 +300,7 @@ export function overHomes() {
       }
       later(me);
       const show = lensNow();
+      if (show && tick % 4 === 0) check(me, show);
       if (show && placeFor(show) && tick % 4 === 0) void findTimes(show, me, learned);
       tick++;
     },
