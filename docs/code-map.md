@@ -41,6 +41,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
+    web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
+    web/src/zone-part.ts   what the home card says about them
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
@@ -199,6 +201,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/schools.ts     the closest elementary, middle and high school in the home card. Loaded with the card
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
     pipeline/us_districts.py  borders of school districts, one file per county
+    pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
+    sources/zones/         one settings file per publisher of school zones, see school-zones.md
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

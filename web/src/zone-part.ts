@@ -36,7 +36,7 @@ export function zonePart([x, y]: Point) {
       z = d && zonedFor(d, x, y);
     if (!d || !z?.known) {
       for (const c of cells) c.textContent = UNKNOWN;
-      note.textContent = 'No zone on record here: ask the district';
+      note.textContent = d ? 'No zone on record here: ask the district' : 'The zones did not come. Ask the district';
       return;
     }
     z.lines.forEach(({ text }, n) => {

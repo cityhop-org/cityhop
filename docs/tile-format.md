@@ -201,6 +201,25 @@ One per county (`us/<code>.districts.json.gz`) and one for New York, made by `pi
 - Left out: Vermont's supervisory unions, which lie over the real districts, and areas that belong to no district, such as open water.
 - **Near a border it is a hint, not an answer.** The source is a few metres off too, and districts let some children in from elsewhere. Say "ask the district".
 
+## `zones.json.gz`, school zones
+
+One per county (`us/<code>.zones.json.gz`) and one for New York, made by `pipeline/us_zones.py`, and only where somebody publishes zones that anyone may reuse: see [school-zones.md](school-zones.md). Fetched when the lines of school zones are switched on, or a home card opens. At most 139 KB.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `licence_url` | whom to credit, and the terms |
+| `must_say` | words the publisher wants to see wherever its data is shown. May be missing |
+| `year` | `"2026-27"`, the school year. Show it beside the name |
+| `note` | what there is to choose besides the school of the zone, one or two sentences |
+| `changed` | the day the publisher last changed its map, `""` when it does not say |
+| `error` | 5, how many metres a border may be off from the one in the source |
+| `zones` | `[[level, [[school, grades, x, y], ...], [ring, ...]], ...]`. The level is 0 for elementary, 1 for middle and 2 for high school. No school at all: families choose. Several: the publisher names them all. Grades are like `"K-5"`, or `""`. `x` and `y` are `null` when the school is not on our list for certain. A ring is a position in `rings` |
+| `rings` | `[[x, y, dx, dy, ...], ...]`, a first point and steps, in whole metres from the county's origin. Levels often share them. A spot is inside a zone when it is inside an odd number of its rings |
+
+- **It is not a promise.** Publishers say so themselves. Always say "ask the district".
+- Zones that touch the county are in the file as a whole, so a home at a county line can be told about the one over there.
+- A spot without a zone is not "no school": nobody has published one there.
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -311,6 +330,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | trees: a square | four lists of equal length, inside the square, sizes from 1 to 120 m | each x counts from the one before, `listed` in square.ts | all of the square is refused, and it keeps its estimates |
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
+| school zones | a source, a link, terms, a school year and the note on choice | zone-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | the square is refused, and then the card keeps its guess. A limit that cannot be counts as not known, and a bad `edge` goes |
