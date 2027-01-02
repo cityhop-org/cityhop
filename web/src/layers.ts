@@ -8,6 +8,7 @@ import { DATA } from './town.ts';
 import { at } from './world.ts';
 import { on } from './sources.ts';
 import { ui, setConfig } from './config.ts';
+import { el } from './element.ts';
 // One of its records as a label in the view. z is 0 until the ground below it is known.
 export interface LayerPlace extends Place {
   layer: LayerFile;
@@ -55,15 +56,6 @@ export function layerPlaces(me: { x: number; y: number }, far: number) {
   }
   return out;
 }
-const el = <K extends keyof HTMLElementTagNameMap>(
-  t: K,
-  p: Partial<HTMLElementTagNameMap[K]> = {},
-  ...k: (Node | string)[]
-): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(t), p);
-  e.append(...k);
-  return e;
-};
 export const credit = (l: LayerFile) => [
   el('a', { href: l.url, textContent: l.source, target: '_blank', rel: 'noopener noreferrer' }),
   `. Updated ${l.updated}, added by ${l.updated_by}.`,

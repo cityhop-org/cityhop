@@ -132,6 +132,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames
     web/src/second.ts      what comes right after it, as one file: traffic, names and prices over places, search, the small map, Customize
     web/src/page.ts        finds a part of the page
+    web/src/element.ts     el(), the one way to make a piece of the page
+    web/src/panel.ts       what every panel and large window shares: title, X, Escape, focus, one open at a time
     tests/                 python/, js/ and smoke/ (browser)
     web/src/anywhere.ts    a full US address, looked up in whichever county it is in
     web/src/target.ts      the glow and pin on the house someone looked up, and the spot on the street in front of it

@@ -12,8 +12,9 @@ import type { Go } from './nearby.ts';
 import { away } from './searchbox.ts';
 import { say, spotLink } from './share.ts';
 import { FIRST, town, TOWNS } from './town.ts';
+import { shutter } from './panel.ts';
 const LOOK = `
-#homefar{zoom:var(--k,1);right:16px;top:70px;width:max-content;max-width:340px;padding:0;display:flex;font-size:14px}#homefar[hidden]{display:none}#homefar button{min-height:44px;padding:0 12px;border:0;border-radius:0;background:none;color:var(--text);font:14px/1.3 var(--ui);letter-spacing:0;text-transform:none}#homefar .what{display:flex;flex:1;min-width:0;align-items:center;gap:8px;padding-left:16px;text-align:left}#homefar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#homefar span{flex:none;color:var(--muted);font-size:13px}#homefar .back{flex:none;border-left:1px solid var(--line);font-weight:600}#homefar .shut{flex:none;width:40px;padding:0;border-left:1px solid var(--line);font-size:20px}#homefar button:focus-visible{background:var(--on);color:var(--on-ink)}#homefar button:focus-visible span{color:inherit}@media(hover:hover){#homefar button:hover{background:var(--on);color:var(--on-ink)}#homefar button:hover span{color:inherit}}#homefar :focus-visible{outline-offset:-2px}
+#homefar{zoom:var(--k,1);right:16px;top:70px;width:max-content;max-width:340px;padding:0;display:flex;font-size:14px}#homefar[hidden]{display:none}#homefar button{min-height:44px;padding:0 12px;border:0;border-radius:0;background:none;color:var(--text);font:14px/1.3 var(--ui);letter-spacing:0;text-transform:none}#homefar .what{display:flex;flex:1;min-width:0;align-items:center;gap:8px;padding-left:16px;text-align:left}#homefar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#homefar span{flex:none;color:var(--muted);font-size:13px}#homefar .back{flex:none;border-left:1px solid var(--line);font-weight:600}#homefar .shut{position:static;flex:none;padding:0;border-left:1px solid var(--line)}#homefar button:focus-visible{background:var(--on);color:var(--on-ink)}#homefar button:focus-visible span{color:inherit}@media(hover:hover){#homefar button:hover{background:var(--on);color:var(--on-ink)}#homefar button:hover span{color:inherit}}#homefar :focus-visible{outline-offset:-2px}
 @media(min-width:1200px){#homefar{max-width:440px}}@media(min-width:1091px){body:has(#layered:not([hidden])) #homefar{right:352px}}@media(max-width:1090px){body:has(#layered:not([hidden])) #homefar{display:none}}@media(max-width:700px){#homefar{left:12px;right:12px;top:90px;width:auto;max-width:none}}
 `;
 // Metres. Someone high up sees farther, so there it takes longer. SPARE: how much farther than they ever were since the card opened, for a
@@ -61,7 +62,7 @@ export function farAway(
   line.append(
     press('what', here, { title: 'Open its card here' }, name, far),
     press('back', back, { textContent: 'Go back' }),
-    press('shut', close, { textContent: '\u00d7', title: 'Close', ariaLabel: 'Close this home' }),
+    shutter('this home', close),
   );
   rideOn(line);
   document.head.append(el('style', { textContent: LOOK }));

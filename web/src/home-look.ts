@@ -3,7 +3,7 @@
 const CSS = `
 /* The card about a home. Three sizes: the price, the name, and all else. Bold is the name and the price, grey is what may be skipped. */
 #home{zoom:var(--k,1);right:16px;top:70px;width:340px;padding:0;max-height:calc((100vh - 150px)/var(--k,1));overflow:auto;font-size:14px;line-height:20px}
-#home .x{width:44px;min-height:44px;color:var(--text);font-size:20px}#home :where(p,ul){margin:0;padding:0;list-style:none}#home a{color:var(--text)}
+#home :where(p,ul){margin:0;padding:0;list-style:none}#home a{color:var(--text)}
 #home header{padding:13px 18px 0}#home .row{display:flex;align-items:flex-start;gap:8px;margin-right:26px}#home .row>div{flex:1;min-width:0}#home .row>button{flex:none;margin-top:-3px}#home h2{display:inline;font:600 16px/24px var(--ui);letter-spacing:0;text-transform:none;color:var(--text);outline:0;overflow-wrap:anywhere}#home .where,#home .of{font-size:13px;color:var(--muted)}
 /* One or two numbers side by side. The bar before a sale has the colour of its month, as in the city. */
 #home .cost{padding:12px 18px 0}#home dl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:16px;margin:0}#home dl.wide{grid-auto-columns:auto;justify-content:space-between}#home dt{font:500 12px/20px var(--ui);letter-spacing:calc(var(--track)*.4);text-transform:var(--caps);color:var(--muted)}#home .wide dt{white-space:nowrap}#home dd{margin:0;font:600 24px/30px var(--data);letter-spacing:-.02em}#home dd.word{font-size:16px;letter-spacing:0}#home dd.own{padding-left:9px;border-left:3px solid var(--age)}

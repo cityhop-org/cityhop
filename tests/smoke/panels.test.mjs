@@ -178,6 +178,79 @@ test('every window opens on the first click', async (t) => {
     }
 });
 
+// The panels beside the city, which all come from panel.ts.
+const PANELS = { filt: 'filter', lay: 'layered', dbg: 'debug', sky: 'weather', saves: 'saved' };
+test('one panel is open at a time, its X is large, and Escape goes back to the button that opened it', async (t) => {
+  const { browser, url } = await play(t);
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const page = await browser.newPage({ viewport: size }),
+      errors = [],
+      at = `at ${size.width} px`,
+      shown = () => page.evaluate(() => [...document.querySelectorAll('aside:not([hidden])')].map((e) => e.id)),
+      press = (id) => page.evaluate((id) => document.getElementById(id).click(), id),
+      opened = (id) => page.waitForSelector(`#${id}:not([hidden])`, { timeout: 10000 }),
+      // Where its X is, and what is on top there.
+      cross = (id) =>
+        page.evaluate((id) => {
+          const x = document.querySelector(`#${id} .shut`),
+            r = x.getBoundingClientRect(),
+            top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            box = document.getElementById(id).getBoundingClientRect(),
+            title = document.createRange();
+          title.selectNodeContents(document.querySelector(`#${id} h2`));
+          return {
+            size: [r.width, r.height],
+            icon: x.firstElementChild.getBoundingClientRect().width,
+            free: x.contains(top),
+            corner: [box.right - r.right, r.top - box.top],
+            title: r.left - title.getBoundingClientRect().right,
+          };
+        }, id);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${url}?town=06073&near=32.9935,-117.2600`);
+    await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+    for (const [button, id] of Object.entries(PANELS)) {
+      await press(button);
+      await opened(id);
+      assert.deepEqual(await shown(), [id], `only ${id} is open ${at}`);
+      assert.equal(await page.getAttribute(`#${button}`, 'aria-expanded'), 'true');
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H2', `${id} has the focus ${at}`);
+      const x = await cross(id);
+      assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24, `the X of ${id} is ${x.size} ${at}`);
+      assert.ok(x.free, `something lies over the X of ${id} ${at}`);
+      assert.ok(Math.max(...x.corner.map(Math.abs)) <= 2, `the X of ${id} is in the corner ${at}: ${x.corner}`);
+      assert.ok(x.title >= 0, `the title of ${id} runs into the X ${at}`);
+      // Scrolled down it is still there.
+      await page.evaluate((id) => document.getElementById(id).scrollTo(0, 1e4), id);
+      assert.ok((await cross(id)).free, `the X of ${id} stays in sight ${at}`);
+    }
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await shown(), [], 'Escape closes it');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'saves');
+    for (const [button, id] of Object.entries(PANELS)) {
+      await press(button);
+      await opened(id);
+      await page.click(`#${id} .shut`);
+      assert.deepEqual(await shown(), [], `the X closes ${id} ${at}`);
+      assert.equal(await page.getAttribute(`#${button}`, 'aria-expanded'), 'false');
+    }
+    // The card about a home has the same X.
+    await page.evaluate(async () => {
+      (await ride.homes()).nearest();
+    });
+    await opened('home');
+    const x = await cross('home');
+    assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24 && x.free, `the X of the card ${at}: ${JSON.stringify(x)}`);
+    await page.click('#home .shut');
+    assert.deepEqual(await shown(), []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
 test('time and weather change while riding, are kept, and nothing of the weather is asked for before', async (t) => {
   const { open } = await play(t),
     { page, errors, asked } = await open(''),

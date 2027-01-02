@@ -3,7 +3,6 @@ import type { about } from './about.ts';
 import type { Config } from './config.ts';
 import type { coverage } from './coverage.ts';
 import type { debugPanel } from './debug-panel.ts';
-import type { filterPanel } from './filterpanel.ts';
 import type { PointsSource } from './formats.ts';
 import type { homeCard } from './home-card.ts';
 import type { hover } from './hover.ts';
@@ -11,9 +10,7 @@ import type { garden } from './garden.ts';
 import type { savedPanel } from './saved-panel.ts';
 import type { horizon } from './horizon.ts';
 import type { second } from './second.ts';
-import type { layerPanel } from './sourcepanel.ts';
 import type { weather } from './weather.ts';
-import type { weatherPanel } from './weatherpanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { fields, isNumber, maybe } from './read.ts';
@@ -53,14 +50,9 @@ const credits = must($('by'), HTMLDetailsElement, 'by'),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
 // The debug panel, see debug-panel.ts. While its X-ray view is on, a tap asks where a thing comes from.
-let inside: Promise<ReturnType<typeof debugPanel>> | null = null,
-  looker: ReturnType<typeof debugPanel> | null = null;
+let looker: ReturnType<typeof debugPanel> | null = null;
 // Saved homes, see saved-panel.ts. It takes the place of the card, and a card takes its place.
-let saves: Promise<ReturnType<typeof savedPanel>> | null = null;
-const putAway = () =>
-  void saves?.then((s) => {
-    s.toggle(false);
-  });
+let saves: ReturnType<typeof savedPanel> | null = null;
 // The card about a home, fetched when first wanted. A tap on the 3D view hands it the line of sight from the eye through that point.
 let card: Promise<ReturnType<typeof homeCard>> | null = null,
   opened: ReturnType<typeof homeCard> | null = null;
@@ -74,7 +66,7 @@ const homes3d = () =>
           me,
           () => {
             menu(false);
-            putAway();
+            saves?.toggle(false);
           },
           arrive,
         )),
@@ -306,85 +298,43 @@ $('live').onclick = () => {
   $('live').blur();
   void import('./numbers.ts').then((m) => m.numbers()).catch(late);
 };
-// The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
-let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
-  layered: ReturnType<typeof layerPanel> | null = null;
-let skies: Promise<ReturnType<typeof weatherPanel>> | null = null;
-// Only one panel is open at a time.
-function closeOthers(but: Promise<unknown> | null) {
-  for (const other of [layered, filters, skies, inside])
-    if (other !== but)
-      void other?.then((o) => {
-        o.toggle(false);
-      });
+// The panels beside the city, each fetched with the first click on its button. Only one is open at a time: see panel.ts.
+interface Opens {
+  toggle: (open?: boolean) => void;
 }
-$('filt').onclick = () => {
-  void (filters ??= import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))))
-    .then((p) => {
-      closeOthers(filters);
-      putAway();
-      p.toggle();
-    })
-    .catch((e: unknown) => {
-      filters = null;
-      late(e);
-    });
-};
-// Map layers: every source on or off while riding, see sourcepanel.ts. Its button says how many are off.
-$('lay').onclick = () => {
-  void (layered ??= import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))))
-    .then((p) => {
-      closeOthers(layered);
-      putAway();
-      p.toggle();
-    })
-    .catch((e: unknown) => {
-      layered = null;
-      late(e);
-    });
-};
-$('saves').onclick = () => {
-  void (saves ??= import('./saved-panel.ts').then((m) => m.savedPanel($('saves'), { go: arrive, card: homes3d })))
-    .then((p) => {
-      closeOthers(saves);
-      opened?.close();
-      p.toggle();
-    })
-    .catch((e: unknown) => {
-      saves = null;
-      late(e);
-    });
-};
-$('dbg').onclick = () => {
-  void (inside ??= import('./debug-panel.ts').then(
-    (m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain })),
-  ))
-    .then((p) => {
-      closeOthers(inside);
-      putAway();
-      p.toggle();
-    })
-    .catch((e: unknown) => {
-      inside = null;
-      late(e);
-    });
-};
-// Time and weather, see weatherpanel.ts.
-$('sky').onclick = () => {
-  void (skies ??= import('./weatherpanel.ts').then((m) =>
-    m.weatherPanel($('sky'), { hour: () => hour, set: setHour, traffic: () => rest?.traffic() ?? '' }),
-  ))
-    .then((p) => {
-      closeOthers(skies);
-      putAway();
-      p.toggle();
-      bringWeather();
-    })
-    .catch((e: unknown) => {
-      skies = null;
-      late(e);
-    });
-};
+function opens(id: string, get: () => Promise<Opens>, then = () => {}) {
+  let panel: Promise<Opens> | null = null;
+  $(id).onclick = () => {
+    void (panel ??= get())
+      .then((p) => {
+        p.toggle();
+        then();
+      })
+      .catch((e: unknown) => {
+        panel = null;
+        late(e);
+      });
+  };
+}
+// Their buttons say how many filters are on, and how many layers are off.
+opens('filt', () => import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))));
+opens('lay', () => import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))));
+opens(
+  'saves',
+  () => import('./saved-panel.ts').then((m) => (saves = m.savedPanel($('saves'), { go: arrive, card: homes3d }))),
+  () => opened?.close(),
+);
+opens('dbg', () =>
+  import('./debug-panel.ts').then((m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain }))),
+);
+opens(
+  'sky',
+  () =>
+    import('./weatherpanel.ts').then((m) =>
+      m.weatherPanel($('sky'), { hour: () => hour, set: setHour, traffic: () => rest?.traffic() ?? '' }),
+    ),
+  bringWeather,
+);
 onConfig(offCount);
 function offCount() {
   const n = ui.off.filter((id) => !FALLBACK.off.includes(id)).length,

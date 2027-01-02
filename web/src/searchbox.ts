@@ -18,6 +18,7 @@ import { suggest } from './streets.ts';
 import { searchIndex, withoutNumber } from './search.ts';
 import { hopTo } from './hop.ts';
 import { say } from './share.ts';
+import { el } from './element.ts';
 // Places in the city you are in are a ride, all others a link. The list measures Manhattan from the built-in New York, so in Manhattan's
 // county map, which counts from another point, those stay links too.
 export function own(places: Found[], home: string, county: string | null) {
@@ -479,13 +480,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     close();
     input.blur();
   };
-  const el = <K extends keyof HTMLElementTagNameMap>(t: K, c: string, text?: string): HTMLElementTagNameMap[K] => {
-      const e = document.createElement(t);
-      if (c) e.className = c;
-      if (text != null) e.textContent = text;
-      return e;
-    },
-    NS = 'http://www.w3.org/2000/svg';
+  const NS = 'http://www.w3.org/2000/svg';
   // What to say while there are no rows.
   const nothing = (q: string) => {
     const g = guess(q);
@@ -518,23 +513,23 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       return;
     }
     const top = heading(input.value.trim()),
-      head = top ? [el('p', '', top)] : [];
+      head = top ? [el('p', {}, top)] : [];
     list.replaceChildren(
       ...head,
       ...rows.map((r, i) => {
-        const o = el('div', 'opt'),
+        const o = el('div', { className: 'opt' }),
           s = document.createElementNS(NS, 'svg'),
           p = document.createElementNS(NS, 'path'),
-          t = el('span', 't');
+          t = el('span', { className: 't' });
         o.id = `opt${i}`;
         o.setAttribute('role', 'option');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('aria-hidden', 'true');
         p.setAttribute('d', ICON[r.kind] ?? PLACE);
         s.append(p);
-        t.append(el('b', '', r.title), el('small', '', r.how ? `${r.sub} · ${r.how}` : r.sub));
+        t.append(el('b', {}, r.title), el('small', {}, r.how ? `${r.sub} · ${r.how}` : r.sub));
         o.append(s, t);
-        if (r.point) o.append(el('em', '', away(Math.hypot(r.point[0] - me.x, r.point[1] - me.y), !metric())));
+        if (r.point) o.append(el('em', {}, away(Math.hypot(r.point[0] - me.x, r.point[1] - me.y), !metric())));
         o.onpointerdown = (e) => {
           e.preventDefault();
         };
@@ -548,7 +543,7 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       }),
     );
     const by = new Set(rows.flatMap(({ from }) => (from ? [`${from.name}, ${from.licence}`] : [])));
-    if (by.size) list.append(el('p', 'by', `Exact addresses: ${[...by].join('; ')}`));
+    if (by.size) list.append(el('p', { className: 'by' }, `Exact addresses: ${[...by].join('; ')}`));
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     const same = rows.findIndex((r) => r.name === was);
