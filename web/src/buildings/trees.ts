@@ -3,7 +3,7 @@
 import * as T from '../../vendor/three.module.min.js';
 import { mLeaf, mTree, shared } from '../materials.ts';
 import { rng, rgb } from './kit.ts';
-import { here } from './region.ts';
+import { extra, here } from './region.ts';
 import type { Ground, Vec3 } from '../types.ts';
 
 // The last two are those of a laser scan, kept apart from the guessed ones.
@@ -81,10 +81,10 @@ const blobs: Record<Look, Blob[]> = {
   ],
 };
 
-function start(): Draft {
+export function start(): Draft {
   return { p: [], n: [], c: [], u: [], i: [] };
 }
-function done(G: Draft) {
+export function done(G: Draft) {
   const b = new T.BufferGeometry();
   b.setAttribute('position', new T.Float32BufferAttribute(G.p, 3));
   b.setAttribute('normal', new T.Float32BufferAttribute(G.n, 3));
@@ -94,7 +94,7 @@ function done(G: Draft) {
   shared.add(b);
   return b;
 }
-function limb(G: Draft, a: Vec3, b: Vec3, ra: number, rb: number, c: T.Color, S: number) {
+export function limb(G: Draft, a: Vec3, b: Vec3, ra: number, rb: number, c: T.Color, S: number) {
   const n = G.p.length / 3;
   const ends: [Vec3, number][] = [
     [a, ra],
@@ -176,39 +176,6 @@ export function farTree(kind: Look, detail: number, trunk = 0.085) {
   lump(G, oak ? [0, 0.66, 0, 1.02, 0.33] : [0, 0.75, 0, 0.72, 0.24], CROWN[kind], detail, 1.15, 0.24);
   return done(G);
 }
-// A palm: a thin trunk, old leaves hanging below the top, and fronds that rise and then bend down. near: with each frond in three pieces.
-export function palm(near: boolean) {
-  const G = start(),
-    r = rng(3),
-    LEAF = rgb('#6f8748'),
-    DEAD = rgb('#9a7d55');
-  limb(G, [0, 0, 0], [0.04, 0.93, 0.02], 0.11, 0.075, rgb('#8d7a64'), near ? 7 : 4);
-  limb(G, [0.04, 0.8, 0.02], [0.04, 0.93, 0.02], 0.13, 0.3, DEAD, near ? 7 : 4);
-  const fronds = near ? 26 : 11,
-    bends = near ? [0, 0.38, 0.72, 1] : [0, 0.55, 1];
-  for (let i = 0; i < fronds; i++) {
-    const a = i * 2.39996 + r() * 0.3,
-      up = near ? 1 - (i / fronds) * 1.5 : 0.7 - (i / fronds) * 1.1,
-      c = Math.cos(a),
-      s = Math.sin(a),
-      wide = near ? 0.17 : 0.3,
-      k = 0.75 + r() * 0.45,
-      n = G.p.length / 3;
-    bends.forEach((t, j) => {
-      const out = t * (0.72 + 0.28 * (1 - Math.abs(up))),
-        h = 0.93 + 0.1 * (up * t - t * t * (0.62 + 0.3 * up)),
-        w = wide * Math.sin(0.35 + t * 2.5) * (j === bends.length - 1 ? 0.25 : 1);
-      for (const side of [-1, 1]) {
-        G.p.push(0.04 + c * out - s * w * side, h - Math.abs(w) * 0.05, 0.02 + s * out + c * w * side);
-        G.n.push(c * 0.4, 0.9, s * 0.4);
-        G.c.push(LEAF.r * k, LEAF.g * k, LEAF.b * k);
-        G.u.push(0.02, 0.02);
-      }
-      if (j) G.i.push(n + j * 2 - 2, n + j * 2 - 1, n + j * 2, n + j * 2, n + j * 2 - 1, n + j * 2 + 1);
-    });
-  }
-  return done(G);
-}
 // As heavy as the one above, in four lumps: seen from the air, a wood of single ones looks like eggs.
 const LUMPS: Blob[] = [
   [0, 0.72, 0, 0.78, 0.27],
@@ -229,17 +196,13 @@ const PINES: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeomet
   farTree('pine', 1),
   farTree('pine', 0),
 ];
-const PALMS: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry] = [
-  palm(true),
-  palm(false),
-  palm(false),
-];
-const SHAPE: Record<Kind, [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]> = {
+const SHAPE: Record<
+  Exclude<Kind, 'palm' | 'fan'>,
+  [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry]
+> = {
   oak: [nearTree('oak', 150, 0.4, 0.085), farTree('oak', 1), farTree('oak', 0)],
   pine: PINES,
   slender: PINES,
-  palm: PALMS,
-  fan: PALMS,
   crown: [nearTree('crown', 185, 0.4, 0.08), farCrown(), farTree('oak', 0)],
 };
 
@@ -252,6 +215,11 @@ interface One {
   r: number;
   r2: number;
 }
+// Palms are loaded only where there are any, see desert.ts.
+const shapeOf = (kind: Kind) => {
+  if (kind !== 'palm' && kind !== 'fan') return SHAPE[kind];
+  return extra.desert?.palms() ?? SHAPE.pine;
+};
 // How far the leaves of a shape reach, over the radius it is drawn with.
 const WIDER: Record<Kind, number> = { oak: 1, pine: 1, crown: 1.12, slender: 1, palm: 1, fan: 0.95 };
 const dice = (x: number, y: number) => ({ r: ((x * 37 + y * 91) % 101) / 101, r2: ((x * 13 + y * 7) % 17) / 17 });
@@ -336,7 +304,7 @@ const nameOf = (kind: Kind) => (kind === 'crown' || kind === 'slender' || kind =
 export function trees(grown: Grown[]): Trees {
   const group = new T.Group(),
     sets = grown.map(({ kind, n, mat, col, xy }): Stand => {
-      const F = new T.InstancedMesh(SHAPE[kind][2], mTree, n);
+      const F = new T.InstancedMesh(shapeOf(kind)[2], mTree, n);
       F.instanceMatrix.array.set(mat);
       F.instanceColor = new T.InstancedBufferAttribute(col.slice(), 3);
       F.name = nameOf(kind);
@@ -374,7 +342,7 @@ export function trees(grown: Grown[]): Trees {
     for (let i = 0; i < S.n; i++) if ((S.xy[i * 2] - x) ** 2 + (S.xy[i * 2 + 1] - y) ** 2 < 8100) hit.push(i);
     if (S.N && S.N.instanceMatrix.count < hit.length) clear(S, S.N);
     if (!S.N && hit.length) {
-      S.N = new T.InstancedMesh(SHAPE[S.kind][0], mLeaf, Math.min(S.n, hit.length + 60));
+      S.N = new T.InstancedMesh(shapeOf(S.kind)[0], mLeaf, Math.min(S.n, hit.length + 60));
       S.N.instanceColor = new T.InstancedBufferAttribute(new Float32Array(S.N.instanceMatrix.count * 3), 3);
       S.N.boundingSphere = S.sphere;
       S.N.name = nameOf(S.kind);
@@ -407,7 +375,7 @@ export function trees(grown: Grown[]): Trees {
       px = x;
       py = y;
       for (const S of sets) {
-        S.F.geometry = SHAPE[S.kind][state ? 1 : 2];
+        S.F.geometry = shapeOf(S.kind)[state ? 1 : 2];
         if (state === 2) split(S, x, y);
         else if (S.N) join(S, S.N);
       }

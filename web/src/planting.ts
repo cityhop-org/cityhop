@@ -8,7 +8,7 @@ import type { Planned } from './tile-shape.ts';
 import type { Point, Rect, Segment, Site, Stall } from './types.ts';
 import { at } from './buildings/kit.ts';
 import { nearest, inside } from './buildings/footprint.ts';
-import { here } from './buildings/region.ts';
+import { extra, here } from './buildings/region.ts';
 import { paved } from './materials.ts';
 import { looked } from './real-trees.ts';
 // In the order they travel in.
@@ -62,7 +62,7 @@ type Around = Pick<Site, 'solid' | 'streets' | 'lanes' | 'aisles' | 'drives' | '
 type Free = (x: number, y: number, r: number, me?: number) => boolean;
 const SIZE = 512,
   UNIT = 1.2;
-const dice = (x: number, y: number, n = 0) => {
+export const dice = (x: number, y: number, n = 0) => {
   const v = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(y * 2) * 78.233 + n * 37.719) * 43758.5453;
   return v - Math.floor(v);
 };
@@ -97,7 +97,7 @@ export const row = ({ homes, F, x: sx, y: sy, u, reach }: Planned) =>
       })
     : null;
 // What the steps of plan() share: where things may stand, and what stands already.
-interface Yard {
+export interface Yard {
   out: Plan;
   free: Free;
   tree: (kind: Plant, x: number, y: number, r: number) => void;
@@ -206,44 +206,6 @@ function laneLamps({ out, free }: Yard, lanes: Segment[], s: Planned, cx: number
     }
   }
 }
-// Walls of concrete blocks around the back yard of a house, as nearly every one in a desert town has. No map has them. Halfway to the next house,
-// or a usual distance out, from a third of the way along its side to behind it. free keeps them off streets, drives and buildings.
-const PIECE = 4;
-function blockWalls({ out, free }: Yard, solid: Around['solid'], { x, y, u, yard }: Planned) {
-  if (x === undefined || y === undefined || !u || !yard) return;
-  const { x0, x1, y0, y1 } = yard,
-    world = (a: number, b: number): Point => [x + a * u[0] - b * u[1], y + a * u[1] + b * u[0]],
-    mid = (y0 + y1) / 2,
-    // How far the next building is that way, halved.
-    room = (a: number, b: number, dx: number, dy: number, most: number) => {
-      for (let d = 1.2; d < most * 2; d += 0.6)
-        if (solid(...world(a + dx * d, b + dy * d))) return Math.max(0.6, d / 2);
-      return most;
-    },
-    left = x0 - room(x0, mid, -1, 0, 2.2),
-    right = x1 + room(x1, mid, 1, 0, 2.2),
-    back = y1 + room((x0 + x1) / 2, y1, 0, 1, 7.5),
-    front = y0 + (y1 - y0) * 0.35,
-    run = (a: Point, b: Point) => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        n = Math.max(1, Math.round(l / PIECE));
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n,
-          [p, q] = world(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t),
-          turn = Math.atan2(u[1], u[0]) + Math.atan2(b[1] - a[1], b[0] - a[0]),
-          // A neighbour has put it here already.
-          there = out.blockwall.some(
-            (w) => Math.hypot(w[0] - p, w[1] - q) < PIECE * 0.6 && Math.abs(Math.sin(w[2] - turn)) < 0.4,
-          );
-        if (!there && free(p, q, 0.3)) out.blockwall.push([p, q, turn, l / n, dice(x, y, 11)]);
-      }
-    };
-  run([left, front], [left, back]);
-  run([left, back], [right, back]);
-  run([right, back], [right, front]);
-  run([x0, front], [left, front]);
-  run([x1, front], [right, front]);
-}
 function plantAround(yard: Yard, c: Pick<Around, 'lanes' | 'solid'>, s: Planned, south: boolean) {
   const { lanes } = c;
   const cx = s.cx ?? s.x,
@@ -254,7 +216,7 @@ function plantAround(yard: Yard, c: Pick<Around, 'lanes' | 'solid'>, s: Planned,
     if (b.front && s.beds) treesBefore(yard, b);
   }
   treesAround(yard, s, cx, cy, south);
-  if (here?.dry) blockWalls(yard, c.solid, s);
+  if (here?.dry) extra.desert?.blockWalls(yard, c.solid, s);
   if (s.beds) laneLamps(yard, lanes, s, cx, cy);
 }
 // Car parks: a planted island at the end of a row, cars in about four stalls of ten.

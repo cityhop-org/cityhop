@@ -6,9 +6,8 @@ import * as T from '../../vendor/three.module.min.js';
 import { K, paved } from '../materials.ts';
 import { officeBays } from './bays.ts';
 import { counterclockwise, footing, inside, nearest } from './footprint.ts';
-import { finishOf } from './finish.ts';
 import type { Facts } from './finish.ts';
-import { here } from './region.ts';
+import { extra, here } from './region.ts';
 import { rgb, rng, plane, at, wall, wallQuad, board, opening } from './kit.ts';
 import type { Kit, Opening, Paint, Plane } from './kit.ts';
 import { BOARD, boardWidth } from './signs.ts';
@@ -96,8 +95,9 @@ function walling(S: Pick<Block, 'shop' | 'tower'>, r: () => number, k: number): 
 // The same with what the map says about this very building.
 function dressed(S: Pick<Block, 'shop' | 'tower'>, r: () => number, key: number, height: number, known?: Look) {
   const [color, skin] = walling(S, r, key);
-  if (S.shop || !known) return { color, skin, style: S.tower ? 1 : 0, glow: null, screen: null };
-  const { wall, kind, style, glow, screen } = finishOf({ seed: (key * 0.618) % 1, height, ...known });
+  const more = S.shop || !known ? null : extra.desert?.finishOf({ seed: (key * 0.618) % 1, height, ...known });
+  if (!more) return { color, skin, style: S.tower ? 1 : 0, glow: null, screen: null };
+  const { wall, kind, style, glow, screen } = more;
   return { color: wall, skin: kind, style, glow, screen };
 }
 // How straight the middle m of wall i looks at a road: 1 is straight at it, more is at the car park of a shop.
@@ -335,22 +335,6 @@ function drawOfficeWall(k: Kit, S: Block, e: Edge, near: boolean) {
   board(k, W, 0, l, h - 0.75, h + 0.75, 0.18);
 }
 
-// A line of light along the top of the walls, a wider one on a tower, and up its corners.
-function drawGlow(k: Kit, S: Block, glow: T.Color) {
-  const high = S.tower ? Math.min(3.2, 0.8 + S.H * 0.018) : 0.55;
-  k.ink(glow, K.NEON, 210, S.tower ? 1 : 0);
-  for (const { W, l } of S.edges) {
-    if (l < 2) continue;
-    wallQuad(k, W, 0, l, S.H - 0.3 - high, S.H - 0.3, 0.2);
-    if (S.screen && l > 24 && S.H > 6) {
-      // A bright panel now and then, with nothing on it: what it says would be somebody's name.
-      k.ink(S.screen, K.NEON, 190, 0);
-      for (let s = 9; s + 11 < l; s += 38) wallQuad(k, W, s, s + 11, S.H * 0.42, S.H * 0.8, 0.22);
-      k.ink(glow, K.NEON, 210, 0);
-    }
-    if (S.tower && l > 9) for (const s of [0, l - 0.7]) wallQuad(k, W, s, s + 0.7, S.H * 0.12, S.H - high, 0.2);
-  }
-}
 export function draw(k: Kit, S: Block, near: boolean) {
   const { H, P } = S;
   k.frame(0, 0, S.z, 1, 0);
@@ -362,7 +346,7 @@ export function draw(k: Kit, S: Block, near: boolean) {
       board(k, e.W, -0.05, e.l + 0.05, H - 0.12, H + 0.05, 0.07, -0.25);
     }
   }
-  if (S.glow) drawGlow(k, S, S.glow);
+  if (S.glow) extra.desert?.drawGlow(k, S, S.glow);
   // Roof sits a little below the wall tops, which leaves a parapet.
   const rh = H - Math.min(0.5, H * 0.1),
     pts = P.map((q) => new T.Vector2(q[0], q[1]));

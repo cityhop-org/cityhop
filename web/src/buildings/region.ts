@@ -104,3 +104,10 @@ export const SANDY = ['#b0775a', '#b98d6d', '#a07460', '#bd9c7c', '#93715f', '#a
 export const TILES = ['#a8583a', '#b46a48', '#9c5236', '#b9825f', '#8f6a55'];
 // Clay tile is redder than any shingle. Such roofs keep their colour, others are greyed.
 export const isTile = (c: Color) => c.r > c.b * 1.7 && c.r > c.g * 1.25;
+
+// What only deserts and casino cities need, loaded when a square of one is near. Both the page and the worker wait for it before they shape such
+// a square, see need().
+export const extra: { desert: typeof import('./desert.ts') | null } = { desert: null };
+export async function need(code: string | null = county) {
+  if (!extra.desert && (isDry(code) || isCasino(code))) extra.desert = await import('./desert.ts');
+}

@@ -11,7 +11,8 @@ import { row } from './buildings/townhouse.ts';
 import { PLANTS } from './planting.ts';
 import { K, mBuild, mLeaf, mTree, shared } from './materials.ts';
 import { Kit, rgb } from './buildings/kit.ts';
-import { nearTree, farTree, palm } from './buildings/trees.ts';
+import { nearTree, farTree } from './buildings/trees.ts';
+import { extra } from './buildings/region.ts';
 import { on, onSource } from './sources.ts';
 import { model as street, near as found, paint as signs } from './street-objects.ts';
 
@@ -197,13 +198,14 @@ export function model(kind: string, cars: Partial<Cars> = {}): T.BufferGeometry 
   DRAW[kind]?.(k);
   return k.geometry() ?? new T.BufferGeometry();
 }
+const none = () => new T.BufferGeometry();
 const TREES: Partial<Record<Kind, () => [T.BufferGeometry, T.Material]>> = {
   bloom: () => [nearTree('bloom', 120, 0.4, 0.085), mLeaf],
   bloomFar: () => [farTree('bloom', 1), mTree],
   pine: () => [nearTree('pine', 110, 0.34, 0.05, 0.06), mLeaf],
   pineFar: () => [farTree('pine', 1, 0.06), mTree],
-  palm: () => [palm(true), mLeaf],
-  palmFar: () => [palm(false), mTree],
+  palm: () => [extra.desert?.palms()[0] ?? none(), mLeaf],
+  palmFar: () => [extra.desert?.palms()[1] ?? none(), mTree],
 };
 const BLOSSOM = ['#ffffff', '#ffe9f2', '#f5b8d2', '#e58bb4', '#ffffff'].map(rgb);
 
