@@ -8,7 +8,7 @@ const NEITHER = [
     /^LICENSE$/,
     /^\.claude\//,
     /^\.githooks\//,
-    /^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|workflows\/(issue|ingest|update)\.yml$)/,
+    /^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|workflows\/(issue|ingest|update|again)\.yml$)/,
     /^tests\/js\//,
     /^tests\/python\/test_\w+\.py$/,
   ],

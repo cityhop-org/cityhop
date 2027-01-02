@@ -254,6 +254,11 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     sources/zones/         one settings file per publisher of school zones, see school-zones.md
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
+    tools/smoke-files.mjs  which browser tests run on Linux and which on a Mac, at GitHub
+    tools/passed.mjs       did every part of the browser checks pass? What the checks "browser" and "golden" ask
+    tools/same-files.mjs   were exactly these files tested in their pull request? Then main does not ask for a Mac again
+    tools/no-mac.mjs       starts checks again that never got a Mac. Never one that failed
+    tools/github.mjs       asks GitHub about runs, for the two above
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub
     tools/chrome.mjs       which browser the tests start, so they leave your own Chrome alone
     tools/serve.mjs        the game on your computer: make serve, or as it runs online

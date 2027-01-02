@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { CHANNEL } from '../../tools/chrome.mjs';
+import { CHANNEL, DRAW } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -29,10 +29,7 @@ const server = createServer((req, res) => {
   browser = await chromium.launch({
     channel: CHANNEL,
     headless: true,
-    args:
-      process.platform === 'darwin'
-        ? ['--use-angle=metal']
-        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: DRAW,
   });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 test.after(async () => {

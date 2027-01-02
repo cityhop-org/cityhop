@@ -264,9 +264,14 @@ async function play(t) {
 test('every window opens on the first click', async (t) => {
   const { open, browser, url } = await play(t);
   await numbersWindow(browser, url);
-  for (const [name, query] of Object.entries(PLACES))
+  for (const [name, query] of Object.entries(PLACES)) {
+    // In New York each on a page of its own, so that none has its code from another one. In the county one page does for all: there it is about
+    // what they show, and each is still opened for the first time.
+    const fresh = name === 'New York';
+    let visit = null;
     for (const [button, inside] of Object.entries(WINDOWS)) {
-      const { page, errors } = await open(query);
+      visit ??= await open(query);
+      const { page, errors } = visit;
       await page.evaluate((id) => document.getElementById(id).click(), button);
       const opened = await page.waitForSelector(inside, { timeout: 8000 }).then(
         () => true,
@@ -291,8 +296,13 @@ test('every window opens on the first click', async (t) => {
         assert.ok(await page.isVisible(inside), `${name}: riding closed #${button}`);
       }
       assert.deepEqual(errors, [], `${name}: #${button}`);
-      await page.close();
+      if (fresh) {
+        await page.close();
+        visit = null;
+      }
     }
+    await visit?.page.close();
+  }
 });
 
 // Counting people, see here.ts. It waits for the first picture, and the game must not notice when the counter is away.

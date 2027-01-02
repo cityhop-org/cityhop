@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { CHANNEL } from '../../tools/chrome.mjs';
+import { CHANNEL, DRAW } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
   TYPES = {
@@ -37,7 +37,7 @@ test.before(async () => {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
-  browser = await chromium.launch({ channel: CHANNEL, args: ['--use-angle=metal'] });
+  browser = await chromium.launch({ channel: CHANNEL, args: DRAW });
 });
 test.after(async () => {
   await browser?.close();
@@ -104,7 +104,7 @@ test('on a phone gravity and walls are above Up and Down', async () => {
   // And they don't shine through a panel that takes that place.
   for (const id of ['lay', 'filt', 'saves', 'sky', 'dbg']) {
     await page.click(`#${id}`);
-    await page.waitForTimeout(700);
+    await page.waitForSelector('#pull', { state: 'hidden', timeout: 5000 }).catch(() => {});
     assert.equal(await page.isVisible('#pull'), false, `with ${id} open`);
     await page.keyboard.press('Escape');
   }

@@ -1,0 +1,25 @@
+name: again
+# GitHub has few Macs and gives up on a job after some 15 minutes without one. This starts such a run again, at most three times. A check
+# that ran and failed is never repeated: tools/no-mac.mjs decides, by what GitHub says of the run.
+# It may start runs, so it must never run code of a pull request, nor put a name from one into a command: it checks out main, and takes
+# only the number of the run. A run that starts again has the same rights as before, for a fork none.
+on:
+  workflow_run: {workflows: [test and publish], types: [completed]}
+  # A run that this started may not tell us when it ends, because GitHub starts nothing for what our own token did.
+  schedule:
+    - cron: "7,27,47 * * * *"
+permissions: {}
+concurrency: again
+jobs:
+  again:
+    if: github.event_name == 'schedule' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read, actions: write, checks: read, pull-requests: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false, ref: main}
+      - run: node tools/no-mac.mjs ${RUN:+"$RUN"}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}

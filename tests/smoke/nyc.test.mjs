@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { CHANNEL } from '../../tools/chrome.mjs';
+import { CHANNEL, DRAW } from '../../tools/chrome.mjs';
 import { read } from '../../tools/ts.mjs';
 import { onePlane } from '../one-plane.mjs';
 const ROOT = join(import.meta.dirname, '../..'),
@@ -36,10 +36,7 @@ test.before(async () => {
   browser = await chromium.launch({
     channel: CHANNEL,
     headless: true,
-    args:
-      process.platform === 'darwin'
-        ? ['--use-angle=metal']
-        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: DRAW,
   });
 });
 test.after(async () => {

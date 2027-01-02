@@ -16,6 +16,8 @@
 - Count things rather than time them. Counts are the same on every machine.
 - Made-up names and addresses only. The one exception are the public buildings in `tools/addresses.json`, such as libraries and city halls. Never a home.
 - Never accept a golden picture to make a job pass. Look at it first: `make golden-accept` is for changes that were meant.
+- A wait for a fixed time is for what must *not* happen. For all else wait until it has happened: `waitForFunction`, `waitForSelector`.
+- At GitHub the files named in `tools/smoke-files.mjs` run on Linux without a graphics chip, the others on a Mac. Both start the browser with `DRAW` from `tools/chrome.mjs`, or the same arguments.
 - Coverage may not fall below the limits in `.github/workflows/tests.yml`.
 
 ## Run them
