@@ -11,9 +11,12 @@
 // node tools/video.mjs --extra=us       with the map files in that folder in place of those on the website, before they are uploaded
 // New York comes from this repository, the other places from the website: their files are public, and stay in local/video/us/ after the first
 // time. To have their newest files, take that folder away. The address typed is Las Vegas City Hall, and "Work" is a train station.
-// Homes sold are real, with their real price and month. WHERE THEY ARE IS MASKED: before the game sees a file, the address of every sale is
-// taken out and "A home in Denver" stands in its place, and apartments in New York lose their number. The files that could name a house by
-// themselves are left out for that county. So no house number of a home can come into a picture. Keep it that way.
+// Homes sold are real. NO SINGLE HOME MAY BE FOUND from a picture, so what could lead to one is taken out before the game sees a file:
+//   Denver         every address, and every sale whose price fewer than COMMON homes there share. The pins leave out the month.
+//   New York       the number of an apartment, and every building lower than TALL floors
+//   anywhere else  every address
+// The card with the drive to work and the heart is of a house that is called "Example home" on the screen, on a page that loads no price at all
+// and hides the zip code. The script stops when it finds a price, a zip code or another name there. Keep it that way.
 // Nobody walks about, or they would stand in front of the bunny. The small map and the readout are away: the view is the thing, and they
 // would say where the home is.
 import { spawn, spawnSync } from 'node:child_process';
@@ -42,9 +45,14 @@ const ROOT = join(import.meta.dirname, '..'),
 const CITY_HALL = '495 S Main St, Las Vegas, NV 89101',
   NEW_YORK = '?town=nyc&spot=40.742440,-73.988940,28',
   VEGAS = '?town=32003&near=36.1665,-115.1485',
-  DENVER = '?town=08031&near=39.696,-104.958', // a neighborhood, not a house
-  MASKED = { '08031': 'A home in Denver' },
-  WORK = { name: 'Work', title: 'Union Station', sub: 'Denver, CO', at: [39.7527, -104.9997], county: '08031' },
+  DENVER = '?town=08031&near=39.7392,-104.9903',
+  COMMON = 20,
+  TALL = 12,
+  STREET = [-10496, -6000, 45, 0], // over a neighborhood: metres east and north, height, heading
+  HOME = [-34048, 25856], // in a neighborhood of Las Vegas
+  EXAMPLE = 'Example home',
+  LINES = ['counties', 'districts', 'zones', 'cities', 'zips'],
+  WORK = { name: 'Work', title: 'City Hall', sub: 'Las Vegas, NV', at: [36.1672, -115.1485], county: '32003' },
   LIVE = 'https://cityhop.cityhop.workers.dev',
   EXTRA = 'e'.repeat(10), // stands for a version of a file, as the website has them
   spots = process.argv
@@ -61,10 +69,8 @@ if (!sheet && !pictures && !spots && spawnSync('ffmpeg', ['-version']).error) {
   process.exit(1);
 }
 
-// The versions of a state's counties, without the files that name a house, and with what is not on the website yet.
+// The versions of a state's counties, with what is not on the website yet.
 function versions(all) {
-  for (const code of Object.keys(MASKED))
-    if (all[code]) for (const kind of ['addr', 'points', 'facts']) delete all[code][kind];
   for (const dir of extra ?? [])
     for (const f of readdirSync(dir)) {
       const [, code, rest] = /^(\d{5})\.(.+)$/.exec(f) ?? [];
@@ -91,17 +97,31 @@ async function ofCounty(path, range) {
   }
   let body = readFileSync(file);
   const [, sold] = /^\/us\/sold\/(\d{5})\//.exec(path) ?? [];
-  if (sold) body = gzipSync(JSON.stringify(withoutAddresses(JSON.parse(gunzipSync(body)), MASKED[sold] ?? 'A home')));
+  if (sold) body = gzipSync(JSON.stringify(masked(JSON.parse(gunzipSync(body)), sold)));
   if (path.startsWith('/us/versions/')) body = Buffer.from(JSON.stringify(versions(JSON.parse(body))));
+  // Typical prices of a zip code would stand beside an address.
+  if (path.startsWith('/us/around/')) {
+    const d = JSON.parse(gunzipSync(body));
+    if (d.prices) Object.assign(d.prices, { zips: {}, areas: [] });
+    body = gzipSync(JSON.stringify(d));
+  }
   return { status: range ? 206 : 200, body };
 }
-// Homes sold in a county: the real price and month, and no address.
-function withoutAddresses(d, name) {
-  for (const list of Object.values(d.squares)) for (const sale of list) sale[5] = name;
+// Homes sold in a county, without addresses, and in Denver only at prices that many homes share, as the pins round them.
+function masked(d, code) {
+  const shown = (price) => (price < 1000 ? price : `${(price / 1000).toFixed(price < 10000 ? 2 : 1)}M`),
+    count = new Map();
+  for (const [, , price] of Object.values(d.squares).flat())
+    count.set(shown(price), (count.get(shown(price)) ?? 0) + 1);
+  for (const [square, list] of Object.entries(d.squares))
+    d.squares[square] = list
+      .filter((sale) => code !== '08031' || count.get(shown(sale[2])) >= COMMON)
+      .map((sale) => sale.with(5, 'A home'));
   return d;
 }
-// Apartments sold in New York: on the real building and floor, for the real price and month, and without their number.
+// Apartments sold in New York: on the real building and floor, for the real price and month, without their number, in tall buildings only.
 function withoutUnits(square) {
+  if (square.s) square.s = square.s.filter(([, floors]) => floors >= TALL);
   for (const [, , flats] of square.s ?? []) for (const flat of flats) flat[0] = 'Sold';
   return square;
 }
@@ -215,7 +235,7 @@ await page.addInitScript((work) => {
 #film p:empty{display:none}
 #film svg{position:absolute;width:30px;height:30px;transform-origin:4px 3px;filter:drop-shadow(0 1px 2px #0009)}
 #hud,#map,#compass{visibility:hidden!important}
-#help,#corner,.past #lay b{display:none!important}
+#help,#corner,.past #lay b,.prices .pin small,.example #home .where,.example #home nav{display:none!important}
 .bare .p,.bare #marks,.bare #foot{display:none!important}
 </style><p></p><svg viewBox="0 0 24 24"><path d="M4 2v17l4.500-4 3 7 3-1.300-3-6.700h6z" fill="#fff" stroke="#111" stroke-width="1.300"/></svg>`;
         document.documentElement.append(box);
@@ -347,10 +367,9 @@ const FREMONT = [-15768, 27132, 2.065],
   EVENING = [-18309, 19560, 85, 0],
   OVER = [-18309, 19700, 95, 0];
 
-// Stands in front of a home that sold once, near the rider, on a side from which nothing hides it, and close to a street.
-const atHome = (near = null) =>
-  page.evaluate(async (near) => {
-    const [hx, hy] = near ?? [window.ride.me.x, window.ride.me.y];
+// Stands in front of a house near a spot, on a side from which nothing hides it, and close to a street.
+const atHome = (near = HOME) =>
+  page.evaluate(async ([hx, hy]) => {
     const { buildings, hit } = await import('/src/homes.ts'),
       { at } = await import('/src/world.ts'),
       AWAY = 24,
@@ -385,9 +404,7 @@ const atHome = (near = null) =>
         );
       return !taken && seen?.id === q.id ? [x, y] : null;
     };
-    const sold = (q) =>
-      near || (q.sales?.length === 1 && q.sales.every(([x, y]) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1));
-    for (const q of all.filter(sold).slice(0, 80))
+    for (const q of all.slice(0, 80))
       for (let k = 0; k < 16; k++) {
         const a = (k * Math.PI) / 8,
           spot = seenFrom(q, a);
@@ -414,28 +431,55 @@ const onScreen = () =>
       }
     throw Error('the house is not on the screen');
   });
-async function openHome() {
-  await open(DENVER);
-  // No cars in front of the house.
-  await page.evaluate(async () => {
+// Changes settings in the page, as someone could in its panels.
+const set = (to) =>
+  page.evaluate(async (to) => {
     const { setConfig } = await import('/src/config.ts');
-    setConfig({ traffic: false });
-  });
-  await until('the sales', async () => {
-    const { buildings } = await import('/src/homes.ts');
-    return [...window.ride.tiles.values()].some((q) => buildings(q).some((b) => b.sales));
-  });
-  await atHome();
+    setConfig(to);
+  }, to);
+// A street with homes sold, from a little above.
+async function openStreet() {
+  await open(DENVER);
+  await fly(STREET);
+  await calm();
+  await until('the prices', () => document.querySelectorAll('#marks .pin').length > 5);
+  await draw(); // brings the styles that hide the months
+  await page.evaluate(() => document.body.classList.add('prices'));
   await calm();
 }
-// Nothing is filmed or kept when the card or the label over the roof names anything but the masked home.
+// A house that is only an example, without sales. The typical prices are taken out of the file, see ofCounty().
+async function openExample() {
+  await open(VEGAS);
+  await set({ traffic: false, off: ['sold', 'prices', ...LINES] });
+  await sky(13);
+  await stand(...HOME, 0, 5);
+  await calm();
+  await atHome();
+  await draw(); // brings the styles that hide the zip code
+  await page.evaluate((name) => {
+    document.body.classList.add('past', 'example');
+    // Before anything is painted, whatever the card and the label call it becomes its new name.
+    const rename = () => {
+      for (const e of document.querySelectorAll('#homet, #homelabel text:first-of-type'))
+        if (e.textContent !== name) e.textContent = name;
+    };
+    new MutationObserver(rename).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, EXAMPLE);
+  await calm();
+}
+// Nothing is filmed or kept while the card says more than it may.
 async function cardOpen() {
   await until('the card', walked);
-  const names = await page.evaluate(() => [
-    document.querySelector('#homet').textContent.trim(),
-    document.querySelector('#homelabel text')?.textContent.trim(),
-  ]);
-  if (names.some((name) => name !== MASKED['08031'])) throw Error('The card shows more than the masked address');
+  const { names, text } = await page.evaluate(() => ({
+    names: [...document.querySelectorAll('#homet, #homelabel text:first-of-type')].map((e) => e.textContent),
+    text: ['home', 'homelabel', 'marks']
+      .map((id) => document.getElementById(id))
+      .map((e) => e?.innerText ?? e?.textContent)
+      .join(' '),
+  }));
+  if (names.length < 2 || names.some((name) => name !== EXAMPLE)) throw Error('The example has another name');
+  const [found] = /.{0,30}(\$\s?\d|\b\d{5}\b).{0,10}/s.exec(text) ?? [];
+  if (found) throw Error(`Beside the example stands: ${found}`);
 }
 // Places over New York: metres east and north, height, heading. A park, and a tower where several flats were sold.
 const PARK = [-353, -960, 108, 0.49],
@@ -532,26 +576,31 @@ const SCENES = {
     mouse.x = -50;
     await roll(0.6);
   },
+  // Two halves that are never on the screen together: real prices over a street, and the card of an example without any price.
   async home() {
-    await openHome();
-    Object.assign(mouse, { x: 300, y: 600 });
-    say('Click a home');
-    await roll(0.4);
-    await glide(...(await onScreen()), 0.7);
+    await openStreet();
+    say('See what homes sold for');
+    await roll(1.6, (t) => fly(STREET, [STREET[0], STREET[1] + 45, STREET[2], STREET[3]], t));
+    await openExample();
+    Object.assign(mouse, { x: 420, y: 560 });
+    say('Example home: how long to work');
+    await glide(...(await onScreen()), 0.5);
     await press();
     await cardOpen();
-    say('What it sold for, and how long to work');
-    await roll(1.8);
-    say('Save it, and compare it with others');
-    await click('#home .save', 0.5);
-    await roll(0.3);
-    // The first home saved brings a button with the count to the top bar. The pointer shows the way to it.
+    await roll(1.2);
+    say('Example home: save it, and compare');
+    await click('#home .save', 0.4);
+    await roll(0.2);
+    // The first one saved brings a button with the count to the top bar. The pointer shows the way to it.
     const bar = await page.locator('#saves').boundingBox();
-    if (bar) await glide(bar.x + bar.width / 2, bar.y + bar.height / 2, 0.45);
-    await roll(0.4);
+    if (bar) await glide(bar.x + bar.width / 2, bar.y + bar.height / 2, 0.4);
+    await roll(0.35);
     const homes = await page.evaluate(() => localStorage.getItem('cityhop-homes'));
     if (!homes?.includes('"at":')) throw Error('The home was not saved');
-    writeFileSync(SAVED, JSON.stringify(homes));
+    // What is kept for the scenes after this one has no name of a street either.
+    const kept = JSON.parse(homes);
+    for (const h of kept.homes) Object.assign(h.facts, { title: EXAMPLE, zip: '' });
+    writeFileSync(SAVED, JSON.stringify(JSON.stringify(kept)));
   },
   washington: () => past('?town=11001&spot=38.8899,-77.0150,90,70', 'Washington, DC'),
   stlouis: () => past('?town=29510&spot=38.6247,-90.1775,270,200', 'St. Louis', 90),
@@ -615,6 +664,8 @@ const PICTURES = {
   },
   async address() {
     await open(NEW_YORK);
+    await set({ off: ['sold', ...LINES] }); // an address and a price never share a picture
+    await page.evaluate(() => document.body.classList.add('past'));
     await page.click('#q');
     await page.keyboard.type(CITY_HALL);
     await until('the address', () => /Main St/.test(document.querySelector('#go [role=listbox]')?.textContent ?? ''));
@@ -627,7 +678,7 @@ const PICTURES = {
     await until('the panel', () => !!document.querySelector('#filter:not([hidden])'));
   },
   async nearby() {
-    await openHome();
+    await openExample();
     await page.mouse.click(...(await onScreen()));
     await cardOpen();
   },

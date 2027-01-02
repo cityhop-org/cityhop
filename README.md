@@ -18,11 +18,11 @@
 |---|---|
 | ![The search box with an address in Las Vegas typed in New York](docs/images/address.jpg) | **Look up an address.** Or a street, a place, a town or a zip code, anywhere in the US. You land in front of it, and can walk, ride or fly on from there, also over the county line. |
 | ![New York with the floors lit where an apartment was sold](docs/images/sold.jpg) | **See what homes sold for.** Real sales from public records, in 243 counties and Manhattan so far, colored by how long ago, with filters. Elsewhere you see typical prices and rents. |
-| ![The card of a home, with its price, the time to work, and the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, and the closest schools with their grades and sizes. Add the place where you work, and it says how long the drive is. In 100 counties and New York it also names the schools the home is zoned for. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
+| ![The card of an example home, with the time to work and the closest shops, parks and schools](docs/images/nearby.jpg) | **Click a home.** What is known about it, and what is nearby: groceries, parks and coffee with walking times along real streets, and the closest schools with their grades and sizes. Add the place where you work, and it says how long the drive is. In 100 counties and New York it also names the schools the home is zoned for. In 98 counties also what tax records say: mostly the year it was built and its size, and in 15 of them bedrooms and bathrooms. Save homes with the heart, and compare up to four side by side. They are kept in your browser only. |
 | ![The panel with map layers beside a park in New York](docs/images/layers.jpg) | **Switch map layers on and off.** See what each source adds, and which ones this place has. |
 | ![A street in New York in the rain, and the panel for time and weather](docs/images/weather.jpg) | **Change the time and the weather.** You start with the real local time and weather. Then see it at night, in rain, snow or fog. |
 
-The homes sold in these pictures are real, with their real price and month. Their addresses are hidden.
+The sales in these pictures are real, without the number of the apartment. The home on the card is only an example.
 
 ## How we choose
 
