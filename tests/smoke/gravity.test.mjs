@@ -61,7 +61,19 @@ test('gravity, walls, and the card of a home far away', async (t) => {
       const { x, y, h, z } = ride.me;
       return around(ride.tiles, x, y, x, y).some((b) => b.top > (h ?? 0) + z + 2 && inside(b.P, x, y));
     };
+    // The time in the game: a slow machine has few frames, and each counts for 0.05 seconds at most.
+    window.played = 0;
+    let last = performance.now();
+    requestAnimationFrame(function count(now) {
+      window.played += Math.min(0.05, Math.max(0, now - last) / 1000);
+      last = now;
+      requestAnimationFrame(count);
+    });
   });
+  const play = async (seconds) => {
+    const end = (await page.evaluate(() => window.played)) + seconds;
+    await page.waitForFunction((end) => window.played >= end, end, { timeout: 60000 });
+  };
   await t.test('the bunny stops at a wall', async () => {
     // A tall building with nothing between it and the street in front of it.
     const found = await page.evaluate(async () => {
@@ -95,7 +107,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
       look();
     });
     await page.keyboard.down('ArrowUp');
-    await page.waitForTimeout(2500);
+    await play(2);
     const r = await page.evaluate(() => ({
       in: window.entered,
       far: Math.hypot(ride.me.x - window.from[0], ride.me.y - window.from[1]),
@@ -141,7 +153,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     // It slows down by itself, and with few pictures a second that takes longer. Wait for that, and then see that it stays.
     await page.waitForFunction(() => Math.abs(ride.me.vz) < 0.1, null, { timeout: 15000 });
     const z = await page.evaluate(() => ride.me.z);
-    await page.waitForTimeout(500);
+    await play(0.5);
     assert.ok(Math.abs((await page.evaluate(() => ride.me.z)) - z) < 1, 'it stays up there');
     await page.click('#pull [aria-label="Gravity"]');
     await said('Gravity on');
@@ -184,7 +196,7 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     assert.ok(!(await page.isVisible('#homefar')));
   });
   await t.test('it folds too when the jump comes before the next picture', async () => {
-    const folded = await page.evaluate(async () => {
+    await page.evaluate(async () => {
       const { index } = await import('/src/world.ts'),
         homes = await ride.homes();
       homes.close();
@@ -193,21 +205,20 @@ test('gravity, walls, and the card of a home far away', async (t) => {
         off = (s) => Math.abs(Math.hypot(s[0] - x, s[1] - y) - 3000),
         [s] = Object.values(index().streets).sort((a, b) => off(a) - off(b));
       Object.assign(ride.me, { x: s[0], y: s[1], v: 0, vz: 0, z: 0, h: null });
-      await new Promise((ok) => setTimeout(ok, 1500));
-      return !document.querySelector('#homefar').hidden;
     });
-    assert.ok(folded, 'the card stayed as it was');
+    await page.waitForSelector('#homefar:not([hidden])', { timeout: 20000 }); // or the card stayed as it was
     await page.click('#homefar .back');
     await page.waitForSelector('#home:not([hidden])', { timeout: 10000 });
   });
   await t.test('a click on the line opens the card right there, and Escape ends both', async () => {
     await leave(home);
     await page.click('#homefar .what');
-    await page.waitForTimeout(300);
+    await page.waitForSelector('#home:not([hidden])', { timeout: 10000 });
+    await play(0.3); // and it does not fold again
     assert.ok(await page.isVisible('#home'));
     assert.ok(!(await page.isVisible('#homefar')));
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
+    await play(0.3);
     assert.ok(!(await page.isVisible('#home')) && !(await page.isVisible('#homefar')));
   });
   assert.deepEqual(errors, []);

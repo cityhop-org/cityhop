@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { tiles, at, index, passable, plain } from './world.ts';
 import { toCome } from './county.ts';
 import { ui, onConfig } from './config.ts';
-import { fall, lift, onHill, ease } from './physics.ts';
+import { fall, lift, onHill, ease, share, JUMP } from './physics.ts';
 import { around, slide, roofUnder } from './walls.ts';
 import { falcon } from './rides/falcon.ts';
 import { ownCar } from './cars.ts';
@@ -47,12 +47,16 @@ export const kind = () => ride.kind;
 export const me: Rider = { x: 0, y: 0, a: 0, v: 0, h: null, dist: 0, z: 0, vz: 0, floor: 0, held: false },
   keys: Record<string, boolean | undefined> = {},
   touch = { x: 0, d: 0 };
+const FULL = 20; // metres above the ground where the bunny has all of its speed, with gravity on
 function top() {
   const up = me.z - me.floor;
   if (ride.kind === 'bird') {
     if (up < 0.5) return ride.top;
     return keys.n ? ride.dive : ride.cruise;
   }
+  // With gravity on the bunny gets faster all the way up. When all of it came at 8 m, the go of a hop came late, at its very top. This way a
+  // hop leads as far as it did.
+  if (ride.kind === 'bunny' && !ui.float) return ride.top + (ui.fast - ride.top) * Math.max(0, Math.min(1, up / FULL));
   if (up <= 8) return ride.top;
   if (ride.kind === 'rocket') return ui.air;
   return ride.kind === 'bunny' ? ui.fast : ride.top;
@@ -311,24 +315,60 @@ const map: Record<string, string | undefined> = {
   c: 'n',
   C: 'n',
 };
-export const press = (k: string, on: boolean) => {
-  keys[k] = on;
-};
-for (const n of ['keydown', 'keyup'] as const)
-  addEventListener(n, (e) => {
-    if (typing(e) || document.querySelector('dialog[open]') || ((e.metaKey || e.ctrlKey) && n === 'keydown')) return;
-    const k = map[e.key];
-    if (k) {
-      keys[k] = n === 'keydown';
-      e.preventDefault();
-    }
-  });
-addEventListener('blur', () => {
+// What is held down now, and what each of them does. Two can do the same, such as W and the arrow, and it ends with the last one. Keys are
+// known by their place on the keyboard: with Shift or Option the same key has another name when it is let go.
+const down = new Map<string, string>();
+// How long a short press on jump still counts, in seconds: someone who presses it just before landing wants to jump again.
+const SOON = 0.15;
+let wish = 0;
+function hold(what: string, k: string) {
+  if (k === 'u' && !down.has(what)) wish = SOON;
+  down.set(what, k);
+  keys[k] = true;
+}
+function release(what: string) {
+  const k = down.get(what);
+  if (k === undefined) return false;
+  down.delete(what);
+  keys[k] = [...down.values()].includes(k);
+  return true;
+}
+function releaseAll() {
+  down.clear();
+  wish = 0;
   for (const k in keys) keys[k] = false;
+}
+// The buttons on the screen of a phone.
+export const press = (k: string, on: boolean) => {
+  if (on) hold(`screen ${k}`, k);
+  else release(`screen ${k}`);
+};
+const place = (e: KeyboardEvent) => e.code || e.key;
+addEventListener('keydown', (e) => {
+  // A Mac does not say that a key was let go while Command is held.
+  if (e.key === 'Meta') releaseAll();
+  if (typing(e) || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return;
+  const k = map[e.key];
+  if (!k) return;
+  hold(place(e), k);
+  e.preventDefault();
 });
+// Letting go always counts, also while typing, in a window, or on a control that keeps its keys to itself: so this one hears it first.
+addEventListener(
+  'keyup',
+  (e) => {
+    if (release(place(e))) e.preventDefault();
+  },
+  true,
+);
 // Press and hold to go, drag to steer. A short press that stays put is a tap: aim(x, y) says what was under it as it began, since the
 // rider may be moving, and tapped() gets that.
 const finger = presses();
+addEventListener('blur', () => {
+  releaseAll();
+  finger.drop();
+  touch.d = 0;
+});
 export function controls<Under>(
   canvas: HTMLElement,
   aim: (x: number, y: number) => Under,
@@ -342,6 +382,10 @@ export function controls<Under>(
     under = aim(e.clientX, e.clientY);
     touch.x = e.clientX;
     touch.d = 0;
+  };
+  // While its menu is open a browser does not say that the button was let go.
+  canvas.oncontextmenu = (e) => {
+    e.preventDefault();
   };
   addEventListener('pointermove', (e) => {
     finger.move(e);
@@ -367,6 +411,8 @@ const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: r
 let slope = 0;
 const inAir = () => me.z - me.floor > 0.3,
   toOne = (v: number) => Math.max(-1, Math.min(1, v));
+// The same for the bunny pushing off, up to its speed on the ground.
+const PUSH = 9;
 // How quickly a ride gets to the speed asked for, as a share of the difference each second. f: 1 to go, -1 to brake, 0 to roll.
 function quickness(f: number) {
   if (ride.kind === 'bunny') return 2.5;
@@ -380,7 +426,11 @@ function speedUp(dt: number, drag: boolean) {
   const f = (keys.f || drag ? 1 : 0) - (keys.b ? 1 : 0),
     back = f < 0 ? -Math.min(6, ride.top * 1.2) : 0,
     aim = f > 0 ? topSpeed() * (inAir() ? 1 : onHill(slope, ride.hill)) : back;
-  me.v += (aim - me.v) * Math.min(1, dt * quickness(f));
+  // The bunny pushes off: it is at its speed on the ground in a moment. Only what goes beyond that, and stopping, takes its time.
+  const near = Math.max(-ride.top, Math.min(ride.top, aim)) - me.v,
+    push = ride.kind === 'bunny' && f * me.v >= 0 && f * near > 0 ? near * share(PUSH, dt) : 0,
+    gain = (aim - me.v) * share(quickness(f), dt);
+  me.v += Math.abs(push) > Math.abs(gain) ? push : gain;
 }
 // How hard they steer, and turns the rider by it.
 function steer(dt: number) {
@@ -400,7 +450,7 @@ function advance(dt: number) {
   if (list.length && me.h !== null) {
     const want = Math.hypot(nx - me.x, ny - me.y);
     [nx, ny] = slide([me.x, me.y], [nx, ny], list, me.h + me.z);
-    if (want > 1e-6) me.v += (me.v * Math.min(1, Math.hypot(nx - me.x, ny - me.y) / want) - me.v) * Math.min(1, dt * 8);
+    if (want > 1e-6) me.v += (me.v * Math.min(1, Math.hypot(nx - me.x, ny - me.y) / want) - me.v) * share(8, dt);
   }
   // Where a square is still to come they ride over the plain land, see horizon.ts.
   if (at(nx, ny) !== null || passable(nx, ny)) {
@@ -439,6 +489,13 @@ function follow(dt: number) {
   me.h = hill + slip;
   return dt ? Math.min(30, Math.max(-30, (hill - was) / dt)) : 0;
 }
+// Whether they want up in this frame. A short press counts too, even one that began and ended between two frames.
+function upNow(hover: boolean) {
+  const jumps = JUMP[ride.kind] && !(hover && ride.kind === 'bunny'),
+    up = !!keys.u || (jumps ? wish > 0 : wish === SOON);
+  if (!jumps || (up && me.z <= me.floor)) wish = 0;
+  return up;
+}
 // Follows the ground, and then goes up or down. Returns the height of the ground.
 function rise(dt: number, list: ReturnType<typeof around>) {
   const old = me.h,
@@ -448,14 +505,15 @@ function rise(dt: number, list: ReturnType<typeof around>) {
   // At high speed over a hill the ground can fall away by more than a step in one frame, and the roof must still hold.
   const roof = list.length ? roofUnder(me.x, me.y, list, Math.max(H, old ?? H) + me.z) : null;
   me.floor = roof === null ? 0 : Math.max(0, roof - H);
+  const hover = (ride.kind === 'bunny' ? ui.float : ui.hover) || me.held;
   fall(me, dt, {
     rise: up,
     floor: me.floor,
-    up: keys.u,
+    up: upNow(hover),
     down: keys.n,
     kind: ride.kind,
     climb: ui.climb,
-    hover: (ride.kind === 'bunny' ? ui.float : ui.hover) || me.held,
+    hover,
     pull: ui.gravity,
   });
   return H;
@@ -490,15 +548,17 @@ function stand(dt: number, H: number, turn: number) {
   return raise;
 }
 // The camera behind the rider. H: the ground, base: what the ride stands on.
-function chase(cam: T.PerspectiveCamera, H: number, base: number) {
+let wide = 0; // how much wider the view is than at rest. It follows the speed softly, so that a quick start does not jerk it
+function chase(dt: number, cam: T.PerspectiveCamera, H: number, base: number) {
   const [d, hi, look] = ride.cam,
     bx = me.x - Math.sin(me.a) * d,
     by = me.y - Math.cos(me.a) * d;
   cam.position.set(bx, Math.max(base + me.z, ground(bx, by) ?? H) + hi + me.z * 0.012, -by);
   cam.lookAt(me.x + Math.sin(me.a) * 8, base + look + me.z - Math.min(2.2, me.z * 0.03), -(me.y + Math.cos(me.a) * 8));
   // High up, a farther near plane keeps road paint and kerbs from flickering through each other. A wider view adds a sense of speed.
+  wide += ((calm?.matches ? 0 : Math.min(20, Math.abs(me.v) * 0.09)) - wide) * share(5.5, dt);
   const near = 0.4 + Math.min(2, me.z * 0.05),
-    fov = 62 + (calm?.matches ? 0 : Math.min(20, Math.abs(me.v) * 0.09));
+    fov = 62 + wide;
   if (Math.abs(near - cam.near) > 0.02 || Math.abs(fov - cam.fov) > 0.1) {
     cam.near = near;
     cam.fov = fov;
@@ -507,10 +567,11 @@ function chase(cam: T.PerspectiveCamera, H: number, base: number) {
 }
 export function step(dt: number, cam: T.PerspectiveCamera) {
   const drag = finger.drives(performance.now());
-  if (me.held && (drag || keys.f || keys.b || keys.u || keys.n)) me.held = false;
+  if (me.held && (drag || keys.f || keys.b || keys.u || keys.n || wish)) me.held = false;
   speedUp(dt, drag);
   const turn = steer(dt),
     H = rise(dt, advance(dt));
+  if (wish) wish = Math.max(0, wish - dt);
   animate(dt, turn);
-  chase(cam, H, H + stand(dt, H, turn));
+  chase(dt, cam, H, H + stand(dt, H, turn));
 }

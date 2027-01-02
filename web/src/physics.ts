@@ -15,10 +15,12 @@ interface Push {
 export const G = 9.8,
   CEILING = 300,
   JUMP: Partial<Record<Kind, number>> = { feet: 3.6, wheels: 2.6, car: 0, bunny: 13 };
+// How much of the way to an aim is made in dt seconds, at so much a second. The same after a second with 30 and with 120 frames.
+export const share = (quick: number, dt: number) => 1 - Math.exp(-quick * dt);
 type Body = Pick<Rider, 'z' | 'vz'>;
 // With gravity off the bunny goes where it is told and stays there, and a roof holds it. With it on, it hops over houses.
 function floatAbout(s: Body, dt: number, way: number, climb: number, floor: number) {
-  s.vz += (way * climb * 3 - s.vz) * Math.min(1, dt * 6);
+  s.vz += (way * climb * 3 - s.vz) * share(6, dt);
   s.z = Math.min(CEILING, Math.max(floor, s.z + s.vz * dt));
   if (s.z === floor || s.z === CEILING) s.vz = 0;
   return s;
@@ -27,7 +29,7 @@ function floatAbout(s: Body, dt: number, way: number, climb: number, floor: numb
 function glide(s: Body, dt: number, up: boolean, down: boolean, floor: number) {
   const sink = down ? -45 : -1.5,
     rest = s.z <= floor ? 0 : sink;
-  s.vz += ((up ? 16 : rest) - s.vz) * Math.min(1, dt * 3);
+  s.vz += ((up ? 16 : rest) - s.vz) * share(3, dt);
   s.z = Math.min(CEILING, Math.max(floor, s.z + s.vz * dt));
   if (s.z === CEILING || (s.z === floor && !up)) s.vz = 0;
   return s;
@@ -51,11 +53,17 @@ function land(s: Body, rise: number, floor: number, feet: boolean) {
     s.vz = hit > 7 ? rise + hit * 0.18 : rise * roll;
   }
 }
-// Free fall, with a jump from the ground or a roof for those who can.
+// Free fall, with a jump from the ground or a roof for those who can. Returns how much faster they went on average in this frame than at its
+// end, so that a jump is as high with few frames a second as with many.
 function drop(s: Body, dt: number, kind: Kind, up: boolean, rise: number, pull: number, floor: number) {
   const jump = up && JUMP[kind];
   if (jump && s.z <= floor) s.vz = Math.max(0, floor ? 0 : rise) + jump * Math.sqrt(pull);
+  else if (s.z <= floor) {
+    s.vz -= G * pull * dt;
+    return 0;
+  }
   s.vz -= G * pull * dt;
+  return (G * pull * dt) / 2;
 }
 // Up is 1, down is -1. Up wins.
 const way = (up: boolean, down: boolean) => {
@@ -73,10 +81,11 @@ export function fall(
   if (kind === 'bunny' && hover) return floatAbout(s, dt, way(up, down), climb, floor);
   if (kind === 'bird') return glide(s, dt, up, down, floor);
   const aim = kind === 'rocket' ? thrust(s, up, down, climb, hover, floor) : null;
-  if (aim === null) drop(s, dt, kind, up, rise, pull, floor);
-  else s.vz += (aim - s.vz) * Math.min(1, dt * 3);
+  let more = 0;
+  if (aim === null) more = drop(s, dt, kind, up, rise, pull, floor);
+  else s.vz += (aim - s.vz) * share(3, dt);
   s.vz = Math.max(-55 * pull, s.vz); // 55 m/s is about as fast as a falling person gets
-  s.z += (s.vz - rise) * dt;
+  s.z += (s.vz + more - rise) * dt;
   land(s, rise, floor, kind === 'feet');
   if (s.z > CEILING) {
     s.z = CEILING;
