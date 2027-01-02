@@ -323,7 +323,7 @@ export async function minimap(
       }
       const all: Dot[] = [];
       for (const [k, list] of Object.entries(d.squares)) {
-        records(list);
+        records(list, d.newest ?? '');
         const [i, j] = k.split('_').map(Number);
         for (const s of list) all.push([i * S + s[0], j * S + s[1], record(s)]);
       }
@@ -371,7 +371,7 @@ export async function minimap(
       const s = sheet.c.getContext('2d');
       if (!s) return;
       for (const [x, y, sale] of list) {
-        s.fillStyle = colourOf(sale.month);
+        s.fillStyle = colourOf(sale.month, sale.since.newest);
         s.fillRect(
           r * (w / 2 + (x - v.x) * v.k - size / 2),
           r * (h / 2 - (y - v.y) * v.k - size / 2),
@@ -525,7 +525,7 @@ export async function minimap(
       for (const [x, y, sale] of all) {
         const [a, b] = px(x, y);
         if (a > -3 && b > -3 && a < w + 3 && b < h + 3) {
-          g.fillStyle = colourOf(sale.month);
+          g.fillStyle = colourOf(sale.month, sale.since.newest);
           g.beginPath();
           g.arc(a, b, 3, 0, 7);
           g.fill();

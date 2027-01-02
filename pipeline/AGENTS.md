@@ -6,7 +6,7 @@ Python that downloads open data and turns it into the small files the game loads
 
 - The packages in `pyproject.toml`. `site.py` only on Python itself and Node, since GitHub runs it on every push.
 - `schemas/`, for the long record of a building (`world.py`).
-- `web/`: only `site.py` copies it, and `streets.py` and `names.py` ask its search box how a name is spelled, so that both agree.
+- `web/`: only `site.py` copies it, and `streets.py` and `names.py` ask its search box how a name is spelled, so that both agree. `live.py` asks its checks, through `tools/opens.mjs`, whether it can open a file.
 
 ## Easy to break
 
@@ -16,6 +16,7 @@ Python that downloads open data and turns it into the small files the game loads
 - **Before you build a county again,** have its `roofs` and `photo` files in `us/`, or their values are lost: see [docs/storage.md](../docs/storage.md#files-that-go-by-a-buildings-place).
 - **Nothing private in public files.** `publish.py` copies what may be shared and `site.py` stops the build on anything else. Never work around it.
 - **A new job that fetches or uploads** gets an entry in `JOBS` in `records.py` and runs inside `with records.job(...)`. A test looks for that. Nothing but numbers, dates and fixed sentences goes into a record: it is public.
+- **A list in storage that others change too** (`versions/`, `status/jobs.json`) is written with `store.replace` and the tag it had, never with `put`. And a new kind of map file needs a line in `tools/opens.mjs`, or its upload stops.
 - **Data rules** are in [CONTRIBUTING.md](../CONTRIBUTING.md#rules-for-data): a source must allow reuse and be listed in [DATA.md](../DATA.md).
 - Be a polite guest: one request at a time, and keep downloads in `raw/`.
 - Some commands take hours (`make us`, `make photos`) or upload (`make sync`, `make upload`, which needs a key). Do not start those without being asked.

@@ -676,6 +676,107 @@ test('the card of a home, its label and what is nearby are those of the county i
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('over a line, homes sold count back from the newest month of the county they are in', async () => {
+  // Denver's newest sale is of November 2026, that of Jefferson County of January 2025. Two sales near the line in each: a new and an old one.
+  const sales = { '08031': ['2026-11', '2025-01'], '08059': ['2025-01', '2023-06'] };
+  for (const [code, [fresh, old]] of Object.entries(sales)) {
+    const { start, squares: all } = JSON.parse(
+        gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`))),
+      ),
+      side = code === '08031' ? 1 : -1,
+      squares = {};
+    // Enough along the street that some find a house, each kind in a row of its own.
+    for (const [month, off] of [
+      [fresh, 40],
+      [old, -40],
+    ])
+      for (let far = 40; far < 400; far += 30) {
+        const x = Math.round(start[0]) + side * far,
+          y = Math.round(start[1]) + off,
+          k = `${Math.floor(x / 512)}_${Math.floor(y / 512)}`;
+        if (Object.hasOwn(all, k))
+          (squares[k] ??= []).push([
+            x - Math.floor(x / 512) * 512,
+            y - Math.floor(y / 512) * 512,
+            300 + far,
+            month,
+            0,
+            '1 Made Up Street',
+          ]);
+      }
+    made[`/data/us/${code}.sold.json.gz`] = { source: `Records of ${code}`, newest: `${fresh}-23`, squares };
+  }
+  const page = await visit(DENVER),
+    line = (await page.evaluate(() => ride.me.x)) - 275;
+  // On each side of the line: how many homes of each month glow, and in which colors.
+  const glows = () =>
+      page.evaluate(async (line) => {
+        const { lit } = await import('/src/sold.ts'),
+          out = {};
+        for (const t of ride.tiles.values()) {
+          const how = t.soldMesh && lit.get(t.soldMesh);
+          if (!how) continue;
+          const c = t.soldMesh.geometry.attributes.color,
+            p = t.soldMesh.geometry.attributes.position;
+          for (const { records, from, count } of how.parts) {
+            const at = Array.from({ length: count }, (_, n) => from + n).find((n) => c.getW(n) > 0),
+              k = `${t.i * 512 + p.getX(from) < line ? 'west' : 'east'} ${records[0].month}`;
+            out[k] ??= [];
+            const color =
+              at === undefined ? 'none' : [c.getX(at), c.getY(at), c.getZ(at)].map((v) => v.toFixed(2)).join();
+            if (!out[k].includes(color)) out[k].push(color);
+          }
+        }
+        return out;
+      }, line),
+    ALL = ['east 2025-01', 'east 2026-11', 'west 2023-06', 'west 2025-01'];
+  await settled(page);
+  for (let n = 0; n < 100 && Object.keys(await glows()).length < 4; n++) await page.waitForTimeout(300);
+  let now = await glows();
+  assert.deepEqual(Object.keys(now).sort(), ALL, 'both counties are in view');
+  assert.deepEqual(now['west 2025-01'], now['east 2026-11'], 'the newest of each county has the brightest color');
+  assert.deepEqual(now['west 2023-06'], now['east 2025-01']);
+  assert.notDeepEqual(now['west 2023-06'], now['west 2025-01']);
+  // The filter, chosen in Denver.
+  await page.click('#filt');
+  const panel = (what) => until(page, (w) => document.getElementById('filter')?.textContent.includes(w), what);
+  await panel('Newest record: Nov 2026');
+  await page.getByRole('button', { name: '12 months' }).click();
+  const filtered = async () => {
+    await page.waitForTimeout(500);
+    now = await glows();
+    assert.deepEqual(
+      ALL.map((k) => now[k].includes('none')),
+      [true, false, true, false],
+      `the old ones of each county are hidden: ${JSON.stringify(now)}`,
+    );
+  };
+  await filtered();
+  await turn(page, 270, 25);
+  await titled(page, 'Jefferson County');
+  await turn(page, 270, 0);
+  await settled(page);
+  await panel('Jefferson County');
+  await panel('Newest record: Jan 2025');
+  const said = await page.evaluate(() => [
+    document.querySelector('#filter .n').textContent,
+    document.querySelector('#filter .ages').textContent,
+  ]);
+  const [, shown, of] = /^(\d+) of (\d+) sales/.exec(said[0]);
+  assert.equal(shown * 2, +of, 'the new half of them');
+  assert.match(said[1], /^Jan 2025/);
+  await filtered();
+  // And back.
+  await turn(page, 90, 25);
+  await titled(page, 'Denver');
+  await turn(page, 90, 0);
+  await panel('Newest record: Nov 2026');
+  await settled(page);
+  await filtered();
+  for (const k of Object.keys(made)) delete made[k];
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('a home saved after riding over a line belongs to the county it stands in', async () => {
   for (const code of ['08031', '08059']) {
     const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, `tests/fixtures/lines/${code}.json.gz`))));
@@ -783,8 +884,22 @@ test('one that comes on the second try is there', async () => {
   await page.close();
 });
 test('from Manhattan over the bridge into Brooklyn', async () => {
-  const page = await visit('?town=nyc&spot=40.715300,-73.977500,112');
+  // One made-up sale there, much older than those of Manhattan.
+  const [square] = Object.keys(
+    JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/36047.json.gz')))).squares,
+  );
+  made['/data/us/36047.sold.json.gz'] = {
+    newest: '2024-02-10',
+    squares: { [square]: [[9, 9, 500, '2024-02', 0, '1 Made Up Street']] },
+  };
+  const page = await visit('?town=nyc&spot=40.715300,-73.977500,112'),
+    newest = () =>
+      page.evaluate(() => /Newest record: (\w+ \d+)/.exec(document.getElementById('filter').textContent)?.[1]);
   await settled(page);
+  await page.click('#filt');
+  await until(page, () => /Newest record: \w+ \d+/.test(document.getElementById('filter')?.textContent ?? ''));
+  const manhattan = await newest();
+  assert.notEqual(manhattan, 'Feb 2024');
   await turn(page, 112, 35);
   await titled(page, 'Kings County');
   await turn(page, 112, 0);
@@ -796,8 +911,12 @@ test('from Manhattan over the bridge into Brooklyn', async () => {
     return t.outlines.length;
   });
   assert.ok(homes > 5, `${homes} buildings`);
+  await until(page, () => document.getElementById('filter')?.textContent.includes('Newest record: Feb 2024'));
   await turn(page, 292, 35);
   await titled(page, 'Manhattan');
+  await until(page, () => !document.getElementById('filter')?.textContent.includes('Feb 2024'));
+  assert.equal(await newest(), manhattan);
+  delete made['/data/us/36047.sold.json.gz'];
   assert.deepEqual(errors, []);
   await page.close();
 });

@@ -79,43 +79,95 @@ test('New York leaves nothing on the graphics chip', async () => {
   assert.deepEqual(gpu.kinds, {});
   assert.equal(gpu.forgotten, 0);
 });
-// Phones take the graphics chip away from a page that was put aside. The names on shops are drawn again then, for their canvas is gone.
-test('the signs come back after the graphics chip was taken away', async () => {
+const until = (page, what, arg) => page.waitForFunction(what, arg, { timeout: 90000, polling: 200 });
+const stands = async (page) => {
+  await until(page, () => window.ride?.stats?.().firstMs > 0);
+  await until(page, () => [...ride.tiles.values()].every((t) => t.g && !t.stale) && !ride.stats().missing);
+};
+const TIMES = '?town=nyc&spot=40.754900,-73.984000,29';
+// Every shop sign of a square used to be on a picture of its own, up to 44 MB for a square. Now all share the letters, see sheet.ts.
+test('pictures and shop signs around Times Square take little of the graphics chip, and the shapes are not kept twice', async () => {
   const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await page.addInitScript(countGpu);
+  await page.goto(`${site.url}${TIMES}`);
+  await stands(page);
+  for (const turn of [1, 2, 3, 4, 5]) {
+    await page.evaluate((a) => (ride.me.a = a), turn * 1.26);
+    await page.waitForTimeout(400);
+  }
+  const seen = await page.evaluate(() => {
+    let twice = 0,
+      shops = 0;
+    for (const t of ride.tiles.values()) {
+      if (t.signs) shops++;
+      twice += t.far?.geometry.attributes.position.array.byteLength ?? 0;
+    }
+    return { pictures: window.gpu.pictureBytes / 1e6, twice, shops };
+  });
+  await page.close();
+  assert.ok(seen.shops > 5, 'there are shops here');
+  assert.ok(seen.pictures < 30, `the pictures take ${Math.round(seen.pictures)} MB`);
+  assert.equal(seen.twice, 0);
+});
+test('a telephone keeps fewer squares than a desktop, from the ground and from the air', async () => {
+  const squares = async (how) => {
+    const page = await browser.newPage(how),
+      out = [];
+    await page.goto(`${site.url}${TIMES}`);
+    await stands(page);
+    for (const z of [0, 120]) {
+      await page.evaluate((z) => Object.assign(ride.me, { z, held: true }), z);
+      await page.waitForTimeout(1500);
+      await stands(page);
+      out.push(await page.evaluate(() => ride.tiles.size));
+    }
+    await page.close();
+    return out;
+  };
+  const desk = await squares({ viewport: { width: 900, height: 600 } }),
+    phone = await squares({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  assert.ok(phone[0] <= desk[0] && phone[1] < desk[1] * 0.85, `phone ${phone}, desktop ${desk}`);
+});
+// Phones take the graphics chip away from a page that was put aside. What is not kept here is made again then.
+test('the city and its signs come back after the graphics chip was taken away', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } }),
+    errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    // The signs of a square are the only pictures this wide.
-    window.signs = new Set();
     const get = HTMLCanvasElement.prototype.getContext;
+    window.sheets = 0;
     HTMLCanvasElement.prototype.getContext = function (...a) {
       const c = get.apply(this, a);
-      if (a[0] === '2d' && !c.seen) {
-        c.seen = true;
-        const draw = c.fillText;
-        c.fillText = function (...b) {
-          if (this.canvas.width === 2048) window.signs.add(this.canvas);
-          return draw.apply(this, b);
+      if (/webgl/.test(a[0]) && !window.chip) {
+        window.chip = c;
+        const put = c.texSubImage2D;
+        c.texSubImage2D = function (...b) {
+          const from = b.at(-1);
+          // The letters of the signs are the only canvas this wide.
+          if (from instanceof HTMLCanvasElement && from.width === 2048) window.sheets++;
+          return put.apply(c, b);
         };
-      } else if (/webgl/.test(a[0])) window.chip ??= c;
+      }
       return c;
     };
   });
-  await page.goto(`${site.url}?town=nyc&spot=40.754900,-73.984000,29`);
-  const until = (what, arg) => page.waitForFunction(what, arg, { timeout: 90000, polling: 200 });
-  await until(() => window.ride?.stats?.().firstMs > 0);
-  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale) && !ride.stats().missing);
-  await until(() => [...window.signs].some((c) => c.width === 0)); // on the chip, and emptied
+  await page.goto(`${site.url}${TIMES}`);
+  await stands(page);
+  await until(page, () => window.sheets > 0);
   await page.evaluate(() => {
     const lose = window.chip.getExtension('WEBGL_lose_context');
     window.chip.canvas.addEventListener('webglcontextrestored', () => {
       window.old = new Set(ride.tiles.values());
-      window.drawn = window.signs.size;
+      window.sheets = 0;
     });
     lose.loseContext();
     setTimeout(() => lose.restoreContext(), 500);
   });
-  await until(() => window.old);
-  // Every square that stood then has been made again, and with them their signs.
-  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale && !window.old.has(t)));
-  assert.ok(await page.evaluate(() => window.old.size > 10 && window.signs.size > window.drawn + 10));
+  await until(page, () => window.old);
+  // Every square that stood then has been made again, and the letters are back on the chip.
+  await until(page, () => [...ride.tiles.values()].every((t) => t.g && !t.stale && !window.old.has(t)));
+  await until(page, () => window.sheets > 0);
+  assert.ok(await page.evaluate(() => window.old.size > 10));
+  assert.deepEqual(errors, []);
   await page.close();
 });

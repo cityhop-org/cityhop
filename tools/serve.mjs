@@ -34,7 +34,7 @@ const TYPES = {
 const MARK = '0'.repeat(10),
   local = (key) => {
     const m =
-      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|zones|flood|fire|ways|roads|gates|origins|parts|trees|facts|sold)\/(\d{5})\/\w+\.(.+)$/.exec(
+      /^(map|find|around|photo|water|addr|points|objects|roofs|near|schools|districts|zones|flood|fire|people|ethnicity|ways|roads|gates|origins|parts|trees|facts|sold)\/(\d{5})\/\w+\.(.+)$/.exec(
         key,
       );
     return m && join(m[1] === 'facts' ? FACTS : m[1] === 'sold' ? SOLD : US, `${m[2]}.${m[3]}`);
@@ -72,6 +72,8 @@ const MAPS = {
                   ...(existsSync(join(US, f.replace('.pack', '.zones.json.gz'))) && { zones: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.flood.json.gz'))) && { flood: MARK }),
                   ...(existsSync(join(US, f.replace('.pack', '.fire.json.gz'))) && { fire: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.people.json.gz'))) && { people: MARK }),
+                  ...(existsSync(join(US, f.replace('.pack', '.ethnicity.json.gz'))) && { ethnicity: MARK }),
                   ...(existsSync(join(FACTS, f.replace('.pack', '.facts.json.gz'))) && { facts: MARK }),
                   ...(existsSync(join(SOLD, f.replace('.pack', '.sold.json.gz'))) && { sold: MARK }),
                 },

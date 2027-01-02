@@ -1,4 +1,5 @@
 import datetime
+import hashlib
 import json
 
 import pytest
@@ -6,10 +7,14 @@ import pytest
 from pipeline import sync
 
 
-class Fake(dict):
-    """A bucket in memory that notes the order of uploads."""
+OLD = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 
-    order, broken = (), ""
+
+class Fake(dict):
+    """A bucket in memory that notes the order of uploads. Like R2 it writes with a condition in one step: replace() says None when the
+    file has another tag by now."""
+
+    order, broken, dates = (), "", {}
 
     def put(self, key, body, cache):
         if self.broken and self.broken in key:
@@ -17,11 +22,27 @@ class Fake(dict):
         self[key] = body
         self.order = (*self.order, key)
 
+    def read(self, key):
+        body = self.get(key)
+        return body, None if body is None else hashlib.md5(body).hexdigest()
+
+    def replace(self, key, body, cache, tag):
+        if self.read(key)[1] != tag:
+            return self.read(key)[1] if self.get(key) == body else None
+        self.put(key, body, cache)
+        return self.read(key)[1]
+
+    def delete(self, key):
+        del self[key]
+
+    def changed(self, key):
+        return self.dates.get(key, OLD) if key in self else None
+
     def size(self):
         return sum(map(len, self.values()))
 
     def listed(self):
-        return [(k, len(v)) for k, v in self.items()]
+        return [(k, len(v), self.changed(k)) for k, v in self.items()]
 
     def names(self, prefix):
         return sorted(k for k in self if k.startswith(prefix))

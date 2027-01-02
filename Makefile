@@ -74,6 +74,9 @@ flood:          ## flood zones of FEMA, where a source in sources/flood/ can be 
 fire:           ## wildfire risk of every finished county, from the US Forest Service. See docs/flood-and-fire.md
 	uv run python -m pipeline.us_fire
 
+people:         ## who lives around a home, by census tract: own or rent, ages, households. Every finished county and New York, once a year. See docs/around-here.md
+	uv run python -m pipeline.us_people
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 

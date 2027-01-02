@@ -3,11 +3,15 @@
 python -m pipeline.sync              upload what changed, once
 python -m pipeline.sync watch        the same every two minutes, while counties are being built
 python -m pipeline.sync lists        only the lists for the search box: streets and places
-python -m pipeline.sync dates GA     which earlier versions of a state exist
-python -m pipeline.sync back GA <date>   make an earlier version live again
+python -m pipeline.sync dates 13     which earlier versions of a state exist. 13 is Georgia, see docs/storage.md
+python -m pipeline.sync back 13 <date>   make an earlier version live again
+python -m pipeline.sync unused [13]  lists files that no version needs. Only reads
+python -m pipeline.sync clean [13] --delete   deletes those. There is no way back
 
 Files are never overwritten: a changed county gets a new name, made from its content, and versions/<state>.json says which
 names are live. That list goes up last, so a stopped upload is never visible. The list it replaces is kept in history/.
+Several uploads may run at once: a list is only replaced when it is still the one that was read, else the change is made again on the
+new one (publish). Then some of the new files are fetched from the live site. When they are broken, the version from before goes back.
 The key comes from the environment (R2_ACCOUNT, R2_BUCKET, R2_KEY_ID, R2_SECRET) and should only reach this one bucket.
 Everything sent here is public, so gitleaks looks for keys and passwords in it first."""
 
@@ -17,12 +21,14 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from . import live as site
 from . import match, records
 from .records import Trouble
 
@@ -44,6 +50,8 @@ PARTS = {
     "zones": ("zones.json.gz",),
     "flood": ("flood.json.gz",),
     "fire": ("fire.json.gz",),
+    "people": ("people.json.gz",),
+    "ethnicity": ("ethnicity.json.gz",),
     "gates": ("gates.json.gz",),
     "parts": ("parts.json.gz",),
     "trees": ("trees.pack", "trees.json.gz"),
@@ -67,6 +75,8 @@ KINDS = {
     "zones": "School zones",
     "flood": "Flood zones",
     "fire": "Wildfire risk",
+    "people": "Around here, from the Census",
+    "ethnicity": "Race and ethnicity of areas, from the Census",
     "gates": "Gates",
     "parts": "Buildings in parts",
     "trees": "Measured trees",
@@ -83,6 +93,12 @@ KINDS = {
 STORED = "status/storage.json"
 FOREVER = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
+FITTING = {"map", *match.KINDS}  # these go by a building's place in the map, so they have to come from the same build
+KEEP_DAYS, KEEP_LAST = (
+    90,
+    5,
+)  # an earlier version can come back for so many days after it was replaced, and the last few always
+WAIT_DAYS = 7  # a file younger than this may belong to an upload that is still running
 MOST_GB = 40  # stop before the bucket holds more than this: under a dollar a month. R2 has no limit of its own
 
 
@@ -121,7 +137,7 @@ def check(paths):
 
 
 class R2:
-    check = staticmethod(check)
+    check, opens, seen = staticmethod(check), staticmethod(site.opens), staticmethod(site.seen)
 
     def __init__(self):
         import boto3
@@ -141,27 +157,64 @@ class R2:
         )
 
     def get(self, key):
-        try:
-            return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
-        except self.s3.exceptions.NoSuchKey:
-            return None
+        return self.read(key)[0]
 
-    def put(self, key, body, cache):
-        self.s3.put_object(
+    def read(self, key):
+        """(what is in it, its tag), or (None, None) when it is not there. The tag changes with the content."""
+        try:
+            found = self.s3.get_object(Bucket=self.bucket, Key=key)
+        except self.s3.exceptions.NoSuchKey:
+            return None, None
+        return found["Body"].read(), found["ETag"]
+
+    def replace(self, key, body, cache, tag):
+        """Writes only when the file still has this tag, or with None when there is no such file. Returns the new tag, or None when somebody
+        else was quicker. R2 compares and writes in one step, and answers 412 when the tag is another:
+        https://developers.cloudflare.com/r2/api/s3/conditional-operations/"""
+        for turn in range(records.TRIES):
+            try:
+                return self.put(key, body, cache, **({"IfMatch": tag} if tag else {"IfNoneMatch": "*"}))["ETag"]
+            except self.s3.exceptions.ClientError as error:
+                code = error.response["ResponseMetadata"]["HTTPStatusCode"]
+                if code == 429:  # one file takes about one write a second
+                    records.wait(turn)
+                    continue
+                if code != 412:
+                    raise
+            # A write whose answer got lost is sent again by boto3, and then it is our own that is in the way.
+            there, now = self.read(key)
+            return now if there == body else None
+        raise Trouble(records.STORAGE, f"{key} could not be written: too many writes at once")
+
+    def delete(self, key):
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
+
+    def changed(self, key):
+        """When it was last written, None when it is gone."""
+        try:
+            return self.s3.head_object(Bucket=self.bucket, Key=key)["LastModified"]
+        except self.s3.exceptions.ClientError as error:
+            if error.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
+                return None
+            raise
+
+    def put(self, key, body, cache, **only_if):
+        return self.s3.put_object(
             Bucket=self.bucket,
             Key=key,
             Body=body,
             CacheControl=cache,
             ContentType="application/json" if key.endswith(".json") else "application/octet-stream",
+            **only_if,
         )
 
     def listed(self):
-        """(name, size) of every file."""
+        """(name, size, when it was written) of every file."""
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
-        return ((o["Key"], o["Size"]) for page in pages for o in page.get("Contents", []))
+        return ((o["Key"], o["Size"], o["LastModified"]) for page in pages for o in page.get("Contents", []))
 
     def size(self):
-        return sum(size for _, size in self.listed())
+        return sum(size for _, size, _ in self.listed())
 
     def names(self, prefix):
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
@@ -205,13 +258,98 @@ def missing(folder, code, live, parts, known):
     return " and ".join(gone) if changed else None
 
 
+def packed(live):
+    return json.dumps(live, separators=(",", ":"), sort_keys=True).encode()
+
+
+def difference(old, new):
+    """{county: {part: its new mark, or None when it goes}} for what differs between two lists of a state."""
+    out = {}
+    for code in old.keys() | new.keys():
+        a, b = old.get(code, {}), new.get(code, {})
+        if parts := {p: b.get(p) for p in a.keys() | b.keys() if a.get(p) != b.get(p)}:
+            out[code] = parts
+    return out
+
+
+def changed(live, ours):
+    """A list with this difference made to it."""
+    out = {code: dict(parts) for code, parts in live.items()}
+    for code, parts in ours.items():
+        parts = {p: m for p, m in {**out.get(code, {}), **parts}.items() if m}
+        out.pop(code, None)
+        if parts:
+            out[code] = parts
+    return out
+
+
+def clash(ours, theirs):
+    """Counties where two uploads at once brought things that have to fit each other, such as a new map and heights for the old one."""
+    fitting = lambda change, code: {p: m for p, m in change.get(code, {}).items() if p in FITTING}
+    pairs = ((code, fitting(ours, code), fitting(theirs, code)) for code in sorted(ours))
+    return [code for code, a, b in pairs if a and b and a != b and ("map" in a or "map" in b)]
+
+
+def publish(store, state, raw, tag, new, now=None):
+    """Makes `new` the live list of a state, made from `raw`, which had this tag. When somebody else has changed the list since, only what
+    we changed is added to theirs. Returns (the list this replaced, the tag of ours), or (None, None) when there was nothing left to do."""
+    name, old = f"versions/{state}.json", json.loads(raw) if raw else {}
+    ours = difference(old, new)
+    for turn in range(records.TRIES):
+        if turn:
+            records.wait(turn)
+            raw, tag = store.read(name)
+            live = json.loads(raw) if raw else {}
+            if codes := clash(ours, difference(old, live)):
+                raise Trouble(
+                    records.CLASH,
+                    f"{state}: another upload changed the map of {', '.join(codes)} at the same time, and ours may not fit it. Ours is not live. Run it again",
+                )
+            new = changed(live, ours)
+            if raw and new == live:
+                return None, None
+        if raw:
+            keep(store, state, raw, now)
+        if made := store.replace(name, packed(new), SHORT, tag):
+            return raw, made
+        print(f"{state}: somebody else changed the list at the same time. Trying again with theirs", flush=True)
+    raise Trouble(records.BUSY, f"Other uploads kept changing the list of {state}. Ours is not live. Run it again")
+
+
+def keep(store, state, raw, now=None):
+    """A list that is about to be replaced goes into history, never in place of another one from the same second."""
+    name = f"history/{state}/{now or f'{datetime.datetime.now(datetime.UTC):%Y-%m-%dT%H%M%SZ}'}"
+    while not store.replace(f"{name}.json", raw, FOREVER, None):
+        name += "b"  # comes after the one without it
+
+
+def look_again(store, state, files, raw, tag):
+    """Some files of a list that just went live, as the live site gives them out. Broken ones: the list from before (raw) goes back, unless
+    somebody else has published since. The broken list is not kept in history, so that nobody goes back to it."""
+    if not files or not hasattr(store, "seen"):
+        return
+    broken, unsure = store.seen(files)
+    if broken:
+        what = f"{state}: the live site does not give out {', '.join(broken)} as it was sent."
+        if tag and store.replace(f"versions/{state}.json", raw or b"{}", SHORT, tag):
+            raise Trouble(records.WENT_BACK, f"{what} The version from before is live again")
+        raise Trouble(
+            records.NOT_BACK,
+            f"{what} Somebody else has published since, so nothing was put back. Look at it, and if needed: python -m pipeline.sync back {state} <date>",
+        )
+    if unsure:
+        raise Trouble(
+            records.NOT_SEEN,
+            f"{state} is live, but the site gave no answer about {', '.join(unsure)}, so they are not checked. Nothing was put back, and no other state was sent",
+        )
+
+
 def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished, touched=None):
     """Upload what changed. Returns (files sent, bytes sent). touched: a set that learns which counties changed."""
     known = {} if known is None else known
-    now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
     sent, held = [0, 0], store.size()
     for state, codes in ready(folder).items():
-        raw = store.get(f"versions/{state}.json")
+        raw, tag = store.read(f"versions/{state}.json")
         live = json.loads(raw) if raw else {}
         new, jobs = {code: dict(parts) for code, parts in live.items()}, []
         for code in codes:
@@ -253,6 +391,8 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished, to
             )
         held += more
         getattr(store, "check", lambda _: None)([p for _, p in jobs])
+        few = site.some(jobs) if hasattr(store, "seen") else []
+        getattr(store, "opens", lambda _: None)(few)
 
         def send(job):
             with open(job[1], "rb") as f:
@@ -263,9 +403,7 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished, to
         with ThreadPoolExecutor(6) as pool:
             sizes = list(pool.map(send, jobs))  # raises here if one failed, before the list changes
         if new != live:
-            if raw:
-                store.put(f"history/{state}/{now}.json", raw, FOREVER)
-            store.put(f"versions/{state}.json", json.dumps(new, separators=(",", ":"), sort_keys=True).encode(), SHORT)
+            look_again(store, state, few, *publish(store, state, raw, tag, new, now))
             if touched is not None:
                 touched |= {c for c in new if new[c] != live.get(c)}
             print(f"{state}: {len(jobs)} files, {sum(sizes) / 1e6:.1f} MB, {len(new)} counties live", flush=True)
@@ -302,22 +440,78 @@ def streets(store, folder=US, places=PLACES, what="streets"):
 
 
 def back(store, state, when, now=None):
-    """Make the newest version from before or at `when` live. The one it replaces goes into history too."""
-    now = now or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    """Make the newest version from before or at `when` live. The one it replaces goes into history too. What somebody else publishes at the
+    same moment stays."""
     choices = [n for n in store.names(f"history/{state}/") if n.split("/")[-1][: len(when)] <= when]
     if not choices:
         raise ValueError(f"no version of {state} from {when} or before")
-    old = store.get(choices[-1])
-    store.put(f"history/{state}/{now}.json", store.get(f"versions/{state}.json"), FOREVER)
-    store.put(f"versions/{state}.json", old, SHORT)
+    raw, tag = store.read(f"versions/{state}.json")
+    publish(store, state, raw, tag, json.loads(store.get(choices[-1])), now)
     return choices[-1]
+
+
+def needed(store, state, now):
+    """(what the live list and the kept earlier ones of a state name, the earlier lists that are not kept). None when it has no live list:
+    its first upload may be running."""
+    raw = store.get(f"versions/{state}.json")
+    if raw is None:
+        return None, []
+    earlier = store.names(f"history/{state}/")
+    last = f"{now - datetime.timedelta(days=KEEP_DAYS):%Y-%m-%d}"
+    # A name starts with the day it was replaced. One that does not is kept.
+    old = [n for n in earlier[:-KEEP_LAST] if re.match(r"\d{4}-\d\d-\d\d", day := n.split("/")[-1]) and day[:10] < last]
+    used = set()
+    for body in (raw, *(store.get(n) for n in earlier if n not in old)):
+        used |= {f"{part}/{code}/{mark}" for code, parts in json.loads(body).items() for part, mark in parts.items()}
+    return used, old
+
+
+def unused(store, states=(), now=None):
+    """{state: [(name, size, when it was written)]} of what no live or kept version needs: first the lists that are too old to be kept, then the
+    files. Only reads. Files that no list of a state could name, such as the search lists of the whole US, are never in it."""
+    now = now or records.now()
+    files = {}
+    for name, size, at in store.listed():  # before the lists: what is published from here on is not in it
+        if m := re.match(r"history/(\d\d)/|[a-z]+/(\d\d)\d{3}/[0-9a-f]{10}\.", name):
+            files.setdefault(m[1] or m[2], []).append((name, size, at))
+    out = {}
+    for state in sorted(files):
+        if states and state not in states:
+            continue
+        used, old = needed(store, state, now)
+        if used is None:
+            continue
+        gone = lambda f: f[0] in old or (not f[0].startswith("history/") and f[0].split(".")[0] not in used)
+        young = now - datetime.timedelta(days=WAIT_DAYS)
+        if found := [f for f in files[state] if gone(f) and f[2] < young]:
+            out[state] = sorted(found, key=lambda f: (not f[0].startswith("history/"), f[0]))
+    return out
+
+
+def clean(store, states=(), now=None):
+    """Deletes what unused() finds, and returns (files, bytes). The lists of a state are read again right before, and each file is looked at once
+    more: an upload may have brought it back."""
+    now, count, total = now or records.now(), 0, 0
+    for state, found in unused(store, states, now).items():
+        used, old = needed(store, state, now)
+        for name, size, at in found:  # the lists first: then a stopped run leaves no list whose files are gone
+            needless = (
+                name in old if name.startswith("history/") else used is not None and name.split(".")[0] not in used
+            )
+            written = store.changed(name) if needless else None
+            if written and written.replace(microsecond=0) == at.replace(
+                microsecond=0
+            ):  # one file's own answer knows no milliseconds
+                store.delete(name)
+                count, total = count + 1, total + size
+    return count, total
 
 
 def count(store, now=None):
     """Writes status/storage.json: how many files of each kind there are and how large, earlier versions included. The name of a kind
     that is not in KINDS is not given away."""
     found = {}
-    for key, size in store.listed():
+    for key, size, _ in store.listed():
         name = KINDS.get(key.split("/")[0], "Other")
         files, total = found.get(name, (0, 0))
         found[name] = files + 1, total + size
@@ -341,6 +535,10 @@ def recorded(store, name):
 
 
 def main(args):
+    if args[:1] == ["clean"] and "--delete" not in args:
+        sys.exit("Nothing was deleted. Look at the list of `unused` first, then add --delete. There is no way back")
+    if args[:1] in (["clean"], ["unused"]) and not all(re.fullmatch(r"\d\d|--delete", a) for a in args[1:]):
+        sys.exit("A state is two digits, such as 13")
     store = R2()
     if args[:1] == ["dates"]:
         print(
@@ -349,6 +547,18 @@ def main(args):
         return
     if args[:1] == ["back"]:
         print("live again:", back(store, args[1], args[2]))
+        return
+    if args[:1] == ["unused"]:
+        found = unused(store, args[1:])
+        for name, size, at in (f for of_state in found.values() for f in of_state):
+            print(f"{at:%Y-%m-%d} {size:>12,} {name}")
+        sizes = [size for of_state in found.values() for _, size, _ in of_state]
+        print(
+            f"{len(sizes):,} files that no live or kept version needs, {sum(sizes) / 1e6:,.1f} MB. Nothing was deleted"
+        )
+        return
+    if args[:1] == ["clean"]:
+        print("{:,} files deleted, {:,} bytes".format(*clean(store, [a for a in args[1:] if a != "--delete"])))
         return
     known, first, watching = {}, True, args[:1] == ["watch"]
     if os.path.exists(MEMORY):

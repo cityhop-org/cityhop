@@ -16,7 +16,7 @@ const street = (sales, kinds = [1, 1, 1]) => {
   const t = { i: 0, j: 0 },
     mesh = soldHomes(
       t,
-      { sales, newest: '2025-09' },
+      [{ sales, newest: '2025-09' }],
       kinds.map((k) => [80, k]),
       [square(100, 100, 10), square(130, 100, 10), square(160, 100, 10)],
       () => 5,

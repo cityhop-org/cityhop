@@ -3,10 +3,9 @@ import * as T from '../vendor/three.module.min.js';
 import { isNumber, isObject } from './read.ts';
 import { net, latency } from './net.ts';
 import { frames, health } from './frames.ts';
-import { tiles, world } from './world.ts';
+import { KEEP, SOON, VIEW, tiles, world } from './world.ts';
 import { me } from './rider.ts';
 import { S } from './tile-mesh.ts';
-import { emptied } from './materials.ts';
 import { el } from './element.ts';
 export function size(b: number) {
   const few = (v: number) => v.toFixed(v < 10 ? 1 : 0);
@@ -20,8 +19,6 @@ const drawn = (o: T.Object3D) =>
 // The pixels of a photo, 0 while it is not there.
 const pixels = (image: unknown) => {
   if (typeof image !== 'object' || image === null) return 0;
-  const was = emptied.get(image);
-  if (was !== undefined) return was;
   return 'width' in image && 'height' in image && isNumber(image.width) && isNumber(image.height)
     ? image.width * image.height
     : 0;
@@ -29,9 +26,12 @@ const pixels = (image: unknown) => {
 const bytes = (shape: unknown) => {
   if (!(shape instanceof T.BufferGeometry)) return 0;
   const all: unknown = shape.attributes;
-  let n = shape.index?.array.byteLength || 0;
+  // Not the length of its numbers here: they are let go once the chip has them, see chip.ts.
+  const own = (a: T.BufferAttribute) => a.count * a.itemSize * a.array.BYTES_PER_ELEMENT;
+  let n = shape.index ? own(shape.index) : 0;
   for (const a of isObject(all) ? Object.values(all) : [])
-    if (a instanceof T.BufferAttribute || a instanceof T.InterleavedBufferAttribute) n += a.array.byteLength;
+    if (a instanceof T.BufferAttribute) n += own(a);
+    else if (a instanceof T.InterleavedBufferAttribute) n += a.array.byteLength;
   return n;
 };
 // The pictures a material wears.
@@ -110,9 +110,9 @@ export function dataTab(scene: T.Scene) {
     {},
     ...[
       'Work out where you will be in about 4 seconds, from your speed and direction.',
-      'Ask for any missing square within 800 m of that point, nearest first, a few files at a time. The higher you fly, the farther it looks.',
+      `Ask for any missing square within ${VIEW - SOON} m of that point, nearest first, a few files at a time. The higher you fly, the farther it looks.`,
       'Unpack each one and build its shapes. Squares close to you then get the sharp photo.',
-      'Forget squares more than about 1.8 km behind you, which frees the memory.',
+      `Forget squares more than about ${((VIEW + KEEP) / 1000).toFixed(1)} km behind you, which frees the memory.`,
     ].map((t) => el('li', { textContent: t })),
   );
   const wire = el(

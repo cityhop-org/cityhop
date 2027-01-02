@@ -48,6 +48,8 @@ const ENDS = {
   zones: 'zones.json.gz',
   flood: 'flood.json.gz',
   fire: 'fire.json.gz',
+  people: 'people.json.gz',
+  ethnicity: 'ethnicity.json.gz',
   facts: 'facts.json.gz',
 };
 // Chrome only speaks HTTP/2 over a secure connection, so this makes a certificate and, with this argument, has Chrome trust just that one.

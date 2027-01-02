@@ -628,6 +628,173 @@ test('a click on a house shows a label over it and a card', async (t) => {
     delete made.pack;
     delete made.near;
   });
+  await t.test(
+    'who lives around here: one line about the area, and race and ethnicity only when turned on',
+    async () => {
+      const about = {
+          ...{ source: 'Made-up Census', url: 'https://example.org/', years: '2020 to 2024' },
+          places: ['06073', '06073008305'],
+        },
+        [X, Y] = [Math.round(x), Math.round(y)],
+        lists = (all) => ({
+          values: Object.fromEntries(Object.entries(all).map(([k, [v]]) => [k, v])),
+          margins: Object.fromEntries(Object.entries(all).map(([k, [, m]]) => [k, m])),
+        });
+      made.people = {
+        ...{ ...about, names: ['Maple County'], land: [180] },
+        rings: [[[X - 900, Y - 900, 1800, 0, 0, 1800, -1800, 0, 0, -1800]]],
+        ...lists({
+          people: [
+            [700000, 4127],
+            [0, 352],
+          ],
+          own: [
+            [55, 62],
+            [1, 8],
+          ],
+          age: [
+            [364, 384],
+            [2, 41],
+          ],
+          moved: [
+            [2014, 2012],
+            [1, 2],
+          ],
+          alone: [
+            [34, null],
+            [1, null],
+          ],
+        }),
+      };
+      made.ethnicity = {
+        ...about,
+        ...lists({
+          white: [
+            [28, 40],
+            [0, 9],
+          ],
+          hispanic: [
+            [11, 52],
+            [0, 7],
+          ],
+        }),
+      };
+      // The X of the card stays in the corner while the card is scrolled. Wherever that puts this line, the two share no pixel, and each answers
+      // where it is drawn.
+      const apart = async (page, how) => {
+        const wrong = await page.evaluate(() => {
+          const box = document.getElementById('home'),
+            x = box.querySelector('.closer button'),
+            line = document.querySelector('#homepeople > button'),
+            tall = document.createElement('div'),
+            bad = [];
+          tall.style.height = '900px'; // so that there is something to scroll, whatever else is on the card
+          box.querySelector('.in').append(tall);
+          box.scrollTop = 0;
+          const top = line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+          for (const to of [0, top - 30, top - 10, top, top + 10]) {
+            box.scrollTop = to;
+            const a = x.getBoundingClientRect();
+            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line')]) {
+              const b = e.getBoundingClientRect();
+              if (a.left < b.right - 0.5 && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                bad.push(`${e.className || 'button'} under the X at ${Math.round(to)}`);
+            }
+            const hit = ({ left, top, width, height }) => document.elementFromPoint(left + width / 2, top + height / 2);
+            if (!x.contains(hit(a))) bad.push(`the X does not answer at ${Math.round(to)}`);
+            if (to > 0 && to <= top && !line.contains(hit(line.querySelector('.turn').getBoundingClientRect())))
+              bad.push(`the arrow does not answer at ${Math.round(to)}`);
+          }
+          tall.remove();
+          box.scrollTop = 0;
+          return bad;
+        });
+        assert.deepEqual(wrong, [], how);
+      };
+      const requests = (kind) => asked.filter((p) => p.includes(`.${kind}.`)).length;
+      let arrive;
+      hold = { path: '.people.', until: new Promise((ok) => (arrive = ok)) };
+      asked.length = 0;
+      const home = await visit(),
+        spot = await stand(home),
+        layout = () =>
+          home.evaluate(() => [
+            document.getElementById('home').scrollHeight,
+            ...['#home .in', '#homeschool', '#homepeople', '#home .quick', '#home nav'].flatMap((s) => {
+              const { top, height } = document.querySelector(s).getBoundingClientRect();
+              return [Math.round(top), Math.round(height)];
+            }),
+          ]);
+      assert.equal(requests('people'), 0, 'fetched before a card was open');
+      await home.mouse.click(...spot);
+      await home.waitForSelector('#home .quick li');
+      await home.waitForTimeout(1000);
+      const before = await layout();
+      assert.match(await home.textContent('#homepeople button'), /^Around here: Looking/);
+      arrive();
+      await home.waitForFunction(() => /62% own/.test(document.querySelector('#homepeople button').textContent));
+      assert.deepEqual(await layout(), before, 'nothing moves');
+      assert.match(await home.textContent('#homepeople button'), /^Around here: 62% own, median age 38/);
+      const [inside, all, line] = await home.evaluate(() => {
+        const b = document.getElementById('home');
+        return [b.clientHeight, b.scrollHeight, document.getElementById('homepeople').offsetHeight];
+      });
+      assert.ok(line <= 28, `one line, not ${line} pixels`);
+      assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
+      await apart(home, 'closed');
+      // By keyboard. What it opens is a table with headers, for a screen reader.
+      const button = home.locator('#homepeople > button'),
+        more = home.locator('#homepeople .more-people');
+      await button.press('Enter');
+      assert.equal(await button.getAttribute('aria-expanded'), 'true');
+      assert.match(
+        await more.innerText(),
+        /^About an area of 4,100 people, not about this home\. .*Own their home.*Census tract 83\.05, Maple County, .*Not known: the Census.*2020 to 2024/s,
+      );
+      await apart(home, 'open');
+      const row = home.getByRole('row', { name: /Own their home/ });
+      assert.equal(await row.getByRole('rowheader').textContent(), 'Own their home');
+      assert.deepEqual(await row.getByRole('cell').allTextContents(), ['62% \u00b18', '55%']);
+      assert.deepEqual(
+        await home
+          .getByRole('row', { name: /Living alone/ })
+          .getByRole('cell')
+          .allTextContents(),
+        [...['not known', '34%']],
+      );
+      // Off at first, and then it is not asked for.
+      const box = home.getByRole('switch', { name: 'Race and ethnicity, from the US Census' });
+      assert.equal(await box.isChecked(), false);
+      assert.match(await more.innerText(), /fair housing law forbids/);
+      assert.doesNotMatch(await more.innerText(), /Hispanic/);
+      assert.equal(requests('ethnicity'), 0, 'asked for while it is off');
+      await box.press('Space');
+      await home.getByRole('row', { name: /Hispanic or Latino, of any race/ }).waitFor();
+      assert.equal(requests('ethnicity'), 1);
+      const colors = await more.evaluate((e) => [
+        ...new Set([...e.querySelectorAll('.bar > :first-child')].map((b) => getComputedStyle(b).backgroundColor)),
+      ]);
+      assert.equal(colors.length, 1, 'every bar has the same color');
+      assert.doesNotMatch(await home.textContent('#homepeople > button'), /Hispanic|White/);
+      // The link to this spot says nothing of it. The choice is kept for the next visit, until it is turned off.
+      assert.doesNotMatch(home.url(), /ethnic|people/);
+      await box.press('Space');
+      assert.doesNotMatch(await more.innerText(), /Hispanic/);
+      assert.match(await home.evaluate(() => JSON.stringify(localStorage)), /ethnicity[^a-z]*false/);
+      await home.close();
+      const phone = await visit(true);
+      await phone.touchscreen.tap(...(await stand(phone)));
+      await phone.waitForFunction(() =>
+        /62% own/.test(document.querySelector('#homepeople button')?.textContent ?? ''),
+      );
+      await apart(phone, 'closed, on a phone');
+      await phone.evaluate(() => document.querySelector('#homepeople > button').click());
+      await apart(phone, 'open, on a phone');
+      await phone.close();
+      delete made.people;
+      delete made.ethnicity;
+    },
+  );
   await t.test('on a phone the card covers at most half, with the label above it', async () => {
     const phone = await visit(true);
     await phone.touchscreen.tap(...(await stand(phone)));
