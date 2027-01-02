@@ -202,6 +202,14 @@ test('one panel is open at a time, its X is large, and Escape goes back to the b
             title = document.createRange();
           title.selectNodeContents(document.querySelector(`#${id} h2`));
           return {
+            // Other things to press that reach under it.
+            under: [...document.querySelectorAll(`#${id} :is(button,input,select,a,label)`)]
+              .filter((e) => e !== x && e.checkVisibility())
+              .filter((e) => {
+                const b = e.getBoundingClientRect();
+                return b.right > r.left + 1 && b.left < r.right - 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+              })
+              .map((e) => e.textContent || e.tagName),
             size: [r.width, r.height],
             icon: x.firstElementChild.getBoundingClientRect().width,
             free: x.contains(top),
@@ -222,6 +230,7 @@ test('one panel is open at a time, its X is large, and Escape goes back to the b
       assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24, `the X of ${id} is ${x.size} ${at}`);
       assert.ok(x.free, `something lies over the X of ${id} ${at}`);
       assert.ok(Math.max(...x.corner.map(Math.abs)) <= 2, `the X of ${id} is in the corner ${at}: ${x.corner}`);
+      assert.deepEqual(x.under, [], `the X of ${id} covers something else to press ${at}`);
       assert.ok(x.title >= 0, `the title of ${id} runs into the X ${at}`);
       // Scrolled down it is still there.
       await page.evaluate((id) => document.getElementById(id).scrollTo(0, 1e4), id);
@@ -244,6 +253,7 @@ test('one panel is open at a time, its X is large, and Escape goes back to the b
     await opened('home');
     const x = await cross('home');
     assert.ok(Math.min(...x.size) >= 44 && x.icon >= 24 && x.free, `the X of the card ${at}: ${JSON.stringify(x)}`);
+    assert.deepEqual(x.under, [], `the X of the card covers something else to press ${at}`);
     await page.click('#home .shut');
     assert.deepEqual(await shown(), []);
     assert.deepEqual(errors, []);
