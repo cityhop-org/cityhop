@@ -17,7 +17,7 @@ import { forget as forgetPacked, square as load } from './square.ts';
 import { SOURCES, on, onSource } from './sources.ts';
 import { isBeside } from './formats.ts';
 import { REACH, reachesIn, seaNear } from './level.ts';
-import { ground, merge, reaches, waterAt } from './seam.ts';
+import { ground, merge, reaches, sources, waterAt } from './seam.ts';
 import { S } from './tile-shape.ts';
 import {
   back,
@@ -41,8 +41,9 @@ const GONE = 3000,
   OVER = 15,
   // What belongs to a county can stick out this far over its line.
   ROOM = 60,
-  // How far beside a square the ground is looked up where no county has any, see merge().
-  WIDE = 260,
+  // How far beside a square the ground is looked up where no county has any. Each square has some of a county's in it, so for none of its
+  // spots the closest is farther away than this, and the square beside it knows the same one.
+  WIDE = Math.ceil(S * Math.SQRT2),
   // After the tries of AGAIN, a list is left alone for this long, in ms.
   REST = 30000,
   PARTS = 40;
@@ -92,15 +93,57 @@ export function under(by: Shift, squares: Record<string, unknown>, i: number, j:
       if (Object.hasOwn(squares, key(a, b))) out.push([a, b]);
   return out;
 }
-// Whether a county has ground for all of a square of this page.
-const covers = ({ by, squares }: Pick<Land, 'by' | 'squares'>, i: number, j: number) => {
-  if (isSame(by)) return Object.hasOwn(squares, key(i, j));
-  const [x0, y0] = back(by, i * S, j * S),
-    [x1, y1] = back(by, (i + 1) * S, (j + 1) * S);
-  for (let a = Math.floor(x0 / S); a <= Math.floor(x1 / S); a++)
-    for (let b = Math.floor(y0 / S); b <= Math.floor(y1 / S); b++) if (!Object.hasOwn(squares, key(a, b))) return false;
-  return true;
-};
+// What the functions below need to know of a county.
+type Plain = Pick<Land, 'code' | 'rings' | 'by' | 'squares'>;
+interface Used<L> {
+  l: L;
+  own: Point[]; // squares of it
+}
+// The counties in a square of this page. Away from any line that is one. One that has squares there but no land only counts when nobody else has any.
+export function sidesOf<L extends Plain>(lands: L[], i: number, j: number): Used<L>[] {
+  const box: Box = [i * S - ROOM, j * S - ROOM, i * S + S + ROOM, j * S + S + ROOM],
+    all = lands.flatMap((l) => {
+      const own = under(l.by, l.squares, i, j);
+      return own.length ? [{ l, own }] : [];
+    }),
+    in_ = all.length > 1 ? all.filter((s) => reaches(s.l.rings, box)) : all;
+  return in_.length ? in_ : all;
+}
+// The squares that say how high the ground of a square is, of every county that is here. Found with the lists alone, so only those are fetched.
+// say: for how many corners each one does, in words.
+function groundFrom<L extends Plain>(lands: L[], i: number, j: number) {
+  const look = (wide: number) => {
+      const plots = lands.map(({ by, rings, squares }) => ({
+        by,
+        border: rings,
+        parts: under(by, squares, i, j, wide).map(([a, b]) => ({ i: a, j: b })),
+      }));
+      return { plots, ...sources(i, j, plots) };
+    },
+    near = look(1),
+    { plots, count } = near.whole ? near : look(WIDE),
+    say: string[] = [],
+    from = lands.map((l, n): Used<L> => {
+      const own: Point[] = [];
+      plots[n].parts.forEach((p, m) => {
+        if (!count[n][m]) return;
+        own.push([p.i, p.j]);
+        say.push(`${l.code}/${key(p.i, p.j)}:${count[n][m]}`);
+      });
+      return { l, own };
+    });
+  return { from, say: say.join() };
+}
+const codes = (sides: { l: Plain }[]) => sides.map((s) => s.l.code).join();
+// What a square is to be made of. name says it in words: when a county comes or goes and it changes, the square is made again. asItCame: a
+// square of the page's own county alone.
+export function planOf<L extends Plain>(lands: L[], i: number, j: number) {
+  const sides = sidesOf(lands, i, j),
+    asItCame = sides.length === 1 && isSame(sides[0].l.by);
+  if (!sides.length || asItCame) return { sides, asItCame, from: [], name: codes(sides) };
+  const { from, say } = groundFrom(lands, i, j);
+  return { sides, asItCame, from, name: `${codes(sides)} on ${say}` };
+}
 // The counties that come so near that they are wanted, and those that are so far that they can go. mine: the one the rider is in.
 export function sortOut(
   known: Iterable<[code: string, rings: Point[][]]>,
@@ -167,18 +210,8 @@ export async function lines({ say, learnAround }: Tools) {
   const made = new Map<string, string>(),
     parts = new Map<string, Promise<Part>>(),
     tried = new Map<string, number>();
-  let dirty = false;
-  // The counties in a square of this page. Away from any line that is one. One that has squares there but no land only counts when nobody else has any.
-  const sidesOf = (i: number, j: number) => {
-    const box: Box = [i * S - ROOM, j * S - ROOM, i * S + S + ROOM, j * S + S + ROOM],
-      all = lands.flatMap((l) => {
-        const own = under(l.by, l.squares, i, j);
-        return own.length ? [{ l, own }] : [];
-      }),
-      in_ = all.length > 1 ? all.filter((s) => reaches(s.l.rings, box)) : all;
-    return in_.length ? in_ : all;
-  };
-  const names = (sides: ReturnType<typeof sidesOf>) => sides.map((s) => s.l.code).join();
+  let dirty = false,
+    changes = 0; // how often a county came or went
   // A county's square, read and ready. Up to four squares of this page share one, and they are mostly made at about the same time.
   const part = (l: Land, i: number, j: number): Promise<Part> => {
     const k = key(i, j),
@@ -210,21 +243,17 @@ export async function lines({ say, learnAround }: Tools) {
       if (t) t.stale = true;
     }, wait);
   };
-  // The squares that say how high the ground of a square is: those that touch it, or some more where no county has ground for all of it. It is
-  // made all the same when one of them does not come.
-  const groundAround = (i: number, j: number, used: Land[]) => {
-    const whole = used.some((l) => covers(l, i, j)),
-      box: Box = [i * S - 1, j * S - 1, i * S + S + 1, j * S + S + 1];
-    return Promise.all(
-      lands
-        .filter((l) => !whole || used.includes(l) || reaches(l.rings, box))
-        .map(async (l): Promise<Side> => {
-          const all = await Promise.allSettled(
-            under(l.by, l.squares, i, j, whole ? 1 : WIDE).map(([a, b]) => part(l, a, b)),
-          );
-          return { by: l.by, border: l.rings, parts: all.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : [])) };
-        }),
+  // Made all the same when one of its squares does not come: then the next best says how high the ground is. lost: why one did not.
+  const groundAround = async (from: Used<Land>[]) => {
+    let lost: unknown = null;
+    const around = await Promise.all(
+      from.map(async ({ l, own }): Promise<Side> => {
+        const all = await Promise.allSettled(own.map(([a, b]) => part(l, a, b)));
+        for (const p of all) if (p.status === 'rejected') lost = p.reason;
+        return { by: l.by, border: l.rings, parts: all.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : [])) };
+      }),
     );
+    return { around, lost };
   };
   async function square(k: string): Promise<[Square, T.Texture]> {
     const [o, x] = await assemble(k),
@@ -234,11 +263,12 @@ export async function lines({ say, learnAround }: Tools) {
   }
   async function assemble(k: string): Promise<[Square, T.Texture]> {
     const [i, j] = k.split('_').map(Number),
-      sides = sidesOf(i, j);
+      { sides, asItCame, from, name } = planOf(lands, i, j),
+      then = changes;
     let broken: unknown = Error(`Square ${k} is in no county that is here`);
     const all = await Promise.all(
         sides.map(async ({ l, own }) => {
-          if (sides.length === 1 && isSame(l.by)) return { l, own: [] }; // as it is: see below
+          if (asItCame) return { l, own: [] }; // as it is: see below
           try {
             return { l, own: await Promise.all(own.map(([a, b]) => part(l, a, b))) };
           } catch (e) {
@@ -249,25 +279,20 @@ export async function lines({ say, learnAround }: Tools) {
       ),
       got = all.filter((s) => s !== null);
     if (!got.length) throw broken;
-    made.set(k, got.map((s) => s.l.code).join());
-    if (got.length < sides.length) {
-      console.warn(`Square ${k} stands without a county that did not come`, broken);
+    const every = got.length === sides.length;
+    made.set(k, every ? name : codes(got));
+    if (changes !== then) dirty = true;
+    const { l } = got[0],
+      alone = got.length === 1 && isSame(l.by),
+      { around, lost } = alone ? { around: [], lost: null } : await groundAround(from);
+    if (every && !lost) tried.delete(k);
+    else {
+      console.warn(`Square ${k} stands without a part that did not come`, lost ?? broken);
       later(k);
-    } else tried.delete(k);
-    if (names(sides) !== names(sidesOf(i, j))) dirty = true;
-    const { l } = got[0];
-    if (got.length === 1 && isSame(l.by)) return load(k, l.squares[k], l.code);
+    }
+    if (alone) return load(k, l.squares[k], l.code);
     const list = got.map(({ l, own }): Side => ({ by: l.by, border: l.rings, parts: own })),
-      o = merge(
-        i,
-        j,
-        list,
-        await groundAround(
-          i,
-          j,
-          got.map((s) => s.l),
-        ),
-      );
+      o = merge(i, j, list, around);
     if (l.code.slice(0, 2) !== first.slice(0, 2)) o.county = l.code;
     return [o, ground(i, j, list)];
   }
@@ -283,12 +308,22 @@ export async function lines({ say, learnAround }: Tools) {
       }
   }
   // Squares whose counties are not those they were made of are made again, the closest first: see restyle() in world.ts.
-  const renew = () => {
+  // A few at a time, for each takes a millisecond or two.
+  let renewing = false;
+  const renew = async () => {
+    renewing = true;
     dirty = false;
-    for (const [k, t] of tiles) {
-      const sides = sidesOf(t.i, t.j);
-      if (sides.length && names(sides) !== (made.get(k) ?? first)) t.stale = true;
+    let since = performance.now();
+    for (const [k, t] of [...tiles]) {
+      if (performance.now() - since > 5) {
+        await pause();
+        since = performance.now();
+      }
+      if (tiles.get(k) !== t) continue;
+      const { name } = planOf(lands, t.i, t.j);
+      if (name && name !== (made.get(k) ?? first)) t.stale = true;
     }
+    renewing = false;
   };
   // Puts a county's squares on the list of this page, in pieces, for a large one has tens of thousands.
   const enlist = async (l: Land) => {
@@ -308,6 +343,7 @@ export async function lines({ say, learnAround }: Tools) {
   const leave = (code: string) => {
     const at = lands.findIndex((l) => l.code === code);
     if (at < 0) return;
+    changes++;
     const [l] = lands.splice(at, 1),
       { set } = index();
     for (const k of Object.keys(l.squares)) {
@@ -336,9 +372,11 @@ export async function lines({ say, learnAround }: Tools) {
       known: false,
     };
     if (on('sold')) await homes(code);
-    // The squares of this page are its own, so what they say comes first: see merge().
-    if (isSame(land.by)) lands.unshift(land);
-    else lands.push(land);
+    lands.push(land);
+    // The squares of this page are its own, so what they say comes first: see merge(). And the others not as they came: squares made at
+    // different times have to ask them in the same order, see judge() in seam.ts.
+    lands.sort((a, b) => Number(isSame(b.by)) - Number(isSame(a.by)) || a.code.localeCompare(b.code));
+    changes++;
     await enlist(land);
     dirty = true;
     join();
@@ -402,7 +440,7 @@ export async function lines({ say, learnAround }: Tools) {
     move,
     codes: () => lands.map((l) => l.code),
     at,
-    of: (k) => made.get(k) ?? first,
+    of: (k) => made.get(k)?.split(' ')[0] ?? first, // the counties alone, see planOf()
     square,
     forget,
     end,
@@ -419,7 +457,7 @@ export async function lines({ say, learnAround }: Tools) {
       );
     near.forEach(fetchSoon);
     for (const code of far) if (code) leave(code);
-    if (dirty) renew();
+    if (dirty && !renewing) void renew();
     const here = lands.find((l) => awayFrom(l.rings, me.x, me.y).far === 0);
     for (const l of lands)
       if (!l.known && !looked && awayFrom(l.rings, me.x, me.y).far < SOON) {

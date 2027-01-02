@@ -245,6 +245,8 @@ Browsers cannot run TypeScript, so the types are taken out on the way: by `tools
 
 Every county is a map of its own, with its own middle and its own grid of squares, and its file holds all that touches the county. The page counts its metres from the county it was opened with, and goes on doing so. When another county is close, `lines.ts` fetches its lists, and a square of this page that it reaches into is made from both: `seam.ts` puts the other county's buildings, streets, trees, water and heights into it, and leaves out what came twice. The rest of the code sees ordinary squares.
 
+How high the ground is at a spot goes by the spot alone, never by the square that asks: the spot's own county says it, else the first county with a square there, else the closest square of any. So two squares side by side are equally high along their edge. `planOf()` in `lines.ts` works out from the lists alone which squares that takes, and a square is made again when a county that comes or goes changes its plan.
+
 - **A loader in `files.ts`** takes a county's code, and without one means the county the rider is in. What it gives is in the metres of this page. Only what becomes a link stays in the county's own metres: `numbersOf()`.
 - **Something that is about the place the rider is in** asks `now.county` or `placeNow()` from `county.ts` each time it needs it, and uses `onEnter()` to hear about a new one. `county` in `town.ts` is only where the page was opened.
 - **A new fact in a square** also needs a line in `seam.ts`, or it stops at the line.

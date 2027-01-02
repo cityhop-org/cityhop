@@ -580,6 +580,37 @@ test('from Manhattan over the bridge into Brooklyn', async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+test('where three counties meet, no square stands higher than the one beside it', async () => {
+  const page = await visit('?town=42101&spot=39.999500,-75.053500,120');
+  // Over the Delaware to where Burlington and Camden County meet.
+  await turn(page, 120, 35);
+  await until(page, () => ride.tiles.has('12_-2') && ride.tiles.has('11_-2'));
+  await turn(page, 120, 0);
+  await until(page, () => ride.tiles.size >= 12);
+  await settled(page);
+  const found = await page.evaluate(() => {
+    const out = { spots: 0, steps: [] };
+    for (const [k, t] of ride.tiles) {
+      if (!t.H) continue;
+      for (const [a, b, mine, theirs] of [
+        [1, 0, (n) => n * 33 + 32, (n) => n * 33],
+        [0, 1, (n) => 32 * 33 + n, (n) => n],
+      ]) {
+        const next = `${t.i + a}_${t.j + b}`,
+          H = ride.tiles.get(next)?.H;
+        for (let n = 0; H && n < 33; n++, out.spots++) {
+          const step = Math.abs(t.H[mine(n)] - H[theirs(n)]);
+          if (step > 0.15) out.steps.push(`${step.toFixed(1)} m between ${k} and ${next}`);
+        }
+      }
+    }
+    return out;
+  });
+  assert.ok(found.spots > 400, `${found.spots} spots`);
+  assert.deepEqual(found.steps, []);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test('New York ends in water where the county behind it does not come', async () => {
   const page = await visit('?town=nyc&spot=40.715300,-73.977500,112', (path) => path.includes('/us/'));
   await turn(page, 112, 60);
