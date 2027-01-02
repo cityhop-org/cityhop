@@ -16,7 +16,7 @@ const ROOT = join(import.meta.dirname, '..'),
   LEFT = 470;
 const VIEW = '?town=32003&spot=36.103454,-115.172983,0,100', // the Strip in Las Vegas
   HOUR = 18, // when the sky is orange and the hotels light up
-  LIVE = 'https://cityhop.cityhop.workers.dev';
+  LIVE = 'https://cityhop.org';
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const tries = arg('try')?.split(';');
 const TYPES = {
