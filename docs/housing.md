@@ -21,9 +21,28 @@ Homes for sale or rent right now are not public records. They belong to listing 
 
 ## Where we are
 
-@@TABLE@@
+| Place | People | Homes | Newest | Updated | Licence |
+|---|---:|---:|---|---|---|
+| [Florida](https://floridarevenue.com/property/Pages/DataPortal.aspx) | 23.35 M | 487,648 | 2026-06-01 | Once a year | No restrictions on the use of tax rolls, Florida Department of Revenue |
+| [Illinois](https://illinois-edp.data.socrata.com/d/it54-y4c6) | 12.42 M | 234,043 | 2026-12-23 | Weekly | Public Domain |
+| [New Jersey](https://www.arcgis.com/home/item.html?id=533599bbfbaa4748bf39faf1375a8a9c) | 9.50 M | 132,911 | 2025-01-23 | About once a year | Anyone may view, copy or distribute, State of New Jersey conditions of use |
+| [New York City](https://data.cityofnewyork.us/d/usep-8jbt) | 6.82 M | 29,603 | 2026-11-30 | Monthly | No restrictions on use, NYC Administrative Code 23-502 |
+| [Maryland](https://opendata.maryland.gov/d/ed4q-f8tm) | 6.26 M | 121,184 | 2026-11-30 | Monthly | Public Domain |
+| [Connecticut](https://data.ct.gov/d/5mzw-sjtu) | 3.68 M | 62,065 | 2025-09-30 | Once a year | Public Domain |
+| [Around Minneapolis and St. Paul](https://www.arcgis.com/home/item.html?id=9c1267487c5e48c287262c21665d0389) | 3.20 M | 78,736 | 2026-09-28 | Not stated | Public domain under the Minnesota Government Data Practices Act |
+| [Around Portland, Oregon](https://www.arcgis.com/home/item.html?id=b3cabe5845ec47eab61c54e0c631313c) | 1.83 M | 40,733 | 2026-10-01 | Every three months | RLIS Open Database End User License Agreement |
+| [Allegheny County, Pennsylvania](https://data.wprdc.org/dataset/real-estate-sales) | 1.23 M | 18,623 | 2026-11-13 | Daily | CC0 |
+| [Denver](https://data.colorado.gov/d/tsdg-z9uy) | 0.73 M | 16,955 | 2026-12-23 | Daily | Public Domain |
+| [Washington, DC](https://www.arcgis.com/home/item.html?id=ee35b5aa5ca643679fb37c141c532a92) | 0.70 M | 8,693 | 2026-12-17 | Daily | CC BY 4.0 |
+| [Cleveland](https://www.arcgis.com/home/item.html?id=44bd466d14ce4d90bc0671c524bf16c2) | 0.37 M | 12,110 | 2026-12-25 | Weekly | ODbL |
+| [Ottawa County, Michigan](https://www.arcgis.com/home/item.html?id=d0d8cad4b70f40119c8f8773c8c5400b) | 0.31 M | 6,379 | 2026-12-23 | Not stated | Ottawa County open data terms: copy, modify, publish and distribute, with credit |
+| [Worcester, Massachusetts](https://www.arcgis.com/home/item.html?id=14aa69447036464ab7301d57616a32de) | 0.21 M | 2,754 | 2026-11-12 | Not stated | May be freely distributed, with credit to the City of Worcester |
+| [Pitkin County, Colorado](https://www.arcgis.com/home/item.html?id=61a4e9c245214fe9aea167cae4fdd943) | 0.02 M | 853 | 2026-09-03 | Not stated | CC BY 4.0 |
+| **All** | **71 M, 21 % of the US** | **1,253,290** | | | |
 
-Seen on 1 January 2027. "People" is everyone who lives there, in the Census estimate for 2024. All have a price, a day or month, and an address.
+Seen on 1 and 2 January 2027. "People" is everyone who lives there, in the Census estimate for 2024, without counties where hardly any sale could be placed. Each home counts once, with its newest sale, from 24 months: 12 in New York and 18 in Florida, where the source holds no more. All have a price, a day or month, and an address. Manhattan is not in this table: it has its own file, made by `pipeline/sales.py`.
+
+A few Illinois counties stay almost empty, such as Champaign, because the address list that places the sales has no addresses there. Connecticut and New Jersey come out late.
 
 **What is left out.** Prices under $20,000 everywhere, which takes out the $0 and $1 deeds. Where the source says more, we use it:
 
