@@ -42,6 +42,7 @@ const SALE = fields({ price: isText, month: isText, unit: isText, doubt: isBoole
     rent: isText,
     built: isText,
     beds: isText,
+    baths: isText,
     size: isText,
     zip: isText,
     near: orNull(table(between(0, 1e6))),
@@ -60,6 +61,7 @@ export const BLANK: SavedFacts = {
   rent: '',
   built: '',
   beds: '',
+  baths: '',
   size: '',
   zip: '',
   near: null,
@@ -169,6 +171,7 @@ export const poorer = (now: SavedFacts, before: SavedFacts) =>
   (!!before.sale && !now.sale) ||
   (!!before.typical && !now.typical) ||
   (!!before.rent && !now.rent) ||
+  (!!before.size && !now.size) ||
   (!!before.near && !now.near);
 export function refresh(id: string, facts: SavedFacts, now = Date.now()) {
   const old = savedHomes().find((h) => h.id === id);

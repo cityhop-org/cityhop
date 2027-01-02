@@ -138,7 +138,8 @@ test('gravity, walls, and the card of a home far away', async (t) => {
     await page.keyboard.down(' ');
     await page.waitForFunction(() => ride.me.z > 15, null, { timeout: 10000 });
     await page.keyboard.up(' ');
-    await page.waitForTimeout(600);
+    // It slows down by itself, and with few pictures a second that takes longer. Wait for that, and then see that it stays.
+    await page.waitForFunction(() => Math.abs(ride.me.vz) < 0.1, null, { timeout: 15000 });
     const z = await page.evaluate(() => ride.me.z);
     await page.waitForTimeout(500);
     assert.ok(Math.abs((await page.evaluate(() => ride.me.z)) - z) < 1, 'it stays up there');

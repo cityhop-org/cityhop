@@ -1,5 +1,5 @@
 // What nobody needs for the first picture, as one file that comes right after it: cars and people on the street, names and prices over
-// places, the flats that sold, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
+// places, the flats that sold, the search box, the small map and the compass. main.ts runs without it until then.
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
 import type { borderLines } from './border-lines.ts';
@@ -7,6 +7,8 @@ import type { homeCard } from './home-card.ts';
 import type { PointsSource, ZipPrice } from './formats.ts';
 import type { gateways } from './gates.ts';
 import type { Found } from './search.ts';
+import type { Shown } from './sky.ts';
+import type { there } from './there.ts';
 import type { Spot } from './types.ts';
 import { $, must } from './page.ts';
 import { ui, onConfig } from './config.ts';
@@ -34,7 +36,6 @@ import { cornerLinks, projectLinks } from './project.ts';
 import { levelAt, showQuality, LEVELS } from './quality.ts';
 import { searchBox } from './searchbox.ts';
 import { say } from './share.ts';
-import { settings } from './settings.ts';
 import { switches } from './switches.ts';
 import { traffic } from './traffic.ts';
 // What main.ts hands over.
@@ -42,7 +43,8 @@ export interface Hands {
   scene: T.Scene;
   cam: T.PerspectiveCamera;
   gl: WebGLRenderingContext | WebGL2RenderingContext;
-  hour: () => number;
+  shown: () => Shown;
+  show: (s: Shown) => void;
   card: () => Promise<ReturnType<typeof homeCard>>;
   arrive: (spot: Spot) => string | undefined; // what went wrong, if anything
   exactFrom: (source: PointsSource) => void;
@@ -206,7 +208,7 @@ function scanCredit() {
 }
 export function second(hands: Hands) {
   let level = ''; // how much traffic there is, in words
-  const { scene, cam, gl, card, hour } = hands,
+  const { scene, cam, gl, card, shown } = hands,
     before = scene.children.length,
     cars = traffic(scene, tiles),
     parts = scene.children.slice(before),
@@ -220,15 +222,15 @@ export function second(hands: Hands) {
     drawPace = frameStrip($('pace'), !!chip),
     borders = lines(scene, cam),
     doors = gated(scene),
-    clock = (h: number) => {
-      level = cars.setHour(h);
+    clock = (h: number, sun: number) => {
+      level = cars.setHour(h, sun);
     };
+  // The real time and weather there. Without them it stays one in the afternoon.
+  let real: ReturnType<typeof there> | null = null;
+  void import('./there.ts').then((m) => (real = m.there(hands))).catch(() => {});
   let drawMap = () => {},
     homes = 0,
     priced = false;
-  const wanted = $('cust').dataset.sent;
-  settings($('cust'));
-  if (wanted) $('cust').click();
   flight($('flight'));
   flight($('float'), BUNNY);
   flight($('solid'), WALLS);
@@ -236,7 +238,7 @@ export function second(hands: Hands) {
   legend();
   projectLinks($('links2'));
   cornerLinks($('corner'));
-  clock(hour());
+  clock(shown().hour, shown().sun);
   lightWith(lamps);
   const forSale = () => {
     $('homes').hidden = !ui.links && (!homes || !ui.listings);
@@ -246,7 +248,7 @@ export function second(hands: Hands) {
     forSale();
     $('pace').hidden = !u.graph;
     parts.forEach((o) => (o.visible = u.traffic));
-    if (u.traffic) clock(hour());
+    if (u.traffic) clock(shown().hour, shown().sun);
   });
   search(hands);
   layerList();
@@ -281,13 +283,14 @@ export function second(hands: Hands) {
     cars: cars.sim,
     chip,
     clock,
+    there: () => real,
     borders: () => borders.get()?.count(), // for the tests
     gates: () => doors.now?.all ?? [],
     traffic: () => (ui.traffic ? level : ''),
     // Each frame, before the picture.
     step(dt: number) {
       if (ui.traffic) cars.step(dt, me);
-      walkers.step(dt, me, hour(), ui.pedestrians);
+      walkers.step(dt, me, shown().hour, ui.pedestrians);
       doors.now?.step(dt, me, ui.traffic ? cars.sim.cars : []);
     },
     // And what lies over the picture. tick: which frame it is.

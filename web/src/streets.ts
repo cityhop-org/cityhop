@@ -5,7 +5,7 @@ import type { Found } from './search.ts';
 import { parse, start, streetKey, spellOut, fit } from './addresses.ts';
 import type { Asked } from './addresses.ts';
 import { normalize } from './search.ts';
-import type { Full } from './anywhere.ts';
+import type { Full } from './full-address.ts';
 const FIRST = 3;
 // The piece for a street name: {names: {name: [[county, zip, low, high], ...]}, more}. more: a few more letters would find more.
 export type Get = (start: string) => Promise<StreetPiece>;

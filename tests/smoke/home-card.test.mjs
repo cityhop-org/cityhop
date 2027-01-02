@@ -29,6 +29,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
     asked.push(path);
     if (path.includes(hold.path)) await hold.until;
     if (path === '/data/us/06073.ways.pack' && made.pack) return res.writeHead(200).end(made.pack);
+    if (path === '/data/us/06073.facts.pack' && made.piece) return res.writeHead(200).end(made.piece);
     if (kind && made[kind]) return res.writeHead(200).end(gzipSync(JSON.stringify(made[kind])));
     const file =
       path === '/'
@@ -348,6 +349,71 @@ test('a click on a house shows a label over it and a card', async (t) => {
       { timeout: 20000 },
     );
     await slow.close();
+  });
+  await t.test('what the tax office wrote down goes on the card, and nothing moves when it comes', async () => {
+    made.piece = gzipSync(
+      JSON.stringify({
+        ...{ x: [Math.round(q.x * 10)], y: [Math.round(q.y * 10)], year: [1956], area: [1556] },
+        ...{ beds: [3], baths: [1.5], storeys: [2], address: ['12 Maple Street'] },
+      }),
+    );
+    made.facts = {
+      source: {
+        ...{ name: 'Maple County', url: 'https://example.org/', licence: 'CC0' },
+        ...{ licence_url: 'https://example.org/cc0', date: '2026-11-12' },
+      },
+      match: 'land',
+      squares: { [q.square]: [0, made.piece.length, 1] },
+    };
+    let arrive;
+    hold = { path: '.facts.pack', until: new Promise((ok) => (arrive = ok)) };
+    asked.length = 0;
+    const home = await visit(),
+      spot = await stand(home),
+      // The whole card, and where its parts are.
+      size = () =>
+        home.evaluate(() =>
+          ['#home .in', '#home .cost', '#homedistrict', '#home .quick'].map((s) => {
+            const { top, height } = document.querySelector(s).getBoundingClientRect();
+            return [s, Math.round(top), Math.round(height)];
+          }),
+        );
+    assert.ok(!asked.some((p) => p.includes('.facts.')), 'the records were fetched before a card was open');
+    await home.mouse.click(...spot);
+    await home.waitForSelector('#home .quick li');
+    await home.waitForFunction(() => document.querySelector('#homet').textContent === '12 Maple St');
+    await home.waitForTimeout(300);
+    const before = await size();
+    assert.equal(await home.textContent('#home .facts'), 'House');
+    arrive();
+    await home.waitForFunction(() => /1956/.test(document.querySelector('#home .facts').textContent), null, {
+      timeout: 10000,
+    });
+    assert.deepEqual(await home.locator('#home .facts li').allTextContents(), [
+      ...['House', 'Built 1956', '3 bed', '1.5 bath', '1,556 sq ft', '2 stories'],
+    ]);
+    assert.deepEqual(await size(), before, 'nothing moves');
+    assert.equal(await home.textContent('#homet'), '12 Maple Street', 'the address of the record');
+    assert.match(await home.textContent('#home .cost'), /^Sold Sep 2025\$412K/, 'the same address is not said twice');
+    await home.click('#home nav button:not(.more)');
+    const source = home.locator('#home .src li', { hasText: 'Maple County' });
+    assert.match(await source.textContent(), /size, stories: Maple County, tax records, Nov 12, 2026, terms: CC0$/);
+    assert.equal(await source.locator('a').last().getAttribute('href'), 'https://example.org/cc0');
+    await home.click('#home .save');
+    await home.waitForSelector('#home .save.on');
+    const list = await home.evaluate(async () => {
+      const [{ asText }, { savedHomes }] = await Promise.all([import('/src/saved-words.ts'), import('/src/saved.ts')]);
+      return asText(savedHomes());
+    });
+    assert.match(list, /\nBuilt: 1956\nSize: 1,556 sq ft\nBedrooms: 3\nBathrooms: 1.5\n/);
+    assert.deepEqual(
+      asked.filter((p) => p.includes('.facts.')),
+      ['/data/us/06073.facts.json.gz', '/data/us/06073.facts.pack'],
+    );
+    await home.close();
+    delete made.facts;
+    delete made.piece;
+    hold = { path: '-', until: null };
   });
   await t.test('a walk follows the streets once they are here, and is a guess until then', async () => {
     // The house on a street, and a river behind it. Over there is the closest grocery store, a long way round. One on this side is further off

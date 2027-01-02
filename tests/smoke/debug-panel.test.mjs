@@ -178,7 +178,8 @@ test('the debug panel', async (t) => {
   });
   await t.test('X-ray looks the same in every weather, and the weather comes back after it', async () => {
     const { page, errors } = await visit([1280, 720], false),
-      weather = (w) => page.evaluate((w) => import('/src/config.ts').then((m) => m.setConfig({ weather: w })), w);
+      weather = (w) =>
+        page.evaluate((w) => import('/src/config.ts').then((m) => m.setConfig({ weather: w, real: false })), w);
     await settle(page);
     await page.click('#dbg');
     await page.click('#debug .on');

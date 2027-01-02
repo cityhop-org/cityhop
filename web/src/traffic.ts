@@ -92,9 +92,9 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
   shines.renderOrder = 1;
   return {
     sim,
-    setHour(h: number) {
+    setHour(h: number, sun = h) {
       sim.setHour(h);
-      night = darkness(h);
+      night = darkness(sun);
       shines.visible = night > 0.15;
       shine.color.setScalar(night);
       // Street lights and windows fall on cars too. Without that, one close by is a black hole.

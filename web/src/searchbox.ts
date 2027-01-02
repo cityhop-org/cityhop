@@ -13,8 +13,7 @@ import { exactOf, findable, numbers, numbersOf, streetPiece, namePiece } from '.
 import type { ExactPiece } from './files.ts';
 import { addressIndex, exactFirst, exactHits, parse, pieceKey, streetKey, fit } from './addresses.ts';
 import { cityMatches, landing, zipPoint, link, nationwide } from './cities.ts';
-import { certainty, fullAddress, lookFor } from './anywhere.ts';
-import { suggest } from './streets.ts';
+import { certainty, fullAddress } from './full-address.ts';
 import { searchIndex, withoutNumber } from './search.ts';
 import { hopTo } from './hop.ts';
 import { say } from './share.ts';
@@ -221,7 +220,8 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
     if (known) return known.done;
     const e: Answer = { busy: true };
     asked.set(q, e);
-    return (e.done = lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s), exactOf)
+    return (e.done = import('./anywhere.ts')
+      .then((m) => m.lookFor(q, us, numbersOf, (s) => streetPiece(us.streets ?? '', s), exactOf))
       .then((r) => {
         Object.assign(e, r);
         e.busy = false;
@@ -254,7 +254,8 @@ export function searchBox(form: HTMLFormElement, { streets, extra, me, special, 
       if (input.value.trim() !== q || guesses.has(q)) return;
       const e: Guess = { busy: true };
       guesses.set(q, e);
-      void suggest(q, us, (s) => streetPiece(mark, s), homeNow())
+      void import('./streets.ts')
+        .then((m) => m.suggest(q, us, (s) => streetPiece(mark, s), homeNow()))
         .then((r) => {
           Object.assign(e, r);
           e.busy = false;

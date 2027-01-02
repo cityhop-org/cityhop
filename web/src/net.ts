@@ -101,6 +101,7 @@ const countyOf = (u: string) => /\b\d{5}\b/.exec(u)?.[0] ?? '';
 const inPack = (u: string) => {
   if (u.includes('points')) return 'house numbers';
   if (u.includes('trees')) return 'trees';
+  if (u.includes('facts')) return 'homes';
   return u.includes('photo') ? 'photos' : 'squares';
 };
 const whole = new Map<string, Promise<ArrayBuffer>>();

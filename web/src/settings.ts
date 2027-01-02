@@ -1,7 +1,7 @@
 // The "Customize" window: what to show on screen. Every change applies at once and is remembered in this browser.
 import type { Config } from './config.ts';
-import { ui, setConfig, resetConfig, onConfig, PRESETS } from './config.ts';
-import { TYPES } from './markers.ts';
+import { ui, setConfig, resetConfig, onConfig } from './config.ts';
+import { TYPES } from './place-types.ts';
 import { FLIGHT, BUNNY } from './flight.ts';
 import { el } from './element.ts';
 import { dialog } from './panel.ts';
@@ -13,7 +13,75 @@ const put = <K extends keyof Config>(k: K, v: Config[K]) => {
   setConfig(change);
 };
 
-export function settings(button: HTMLElement) {
+const PRESETS: Record<string, Partial<Config>> = {
+  Everything: {
+    hud: 'full',
+    markers: 'names',
+    distance: 400,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: true,
+      bank: true,
+      health: true,
+      civic: true,
+      home: true,
+      building: true,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    minimap: true,
+    compass: true,
+    position: true,
+    speed: true,
+    data: true,
+  },
+  'House hunting': {
+    hud: 'full',
+    prices: true,
+    minimap: true,
+    compass: true,
+    markers: 'near',
+    distance: 250,
+    types: {
+      food: true,
+      coffee: true,
+      shop: true,
+      fuel: false,
+      bank: false,
+      health: true,
+      civic: true,
+      home: true,
+      building: false,
+    },
+    listings: true,
+    links: true,
+    traffic: true,
+    pedestrians: true,
+    position: true,
+    speed: false,
+    data: false,
+  },
+  'Just ride': {
+    hud: 'off',
+    minimap: false,
+    compass: false,
+    markers: 'off',
+    listings: false,
+    links: false,
+    traffic: true,
+    pedestrians: true,
+    position: false,
+    speed: true,
+    data: false,
+  },
+};
+
+// Makes the window and gives back how to open it. main.ts does both with the first click on its button.
+export function settings() {
   const sync: (() => void)[] = [];
   const check = (text: string, get: () => boolean, set: (on: boolean) => void) => {
     const i: HTMLInputElement = el('input', {
@@ -167,8 +235,5 @@ export function settings(button: HTMLElement) {
   onConfig(() => {
     for (const f of sync) f();
   });
-  button.onclick = () => {
-    button.blur();
-    show();
-  };
+  return show;
 }

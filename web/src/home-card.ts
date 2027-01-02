@@ -15,6 +15,7 @@ import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { districtPart } from './district-part.ts';
+import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
 import { farAway } from './home-far.ts';
@@ -80,7 +81,12 @@ function sourceList(all: Source[]) {
     if (from === OSM) return away('\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright');
     return url ? away(from, url) : from;
   };
-  return el('ul', { id: 'homesrc', className: 'src' }, ...all.map((s) => el('li', {}, `${s.what}: `, from(s))));
+  const terms = ({ terms: t }: Source) => (t ? [', terms: ', away(...t)] : []);
+  return el(
+    'ul',
+    { id: 'homesrc', className: 'src' },
+    ...all.map((s) => el('li', {}, `${s.what}: `, from(s), ...terms(s), s.credit && `. ${s.credit}`)),
+  );
 }
 // go moves the rider, and says what went wrong, if anything.
 export function homeCard(
@@ -98,6 +104,7 @@ export function homeCard(
     lit: ReturnType<typeof outline> | null = null,
     seen = new Set<string>(),
     known: Parameters<typeof facts>[1] | null = null, // what the open card was made from, once all of it is here
+    taxed = false, // there are tax records for this county, which need two lines
     turn = 0;
   const body = el('div', { className: 'in' }),
     box = el(
@@ -245,7 +252,7 @@ export function homeCard(
       numbersOf(w),
       el(
         'ul',
-        { className: 'facts', hidden: !w.facts.length && !others },
+        { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed },
         ...w.facts.map((s) => el('li', {}, ...said(s, why))),
         others,
       ),
@@ -287,7 +294,8 @@ export function homeCard(
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
     // Its line is there from the start, so nothing moves when the words come.
-    const line = (place = el('p', { className: 'where', textContent: '\u00a0' }));
+    const line = (place = el('p', { className: 'where', textContent: '\u00a0' })),
+      record = recordOf(q);
     void placeOf(q.at).then((text) => {
       line.textContent = text;
       line.hidden = !text;
@@ -303,7 +311,16 @@ export function homeCard(
         ...(found?.t === q.t && found.n === q.n && { asked: found.title, by: found.by }),
       };
     reveal(true);
+    taxed = false;
     show(q, facts(q, about));
+    // Two lines for what the records may say, from before the card is painted. So nothing moves when the words come.
+    void hasRecords(countyAt(...q.at)).then((yes) => {
+      if (mine !== turn) return;
+      taxed = yes;
+      const line = body.querySelector<HTMLElement>('.facts');
+      line?.classList.toggle('two', yes);
+      if (yes && line) line.hidden = false;
+    });
     if (focus) document.getElementById('homet')?.focus();
     // The names of the sources and the house numbers, which may also move a sale to the other side of the street.
     const sold = await homesSold(countyAt(...q.at));
@@ -314,6 +331,10 @@ export function homeCard(
     now = same;
     known = { ...about, sold, number };
     tell(same, known);
+    const tax = await record;
+    if (mine !== turn || !tax) return true;
+    known = { ...known, record: tax };
+    tell(standing(same), known);
     return true;
   }
   // Its square learned something after that: a sale on this home goes on the open card too.

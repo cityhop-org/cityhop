@@ -40,6 +40,7 @@ async function factsOf(q: Home, f: Facts, walked: boolean): Promise<SavedFacts> 
     rent: f.typical?.rent ?? '',
     built: row('Year built'),
     beds: row('Bedrooms'),
+    baths: row('Bathrooms'),
     size: row('Size'),
     zip: zipAt(...q.at),
     near: shown.length ? Object.fromEntries(shown.map(([kind, far]) => [kind, Math.round(far)])) : null,
