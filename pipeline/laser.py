@@ -30,6 +30,7 @@ BUCKET = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/"
 SCANS = {
     "06073": ("CA_SanDiegoQL2_2014", "2014"),
     "13089": ("GA_Statewide_B3_2018", "2019"),  # ordered in 2018, but its points say March and April 2019
+    "32003": ("NV_ClarkCo_2_B22", "2022"),  # the valley of Las Vegas, July 2022. The older one is from 2016
 }
 US, LAST = "us", "roofs.json.gz"
 AROUND = 8  # metres around a square that are read too, for buildings on its edge
