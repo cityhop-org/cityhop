@@ -53,7 +53,8 @@ def test_a_shared_border_is_there_once_and_not_at_all_between_two_of_a_kind():
     assert len(set(used["high", "AE"]) & set(used["moderate", "X"])) == 1
     same = [(("high", "AE"), [square(0, 0)]), (("high", "AE"), [square(400, 0)])]
     lines, used = us_flood.lines_of(same)
-    assert len(lines) == 2 and sorted(used["high", "AE"]) == [0, 1]
+    assert len(lines) == 1 and used["high", "AE"] == [0]  # one ring around both
+    assert np.array_equal(lines[0][0], lines[0][-1])
 
 
 def test_a_county_without_a_map_says_so_and_has_no_zones():
@@ -72,3 +73,9 @@ def test_the_file_is_in_metres_of_the_county():
     x, y, *_ = data["lines"][0]
     assert abs(x - 1000) < 5 and abs(y - 2000) < 5  # a square keeps its corners
     assert sync.PARTS["flood"] == ("flood.json.gz",) and sync.PARTS["fire"] == ("fire.json.gz",)
+
+
+def test_a_border_drawn_twice_a_few_centimetres_apart_is_one():
+    rings = [us_flood.snapped(square(x, 0) + off) for x, off in ((0, 0), (400, 1e-7))]
+    lines, used = us_flood.lines_of([(("high", "AE"), rings[:1]), (("moderate", "X"), rings[1:])])
+    assert len(lines) == 3 and len(set(used["high", "AE"]) & set(used["moderate", "X"])) == 1

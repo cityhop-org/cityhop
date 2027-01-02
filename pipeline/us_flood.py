@@ -135,6 +135,38 @@ def fewer(part, most=ERROR):
     return part[np.unique(np.concatenate([simpler(flat[: n + 1], most), n + simpler(flat[n:], most)]))]
 
 
+def joined(parts):
+    """[(line, who has it)] with lines end to end as one, where only these two meet and the same zones have them."""
+    at = collections.defaultdict(list)
+    name = lambda p: tuple(np.round(p * 1e6).astype(np.int64).tolist())
+    ends = [(name(line[0]), name(line[-1])) for line, _ in parts]
+    for n, (a, b) in enumerate(ends):
+        at[a].append(n)
+        at[b].append(n)
+    used, out = set(), []
+
+    def go_on(n, end):
+        """The lines that follow after this one from that end, each with whether it has to be turned."""
+        while len(at[end]) == 2:
+            m = at[end][0] if at[end][1] == n else at[end][1]
+            if m in used or parts[m][1] != parts[n][1]:
+                return
+            used.add(m)
+            turned = ends[m][0] != end
+            yield parts[m][0][::-1] if turned else parts[m][0]
+            n, end = m, ends[m][0] if turned else ends[m][1]
+
+    for n, (line, whose) in enumerate(parts):
+        if n in used:
+            continue
+        used.add(n)
+        after = list(go_on(n, ends[n][1]))
+        before = [p[::-1] for p in go_on(n, ends[n][0])][::-1]
+        whole = [*before, line, *after]
+        out.append((np.vstack([whole[0], *(p[1:] for p in whole[1:])]), whose))
+    return out
+
+
 def lines_of(shapes, most=ERROR):
     """[(kind, zone), rings] of a county to ([line, ...], {(kind, zone): [which lines]}). A line that two shapes of one kind share is left out."""
     whose = [(k, r) for k, rings in shapes for r in rings]
@@ -145,15 +177,13 @@ def lines_of(shapes, most=ERROR):
         for part in pieces(ring, at):
             name = np.round(part * 1e6).astype(np.int64).tobytes()
             found.setdefault(name, (part, collections.Counter()))[1][k] += 1
+    odd = [(part, frozenset(k for k, n in counts.items() if n % 2)) for part, counts in found.values()]
     lines, used = [], collections.defaultdict(list)
-    for part, counts in found.values():
-        odd = [k for k, n in counts.items() if n % 2]
-        if not odd:
-            continue
+    for part, kinds in joined([o for o in odd if o[1]]):
         few = fewer(part, most)
         if len(few) < 3 and np.array_equal(few[0], few[-1]):
             continue
-        for k in odd:
+        for k in sorted(kinds):
             used[k].append(len(lines))
         lines.append(few)
     return lines, dict(used)
@@ -181,13 +211,19 @@ def of(s, mapped, shapes, projection):
     }
 
 
+def snapped(ring):
+    """To a grid of about a metre: some neighbours draw their border a few centimetres apart, and then it would be there twice."""
+    r = np.round(ring, 5)
+    return r[np.append(True, (np.diff(r, axis=0) != 0).any(1))]
+
+
 def read(s, folder):
     """({county: [(key, rings)]}, {the codes of all maps}). The code of a map starts with that of its county."""
     out, maps = collections.defaultdict(list), set()
     for row in fetch(s, folder):
         maps.add(row["map"])
         k = kind(row["zone"], row["kind"])
-        rings = [np.array(r, float) for r in row["rings"] or []]
+        rings = [snapped(np.array(r, float)) for r in row["rings"] or []]
         rings = [r for r in rings if len(r) > 3 and surface(r) > SPECK]
         if k and rings:
             zone = str(row["zone"]).strip().upper() if k not in ("water", "unmapped") else ""

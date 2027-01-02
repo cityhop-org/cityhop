@@ -473,7 +473,7 @@ test('school zones: the card names the schools, warns near a border, and the lin
   await page.close();
 });
 test('flood and wildfire: one line on the card, what it means behind it, and two layers with a legend', async (t) => {
-  // Made-up zones in the metres of Denver's file: AE east of a line 175 m from the county line, and west of it 100 m of zone X with moderate risk.
+  // Made-up zones in the metres of Denver's file: AE from 15 m east of a house on, and west of that 100 m of zone X with moderate risk.
   // The squares of the fire map are medium, and very high from 700 m east of the county line on.
   const { start } = JSON.parse(gunzipSync(readFileSync(join(ROOT, 'tests/fixtures/lines/08031.json.gz')))),
     [x, y] = start.map(Math.round),
@@ -484,29 +484,12 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
       licence_url: 'https://example.org/cc0',
     },
     flood = '/data/us/08031.flood.json.gz',
-    fire = '/data/us/08031.fire.json.gz',
-    edge = x + 175 - 275;
-  made[flood] = {
-    ...about,
-    published: '2026-03-04',
-    mapped: 'all',
-    error: 5,
-    zones: [
-      [1, 'AE', [0, 1]],
-      [3, 'X', [0, 2]],
-    ],
-    lines: [
-      [edge, y - 2000, 0, 4000],
-      [edge, y + 2000, 2000, 0, 0, -4000, -2000, 0],
-      [edge, y + 2000, -100, 0, 0, -4000, 100, 0],
-    ],
-  };
+    fire = '/data/us/08031.fire.json.gz';
   made[fire] = {
     ...about,
     ...{ made: '2024', land: '2022', cell: 240, x: x - 2400, y: y + 2400 },
     rows: Array(20).fill('2'.repeat(13) + '4'.repeat(7)),
   };
-  made['/data/us/08059.flood.json.gz'] = { ...made[flood], mapped: 'none', zones: [], lines: [] };
   const files = Object.fromEntries(['map', 'find', 'water', 'around', 'districts'].map((k) => [k, 'mark']));
   online = { '08031': { ...files, flood: 'mark', fire: 'mark' }, '08059': { ...files, flood: 'mark' } };
   t.after(() => {
@@ -522,6 +505,36 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
         re.flags,
       ]);
   await settled(page);
+  const edge =
+    Math.round(
+      await page.evaluate(
+        async ([x, y]) => {
+          const { buildings } = await import('/src/homes.ts'),
+            off = (q) => Math.hypot(q.at[0] - x, q.at[1] - y);
+          return [...ride.tiles.values()]
+            .flatMap((t) => buildings(t))
+            .filter((q) => q.kind === 1)
+            .sort((a, b) => off(a) - off(b))[0].at[0];
+        },
+        [line + 160, y],
+      ),
+    ) + 15;
+  made[flood] = {
+    ...about,
+    published: '2026-03-04',
+    mapped: 'all',
+    error: 5,
+    zones: [
+      [1, 'AE', [0, 1]],
+      [3, 'X', [0, 2]],
+    ],
+    lines: [
+      [edge, y - 2000, 0, 4000],
+      [edge, y + 2000, 2000, 0, 0, -4000, -2000, 0],
+      [edge, y + 2000, -100, 0, 0, -4000, 100, 0],
+    ],
+  };
+  made['/data/us/08059.flood.json.gz'] = { ...made[flood], mapped: 'none', zones: [], lines: [] };
   assert.ok(!asked.some((p) => /\.(flood|fire)\./.test(p)), 'nothing is asked for before someone wants it');
   let go;
   await page.route('**/*flood.json.gz', async (route) => {
