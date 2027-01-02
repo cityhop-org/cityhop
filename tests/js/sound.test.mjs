@@ -6,7 +6,7 @@ import { FakeAudio } from './fake-audio.mjs';
 import { around } from '../../web/src/sound/around.ts';
 import { hear, nothing } from '../../web/src/sound/ears.ts';
 import { fill, LOUD } from '../../web/src/sound/noise.ts';
-import { breeze, chirping, closest, singing, swell } from '../../web/src/sound/places.ts';
+import { breeze, CARS, chirping, closest, singing, swell } from '../../web/src/sound/places.ts';
 import { engine, GROUNDS, windOf } from '../../web/src/sound/riding.ts';
 import { sound } from '../../web/src/sound/sound.ts';
 const dice = () => {
@@ -191,16 +191,18 @@ test('at speed the place is gone in the wind', () => {
   w.me.v = 150;
   assert.ok(go(1).birds < 0.05 * first.birds);
 });
-test('a car that left is silent before its voice goes to another', () => {
-  const cars = [car(45, 40)],
-    w = town({ cars }),
-    { go, first } = play(w);
-  assert.ok(first.cars > 0.3);
+test('a voice fades before it goes from one car to another', () => {
+  // As many as there are voices, so a new one has to wait for the one that left.
+  const cars = Array.from({ length: CARS }, () => car(45, 40)),
+    { go, first } = play(town({ cars })),
+    one = first.cars / CARS;
+  assert.ok(one > 0.3);
+  cars.pop();
+  cars.push(car(45, 40));
+  assert.ok(Math.abs(go(0.2).cars - one * (CARS - 1)) < 0.05, 'it still fades');
+  assert.ok(Math.abs(go(0.6).cars - first.cars) < 0.05);
   cars.length = 0;
-  assert.equal(go(0.1).cars, 0);
-  cars.push(car(50, 40));
-  assert.equal(go(0.2).cars, 0, 'it still fades');
-  assert.ok(go(0.5).cars > 0.3);
+  assert.equal(go(0.2).cars, 0);
 });
 test('each hop is heard once, on the ground only, and so is a landing', () => {
   const w = town({ me: { v: 8 } }),
