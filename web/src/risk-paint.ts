@@ -220,7 +220,7 @@ export function drawFire(g: CanvasRenderingContext2D, v: View, d: FireMap) {
   }
   g.restore();
 }
-const CSS = `.risk-key{margin:0;padding:5px 12px 7px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key div{display:flex;flex-wrap:wrap;gap:0 9px}.risk-key b{font-weight:600}.risk-key i{display:inline-block;width:16px;height:11px;margin-right:4px;vertical-align:-1px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{margin:0;color:var(--muted)}#layered .risk-key{padding:0 16px 12px;border:0}`;
+const CSS = `.risk-key{margin:0;padding:5px 12px 7px;border-top:1px solid var(--line);font:12px/17px var(--ui);color:var(--text)}.risk-key div{display:flex;flex-wrap:wrap;gap:0 9px}.risk-key b{font-weight:600}.risk-key i{display:inline-block;width:16px;height:11px;margin-right:4px;vertical-align:-1px;border:1px solid color-mix(in srgb,var(--text) 55%,transparent);background-color:#d9d6cc;background-size:12px 12px}.risk-key p{margin:0;color:var(--muted)}#layered .risk-key{padding:0 16px 12px;border:0}@media(max-height:780px){#map.big:has(.risk-key) canvas{height:128px}}`;
 let worn = false;
 // What the patterns mean. short: on the small map, where a layer has one line and only what is drawn somewhere near is named. Each pattern is
 // named in full beside the switches, see sourcepanel.ts.

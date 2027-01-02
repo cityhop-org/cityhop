@@ -21,7 +21,7 @@ Everything about sources was read on 2 January 2027. It is our reading, not lega
 
 ### We cannot download it from FEMA yet
 
-`hazards.fema.gov` and `msc.fema.gov` cut off every connection from the network this was built on. So nothing here has been tried against FEMA's own server. `sources/flood/<name>.json` names a server that hands out the layer, and one for FEMA itself needs only another file like it, and somebody whose network gets through. Until then a place is taken from a copy, and only when the terms let anyone reuse it and it says how old it is:
+`hazards.fema.gov` and `msc.fema.gov` cut off every connection from the network this was built on, and from a machine of GitHub in the US too. How to get it is open. So nothing here has been tried against FEMA's own server. `sources/flood/<name>.json` names a server that hands out the layer, and one for FEMA itself needs only another file like it, and somebody whose network gets through. Until then a place is taken from a copy, and only when the terms let anyone reuse it and it says how old it is:
 
 | Copy | Terms | As of | Counties |
 |---|---|---|---|
@@ -88,7 +88,7 @@ Both keep what they download and go on where they stopped.
 | Wildfire, one county | 1 to 25 KB | 0.1 to 13 MB | 4 to 50 seconds |
 | Wildfire, lower 48 states and Hawaii, estimated from 24 counties | 21 MB | 7 GB | 7 hours |
 
-On the page `risk-part.ts` writes two lines on the card, each at most 33 letters, for more does not fit, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange. High risk is striped and not filled, for a blue street looks like one under water.
+On the page `risk-part.ts` writes one line on the card. Some 35 letters fit, so `risk-words.ts` has shorter ways to say it, which always keep the worse news. Where we have no flood map of a county the line only speaks of wildfire, and what it opens says that the flood map is missing. For the layers, and `risk-layer.ts` draws both layers on the ground and on the small map. Nothing is fetched before a card opens or a switch under Map layers is on. The patterns say as much as the colors, from light to dark with the risk, so nobody has to tell blue from orange. High risk is striped and not filled, for a blue street looks like one under water.
 
 The simpler lines were checked against the source's own shapes at 12,000 spots in four counties, half of them close to a line: 309 came out in another zone, all but 3 of them within 15 m of a line.
 

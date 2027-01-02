@@ -45,7 +45,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
-    web/src/risk-part.ts   flood zone and wildfire of a home, as two short lines on its card, and what they mean
+    web/src/risk-part.ts   flood zone and wildfire of a home, as one line on its card, and what they mean
+    web/src/risk-words.ts  the ways to say both in one line, from long to short
     web/src/risk-files.ts  their two files for a county, and what they say about a spot
     web/src/risk-kinds.ts  the words for each zone and class, and how each looks
     web/src/risk-layer.ts  both as layers on the ground and on the small map
