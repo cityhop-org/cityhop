@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
 import { unzip } from '../../web/src/net.ts';
+import { isWays } from '../../web/src/ways-file.ts';
 import { build } from '../../web/src/tile-mesh.ts';
 import { refine } from '../../web/src/buildings/detail.ts';
 import { buildings } from '../../web/src/homes.ts';
@@ -367,6 +368,7 @@ test('all of New York passes', () => {
       index: F.isIndex,
       water: F.isWaterFile,
       near: F.isNear,
+      ways: isWays,
       schools: F.isSchools,
       objects: F.isObjects,
       prices: F.isPrices,
