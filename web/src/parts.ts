@@ -46,6 +46,8 @@ const SAME = 0.35, // metres between a corner in this file and in the map, which
   AROUND = 200, // metres a building can reach from its first corner
   CLOSE = 900, // within this the old block sinks away, beyond it is just gone
   SINK = 0.9, // seconds
+  BACK = 0.4, // metres behind a lower building in the same plane, as in buildings/overlap.ts
+  BESIDE = 1, // metres: a wall further in front than this is another wall
   TAR = rgb('#4c4a48'),
   TOWER = 240, // dm
   STONE = rgb('#d2ccc0'); // where the map has no colour
@@ -155,16 +157,70 @@ function wallsOf(q: Part, t: Tile, z: number): Wall[] {
     };
   });
 }
+// A building beside or around one in parts: its walls as they are drawn, counterclockwise, and how high it is.
+export interface Beside {
+  P: Point[];
+  top: number;
+}
+// Where a wall of a part lies in one plane with a lower building, the part stands behind that one, as towers do in buildings/overlap.ts.
+// Else the two flicker, and the part hides the signs of the other. P runs counterclockwise.
+export function standBack(P: Point[], low: number, top: number, others: Beside[]): Point[] {
+  const Q = P.map(([x, y]): Point => [x, y]),
+    lower = others.filter((o) => o.top > low + 0.1 && o.top < top);
+  P.forEach(([x, y], i) => {
+    const k = (i + 1) % P.length,
+      l = Math.hypot(P[k][0] - x, P[k][1] - y),
+      [dx, dy] = [(P[k][0] - x) / l, (P[k][1] - y) / l];
+    if (!(l > 0.3)) return;
+    let back = 0;
+    for (const { P: R } of lower)
+      R.forEach(([u, v], n) => {
+        const [s, t] = R[(n + 1) % R.length],
+          m = Math.hypot(s - u, t - v),
+          from = (u - x) * dx + (v - y) * dy,
+          to = (s - x) * dx + (t - y) * dy,
+          front = (v - y) * dx - (u - x) * dy; // how far this wall lies in front of the other one
+        if ((to - from) / m > 0.995 && Math.min(l, to) - Math.max(0, from) > 0.3 && front > -BACK && front < BESIDE)
+          back = Math.max(back, front + BACK);
+      });
+    for (const n of back ? [i, k] : []) {
+      Q[n][0] -= dy * back;
+      Q[n][1] += dx * back;
+    }
+  });
+  return Q;
+}
+// The buildings that touch this one and stay: not itself, nor those that are in it, nor houses.
+function besides(t: Tile, n: number, skip: Set<number>): Beside[] {
+  const own = t.outlines?.[n],
+    boxOf = (P: Point[]) => {
+      const xs = P.map((p) => p[0]),
+        ys = P.map((p) => p[1]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    };
+  if (!own) return [];
+  const a = boxOf(own);
+  return (t.items ?? []).flatMap((it) => {
+    const P = t.moved?.get(it.n) ?? t.outlines?.[it.n],
+      b = t.entries?.[it.n];
+    if (!P?.length || !b || b[1] === 1 || it.n === n || skip.has(it.n)) return [];
+    const c = boxOf(P),
+      far = c[0] > a[2] + 1 || a[0] > c[2] + 1 || c[1] > a[3] + 1 || a[1] > c[3] + 1;
+    return far ? [] : [{ P: counterclockwise(P), top: b[0] / 10 }];
+  });
+}
 // Draws a building, or what is none when n is -1. Returns its walls, and which corners of the mesh are a guess.
-function raise(k: Kit, t: Tile, g: Group, n: number, ground: Ground) {
+function raise(k: Kit, t: Tile, g: Group, n: number, also: Set<number>, ground: Ground) {
   const [, , , more, records] = g.of,
     own = n < 0 ? null : t.entries?.[n],
-    lines = records.map((r) =>
-      un(r[8]).map(([x, y]): Point => {
+    others = own ? besides(t, n, also) : [],
+    lines = records.map((r) => {
+      const P = un(r[8]).map(([x, y]): Point => {
         const [u, v] = g.to(x, y);
         return [u - t.i * S, v - t.j * S];
-      }),
-    ),
+      });
+      return others.length ? standBack(counterclockwise(P), r[0] / 10, r[2] / 10, others) : P;
+    }),
     { lo, hi } = footing(own ? un(own[3]) : lines[0], ground),
     // A bridge counts from the sea: below it the land goes up and down.
     bridge = !own && more.length > 0,
@@ -177,6 +233,7 @@ function raise(k: Kit, t: Tile, g: Group, n: number, ground: Ground) {
   const walls = records.flatMap((r, i) => {
     const q = partOf(r, lines[i], lo - z - 0.5, whole, over ?? rgb(Math.max(0, r[5]))),
       from = k.n;
+    if (bridge) q.open = true;
     drawPart(k, q);
     if (bridge) paintDeck(k, deckOf(r, lines[i]), z);
     if (r[7] & GUESSED) guess.push([from, k.n]);
@@ -227,18 +284,18 @@ export function design(t: Tile, groups: Group[], ground: Ground, made: Made[] = 
     const [, , corners, more, records] = g.of,
       n = corners ? find(b, g.x - X, g.y - Y, corners) : -1;
     if (corners ? n < 0 || of.has(n) : Math.floor(g.x / S) !== t.i || Math.floor(g.y / S) !== t.j) continue;
-    const drawn = raise(k, t, g, n, ground);
+    for (const [x, y, c] of corners ? more : []) {
+      const [u, v] = g.to(x / 10, y / 10),
+        m = find(b, u - X, v - Y, c);
+      if (m >= 0 && m !== n) also.add(m);
+    }
+    const drawn = raise(k, t, g, n, also, ground);
     guess.push(...drawn.guess);
     if (!corners) {
       alone.push(...drawn.walls);
       continue;
     }
     of.set(n, { walls: drawn.walls, count: records.length, guessed: drawn.guess.length > 0 });
-    for (const [x, y, c] of more) {
-      const [u, v] = g.to(x / 10, y / 10),
-        m = find(b, u - X, v - Y, c);
-      if (m >= 0 && m !== n) also.add(m);
-    }
   }
   for (const n of of.keys()) also.delete(n);
   return { mesh: joined(k.mesh(), shows), of, also, guess, sized, alone, things };
@@ -292,7 +349,7 @@ export function buildingParts() {
       }
   };
   // had: the same square before, when it only gets more of them.
-  const put_ = (t: Tile, soft: boolean, had?: InParts) => {
+  const draw = (t: Tile, soft: boolean, had?: InParts) => {
     const { H } = t;
     if (!H || !t.g || t.parts) return;
     const ground: Ground = (x, y) => hgt({ H }, x, y),
@@ -306,6 +363,11 @@ export function buildingParts() {
     t.solids = undefined;
     t.picks = null;
     clear(t, d, soft, had);
+  };
+  // The street on the water goes last, every time, since take() gives it back.
+  const put_ = (t: Tile, soft: boolean, had?: InParts) => {
+    draw(t, soft, had);
+    bury(t);
   };
   const take = (t: Tile) => {
     t.unbury?.();
@@ -331,7 +393,6 @@ export function buildingParts() {
       had = [...(t.parts?.of.values() ?? [])].some((q) => q.made) || !!t.parts?.things.length;
     if (!had && !(H && on('landmarks') && making(t, (x, y) => hgt({ H }, x, y)).length)) return;
     redo(t, soft);
-    if (on('parts')) bury(t);
   };
   const fetch = async (code: string) => {
     const u = code ? (await placeOf(code))('parts', 'parts.json.gz') : DATA + 'parts.json.gz';
@@ -345,9 +406,8 @@ export function buildingParts() {
     bridges.push(...decksOf(d, by));
     if (on('parts')) decks.splice(0, decks.length, ...bridges);
     for (const t of tiles.values()) {
-      // A square on the line can get more of them from the county next door, and one with a landmark has some already.
+      // One on a county line can have some from next door already, and one with a landmark too.
       redo(t, true);
-      bury(t);
     }
   };
   const bring = () => {
@@ -355,21 +415,20 @@ export function buildingParts() {
     for (const code of counties())
       if (!asked.has(code)) {
         asked.add(code);
-        fetch(code).catch(() => {}); // nearly every county has none, and then the blocks stay
+        fetch(code).catch((e: unknown) => {
+          // Nearly every county has none, and then the blocks stay.
+          if (!(e instanceof Error && / 404$/.test(e.message))) console.warn('The buildings in parts did not come', e);
+        });
       }
   };
   built.push((t) => {
     put_(t, false);
-    if (on('parts')) bury(t);
   });
   onJoin(bring);
   onSource('parts', (yes) => {
     bring();
     decks.splice(0, decks.length, ...(yes ? bridges : []));
-    for (const t of tiles.values()) {
-      redo(t, false);
-      if (yes) bury(t);
-    }
+    for (const t of tiles.values()) redo(t, false);
   });
   onSource('landmarks', () => {
     for (const t of tiles.values()) again(t);

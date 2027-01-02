@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from pipeline import decks, parts
+from pipeline import decks, parts, tiles
 from pipeline.geo import Projection
 
 projection = Projection(40, -100)
@@ -47,7 +47,7 @@ def test_the_deck_goes_from_shore_to_shore_over_the_height_it_has(bridge):
     assert pieces[0][2] == pytest.approx(20) and pieces[-1][3] == pytest.approx(30)
     assert max(p[3] for p in pieces) == pytest.approx(50, abs=0.5), "and both directions of the street are one deck"
     for (ring, _, _, end, _), (after, _, start, _, _) in zip(pieces, pieces[1:]):
-        assert end == pytest.approx(start) and math.dist(ring[1], after[0]) < 1e-6, "no step and no gap"
+        assert end == pytest.approx(start) and math.dist(ring[1], after[0]) < 3e-6, "no step and no gap"
         assert abs(end - start) < 1.2
     x, y = zip(*(projection.to_local(*p[::-1]) for p in pieces[3][0]))
     assert max(y) - min(y) == pytest.approx(24, abs=0.2), "as wide as the piece on the map"
@@ -55,10 +55,12 @@ def test_the_deck_goes_from_shore_to_shore_over_the_height_it_has(bridge):
 
 def test_what_the_file_says_of_it(bridge, tmp_path, monkeypatch):
     monkeypatch.setattr(parts, "OUT", str(tmp_path))
-    assert parts.lifted("06075", projection) == {}
+    assert parts.decks_in(str(tmp_path), "06075") == []
     with open(tmp_path / parts.DECKS, "w") as f:
         json.dump(bridge, f)
-    found = parts.lifted("06075", projection)
+    [own] = bridge.values()
+    assert parts.decks_in(str(tmp_path), "06075") == json.loads(json.dumps(own))
+    found = parts.lifted(own, projection)
     assert set(found) == {(0, 0), (0, -1), (1, 0), (1, -1)} & set(found)
     first = found[next(k for k in found if k[0] == 0)]
     assert first[:4] == [0, 0, 0, [[0]]], "counted from the sea"
@@ -70,3 +72,26 @@ def test_what_the_file_says_of_it(bridge, tmp_path, monkeypatch):
 
 def test_heights_of_one_tower_are_one():
     assert decks.level([(0, 10), (500, 75), (512, 74), (900, 20)]) == [(0, 10), (506, 74.5), (900, 20)]
+
+
+def test_over_open_water_the_county_that_has_the_square_draws_the_deck(bridge, tmp_path, monkeypatch):
+    monkeypatch.setattr(parts, "OUT", str(tmp_path))
+    with open(tmp_path / parts.DECKS, "w") as f:
+        json.dump(bridge, f)
+    for code, squares in (("06075", ["0_0", "0_-1"]), ("06041", ["0_0", "0_-1", "1_0", "1_-1"])):
+        tiles.write_json(str(tmp_path / f"{code}.json.gz"), {"origin": [40, -100], "squares": dict.fromkeys(squares)})
+    [own] = bridge.values()
+    extra = parts.decks_in(str(tmp_path), "06041")
+    assert 0 < len(extra) < len(own)
+    assert all(projection.to_local(*p[0][0][::-1])[0] >= 511 for p in extra), "only where the other county has none"
+
+
+def test_it_begins_as_low_as_the_land_on_its_lower_side():
+    """The land falls off to one side by 3 m, which nobody can ride up."""
+    line = decks.Line([(0, 0), (1000, 0)])
+    piece = (
+        [(495, -12), (515, -12), (515, 12), (495, 12)],
+        parts.part_of(TAGS, [(495, -12), (515, -12), (515, 12), (495, 12)]),
+    )
+    found = decks.deck(line, [piece], lambda x, y: 20 + y / 8)
+    assert found[0][2] == pytest.approx(20 - 12 * 0.6 / 8) == found[-1][3]

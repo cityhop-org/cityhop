@@ -22,6 +22,8 @@ LEAST = 10  # metres above the ground
 NEAR = 80  # metres from a piece of deck to a pier of the same bridge
 STEP, LONG = 10, 90  # metres of one piece, where it slopes and where it is level
 CELL = 0.01  # degrees
+LAP = 0.15  # metres that a piece reaches over the next, or water shows between them
+LANES = 0.6  # share of the width on either side that is driven on
 
 
 def pieces(elements, part_of):
@@ -129,13 +131,17 @@ def level(knots, same=30):
 def deck(line, held, ground):
     """[(corners counterclockwise, low, height at its start, height at its end), ...] in metres above the sea. held: [(corners, part)]
     of its pieces with a height, which count from the water. ground(x, y): the height of the land, which is where both ends lie."""
-    knots, left, right, thick = [(0, ground(*line.at(0))), (line.s[-1], ground(*line.at(line.s[-1])))], 0, 0, 1
+    knots, left, right, thick = [], 0, 0, 1
     for corners, part in held:
         spots = [line.of(*p) for p in corners]
         if max(abs(s[1]) for s in spots) < 60:
             left, right = max([left] + [s[1] for s in spots]), min([right] + [s[1] for s in spots])
             thick = max(thick, part.top - part.low)
             knots.append((sum(s[0] for s in spots) / len(spots), part.top))
+    # As low as the land on its lower side, so that there is no step: on the other side the land lies over it for a few metres.
+    middle, half = (left + right) / 2, (left - right) / 2 * LANES
+    edge = lambda s: min(ground(*line.at(s, v)) for v in (middle - half, middle, middle + half))
+    knots += [(0, edge(0)), (line.s[-1], edge(line.s[-1]))]
     along, high = zip(*level(knots))
     out, s = [], 0.0
     while s < line.s[-1] - 0.5:
@@ -148,9 +154,9 @@ def deck(line, held, ground):
         flat = slope < 0.01 and bend < 0.15 and abs(np.interp(s + LONG, along, high) - np.interp(s, along, high)) < 0.01
         e = min(line.s[-1], s + (LONG if flat else STEP))
         a, b = (float(np.interp(q, along, high)) for q in (s, e))
-        out.append(
-            ([line.at(s, right), line.at(e, right), line.at(e, left), line.at(s, left)], min(a, b) - thick, a, b)
-        )
+        on = min(line.s[-1], e + LAP)
+        ring = [line.at(s, right), line.at(on, right), line.at(on, left), line.at(s, left)]
+        out.append((ring, min(a, b) - thick, a, b))
         s = e
     return out
 

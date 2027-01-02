@@ -9,7 +9,7 @@ const T = await import('../../web/vendor/three.module.min.js');
 const { isPartsFile } = await import('../../web/src/parts-file.ts');
 const { drawPart, sides, solidOf } = await import('../../web/src/buildings/part-shapes.ts');
 const { Kit } = await import('../../web/src/buildings/kit.ts');
-const { design, find, sorted } = await import('../../web/src/parts.ts');
+const { design, find, sorted, standBack } = await import('../../web/src/parts.ts');
 const { build } = await import('../../web/src/tile-mesh.ts');
 const { hide, refine } = await import('../../web/src/buildings/detail.ts');
 const { buildings, meets } = await import('../../web/src/homes.ts');
@@ -200,6 +200,11 @@ test('the deck of a bridge counts from the sea, and cars, walls and the street b
     heights(d.mesh.geometry).every((h) => h > 47.9 && h < 53.1),
     'not 10 m higher, where the land is',
   );
+  const n = d.mesh.geometry.attributes.normal;
+  assert.ok(
+    Array.from({ length: n.count }, (_, i) => Math.abs(n.getX(i))).every((x) => x < 0.5),
+    'no wall across the street, or a line shows where two pieces meet',
+  );
   assert.ok(d.alone.every((w) => w.low === 48 && w.top > 50 && w.top < 53));
   decks.push(
     deckOf(sloped, [
@@ -227,4 +232,45 @@ test('the deck of a bridge counts from the sea, and cars, walls and the street b
   t.unbury();
   assert.equal(size(), whole);
   decks.length = 0;
+});
+
+test('a tower in parts stands behind the lower building it shares a wall with', () => {
+  const box = (x0, y0, x1, y1) => [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ],
+    shop = { P: box(0, 0.4, 40, 9), top: 13 }; // it stands back itself, and its signs hang there
+  const Q = standBack(box(0, 0, 40, 30), 7, 150, [shop]);
+  assert.deepEqual(
+    Q.map((p) => p.map((v) => Math.round(v * 10) / 10)),
+    box(0.4, 0.8, 39.6, 30),
+  );
+  const same = (P, low, top) => assert.deepEqual(standBack(P, low, top, [shop]), P);
+  same(box(0, 0, 40, 30), 14, 150); // begins above it
+  same(box(0, 0, 40, 30), 0, 7); // lower: then the other one stands back
+  same(box(10, 3, 20, 20), 7, 150); // another wall
+});
+test('in New York no tower in parts is in front of a lower building in the same plane', () => {
+  const read = (k) =>
+    JSON.parse(gunzipSync(readFileSync(new URL(`../../public-data/nyc/${k}.json.gz`, import.meta.url))));
+  let looked = 0;
+  for (const [k, groups] of sorted(read('parts'), SAME)) {
+    const [i, j] = k.split('_').map(Number),
+      t = { i, j };
+    build(t, read(k), new T.Texture());
+    const d = design(t, groups, flat),
+      others = t.items
+        .filter(({ n }) => t.outlines[n] && !d.of.has(n) && !d.also.has(n) && t.entries[n][1] !== 1)
+        .map(({ n }) => ({ P: t.moved.get(n) ?? t.outlines[n], top: t.entries[n][0] / 10 }));
+    for (const { walls } of d.of.values())
+      for (const w of walls) {
+        const P = w.P.map(([x, y]) => [x - i * 512, y - j * 512]),
+          again = standBack(P, w.low ?? 0, w.top, others);
+        looked++;
+        P.forEach((p, n) => assert.ok(Math.hypot(p[0] - again[n][0], p[1] - again[n][1]) < 0.35, `${k} ${w.top}`));
+      }
+  }
+  assert.ok(looked > 300);
 });

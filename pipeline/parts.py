@@ -11,6 +11,8 @@ Only what gives a building another shape is kept. Houses are left out: one state
 
 import argparse
 import collections
+import contextlib
+import functools
 import gzip
 import json
 import math
@@ -21,7 +23,7 @@ import subprocess
 import numpy as np
 import osmium
 
-from . import around, borders, decks, sources, tiles
+from . import around, borders, decks, match, sources, tiles
 from .buildings import FIXED, HOUSE, OFFICE, PLACE, TOWNHOUSES, number
 from .county import Terrain as CountyTerrain
 from .gates import CREDIT, date_of
@@ -647,13 +649,38 @@ def blocks_of(index, pack, squares):
     return out
 
 
-def lifted(code, projection):
-    """{(i, j): group} of the decks of bridges in a county, see decks.py. Their heights count from the sea and not from the ground below."""
-    path, out = f"{OUT}/{DECKS}", {}
+@functools.cache
+def index_of(us, code):
+    return match.read(f"{us}/{code}.json.gz")
+
+
+def has_square(us, code, ring):
+    """Does this county have the square in which the first corner of a ring lies?"""
+    with contextlib.suppress(FileNotFoundError):
+        index = index_of(us, code)
+        i, j = tile_of(*Projection(*index["origin"]).to_local(*ring[0][::-1]))
+        return f"{i}_{j}" in index["squares"]
+    return False
+
+
+def decks_in(us, code):
+    """The pieces of deck that this county draws: its own, and those of a county that has no square there, as in the middle of the water."""
+    path = f"{OUT}/{DECKS}"
     if not os.path.exists(path):
-        return out
+        return []
     with open(path) as f:
-        found = json.load(f).get(code, [])
+        found = json.load(f)
+    return found.get(code, []) + [
+        piece
+        for other, pieces in found.items()
+        for piece in pieces
+        if other != code and has_square(us, code, piece[0]) and not has_square(us, other, piece[0])
+    ]
+
+
+def lifted(found, projection):
+    """{(i, j): group} of pieces of deck, see decks.py. Their heights count from the sea and not from the ground below."""
+    out = {}
     for ring, low, start, end, tags in found:
         line = [projection.to_local(lat, lon) for lon, lat in ring]
         (ax, ay), (bx, by) = line[:2] if start >= end else line[1::-1]
@@ -688,7 +715,7 @@ def county(code, updated, us="us", out=None):
         blocks = blocks_of(index["squares"], pack, index["squares"])
     tags = tagged(f"{RAW}/counties/{code}.osm.pbf", blocks, projection, lines(f"{RAW}/relations/{code}.jsonl"))
     chosen = choose(blocks, lines(f"{OUT}/{code}.jsonl"), tags, projection)
-    for square, deck in lifted(code, projection).items():
+    for square, deck in lifted(decks_in(us, code), projection).items():
         chosen.setdefault(square, []).append(deck)
     chosen = {k: g for k, g in chosen.items() if f"{k[0]}_{k[1]}" in index["squares"]}
     if chosen:
