@@ -77,6 +77,7 @@ export function paints() {
   gl_FragColor.a *= (1. - smoothstep(35., ${CLOSE}, vFar)) * smoothstep(1., 5., vFar);`,
       ),
     ],
+    pixel: () => uniforms.pixel.value,
     // How large a pixel is a metre away, and where the haze begins.
     fit(cam: T.PerspectiveCamera, fog: T.Scene['fog']) {
       uniforms.pixel.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / innerHeight;

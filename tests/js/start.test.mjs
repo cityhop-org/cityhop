@@ -44,6 +44,7 @@ const LATER = [
   ],
   ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'debug-panel.ts', 'xray.ts', 'origins.ts', 'testride.ts'],
   ...['weather.ts', 'weatherpanel.ts', 'zones.ts', 'there.ts'],
+  ...['border-lines.ts', 'border-tap.ts', 'both-sides.ts', 'sides-panel.ts', 'districts.ts', 'schools.ts'],
   ...['walks.ts', 'route.ts', 'route-graph.ts', 'ways-file.ts'],
   ...['beyond.ts', 'lines.ts', 'seam.ts', 'shift.ts', 'horizon.ts'],
 ];
