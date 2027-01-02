@@ -140,7 +140,7 @@ export function filterPanel(button: HTMLElement) {
   );
   box.setAttribute('aria-labelledby', 'filtert');
   count.setAttribute('aria-live', 'polite');
-  scale.setAttribute('aria-label', 'Colour by when it sold');
+  scale.setAttribute('aria-label', 'Color by when it sold');
   document.getElementById('go')?.after(box);
   rideOn(box);
   box.onkeydown = (e) => {

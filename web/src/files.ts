@@ -38,6 +38,7 @@ import type {
   ObjectsFile,
   PointsFile,
   PointsSource,
+  RoofsFile,
   Sale,
   SchoolsFile,
   Shot,
@@ -149,12 +150,16 @@ export const sales = (k: string): { sales: Sale[]; newest: string } | null => {
 // {square: [buildings, wall heights, roofs]} from laser scans, see pipeline/laser.py. {} where nobody measured, which is nearly everywhere.
 const tops = each((code) =>
   find(code, 'roofs', 'roofs.json.gz')
-    .then((u) => (u ? gz(u, isRoofsFile) : { squares: undefined }))
-    .then((r): Record<string, Measured | undefined> => r.squares ?? {})
-    .catch(() => ({})),
+    .then((u): Promise<RoofsFile> | RoofsFile => (u ? gz(u, isRoofsFile) : {}))
+    .catch((): RoofsFile => ({})),
 );
 export const roofs = (code = county ?? ''): Promise<Record<string, Measured | undefined>> =>
-  on('roofs') ? tops(code) : Promise.resolve({});
+  on('roofs') ? tops(code).then((r) => r.squares ?? {}) : Promise.resolve({});
+// The year that scan was made. Only asked where the heights are in use.
+export const scanYear = async (code = county ?? '') => {
+  const { flown } = await tops(code);
+  return typeof flown === 'string' && /^\d{4}$/.test(flown) ? flown : undefined;
+};
 // {square: [where, colours, picture]} for the squares of a county that have an aerial photo.
 const shot = each((code) =>
   find(code, 'photo', 'photo.json.gz')

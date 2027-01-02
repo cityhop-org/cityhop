@@ -27,6 +27,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/square.ts      one square: from packed bytes to numbers, with only the sources that are on
     web/src/sources.ts     every source in one list: what loads it, what switches it off
     web/src/sourcepanel.ts the switches for them, in "What covers this place"
+    web/src/debug-panel.ts "Look inside", the button beside the menu: the X-ray switch and the speed. Loaded with the first click, does nothing while closed
+    web/src/xray.ts        the X-ray view: colours everything by where it comes from, counts it, and answers a click
+    web/src/origins.ts     what the map files say about where each thing comes from: measured, map or photo, a guess, or unknown
     web/src/keys.ts        who gets a key while a panel is open: the ride, or the control in focus
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/county.ts      the county the rider is in, and who wants to know when that changes
@@ -206,6 +209,7 @@ A square is built in two steps, so that most of the work runs in a worker (`web/
 - **A new type of building** is a file with `plan()` and `draw()` in `buildings/` or `places/`, chosen in `plan` inside `plans()` in `tile-shape.ts`. Nothing else has to know it.
 - **A new fact about buildings** (such as `roofs`) goes in three places: where it is loaded in `files.ts`, `ctx` in `tile-shape.ts`, and `part()` in `shapes.ts`, which is all the worker gets to see.
 - **Things on the ground that are part of the square** (paths, planting, car parks) belong in `shape()`. Flat ones go through `strip()` or `road.v()`. Anything else returns a geometry, goes out with `pack()`, and `build()` in `tile-mesh.ts` gives it a material with `add()`. Many copies of one thing go out as matrices, like `grow()` in `buildings/trees.ts`.
+- **Anything drawn outside the squares** gets a `name` such as `estimated hedge` or `seen light`, so that the X-ray view knows what it is: see `named()` in `origins.ts`.
 - **Things that come from a file of their own** and only show near the rider are not part of a square: see `street-objects.ts`.
 
 ## Adding a source
