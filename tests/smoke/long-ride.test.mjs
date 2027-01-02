@@ -79,3 +79,40 @@ test('New York leaves nothing on the graphics chip', async () => {
   assert.deepEqual(gpu.kinds, {});
   assert.equal(gpu.forgotten, 0);
 });
+// Phones take the graphics chip away from a page that was put aside. The names on shops are drawn again then, for their canvas is gone.
+test('the signs come back after the graphics chip was taken away', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await page.addInitScript(() => {
+    // The signs of a square are the only pictures this wide.
+    window.signs = new Set();
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...a) {
+      const c = get.apply(this, a);
+      if (a[0] === '2d' && !c.seen) {
+        c.seen = true;
+        const draw = c.fillText;
+        c.fillText = function (...b) {
+          if (this.canvas.width === 2048) window.signs.add(this.canvas);
+          return draw.apply(this, b);
+        };
+      } else if (/webgl/.test(a[0])) window.chip ??= c;
+      return c;
+    };
+  });
+  await page.goto(`${site.url}?town=nyc&spot=40.754900,-73.984000,29`);
+  const until = (what, arg) => page.waitForFunction(what, arg, { timeout: 90000, polling: 200 });
+  await until(() => window.ride?.stats?.().firstMs > 0);
+  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale) && !ride.stats().missing);
+  await until(() => [...window.signs].some((c) => c.width === 0)); // on the chip, and emptied
+  const before = await page.evaluate(() => {
+    const n = window.signs.size,
+      lose = window.chip.getExtension('WEBGL_lose_context');
+    lose.loseContext();
+    setTimeout(() => lose.restoreContext(), 500);
+    return n;
+  });
+  await until((n) => window.signs.size > n, before);
+  await until(() => [...ride.tiles.values()].every((t) => t.g && !t.stale));
+  assert.ok((await page.evaluate(() => window.signs.size)) >= before * 2, 'those of every square were drawn again');
+  await page.close();
+});

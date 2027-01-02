@@ -138,6 +138,10 @@ for (const s of SOURCES)
         if (!t.g || yes || s.id === 'water' || (t.homes && s.id === 'sold') || t.used?.includes(s.id)) t.stale = true;
       if (yes && s.id === 'sold') void addSales();
     });
+// The graphics chip lost its pictures, as it may on a phone that was put away. Those that are not kept here have to be drawn again.
+export const renew = () => {
+  for (const t of tiles.values()) t.stale = true;
+};
 function restyle(me: Rider) {
   if (!world.firstMs || redo >= 2) return;
   const far = (t: Tile) => Math.hypot(t.i * S + 256 - me.x, t.j * S + 256 - me.y),

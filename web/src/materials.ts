@@ -91,6 +91,17 @@ outgoingLight+=gE*uNight+vec3(1.,.62,.26)*gL*uNight*(.65+.5*fract(vS.y*.37));
 #include <opaque_fragment>`,
     );
 };
+// A picture drawn here is needed once more, to go to the graphics chip. After that its canvas is a second copy, as large as the first one: up to
+// 33 MB for the signs of a square. So it is emptied. When the chip loses its pictures, renew() in world.ts has them drawn again.
+// emptied: how many pixels each of them had, for the "Data" tab.
+export const emptied = new WeakMap<object, number>();
+export function once(t: T.Texture, c: HTMLCanvasElement) {
+  t.onUpdate = () => {
+    if (!c.width) return;
+    emptied.set(c, c.width * c.height);
+    c.width = c.height = 0;
+  };
+}
 // Shop signs: one picture per tile holds all its signs, so the material is made per tile.
 const signs = new Set<T.MeshLambertMaterial>();
 export function mSign(map: T.Texture) {

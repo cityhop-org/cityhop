@@ -21,7 +21,7 @@ import { objects, homes as homesSold, numbers, findable, pointsOf, started } fro
 import { DATA, TOWNS, FIRST, town, county } from './town.ts';
 import { now, onEnter, onJoin, placeNow } from './county.ts';
 import { border } from './border.ts';
-import { ends, missing, open, stream, where, openGates, tiles, world, index } from './world.ts';
+import { ends, missing, open, stream, where, openGates, renew, tiles, world, index } from './world.ts';
 import { me, keys, bike, controls, jump, step, press, topSpeed, pick, RIDES, DEFAULT } from './rider.ts';
 import { toLatLon, toLocal, zipAt } from './geo.ts';
 import { S } from './tile-mesh.ts';
@@ -106,6 +106,7 @@ const sight = (x: number, y: number): { from: Vec3; way: Vec3 } => {
   };
 R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.append(R.domElement);
+R.domElement.addEventListener('webglcontextrestored', renew);
 controls(R.domElement, sight, tapped);
 // The outline of the home under the mouse, see hover.ts. Nothing is loaded for it on a phone.
 let pointed: ReturnType<typeof hover> | null = null;
