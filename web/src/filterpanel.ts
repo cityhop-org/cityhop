@@ -9,25 +9,40 @@ import { now, onEnter } from './county.ts';
 import { tiles } from './world.ts';
 import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
-import { AGES, active, choose, colourOf, months, newestSale, offered, onFilter, passes, records } from './filter.ts';
+import { AGES, active, choose, colourOf, months, newestInCity, offered, onFilter, passes, records } from './filter.ts';
 import { when } from './sold.ts';
 import { el } from './element.ts';
 import { panel } from './panel.ts';
-// Every sale known here. A county's come in one file; New York's come with the squares around the rider.
-let all: SaleRecord[] | null = null;
+// Every sale known in the place the rider is in, and its newest month. A county's come in one file; New York's come with the squares around the
+// rider.
+interface Known {
+  list: SaleRecord[];
+  newest: string;
+}
+let all: Known | null = null;
 let tell = () => {
   // nothing to draw until there is a panel
 };
-const fill = () =>
-  homes().then((d) => {
-    all = Object.values(d.squares || {}).flatMap((l) => records(l));
+const fill = () => {
+  const code = now.county;
+  return homes().then((d) => {
+    if (code !== now.county) return; // rode on before it came
+    const newest = d.newest ?? '';
+    all = { list: Object.values(d.squares || {}).flatMap((l) => records(l, newest)), newest: newest.slice(0, 7) };
     tell();
   });
+};
 if (now.county) void fill();
 onSource('sold', () => void fill());
-onEnter(() => void fill());
-const known = (): SaleRecord[] =>
-  now.county ? all || [] : [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records));
+onEnter(() => {
+  all = null;
+  tell();
+  void fill();
+});
+const known = (): Known =>
+  now.county
+    ? (all ?? { list: [], newest: '' })
+    : { list: [...tiles.values()].flatMap((t) => (t.sold || []).flatMap((b) => b.records)), newest: newestInCity() };
 export const tally = (n: number, of: number, where: string) =>
   !of ? '' : `${n.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} sales ${where}`;
 // How many of these sales show, or why none do.
@@ -194,7 +209,7 @@ export function filterPanel(button: HTMLElement) {
   };
   function draw() {
     if (box.hidden) return;
-    const list = known(),
+    const { list, newest } = known(),
       filters = offered(list),
       none = !list.length,
       kinds = JSON.stringify(filters.map((f) => [f.id, f.kind === 'choice' ? f.options.length : null]));
@@ -203,8 +218,7 @@ export function filterPanel(button: HTMLElement) {
       controls = [];
       form.replaceChildren(...filters.map((f) => (f.kind === 'range' ? range(f) : choice(f))));
     }
-    const waiting = now.county && !all,
-      newest = newestSale();
+    const waiting = now.county && !all;
     sold.checked = ui.listings;
     show.hidden = none;
     for (const f of controls) f();
@@ -213,9 +227,9 @@ export function filterPanel(button: HTMLElement) {
     scale.hidden = form.hidden;
     reset.disabled = !active().length;
     count.textContent = waiting ? 'Looking for sales' : inWords(list);
-    note.textContent = none ? '' : howFresh(newest);
+    note.textContent = newest && !none ? howFresh(newest) : '';
     note.hidden = none || !ui.listings;
-    const key = legend(list, newest),
+    const key = newest ? legend(list, newest) : [],
       made = JSON.stringify(key);
     if (scale.dataset.key !== made) {
       scale.dataset.key = made;

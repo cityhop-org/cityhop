@@ -8,8 +8,8 @@ import {
   colourOf,
   ageOf,
   forgetNewest,
-  learn,
-  newestSale,
+  cityRecord,
+  newestInCity,
   offered,
   passes,
   records,
@@ -22,7 +22,8 @@ import { lamps, lightFlats } from '../../web/src/flat-mesh.ts';
 import { soldHomes } from '../../web/src/sold-homes.ts';
 import { tiles } from '../../web/src/world.ts';
 mock.method(performance, 'now', () => 0); // squares get their colours for at most 2 ms at a time, and a busy computer would stop too early
-const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home }),
+const since = { newest: '2025-09' },
+  sale = (month, price = 500, home = 0) => ({ of: 'sold', since, month, price, home }),
   set = (filter) => setConfig({ filter }),
   square = (x, y, s) => [
     [x, y],
@@ -33,13 +34,14 @@ const sale = (month, price = 500, home = 0) => ({ of: 'sold', month, price, home
 lightWith(lamps);
 test('age counts back from the newest record, and each age has its colour', () => {
   forgetNewest();
-  learn('2025-06');
-  learn('2025-09-30');
-  learn('2025-01');
-  assert.equal(newestSale(), '2025-09');
-  assert.equal(ageOf('2025-07'), 2);
+  const first = cityRecord(500, '2025-06');
+  assert.equal(first.since.newest, '2025-06');
+  for (const m of ['2025-09-30', '2025-01']) cityRecord(500, m);
+  assert.equal(newestInCity(), '2025-09');
+  assert.equal(first.since.newest, '2025-09', 'of those that came before, too');
+  assert.equal(ageOf('2025-07', '2025-09'), 2);
   assert.deepEqual(
-    ['2025-09', '2025-07', '2025-04', '2024-10', '2023-10'].map((m) => colourOf(m)),
+    ['2025-09', '2025-07', '2025-04', '2024-10', '2023-10'].map((m) => colourOf(m, '2025-09')),
     AGES.map((a) => a[1]),
   );
   assert.equal(colourOf('2026-07', '2026-07'), AGES[0][1]);
@@ -61,7 +63,7 @@ test('filters work together, and an unknown price or kind does not pass a filter
   assert.equal(left(), 1);
   set({ home: 1 });
   assert.equal(
-    passes({ of: 'sold', month: '2025-09', price: 5 }),
+    passes({ of: 'sold', since, month: '2025-09', price: 5 }),
     true,
     'a source that never says the kind is not filtered by it',
   );
@@ -75,8 +77,8 @@ test('only filters that can do something here are offered', () => {
     ['price'],
   );
   const ny = [
-    { of: 'sold', month: '2025-09', price: 1 },
-    { of: 'sold', month: '2025-01', price: 2 },
+    { of: 'sold', since, month: '2025-09', price: 1 },
+    { of: 'sold', since, month: '2025-01', price: 2 },
   ];
   assert.deepEqual(
     offered(ny).map((f) => f.id),
@@ -107,12 +109,12 @@ test('choices are kept tidy', () => {
 });
 test('one deal written down for many homes has no price of its own', () => {
   const l = [1, 2, 3].map(() => [5, 5, 8000, '2025-09', 1, '1 Main St']),
-    r = records([...l, [9, 9, 8000, '2025-09', 0, '2 Main St']]);
+    r = records([...l, [9, 9, 8000, '2025-09', 0, '2 Main St']], '2025-09');
   assert.deepEqual(
     r.map((x) => x.price),
     [null, null, null, 8000],
   );
-  assert.equal(records(l)[0], r[0], 'the same record every time');
+  assert.equal(records(l, '2025-09')[0], r[0], 'the same record every time');
 });
 test('the legend names real months, as far back as the records go', () => {
   assert.deepEqual(
@@ -192,13 +194,15 @@ test('glows: the newest sale that is left gives the colour and the pin', () => {
   const t = { i: 0, j: 0 },
     m = soldHomes(
       t,
-      {
-        newest: '2025-09',
-        sales: [
-          [105, 95, 300, '2025-09', 1, '1 A'],
-          [105, 95, 900, '2024-01', 1, '1 B'],
-        ],
-      },
+      [
+        {
+          newest: '2025-09',
+          sales: [
+            [105, 95, 300, '2025-09', 1, '1 A'],
+            [105, 95, 900, '2024-01', 1, '1 B'],
+          ],
+        },
+      ],
       [[80, 0]],
       [square(100, 100, 30)],
       () => 5,
@@ -220,4 +224,59 @@ test('glows: the newest sale that is left gives the colour and the pin', () => {
   assert.equal(soldNear(me, true).length, 0);
   set({});
   tiles.clear();
+});
+test('in one square of two counties, each home counts from the newest month of its own county', () => {
+  tiles.clear();
+  set({});
+  const t = { i: 0, j: 0 },
+    at = (x, month) => [x, 95, 300, month, 0, '1 Made Up Street'],
+    m = soldHomes(
+      t,
+      [
+        { newest: '2026-11-30', sales: [at(155, '2026-11'), at(185, '2025-01')] },
+        { newest: '2025-01-23', sales: [at(215, '2025-01'), at(245, '2023-06')] },
+      ],
+      [1, 2, 3, 4].map(() => [80, 1]),
+      [150, 180, 210, 240].map((x) => square(x, 100, 15)),
+      () => 5,
+    ),
+    lights = () => [0, 1, 2, 3].map((n) => alpha(m, n) > 0),
+    colours = () =>
+      soldNear({ x: 202, y: -20, h: 5, z: 0 }, true)
+        .sort((a, b) => a.o.d.x - b.o.d.x)
+        .map((p) => p.o.colour);
+  tiles.set('0_0', t);
+  const [fresh, old] = [AGES[0][1], AGES[4][1]];
+  assert.deepEqual(colours(), [fresh, old, fresh, old]);
+  for (const within of [1, 12]) {
+    set({ within });
+    recolour();
+    assert.deepEqual(lights(), [true, false, true, false], `sold within ${within}`);
+    assert.deepEqual(colours(), [fresh, fresh]);
+  }
+  set({});
+  tiles.clear();
+});
+test('the sales of New York and of a county beside it do not change what the other counts from', () => {
+  forgetNewest();
+  const city = cityRecord(900, '2026-11'),
+    [county, older] = records(
+      [
+        [1, 1, 400, '2025-01', 0, '1 Made Up Street'],
+        [9, 9, 400, '2023-06', 0, '2 Made Up Street'],
+      ],
+      '2025-01-23',
+    );
+  set({ within: 12 });
+  assert.deepEqual(
+    [city, county, older].map((r) => passes(r)),
+    [true, true, false],
+  );
+  cityRecord(900, '2026-12');
+  assert.deepEqual(
+    [city, county, older].map((r) => passes(r)),
+    [true, true, false],
+  );
+  assert.equal(county.since.newest, '2025-01');
+  set({});
 });
