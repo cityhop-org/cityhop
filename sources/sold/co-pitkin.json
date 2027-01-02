@@ -1,0 +1,50 @@
+{
+ "name": "Homes sold in Pitkin County, Colorado",
+ "source": "Pitkin County and City of Aspen GIS, CC BY 4.0",
+ "url": "https://www.arcgis.com/home/item.html?id=61a4e9c245214fe9aea167cae4fdd943",
+ "license": "CC BY 4.0",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://www.arcgis.com/sharing/rest/content/items/61a4e9c245214fe9aea167cae4fdd943?f=json",
+   "says": "licensed under a Creative Commons Attribution 4.0 International License"
+  }
+ ],
+ "kind": "arcgis",
+ "address": "https://maps.pitkincounty.com/arcgis/rest/services/Hosted/Parcels/FeatureServer/0",
+ "where": "sale_price >= 20000",
+ "since": "sale_date > DATE '{first}'",
+ "months": 24,
+ "late": 4,
+ "counties": [
+  "08097"
+ ],
+ "columns": {
+  "point": "",
+  "address": [
+   "situs_address",
+   "situs_address_unitnumber"
+  ],
+  "price": "sale_price",
+  "date": "sale_date",
+  "deed": "recept_no"
+ },
+ "types": [
+  [
+   "account_type",
+   "(CONDO|DUPLEX CONDO)",
+   "condo"
+  ],
+  [
+   "abstractdesc1",
+   "Residential-Single Family Residence",
+   "house"
+  ],
+  [
+   "abstractdesc1",
+   "Residential-Duplex or Triplex",
+   "multi"
+  ]
+ ],
+ "added_by": "claude"
+}

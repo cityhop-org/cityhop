@@ -198,6 +198,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/towers.py     New York's measured heights, building years and stepped towers
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
+    pipeline/deals.py      finds one price that was paid for many homes, and prices far from all others
+    pipeline/tables.py     reads public tables from Socrata, ArcGIS and CKAN, and checks their licence
     pipeline/facts.py      size, rooms, year built and walls of homes from tax records, one file per county (docs/home-facts.md)
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
