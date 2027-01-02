@@ -15,7 +15,8 @@
  "columns": {
   "address": "Situs",
   "type": "state_cd",
-  "area": "GBA_Living"
+  "area": "GBA_Living",
+  "lot": "LandSqft"
  },
  "types": {
   "A1": "house",

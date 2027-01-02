@@ -29,7 +29,13 @@
   "beds": "number_of_bedrooms",
   "baths": "number_of_bathrooms",
   "storeys": "number_of_stories",
-  "units": "number_of_units"
+  "units": "number_of_units",
+  "lot": "lot_area",
+  "worth": [
+   "assessed_land_value",
+   "assessed_improvement_value"
+  ],
+  "worth_year": "closed_roll_year"
  },
  "address": "^\\d{4} 0*([1-9]\\d*)[A-Z]? +(.*?) *([A-Z]{2})[\\dA-Z]{4}$",
  "types": {
@@ -45,5 +51,6 @@
   "Condominium BMR": "flat",
   "Live/Work Condominium": "flat"
  },
+ "note": "In California this starts at the market value when a home changes owners or is built, and then mostly rises by at most 2% a year.",
  "added_by": "zackasaurus"
 }

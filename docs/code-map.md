@@ -38,7 +38,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/world.ts       which tiles are loaded, height and street lookups
     web/src/border-lines.ts  the lines where counties, cities and zip codes end, in the city. Each has a switch
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
-    web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
+    web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built, lot, value for tax (pipeline/facts.py)
     web/src/districts.ts   school districts: the file of a county, and which serve a home
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
@@ -51,6 +51,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/risk-kinds.ts  the words for each zone and class, and how each looks
     web/src/risk-layer.ts  both as layers on the ground and on the small map
     web/src/risk-paint.ts  draws their patterns and the legend
+    web/src/more-part.ts   "More" among the facts on the home card: stories, the value for tax and the tax
     web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
     web/src/people.ts      who lives around a home, from the Census: the file of a county, and the numbers in words
     web/src/people-part.ts that as a part of the home card: one line, the table behind it, and the switch for race and ethnicity
@@ -238,7 +239,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/sold.py       homes sold in other places, one file per county
     pipeline/deals.py      finds one price that was paid for many homes, and prices far from all others
     pipeline/tables.py     reads public tables from Socrata, ArcGIS and CKAN, and checks their licence
-    pipeline/facts.py      size, rooms, year built and walls of homes from tax records, one file per county (docs/home-facts.md)
+    pipeline/facts.py      size, rooms, year built, walls, lot, tax value and tax of homes from tax records, one file per county (docs/home-facts.md)
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
     pipeline/site.py       assembles the public website

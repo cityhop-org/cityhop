@@ -26,7 +26,9 @@
   "address": "SITEADDR",
   "type": "PROP_CODE",
   "year": "YEARBUILT",
-  "area": "BLDGSQFT"
+  "area": "BLDGSQFT",
+  "lot": "GIS_ACRES",
+  "worth": "ASSESSVAL"
  },
  "types": {
   "101": "house",
@@ -35,5 +37,12 @@
   "102": "flat",
   "122": "flat"
  },
+ "lot_in": "acres",
+ "years": {
+  "worth": 2026,
+  "from": "2026-11-01",
+  "until": "2027-10-31"
+ },
+ "note": "In Oregon this mostly rises by at most 3% a year, and it can be below the market value.",
  "added_by": "zackasaurus"
 }

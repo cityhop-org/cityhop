@@ -14,6 +14,7 @@ import { ui } from './config.ts';
 import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
+import { morePart } from './more-part.ts';
 import { schoolPart } from './school-part.ts';
 import { riskPart } from './risk-part.ts';
 import { peoplePart } from './people-part.ts';
@@ -241,12 +242,15 @@ export function homeCard(
     return [el('li', {}, button), list];
   };
   // What is known of the home, and below it or behind it the sidewalk of its street.
-  const factsList = (w: Words, others: Node | null, why: Node[]) =>
+  const factsList = (w: Words, others: (Node | null)[], why: Node[]) =>
     el(
       'ul',
-      { className: taxed ? 'facts two' : 'facts', hidden: !w.facts.length && !others && !taxed && !w.sidewalk },
+      {
+        className: taxed ? 'facts two' : 'facts',
+        hidden: !w.facts.length && !others.some(Boolean) && !taxed && !w.sidewalk,
+      },
       ...w.facts.map((s) => el('li', {}, ...said(s, why))),
-      others,
+      ...others,
       w.sidewalk ? el('li', { className: 'walk', textContent: w.sidewalk }) : null,
     );
   function show(q: Home, f: ReturnType<typeof facts>) {
@@ -254,7 +258,8 @@ export function homeCard(
       why: Node[] = [],
       sources = sourceList(w.sources),
       open = el('button', { type: 'button', textContent: 'Sources' }),
-      [others, sales] = othersOf(w);
+      [others, sales] = othersOf(w),
+      [item, more] = morePart(w.more);
     // The search for the address is one more way to look things up, and rarely the first.
     sources.append(...f.links.slice(2).map((l) => el('li', {}, site(l))));
     opener(open, sources, (is) => {
@@ -264,9 +269,9 @@ export function homeCard(
     body.replaceChildren(
       heading(w.title, keep?.button, place),
       numbersOf(w),
-      factsList(w, others, why),
+      factsList(w, [item, others], why),
       ...why,
-      ...(sales ? [sales] : []),
+      ...[more, sales].filter((e) => !!e),
       ...(keep ? [keep.rest] : []),
       school ?? '',
       risk ?? '',

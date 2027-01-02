@@ -174,3 +174,59 @@ test('over the county line the record is found in the file of that county, which
   assert.ok(i !== 0 || j !== 0, 'another square than on this page');
   assert.equal((await recordOf(q)).address, '12 Maple St');
 });
+
+// Lot, value for tax and tax came later (#218): an older file has none of them, and an older page does not ask.
+const money = { lot: [6210, 65300], worth: [412000, 90000], tax: [5120, 0] },
+  once = { years: { worth: 2026, tax: 2025 }, note: 'The estimate of the county.' };
+test('the lot stands beside the size, and the value for tax behind a click, with its year and called what it is', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-02') }); // or these years get old
+  const w = say(record(money, once));
+  assert.match(line(w), /1,556 sq ft \u00b7 6,210 sq ft lot$/);
+  assert.deepEqual(w.more, [
+    '2 stories',
+    'Value for property tax, 2026: $412K. Not an asking price.',
+    'The estimate of the county.',
+    'Property tax, 2025: $5,120.',
+  ]);
+  assert.doesNotMatch(line(w), /\$/, 'no money among the facts, where it reads like a price');
+  assert.deepEqual(w.prices, []);
+  assert.match(w.sources.find((s) => /Maple County/.test(s.from)).what, /lot, value for property tax, property tax$/);
+});
+test('a large lot is in acres', () => {
+  const lot = (feet) => line(say(record({ lot: [feet, 0] }))).match(/[\d.,]+ [a-z ]+ lot/)?.[0];
+  assert.deepEqual(
+    [lot(21700), lot(21780), lot(43560), lot(54500), lot(5227200), lot(0)],
+    ['21,700 sq ft lot', '0.5 acre lot', '1 acre lot', '1.3 acre lot', '120 acre lot', undefined],
+  );
+});
+test('money without its year is not shown, and a year of its own goes before that of the county', () => {
+  assert.deepEqual(say(record(money)).more, []);
+  const own = record({ ...money, worth_year: [2024, 2026] }, once);
+  assert.deepEqual(
+    [own.worth, own.tax],
+    [
+      { dollars: 412000, year: 2024 },
+      { dollars: 5120, year: 2025 },
+    ],
+  );
+});
+test('a lot that was measured says so', () => {
+  assert.match(say(record(money, { ...once, lot: 'outline' })).more.at(-1), /measured on the map of the county/);
+});
+test('an older file is read as before, and a strange new field does not lose the rest', () => {
+  const r = record();
+  assert.deepEqual([r.lot, r.worth, r.tax, say(r).more], [0, null, null, []]);
+  assert.ok(!isPiece(piece({ lot: [1] })) && !isPiece(piece({ worth: ['1', 2] })));
+  const f = saved(isFacts, file({ years: 'x', note: 5, lot: 1 }));
+  assert.deepEqual([f.years, f.note, f.lot, f.match], [undefined, undefined, undefined, 'land']);
+});
+test('a number that is more than three years old says so', () => {
+  const of = (back) => {
+    const year = new Date().getFullYear() - back;
+    return say(record(money, { years: { worth: year, tax: year } })).more.slice(1);
+  };
+  assert.ok(of(3).every((s) => !/old/i.test(s)));
+  const [worth, tax] = of(4);
+  assert.match(worth, /: \$412K\. Old number\. Not an asking price\.$/);
+  assert.match(tax, /: \$5,120\. Old number\.$/);
+});

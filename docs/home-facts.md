@@ -1,4 +1,4 @@
-# Facts about homes: size, rooms, year built, walls
+# Facts about homes: size, rooms, year built, walls, lot, value for tax
 
 Part of [issue 16](https://github.com/cityhop-org/cityhop/issues/16). Tax offices write down how large each home is, how many bedrooms it has and when it was built. Some let anyone reuse that. This page says which, and how the facts get to the right building. The files are described in [tile-format.md](tile-format.md).
 
@@ -97,15 +97,97 @@ Good to know:
 - **San Antonio and Bexar County give the size only,** no year.
 - **OpenStreetMap is thin in places.** In Bexar County, TX, Cleveland and Leon County, FL more than half of the homes have no building on our map yet.
 
+## Lot, value for tax and tax
+
+Counted on 2 January 2027 from the publishers' own lists of columns ([#218](https://github.com/cityhop-org/cityhop/issues/218)). "Value" is what the office works the property tax out from. It is never an asking price, and what it means differs from place to place, so each source has a `note` that the card shows with it.
+
+| Source | Counties | Lot | Value for tax, and what the publisher says it is | Its year | Tax of a year | Bedrooms, bathrooms |
+|---|---|---|---|---|---|---|
+| Florida | 67, made: 1 | the outline of the land. Also a column, `LND_SQFOOT` | `JV`, the "just value", which is the market value. Tax may be on less | `ASMNT_YR` | no | no |
+| Los Angeles County, CA | 1 | the outline of the land | land and house of the tax roll, by California's rule (below) | `Roll_Year` | no | yes |
+| New Jersey | 21 | `CALC_ACRE`, "size of the parcel in acres" | `NET_VALUE`, land and house as the town assessed them, less small exemptions. Each town has its own level | 2024 (below) | `LAST_YR_TX`, "net amount of tax", 2024 | no |
+| Maryland | 24 | `LANDAREA`, with its unit. Baltimore City leaves it empty for most homes, so there it is the outline | land and improvements of the current cycle: the market value, looked at every three years | the month it was assessed | no | no |
+| Connecticut | 9 | the outline. `Land_Acres` holds whole acres only | `Assessed_Total`, 70% of the market value at the town's last revaluation | the year the town handed it in. `Valuation_Year` has years that are still to come, so it is not used | no | yes |
+| Twin Cities, MN | 7 | `ACRES_POLY`, "the calculated acreage of the parcel polygon" | `EMV_TOTAL`, "the combined estimated market value of the land and building(s)" | `MKT_YEAR`. Carver and Hennepin leave it empty | `TOTAL_TAX`, "paid or due to be paid", with `TAX_YEAR`. Not in Carver and Hennepin. Dakota, Scott and Washington have only 2027, which may still be a proposal, so it is left out | no |
+| Utah | 24 | `PARCEL_ACRES` | `TOTAL_MKT_VALUE`, the market value. Tax may be on a part of it | the day of the county's copy, 2024 to 2026. The roll of a year is ready on 22 May | no | no |
+| San Antonio and Bexar County, TX | 1 | `LandSqft` | none in this table | | no | no |
+| Portland, OR | 3 | `GIS_ACRES`, "calculated from the feature polygon" | `ASSESSVAL`, "the value used to calculate tax". Often far below `TOTALVAL`, the market value | 2026: "certified tax roll data for the coming year is included in the November update" | no | no |
+| Allegheny County, PA | 1 | `LOTAREA`, "total square footage of land" | `LOCALTOTAL`, "for schools and municipalities", at the prices of 2012 | `TAXYEAR` | no | yes |
+| San Francisco, CA | 1 | `lot_area`, "square footage of lot" | assessed land and improvements, by California's rule | `closed_roll_year`, 2025 for 2025-26 | no | yes |
+| Denver, CO | 1 | `land_area` | there are three, and **no year** with any of them: left out | | no | no |
+| Boston, MA | 1 | `LAND_SF` | `TOTAL_VALUE`, "as of 1/1/20" | 2021, as the table is called | `GROSS_TAX`, 2021 | yes |
+| Sonoma County, CA | 1 | `LandSizeSqft` | `Value601TotalLI`, by California's rule | `Value601RollYear` | no | yes |
+| Cleveland, OH | 1 | `parcel_lot_size` | there are six, without a description, and the years beside them do not agree (this one 2026, the last one 2024): left out | | `net_tax_total`, left out for the same reason | no |
+| Worcester, MA | 1 | `Lot_Size`, in acres | `Total_Value` | `Fiscal_Year`, 2027 | no | no, only all rooms together |
+| Napa County, CA | 1 | `Acres`, "legal stated acreage" | `TotalLandImprValue`, by California's rule | "current tax year": 2026 until 30 June 2027 | no | yes |
+
+- **California's rule:** a home is valued at the market value when it changes owners or is built, and that mostly rises by at most 2% a year. Equal houses can have very different values.
+- **New Jersey's year.** The publisher joined "the MOD-IV data for the 2024 tax year". We checked it: in four towns the tax divided by the value is exactly the state's [general tax rate of 2024](https://www.nj.gov/treasury/taxation/lpt/taxrate.shtml), and not that of 2023 or 2025.
+- **Bedrooms and bathrooms** are in no source that we did not use for them already: 15 counties.
+- **A lot must fit.** One that is less than half or more than twice the outline of its land is left out, and so is one smaller than the house. Lots are rounded to three digits, values to $1,000.
+- **Measured lots.** Where the lot comes from the outline, the card says so under More.
+- **Too old or too new.** Money of a year before 2021 is left out, and so is the tax of a year that had not ended at the download. What is more than three years back says "Old number" on the card: now that is Boston.
+- Money without a year is left out by `pipeline/facts.py`. Years set by hand have an end (`until`), so that a later download does not get the year of this one.
+
+**What the card says about the value.** Each sentence says no more than an official page does, read on 3 January 2027. A source for which no such page is found gets "Set for property tax. Not an asking price.":
+
+| Place | On the card | Who says so |
+|---|---|---|
+| California: Los Angeles, San Francisco, Sonoma, Napa | In California this starts at the market value when a home changes owners or is built, and then mostly rises by at most 2% a year. | State Board of Equalization, [publication 29](https://www.boe.ca.gov/proptaxes/pdf/pub29.pdf): reassessed "only upon a change in ownership or completion of new construction", and it "generally limits annual increases in the base year value of real property to no more than 2 percent" |
+| Portland | In Oregon this mostly rises by at most 3% a year, and it can be below the market value. | Oregon Department of Revenue: the maximum assessed value ["can't increase by more than 3 percent each year unless there are changes to the property"](https://www.oregon.gov/dor/programs/property/pages/personal-property.aspx), and the assessed value is ["the lesser of"](https://www.oregon.gov/dor/forms/FormsPubs/how-to-appeal-your-property-value_303-668.pdf) that and the market value |
+| Connecticut | As the town had it that year. In Connecticut homes are assessed at 70% of their market value. | Connecticut General Assembly, [Office of Legislative Research](https://www.cga.ct.gov/2014/rpt/2014-R-0280.htm): "Taxable property is assessed at 70% of its fair market value". The year is that of the collection, by the publisher of the data |
+| Maryland | The market value as the state assessed it, which it does every three years. | Maryland Department of Legislative Services, [guide to the property tax](https://dls.maryland.gov/pubs/prod/InterGovMatters/LocFinTaxRte/Guide-to-the-Property-Tax-Structure-in-Maryland.pdf): "valued and assessed once every three years", and "the assessor determines the current 'full market value'" |
+| New Jersey | Set by the town. It can differ from the market value where the town does not adjust it each year. | New Jersey Division of Taxation, [guide to tax appeals](https://www.nj.gov/treasury/taxation/pdf/lpt/ptappeal.pdf): "If assessments are not adjusted annually, a deviation from 100% of true market value occurs" |
+| Utah | The market value in the county's records. A home somebody lives in all year may be taxed on 55% of it. | [Kane County, Utah](https://kane.utah.gov/160/Primary-Residential-Exemption-Informatio): homes "occupied full-time by the owner or a tenant may be eligible", and such a one is "taxed based on the remaining 55% of market value" |
+| Twin Cities | The county's estimate of the market value. | [Minnesota's standard for parcels](https://mn.gov/mngeo/assets/MN_GAC_Parcel_Data_Standard_V1.1.3_tcm1235-753537.pdf): "the combined estimated market value of the land and building(s)". The state on [estimated market value](https://www.revenue.state.mn.us/estimated-market-value) |
+| Pittsburgh | Built on values of 2012, and often not the same as the market value. | Allegheny County's [guide to its data](https://data.wprdc.org/dataset/2b3df818-601e-4f06-b150-643557229491/resource/cc4bafd2-25b6-41d7-83aa-d16bc211b020/download/alleghenycountypropertyassessmentdatauserguide-4.pdf): "often not the same as the Market Value", "current base year is 2012" |
+| Boston | The market value on January 1, 2020, as the city found it. | City of Boston, [assessing calendar of 2021](https://www.boston.gov/sites/default/files/file/2020/12/FY%202021%20Assessing%20Calendar.pdf): "its full market value as of January 1st preceding the start of the fiscal year" |
+| Worcester | The market value on the January 1 before that tax year began, as the city found it. | City of Worcester: the assessor's job is ["to determine the market value of every parcel of property in the City as of January 1"](https://www.worcesterma.gov/finance/taxes-assessments/valuation-determination), and [for 2027](https://www.worcesterma.gov/finance/document-center/commercial-industrial-expense-form.pdf) that is January 1, 2026 |
+| Florida, not on the card yet | The county's just value. A homestead may be taxed on less. | Florida Department of Revenue, [PT-112](https://floridarevenue.com/property/Documents/pt112.pdf): for homesteads, "the assessed value will never be more than the just value" and rises by at most 3% |
+
+How many buildings of the files of 3 January 2027 got what. One of the 99 files, Rich County, Utah, has no home in it:
+
+| Source | Counties | Buildings | Lot | Value for tax | Tax | KB per county, before and after |
+|---|---|---|---|---|---|---|
+| Los Angeles County, CA | 1 | 1,482,407 | 1,471,903 | 1,469,033 | - | 19,379 to 26,291 |
+| New Jersey | 21 | 673,916 | 617,537 | 673,587 | 673,474 | 393 to 621 |
+| Maryland | 24 | 1,092,115 | 1,076,489 | 1,088,418 | - | 678 to 898 |
+| Connecticut | 9 | 878,362 | 876,664 | 876,664 | - | 1,717 to 2,225 |
+| Twin Cities, MN | 7 | 460,935 | 458,625 | 241,463 | 92,822 | 823 to 1,042 |
+| Utah | 24 | 597,152 | 591,293 | 596,924 | - | 341 to 438 |
+| San Antonio and Bexar County, TX | 1 | 280,595 | 280,315 | - | - | 3,296 to 3,767 |
+| Portland, OR | 3 | 408,991 | 408,988 | 408,336 | - | 1,772 to 2,263 |
+| Allegheny County, PA | 1 | 151,062 | 148,895 | 148,669 | - | 2,780 to 3,423 |
+| San Francisco, CA | 1 | 105,361 | 99,415 | 99,549 | - | 1,306 to 1,676 |
+| Denver, CO | 1 | 122,268 | 121,451 | - | - | 1,391 to 1,561 |
+| Boston, MA | 1 | 62,371 | 54,415 | 54,429 | 54,429 | 863 to 1,263 |
+| Sonoma County, CA | 1 | 96,712 | 89,219 | 96,666 | - | 1,583 to 2,026 |
+| Cleveland, OH | 1 | 32,316 | 32,143 | - | - | 429 to 478 |
+| Florida | 1 | 16,147 | 16,135 | - | - | 242 to 278 |
+| Worcester, MA | 1 | 30,420 | 30,117 | 30,177 | - | 420 to 543 |
+| Napa County, CA | 1 | 18,128 | 16,354 | 18,121 | - | 318 to 403 |
+| **All** | 99 | 6,509,258 | 6,389,958 | 5,802,036 | 820,725 | 922 to 1,221 |
+
+Denver, Cleveland, Bexar County and two counties of the Twin Cities get only the lot. So does Leon County, Florida: its server is slow, and the value comes with the next download.
+
 ## How the card shows it
 
 `web/src/home-facts.ts` finds the record and `web/src/home-words.ts` makes the line:
 
-> House · Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 2 stories
+> House · Built 1956 · 3 bed · 1.5 bath · 1,556 sq ft · 6,210 sq ft lot · More
+
+A click on More (`web/src/more-part.ts`) opens what has no room in two lines:
+
+> 2 stories
+> Value for property tax, 2026: $412K. Not an asking price.
+> The county's estimate of the market value.
+> Property tax, 2025: $5,120.
 
 | In the file | On the card |
 |---|---|
 | a value is 0, or its list is missing | nothing. No "0 bed", no "unknown" |
+| `lot` | square feet, and acres from half an acre up |
+| `worth`, `tax` | only with their year, and only behind More. Without them there is no More, and the stories stay in the line |
 | `homes` is 2 or more, with an address | "Building with 3 homes · Built 1924 · 7 bed in all · 3,200 sq ft in all" |
 | `homes` is 2 or more, without an address | "Building with 120 homes · Built 2005". Size and rooms of a flat are not known |
 | `address` | the title. Where records are matched by a point only, it is used when its number is the one we had, and else "About" and our own estimate stay |
@@ -194,7 +276,10 @@ Copy the file in `sources/homes/` that is most like it. `kind` is `socrata`, `ar
 | `says` | the publisher's own words. Each new download looks for them, and stops if they are gone. `terms_at` is the page to look at when it is not the table's own |
 | `table`, `counties` | where the table is, and for each Census county code what is different there: another address, or a `where` that picks the county |
 | `places` | a second table with the position or outline of each parcel, joined by `key`. It may be on another kind of server, and then has a `says` of its own |
-| `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point |
+| `columns` | `year`, `area`, `beds`, `baths`, `half_baths`, `storeys`, `wall`, `units`, `type`, `address`, and `lon` and `lat` when it has only a point. A column added later is asked for alone, without the outlines, and kept in `more` beside the first download. `--kept` does without it, for a slow server |
+| `lot_in`, `units_of_land` | `acres` when the lot is not in square feet, or what each word in the column `lot_unit` means. `lot_from`: `outline` measures the land instead |
+| `worth`, `tax` in `columns` | the value for tax (several columns are added up) and the tax of a year. Each needs a year: a column `worth_year` or `tax_year`, or one for all in `years`, which may have a `from` and an `until` |
+| `note` | what the value means there, in one or two sentences. Shown on the card |
 | `types` | which words in `type` are a home: `house`, `flat`, or a number for a building with that many homes. Others are left out. `flats` is a pattern for sources with too many words to list |
 | `credit` | the exact words a source asks for, when its name is not enough. Shown on the card under Sources |
 | `upload` | `false`: not online before the owner has agreed to the terms |

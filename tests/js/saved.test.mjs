@@ -283,3 +283,30 @@ test('the list in short, and as text', () => {
   );
   assert.doesNotMatch(text, /http|-100|undefined|null/);
 });
+test('side by side: the value for tax has its year below it, and none is the lowest', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-02') }); // or these years get old
+  const homes = [
+    { lot: '6,210 sq ft', worth: '$412K, 2026', tax: '$5,120, 2025' },
+    { lot: '1.2 acres', worth: '$90K, 2024' },
+    { worth: '$80K, 2021' },
+  ].map((f) => ({ county: '', facts: { ...BLANK, ...f } }));
+  const of = (label) =>
+    compare(homes)
+      .find((r) => r.label === label)
+      ?.cells.map((c) => [c.text, c.more, c.best]);
+  assert.deepEqual(of('Lot'), [
+    ['6,210 sq ft', '', false],
+    ['1.2 acres', '', false],
+    ['', '', false],
+  ]);
+  assert.deepEqual(of('Value for tax'), [
+    ['$412K', '2026', false],
+    ['$90K', '2024', false],
+    ['$80K', '2021, old number', false],
+  ]);
+  assert.deepEqual(of('Property tax'), [
+    ['$5,120', '2025', false],
+    ['', '', false],
+    ['', '', false],
+  ]);
+});

@@ -389,13 +389,16 @@ test('a click on a house shows a label over it and a card', async (t) => {
     await slow.close();
   });
   await t.test('what the tax office wrote down goes on the card, and nothing moves when it comes', async () => {
+    const year = new Date().getFullYear();
     made.piece = gzipSync(
       JSON.stringify({
         ...{ x: [Math.round(q.x * 10)], y: [Math.round(q.y * 10)], year: [1956], area: [1556] },
         ...{ beds: [3], baths: [1.5], storeys: [2], address: ['12 Maple Street'] },
+        ...{ lot: [6210], worth: [412000], tax: [5120] },
       }),
     );
     made.facts = {
+      ...{ years: { worth: year, tax: year - 1 }, note: 'The estimate of the county.' },
       source: {
         ...{ name: 'Maple County', url: 'https://example.org/', licence: 'CC0' },
         ...{ licence_url: 'https://example.org/cc0', date: '2026-11-12' },
@@ -428,14 +431,29 @@ test('a click on a house shows a label over it and a card', async (t) => {
       timeout: 10000,
     });
     assert.deepEqual(await home.locator('#home .facts li').allTextContents(), [
-      ...['House', 'Built 1956', '3 bed', '1.5 bath', '1,556 sq ft', '2 stories'],
+      ...['House', 'Built 1956', '3 bed', '1.5 bath', '1,556 sq ft', '6,210 sq ft lot', 'More'],
     ]);
     assert.deepEqual(await size(), before, 'nothing moves');
+    // The value for tax is no price: it waits behind a click, with its year.
+    const more = home.locator('#homemore');
+    assert.ok(!(await more.isVisible()));
+    await home.click('#home .facts button:has-text("More")');
+    assert.deepEqual(await more.locator('li').allTextContents(), [
+      '2 stories',
+      `Value for property tax, ${year}: $412K. Not an asking price.`,
+      'The estimate of the county.',
+      `Property tax, ${year - 1}: $5,120.`,
+    ]);
+    await home.click('#home .facts button:has-text("More")');
+    assert.deepEqual(await size(), before, 'closed, it is as it was');
     assert.equal(await home.textContent('#homet'), '12 Maple Street', 'the address of the record');
     assert.match(await home.textContent('#home .cost'), /^Sold Sep 2025\$412K/, 'the same address is not said twice');
     await home.click('#home nav button:not(.more)');
     const source = home.locator('#home .src li', { hasText: 'Maple County' });
-    assert.match(await source.textContent(), /size, stories: Maple County, tax records, Nov 12, 2026, terms: CC0$/);
+    assert.match(
+      await source.textContent(),
+      /size, stories, lot, value for property tax, property tax: Maple County, tax records, Nov 12, 2026, terms: CC0$/,
+    );
     assert.equal(await source.locator('a').last().getAttribute('href'), 'https://example.org/cc0');
     await home.click('#home .save');
     await home.waitForSelector('#home .save.on');

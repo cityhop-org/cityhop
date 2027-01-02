@@ -17,7 +17,8 @@
   "type": "d_class_cn",
   "year": "res_orig_year_built",
   "area": "res_above_grade_area",
-  "units": "tot_units"
+  "units": "tot_units",
+  "lot": "land_area"
  },
  "types": {
   "SFR Grade A": "house",

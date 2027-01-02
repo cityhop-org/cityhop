@@ -1,4 +1,4 @@
-"""Size, rooms, year built and walls of homes, from public tax records: python -m pipeline.facts <source> [county code ...]
+"""Size, rooms, year built, walls, lot, tax value and tax of homes, from public tax records: python -m pipeline.facts <source> [county code ...]
 Then: python -m pipeline.facts upload
 
 sources/homes/<name>.json says where an assessor publishes them. Only the columns named there are asked for, and never one about people:
@@ -44,8 +44,9 @@ LICENCES = (
     "Own terms",
 )  # own terms: when they say that anyone may share it
 NEED = {"name", "url", "licence", "licence_url", "says", "kind", "counties", "columns", "added_by"}
-# One value of each, and the address in one or more columns. "key" joins the table to the one that says where each parcel is.
-COLUMNS = {"key", "address", "type", "year", "area", "beds", "baths", "half_baths", "storeys", "wall", "units", "lon", "lat", "point", "shape"}  # fmt: skip
+# One value of each, and the address in one or more columns. `worth` is the value for tax: of several columns, such as land and house, the sum. "key" joins the table to the one that says where each parcel is.
+COLUMNS = {"key", "address", "type", "year", "area", "beds", "baths", "half_baths", "storeys", "wall", "units", "lon", "lat", "point", "shape",
+           "lot", "lot_unit", "worth", "worth_year", "tax", "tax_year"}  # fmt: skip
 NAMES = re.compile(
     PEOPLE.pattern
     + r"|mail|grant[eo]|buyer|seller|deed|legal|homestead|occupant|tax_?(name|add)|change_?notice|contact",
@@ -68,7 +69,10 @@ CREDIT = (
     "licence",
     "licence_url",
 )  # goes with every file. credit: the exact words a source asks for
-VALUES = ("year", "area", "beds", "baths", "storeys", "wall")
+VALUES = ("year", "area", "beds", "baths", "storeys", "wall", "lot", "worth", "tax")
+DATED = ("worth", "tax")  # money, which says nothing without its year
+OLDEST = 2021  # money of an earlier year is no use to anyone who looks for a home
+ACRE = 43_560  # square feet
 FOOT = 0.3048**2  # square metres in a square foot
 ROW = 2  # the kind of a row of townhouses in a square
 HOME = 7.5  # metres: how townhouse.ts splits a row into homes
@@ -94,6 +98,13 @@ def check(s, path="source"):
         raise ValueError(f"{path}: columns about people are not allowed: {', '.join(bad)}")
     if not all(re.fullmatch(r"\d{5}", c) for c in s["counties"]):
         raise ValueError(f"{path}: counties must be five digits")
+    for code in s["counties"]:
+        own = of(s, code)
+        for k in DATED:
+            if k in own["columns"] and f"{k}_year" not in own["columns"] and k not in own.get("years", {}):
+                raise ValueError(f"{path}: {k} needs the year it is of")
+        if "worth" in own["columns"] and not own.get("note", "").strip():
+            raise ValueError(f"{path}: needs a note that says what the value for tax means there")
     if not set(s.get("walls", {}).values()) <= set(WALLS[1:]):
         raise ValueError(f"{path}: walls must be {', '.join(WALLS[1:])}")
 
@@ -102,7 +113,11 @@ def of(s, code):
     """The settings of one county: what it says itself goes before what the source says for all."""
     own = s["counties"][code]
     columns = {**s["columns"], **own.get("columns", {})}
-    return {**s, **{k: own[k] for k in ("types", "walls", "date") if k in own}, "columns": columns}
+    return {
+        **s,
+        **{k: own[k] for k in ("types", "walls", "date", "years", "note", "lot_from") if k in own},
+        "columns": columns,
+    }
 
 
 def tables(s):
@@ -192,6 +207,9 @@ def numbers(at, about):
     return ids
 
 
+OUTLINE = {"outSR": 4326, "geometryPrecision": 6, "maxAllowableOffset": 0.000003}
+
+
 def arcgis(at, columns, folder=None, done=0):
     """All row numbers first, then the rows by number: that stays fast deep inside a table of ten million rows. The numbers are kept beside
     the pages, so a run that goes on later cuts the table at the same places."""
@@ -211,9 +229,7 @@ def arcgis(at, columns, folder=None, done=0):
             f"{at['address']}/query",
             objectIds=",".join(map(str, some)),
             outFields=",".join(columns),
-            outSR=4326,
-            geometryPrecision=6,
-            maxAllowableOffset=0.000003,
+            **({"returnGeometry": "false"} if at.get("bare") else OUTLINE),
         )["features"]
         if len(rows) < 0.9 * len(some):  # a few may have been deleted since
             raise RuntimeError(f"{at['address']} gives {len(rows)} rows when asked for {len(some)}")
@@ -278,12 +294,59 @@ def table(s, at, columns, folder):
             if n % 20 == 0:
                 print(f"{n} pages", file=sys.stderr, flush=True)
         with open(done, "w") as f:
-            json.dump({"pages": n, "changed": changed, "fetched": day(time.time())}, f)
+            json.dump({"pages": n, "changed": changed, "fetched": day(time.time()), "columns": columns}, f)
     with open(done) as f:
         about = json.load(f)
     for n in range(about["pages"]):
         with gzip.open(f"{folder}/{n:05}.json.gz") as f:
             yield from json.load(f)
+
+
+def whole(s, at, folder, kept_only=False):
+    """The rows of a county with every column of its settings. A column that was added after the download is asked for alone, without the
+    outlines, which are nearly all of it, and kept in `more`. Its rows mostly come in the same order. The address and the kind are asked for
+    again, to be sure of that, and a row that is not found for certain gets nothing. kept_only: for a slow server, do without them."""
+    c = s["columns"]
+    asked = wanted(c)
+    done = f"{folder}/done.json"
+    if not os.path.exists(done):
+        yield from table(s, at, asked, folder)
+        return
+    with open(done) as f:
+        have = json.load(f).get("columns")
+    if have is None:
+        with gzip.open(f"{folder}/00000.json.gz") as f:
+            have = {k for row in json.load(f) for k in row}
+    added = [k for k in asked if k not in have and k not in (c.get("shape"), c.get("point"))]
+    if not added or kept_only:
+        yield from table(s, at, asked, folder)
+        return
+    same = [k for k in wanted({k: c[k] for k in ("address", "type") if k in c}) if k not in added]
+    more = table(s, {**at, "bare": True}, [*same, *added], f"{folder}/more")
+    of = lambda row: tuple(row.get(k) for k in same)
+    give = lambda row, new: {**row, **{k: new.get(k) for k in added}}
+    rows, old, late = 0, [], []
+    for row, new in itertools.zip_longest(table(s, at, asked, folder), more):
+        rows += row is not None
+        if row and new and of(row) == of(new):
+            yield give(row, new)
+        else:
+            old += [row] if row else []
+            late += [new] if new else []
+    # The rest came in another order. An address that is there once in both is the same home.
+    often = collections.Counter(map(of, old))
+    by, count = {of(new): new for new in late}, collections.Counter(map(of, late))
+    strange = 0
+    for row in old:
+        k = of(row)
+        sure = any(k) and often[k] == count[k] == 1
+        strange += not sure
+        yield give(row, by[k]) if sure else row
+    print(f"{folder}: {', '.join(added)} added to {rows - strange:,} of {rows:,} rows", flush=True)
+    if strange > 0.02 * rows:
+        raise RuntimeError(
+            f"{folder}: the table has changed since the download. Move the folder away and fetch it again"
+        )
 
 
 @dataclass
@@ -322,6 +385,37 @@ def halves(n):
     return n and number(round(2 * n) / 2, 1, 110)
 
 
+def year_of(value):
+    """2026 of 2026, of "2026.01", and of the milliseconds of a map server. Those are the day of a county's copy in Utah, where the tax roll
+    of a year is ready on 22 May: a copy from before that day holds the values of the year before."""
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return None
+    if n > 1e11:
+        at = day(n / 1000)
+        n = int(at[:4]) - (at[5:] < "05-22")
+    return number(int(n), 1990, datetime.date.today().year + 1, True)
+
+
+def rough(n):
+    """Three digits say enough about a piece of land, and pack better."""
+    return n and round(round(n, 2 - math.floor(math.log10(n))))
+
+
+def lot(value, unit):
+    """Square feet of land. A record in another unit than it says is found later, by the outline of the land."""
+    n = number(value, 0.001, 1e9)
+    return rough(number(n * (ACRE if unit == "acres" else 1), 300, 1000 * ACRE)) if n else None
+
+
+def dollars(row, columns, low, high, step):
+    """The sum of these columns. One that is empty or 0 would make it too small, so then there is none."""
+    parts = [number(row.get(k), 1, high) for k in ([columns] if isinstance(columns, str) else columns)]
+    total = number(sum(parts), low, high) if parts and all(parts) else None
+    return total and round(total / step) * step
+
+
 def read(row, s):
     """{value: number} of a row. What is missing or cannot be true is left out."""
     c = s["columns"]
@@ -334,6 +428,11 @@ def read(row, s):
         "baths": number(full + half / 2, 0.5, 30) if full else None,  # 2, not 2.0
         "storeys": halves(number(storeys(has("storeys"), s.get("storeys")), 1, 110)),
         "wall": WALLS.index(s["walls"][has("wall")]) if has("wall") in s.get("walls", {}) else None,
+        "lot": lot(has("lot"), s.get("units_of_land", {}).get(has("lot_unit"), s.get("lot_in", "sqft"))),
+        "worth": dollars(row, c.get("worth", []), 10_000, 2e8, 1000),
+        "tax": dollars(row, c.get("tax", []), 50, 5e6, 1),
+        "worth_year": year_of(has("worth_year")),
+        "tax_year": year_of(has("tax_year")),
     }
     return {k: v for k, v in found.items() if v is not None}
 
@@ -372,9 +471,49 @@ def homes_in(rows, s, projection, places=None):
         if not at:
             left["no position"] += 1
             continue
+        if at[0]:
+            measure(values, at[0], s, left)
         homes = int(kind) if kind.isdigit() else number(row.get(c.get("units", "")), 1, 5000, True) or 1
         out.append(Record(*at, "flat" if kind == "flat" else "house", values, homes, address(row, s)))
     return out, left
+
+
+def measure(values, rings, s, left):
+    """Put the size of the land beside its outline: one that is half or twice as large is of other land too, or in another unit."""
+    feet = abs(sum(signed_area(r) for r in rings)) / FOOT  # a hole runs the other way round
+    if s.get("lot_from") == "outline":
+        if size := lot(feet, "sqft"):
+            values["lot"] = size
+    elif "lot" in values and not feet / 2 <= values["lot"] <= feet * 2:
+        del values["lot"]
+        left["(only the lot) does not fit the outline of the land"] += 1
+
+
+def dated(homes, s, changed, fetched):
+    """Give money the year it is of, where the source says that once for all of it. `until` is when that stops being true. Money of a year
+    long gone is left out, and so is the tax of a year that had not ended at the download: it may only be proposed."""
+    years = s.get("years", {})
+    good = years.get("from", "") <= changed <= years.get("until", "9999")
+    for h in homes:
+        for k in DATED:
+            if f"{k}_year" not in h.values and k in years and good:
+                h.values[f"{k}_year"] = years[k]
+            year = h.values.get(f"{k}_year", 0)
+            if k not in h.values or year < OLDEST or (k == "tax" and year >= int(fetched[:4])):
+                h.values.pop(k, None)
+                h.values.pop(f"{k}_year", None)
+
+
+def one_year(matched):
+    """{"worth": 2026} where all of a county is of one year. It is then said once, and not for each home."""
+    out = {}
+    for k in DATED:
+        all_years = {v[f"{k}_year"] for v, _, _ in matched.values() if k in v}
+        if len(all_years) == 1:
+            out[k] = all_years.pop()
+            for v, _, _ in matched.values():
+                v.pop(f"{k}_year", None)
+    return out
 
 
 def place(row, c, projection):
@@ -581,6 +720,9 @@ def certain(given, found):
                 if not 0.25 * b.area <= metres <= 1.25 * b.area * (math.ceil(floors) + 1):
                     left["the size does not fit the building"] += 1
                     continue
+            if h.values.get("lot", math.inf) * FOOT < 0.8 * b.area:
+                del h.values["lot"]  # the house is larger than its land: a share of a yard, or another unit
+                left["(only the lot) is smaller than the building"] += 1
             out[n] = h.values, h.homes, h.address
     # A row is split into homes by a rule. It is right only when every piece has a record of its own.
     rows = collections.Counter(b.row for b in found if b.row >= 0)
@@ -603,7 +745,7 @@ def pack(matched, found):
     for key, rows in sorted(squares.items()):
         rows.sort(key=lambda r: (re.sub(r"^\S+ ", "", r[4]), r[4], r[:2]))  # by street: that packs best
         piece = {"x": [r[0] for r in rows], "y": [r[1] for r in rows]}
-        for name in VALUES:
+        for name in (*VALUES, *(f"{k}_year" for k in DATED)):
             if any(name in r[2] for r in rows):
                 piece[name] = [r[2].get(name, 0) for r in rows]
         if any(r[3] > 1 for r in rows):
@@ -641,7 +783,7 @@ def give(homes, found):
     return given, left
 
 
-def county(s, name, code, folders):
+def county(s, name, code, folders, kept_only=False):
     us, raw, out = folders
     projection = Projection(*match.read(f"{us}/{code}.json.gz")["origin"])
     at, s = {**s.get("table", {}), **s["counties"][code]}, of(s, code)
@@ -651,26 +793,31 @@ def county(s, name, code, folders):
         own = f"{code}-places" if "places" in s["counties"][code] else "places"
         places = spots(s, where, f"{raw}/{name}/{own}", projection)
     folder = f"{raw}/{name}/{code}"
-    homes, left = homes_in(table(s, at, wanted(s["columns"]), folder), s, projection, places)
+    homes, left = homes_in(whole(s, at, folder, kept_only), s, projection, places)
+    with open(f"{folder}/done.json") as f:
+        run = json.load(f)
+    dated(homes, s, run["changed"] or run["fetched"], run["fetched"])
     found = buildings(us, code)
     given, why = give(homes, found)
     matched, more = certain(given, found)
     left.update(why)
     left.update(more)
+    years = one_year(matched)
     data, index = pack(matched, found)
-    with open(f"{folder}/done.json") as f:
-        run = json.load(f)
     source = {k: s[k] for k in CREDIT if k in s} | {
         "date": s.get("date") or run["changed"],
         "fetched": run["fetched"],
     }
-    known = {k: sum(k in v for v, _, _ in matched.values()) for k in VALUES}
+    known = {k: n for k in VALUES if (n := sum(k in v for v, _, _ in matched.values()))}
     about = {
         "source": source,
         "sure": "recorded",
         "match": "land" if any(h.rings for h in homes) else "point",  # how a record was given to a building
         "count": len(matched),
-        "known": {k: n for k, n in known.items() if n},
+        "known": known,
+        **({"years": years} if years else {}),
+        **({"note": s["note"]} if "worth" in known else {}),
+        **({"lot": "outline"} if s.get("lot_from") == "outline" else {}),
         "squares": index,
     }
     os.makedirs(out, exist_ok=True)
@@ -716,6 +863,7 @@ def main(given=None):
     parser.add_argument("codes", nargs="*", help="county codes, or all of the source")
     for name, folder in (("--us", US), ("--raw", RAW), ("--out", OUT)):
         parser.add_argument(name, default=folder)
+    parser.add_argument("--kept", action="store_true", help="ask for no columns that were added after the download")
     a = parser.parse_args(given)
     path = f"sources/homes/{a.source}.json"
     with open(path) as f:
@@ -723,7 +871,7 @@ def main(given=None):
     check(s, path)
     with records.job("facts", lambda files: records.inside(files, lambda d: d["source"]["date"]), real=a.out == OUT):
         for code in a.codes or s["counties"]:
-            county(s, a.source, code, (a.us, a.raw, a.out))
+            county(s, a.source, code, (a.us, a.raw, a.out), a.kept)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,10 @@
   "baths": "BuildingPrimaryBaths",
   "half_baths": "BuildingPrimaryHalfBaths",
   "storeys": "BuildingPrimaryStories",
-  "units": "BuildingPrimaryUnitCount"
+  "units": "BuildingPrimaryUnitCount",
+  "lot": "LandSizeSqft",
+  "worth": "Value601TotalLI",
+  "worth_year": "Value601RollYear"
  },
  "types": {
   "SINGLE FAMILY DWELLING": "house",
@@ -34,5 +37,6 @@
   "ONE DUPLEX (ONE STRUCTURE)": "2",
   "CONDOMINIUM UNIT": "flat"
  },
+ "note": "In California this starts at the market value when a home changes owners or is built, and then mostly rises by at most 2% a year.",
  "added_by": "zackasaurus"
 }

@@ -32,7 +32,8 @@
    "where": "jurisdiction_code_mdp_field_jurscode='BACI' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
    "places": {
     "where": "JURSCODE='BACI' AND ACCTID <> 'ROW'"
-   }
+   },
+   "lot_from": "outline"
   },
   "24009": {
    "where": "jurisdiction_code_mdp_field_jurscode='CALV' AND c_a_m_a_system_data_year_built_yyyy_mdp_field_yearblt_sdat_field_235 > '1600'",
@@ -165,7 +166,14 @@
   "storeys": "additional_c_a_m_a_data_building_style_code_and_description_mdp_field_strustyl_descstyl_sdat_field_264",
   "wall": "additional_c_a_m_a_data_dwelling_construction_code_mdp_field_strucnst_sdat_field_263",
   "units": "c_a_m_a_system_data_number_of_dwelling_units_mdp_field_bldg_units_sdat_field_239",
-  "key": "account_id_mdp_field_acctid"
+  "key": "account_id_mdp_field_acctid",
+  "lot": "c_a_m_a_system_data_land_area_mdp_field_landarea_sdat_field_242",
+  "lot_unit": "c_a_m_a_system_data_land_unit_of_measure_mdp_field_luom_sdat_field_243",
+  "worth": [
+   "current_cycle_data_land_value_mdp_field_names_nfmlndvl_curlndvl_and_sallndvl_sdat_field_164",
+   "current_cycle_data_improvements_value_mdp_field_names_nfmimpvl_curimpvl_and_salimpvl_sdat_field_165"
+  ],
+  "worth_year": "current_cycle_data_date_assessed_yyyy_mm_mdp_field_lastassd_sdat_field_169"
  },
  "types": {
   "DWEL Standard Unit (0001)": "house",
@@ -201,7 +209,6 @@
   "Stone (110)": "stone",
   "Block (112)": "block"
  },
- "added_by": "zackasaurus",
  "places": {
   "kind": "arcgis",
   "address": "https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0",
@@ -210,5 +217,11 @@
   "columns": {
    "key": "ACCTID"
   }
- }
+ },
+ "units_of_land": {
+  "A": "acres",
+  "S": "sqft"
+ },
+ "note": "The market value as the state assessed it, which it does every three years.",
+ "added_by": "zackasaurus"
 }

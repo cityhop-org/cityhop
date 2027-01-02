@@ -79,8 +79,18 @@
   "address": "PROP_LOC",
   "type": "PCLQCODE",
   "year": "YR_CONSTR",
-  "units": "DWELL"
+  "units": "DWELL",
+  "lot": "CALC_ACRE",
+  "worth": "NET_VALUE",
+  "tax": "LAST_YR_TX"
  },
  "flats": "^C",
+ "lot_in": "acres",
+ "years": {
+  "worth": 2024,
+  "tax": 2024,
+  "until": "2026-12-31"
+ },
+ "note": "Set by the town. It can differ from the market value where the town does not adjust it each year.",
  "added_by": "zackasaurus"
 }

@@ -6,6 +6,7 @@ import { wayOf } from './walks.ts';
 import type { Walk } from './walks.ts';
 import type { Trip } from './drive-words.ts';
 import { wordsOf } from './drive-words.ts';
+import { isOld } from './home-words.ts';
 export const UNKNOWN = 'Unknown',
   SALE = 'Last sale';
 // A place that matters to someone, and the trips by car to it, one for each home.
@@ -41,6 +42,11 @@ function mark(cells: Cell[], values: (number | null)[]) {
   const same = cells.filter((c) => c.text === lowest.text).length;
   return same === known.length ? cells : cells.map((c) => ({ ...c, best: c.text === lowest.text }));
 }
+// "$412K, 2026": the year stands below. None is marked as the lowest, since each county counts in its own way.
+const dated = (text: string) => {
+  const [, much = '', year = ''] = /^(.+), (\d{4})$/.exec(text) ?? [];
+  return cell(much, year && isOld(+year) ? `${year}, old number` : year);
+};
 const sale = ({ sale: s }: SavedFacts) => {
   if (!s) return cell('');
   const when = [s.month, s.unit].filter(Boolean).join(', ');
@@ -105,6 +111,9 @@ export function compare(homes: readonly SavedHome[], drives: readonly Drives[] =
       row('Size', (f) => cell(f.size)),
       row('Bedrooms', (f) => cell(f.beds)),
       row('Bathrooms', (f) => cell(f.baths)),
+      row('Lot', (f) => cell(f.lot)),
+      row('Value for tax', (f) => dated(f.worth)),
+      row('Property tax', (f) => dated(f.tax)),
     ],
     drives.map(byCar),
     NEAR.map(near),

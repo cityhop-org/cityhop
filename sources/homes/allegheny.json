@@ -35,7 +35,10 @@
   "baths": "FULLBATHS",
   "half_baths": "HALFBATHS",
   "storeys": "STORIES",
-  "wall": "EXTFINISH_DESC"
+  "wall": "EXTFINISH_DESC",
+  "lot": "LOTAREA",
+  "worth": "LOCALTOTAL",
+  "worth_year": "TAXYEAR"
  },
  "types": {
   "SINGLE FAMILY": "house",
@@ -54,5 +57,6 @@
   "Stucco": "stucco",
   "Concrete Block": "block"
  },
+ "note": "Built on values of 2012, and often not the same as the market value.",
  "added_by": "zackasaurus"
 }

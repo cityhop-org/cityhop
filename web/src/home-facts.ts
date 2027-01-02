@@ -1,4 +1,4 @@
-// What a tax office wrote down about a home: when it was built, how large it is, how many rooms. Made by pipeline/facts.py, see
+// What a tax office wrote down about a home: when it was built, how large it and its land are, how many rooms, and its value for tax. Made by pipeline/facts.py, see
 // docs/tile-format.md. Asked for when a card opens and not before: the list of a county once, and the piece of the one square with that home.
 // Its checks stand here and not in formats.ts, and it is asked for here and not in files.ts, because the start of the game needs nothing of it.
 import type { Home, Point } from './types.ts';
@@ -40,7 +40,12 @@ export interface FactsFile {
   source: FactsSource;
   match: 'land' | 'point';
   squares: Record<string, [at: number, bytes: number, count: number]>;
+  years?: { worth?: number; tax?: number }; // where all of a county is of one year. Else each home has its own
+  note?: string; // what the value for tax means there
+  lot?: string; // 'outline': measured on the map of the land, not written down
 }
+const isYear = between(1900, 2200),
+  isYears = fields({ worth: maybe(isYear), tax: maybe(isYear) });
 // Without whom to credit and how the records were matched, the file is refused.
 export const isFacts: Check<FactsFile> = mending(
   fields({
@@ -54,10 +59,19 @@ export const isFacts: Check<FactsFile> = mending(
     }),
     match: oneOf('land', 'point'),
     squares: table(isSlice),
+    years: maybe(isYears),
+    note: maybe(isString),
+    lot: maybe(isString),
   }),
-  mendFields({ squares: sift(isSlice) }),
+  mendFields({
+    squares: sift(isSlice),
+    years: (x) => (isYears(x) ? x : undefined),
+    note: (x) => (isString(x) ? x : undefined),
+    lot: (x) => (isString(x) ? x : undefined),
+  }),
 );
 const some = maybe(list(between(0, 1e6))),
+  large = maybe(list(between(0, 1e9))),
   isLists = fields({
     x: list(isNumber),
     y: list(isNumber),
@@ -67,6 +81,11 @@ const some = maybe(list(between(0, 1e6))),
     baths: some,
     storeys: some,
     homes: some,
+    lot: large,
+    worth: large,
+    worth_year: some,
+    tax: large,
+    tax_year: some,
     address: list(isString),
   });
 export interface Piece {
@@ -78,12 +97,25 @@ export interface Piece {
   baths?: number[];
   storeys?: number[];
   homes?: number[];
+  lot?: number[];
+  worth?: number[];
+  worth_year?: number[];
+  tax?: number[];
+  tax_year?: number[];
   address: string[];
 }
 // A list with one place too few would give a home the rooms of its neighbour, so then none of them counts.
 export const isPiece: Check<Piece> = (x): x is Piece =>
   isLists(x) &&
-  [x.y, x.year, x.area, x.beds, x.baths, x.storeys, x.homes, x.address].every((l) => !l || l.length === x.x.length);
+  [
+    ...[x.y, x.year, x.area, x.beds, x.baths, x.storeys, x.homes, x.address],
+    ...[x.lot, x.worth, x.worth_year, x.tax, x.tax_year],
+  ].every((l) => !l || l.length === x.x.length);
+// Dollars, which say nothing without their year.
+export interface Dated {
+  dollars: number;
+  year: number;
+}
 // 0 and '' are what the record does not say.
 export interface HomeRecord {
   year: number;
@@ -92,6 +124,11 @@ export interface HomeRecord {
   baths: number;
   stories: number;
   homes: number; // in the building
+  lot: number; // square feet of land
+  measured: boolean; // that is from the map of the land
+  worth: Dated | null; // the value its tax is worked out from
+  tax: Dated | null; // for that whole year
+  note: string; // what `worth` means there
   address: string;
   sure: boolean; // the address too: the record was matched by the outline of the land
   source: FactsSource;
@@ -101,7 +138,7 @@ export function recordIn(
   p: Piece,
   P: Point[],
   put: (at: Point) => Point,
-  { source, match }: FactsFile,
+  { source, match, years, note = '', lot }: FactsFile,
 ): HomeRecord | null {
   const xs = P.map((c) => c[0]),
     ys = P.map((c) => c[1]),
@@ -112,7 +149,8 @@ export function recordIn(
     });
   if (here.length !== 1) return null; // two of them: nobody knows which
   const [n] = here,
-    of = (l?: number[]) => l?.[n] ?? 0;
+    of = (l?: number[]) => l?.[n] ?? 0,
+    dated = (dollars: number, year: number) => (dollars && year ? { dollars, year } : null);
   return {
     year: of(p.year),
     area: of(p.area),
@@ -120,6 +158,11 @@ export function recordIn(
     baths: of(p.baths),
     stories: of(p.storeys),
     homes: of(p.homes) || 1,
+    lot: of(p.lot),
+    measured: lot === 'outline',
+    worth: dated(of(p.worth), of(p.worth_year) || (years?.worth ?? 0)),
+    tax: dated(of(p.tax), of(p.tax_year) || (years?.tax ?? 0)),
+    note,
     address: p.address[n],
     sure: match === 'land',
     source,

@@ -25,7 +25,10 @@
   "baths": "FULL_BTH",
   "half_baths": "HLF_BTH",
   "storeys": "RES_FLOOR",
-  "wall": "EXT_FINISHED"
+  "wall": "EXT_FINISHED",
+  "lot": "LAND_SF",
+  "worth": "TOTAL_VALUE",
+  "tax": "GROSS_TAX"
  },
  "address": "^(\\d+)\\b.*?\\b([A-Z][A-Z ]{2,})$",
  "types": {
@@ -43,5 +46,10 @@
   "01 - Brick": "brick",
   "S - Stucco": "stucco"
  },
+ "years": {
+  "worth": 2021,
+  "tax": 2021
+ },
+ "note": "The market value on January 1, 2020, as the city found it.",
  "added_by": "zackasaurus"
 }
