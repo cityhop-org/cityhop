@@ -8,6 +8,7 @@ import { isDistricts } from '../web/src/districts.ts';
 import { isFacts, isPiece } from '../web/src/home-facts.ts';
 import { isOriginsFile } from '../web/src/origins-file.ts';
 import { isPartsFile } from '../web/src/parts-file.ts';
+import { isEthnicity, isPeople } from '../web/src/people.ts';
 import { saved } from '../web/src/read.ts';
 import { isZones } from '../web/src/school-zones.ts';
 import { isRoads, isWaysIndex, isWaysSquare } from '../web/src/ways-file.ts';
@@ -31,6 +32,8 @@ const KINDS = {
   schools: [f.isSchools],
   districts: [isDistricts],
   zones: [isZones],
+  people: [isPeople],
+  ethnicity: [isEthnicity],
   gates: [f.isGates],
   parts: [isPartsFile],
   trees: [f.isScanFile, (d) => slices(d.squares).map(([at, n]) => [at, n]), f.isTreeLists],
