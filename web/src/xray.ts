@@ -55,8 +55,8 @@ function plain(kind: Kind, more: T.MeshLambertMaterialParameters = {}, leafy = f
   m.customProgramCacheKey = () => `xray ${leafy ? 'leaf' : 'plain'}`;
   return m;
 }
-// Many things in one mesh, each with its kind in the attribute aX.
-function mixed(more: T.MeshLambertMaterialParameters = {}) {
+// Many things in one mesh, each with its kind in the attribute aX. flat: streets, which are darker, so that they stand out from the ground.
+function mixed(flat: boolean, more: T.MeshLambertMaterialParameters = {}) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide, ...more });
   m.onBeforeCompile = (s) => {
     s.uniforms.uKinds = { value: COLOURS };
@@ -65,9 +65,9 @@ function mixed(more: T.MeshLambertMaterialParameters = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvX=aX;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nflat varying float vX;uniform vec3 uKinds[4];')
-      .replace('#include <color_fragment>', `vec3 kx=uKinds[int(vX+.5)];${PAINT('kx')}`);
+      .replace('#include <color_fragment>', `vec3 kx=uKinds[int(vX+.5)]${flat ? '*.62' : ''};${PAINT('kx')}`);
   };
-  m.customProgramCacheKey = () => 'xray mixed';
+  m.customProgramCacheKey = () => `xray mixed ${flat}`;
   return m;
 }
 // The ground stays readable: its picture shows through as light and dark.
@@ -184,8 +184,8 @@ export function xray(scene: T.Scene, me: Rider) {
   const solid = KINDS.map((k) => plain(k.kind)),
     leaf = KINDS.map((k) => plain(k.kind, { map: mLeaf.map, alphaTest: 0.4 }, true)),
     line = new T.LineBasicMaterial({ color: COLOURS[GUESS] }),
-    walls = mixed(),
-    street = mixed({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 }),
+    walls = mixed(false),
+    street = mixed(true, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 }),
     hidden = new T.MeshBasicMaterial({ visible: false }),
     squares = new WeakMap<Tile, Square>(),
     soils = new Map<T.Material, Soil>(),
@@ -255,7 +255,11 @@ export function xray(scene: T.Scene, me: Rider) {
     if (!what) return;
     for (const c of o.children) thing(c);
     if (o instanceof T.LineSegments) wear(o, line);
-    else if (o instanceof T.Mesh) wear(o, o.material === mLeaf ? leaf[what.kind] : solid[what.kind]);
+    else if (isMesh(o)) {
+      // The shadow and the light under a car are see-through pictures, not things.
+      const see = !(o.material instanceof Array) && o.material.transparent;
+      wear(o, see ? hidden : (o.material === mLeaf ? leaf : solid)[what.kind]);
+    }
   };
   const before = () => {
     n = 0;
@@ -349,7 +353,7 @@ export function xray(scene: T.Scene, me: Rider) {
   }
   // The small things and trees a line from the eye meets.
   function pointed(ray: Ray) {
-    const best: { far: number; say: (() => Answer) | null } = { far: 400, say: null };
+    const best: { far: number; say: (() => Answer) | null } = { far: 120, say: null };
     const look = (o: T.InstancedMesh, t: Tile | null, say: () => Answer, tree: boolean) => {
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       const box = o.geometry.boundingBox;

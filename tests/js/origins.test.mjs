@@ -132,9 +132,13 @@ test('shares never round something away', () => {
   KINDS.forEach((k, i) => assert.equal(k.kind, i));
 });
 test('a date shows only when somebody knows it', () => {
-  const dates = new Map([['map', 'Dec 30, 2026']]);
+  const dates = new Map([
+    ['map', 'Dec 30, 2026'],
+    ['objects', 'May 17, 2026'],
+  ]);
   assert.equal(dated({ date: 'Scanned in 2014' }, dates), 'Scanned in 2014');
   assert.equal(dated({ row: 'map' }, dates), 'Data from Dec 30, 2026');
+  assert.match(dated({ row: 'objects' }, dates), /newest photo of this place is from May 17/);
   assert.equal(dated({ row: 'photo' }, dates), 'Date not known');
   assert.equal(dated({}, dates), 'Date not known');
 });
