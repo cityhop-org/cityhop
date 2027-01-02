@@ -21,14 +21,13 @@ import time
 import numpy as np
 
 from . import borders, facts, records, tiles
-from .around import Counties
 from .geo import Projection
 from .openaddresses import ask
-from .us_districts import DEGREE, corners, simpler, surface, touching
+from .us_districts import DEGREE, corners, simpler, surface
 
 RAW, US, SOURCES = "raw/us/flood", "us", "sources/flood"
 NEED = {"name", "url", "licence", "licence_url", "says", "published", "dated", "states", "address", "item", "columns", "added_by"}  # fmt: skip
-ERROR = 5  # metres. FEMA's maps are drawn on a base that may be off by 38 feet, so this adds little
+ERROR = 10  # metres. FEMA draws on a base map that may be off by 38 feet, so a finer line would promise too much
 SPECK = 400  # square metres: smaller than the land of most homes
 PAGE = 200  # shapes in one request
 HIGH = re.compile(r"A|AE|A1?\d|A[1-3]\d|AH|AO|AR|A99|V|VE|V[1-3]?\d")
@@ -183,8 +182,8 @@ def of(s, mapped, shapes, projection):
 
 
 def read(s, folder):
-    """([{code of its map, key, rings}], {the codes of all maps})."""
-    out, maps = [], set()
+    """({county: [(key, rings)]}, {the codes of all maps}). The code of a map starts with that of its county."""
+    out, maps = collections.defaultdict(list), set()
     for row in fetch(s, folder):
         maps.add(row["map"])
         k = kind(row["zone"], row["kind"])
@@ -192,7 +191,7 @@ def read(s, folder):
         rings = [r for r in rings if len(r) > 3 and surface(r) > SPECK]
         if k and rings:
             zone = str(row["zone"]).strip().upper() if k not in ("water", "unmapped") else ""
-            out.append({"key": (k, zone), "rings": rings})
+            out[row["map"][:5]].append(((k, zone), rings))
     return out, maps
 
 
@@ -201,22 +200,18 @@ def state_of_map(code, maps):
     return "all" if f"{code}C" in maps else "part" if any(m[:5] == code for m in maps) else "none"
 
 
-def make(name, counties, origins, out=US, folder=RAW, only=()):
+def make(name, origins, out=US, folder=RAW, only=()):
     """Writes the files of one source. Returns [(bytes, county)]."""
     path = f"{SOURCES}/{name}.json"
     with open(path) as f:
         s = json.load(f)
     check(s, path)
     found, maps = read(s, f"{folder}/{name}")
-    print(f"{name}: {len(found)} shapes, {len(maps)} maps", flush=True)
-    here = touching(counties, found)
+    print(f"{name}: {sum(map(len, found.values()))} shapes, {len(maps)} maps", flush=True)
     sizes = []
-    for code in sorted(c for c in counties.rings if c[:2] in s["states"] and (not only or c in only)):
+    for code in sorted(c for c in origins if c[:2] in s["states"] and (not only or c in only)):
         mapped = state_of_map(code, maps)
-        shapes = [(d["key"], d["rings"]) for d in here.get(code, [])]
-        if mapped == "none":  # what is here belongs to the county next to it
-            shapes = []
-        data = of(s, mapped, shapes, Projection(*origins[code]))
+        data = of(s, mapped, found.get(code, []), Projection(*origins[code]))
         sizes.append((tiles.write_json(f"{out}/{code}.flood.json.gz", data), code, mapped))
         print(f"{code}: {mapped}, {len(data['lines'])} lines, {sizes[-1][0] / 1e3:.0f} KB", flush=True)
     return sizes
@@ -228,7 +223,7 @@ def main(names=(), out=US, folder=RAW, only=(), places="raw/us/counties.json"):
     origins = {c: borders.middle(v) for c, v in found.items()}
     os.makedirs(out, exist_ok=True)
     names = list(names) or sorted(os.path.basename(p)[:-5] for p in glob.glob(f"{SOURCES}/*.json"))
-    return {n: make(n, Counties(found), origins, out, folder, only) for n in names}
+    return {n: make(n, origins, out, folder, only) for n in names}
 
 
 def newest():

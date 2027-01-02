@@ -189,7 +189,14 @@ export function riskLayer(scene: T.Scene, tiles: Map<string, Tile>) {
       laid = k;
       painted = version;
     },
-    // For the tests: what is drawn, and how much of the sheet has a pattern.
-    count: () => ({ counties: known.length, corners: ground.mesh.geometry.index?.count ?? 0 }),
+    // For the tests: what is on the ground now.
+    count: () => ({
+      counties: known.length,
+      corners: ground.mesh.visible ? (ground.mesh.geometry.index?.count ?? 0) : 0,
+      painted: [
+        ...(known.some((d) => d.flood ?? d.land.length) ? ['flood'] : []),
+        ...(known.some((d) => d.fire) ? ['fire'] : []),
+      ].join(' '),
+    }),
   };
 }

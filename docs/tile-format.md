@@ -318,6 +318,34 @@ One per county (`us/<code>.zones.json.gz`) and one for New York, made by `pipeli
 - Zones that touch the county are in the file as a whole, so a home at a county line can be told about the one over there.
 - A spot without a zone is not "no school": nobody has published one there.
 
+## `flood.json.gz`, flood zones
+
+One per county (`us/<code>.flood.json.gz`), made by `pipeline/us_flood.py`, see [flood-and-fire.md](flood-and-fire.md). Fetched when a home card opens or the layer is on. A county without a file is one we know nothing about, which is not the same as `mapped: "none"`.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `licence_url` | whom to credit, and the terms |
+| `published` | `"2025-07-18"`, the day the source says its copy of FEMA's layer is from |
+| `mapped` | `all`: outside every zone is zone X, minimal hazard. `part`: only some towns have a digital map, so outside every zone nothing is known. `none`: FEMA has no digital map of this county |
+| `error` | 10, how many metres a line may be off from the one in the source |
+| `zones` | `[[kind, zone, [line, ...]], ...]`. The kind is a place in `coast, high, floodway, moderate, levee, unknown, water, unmapped`. The zone is FEMA's, such as `"AE"`, or `""`. A line is a position in `lines` |
+| `lines` | `[[x, y, dx, dy, ...], ...]`, a first point and steps, in whole metres from the county's origin |
+
+- Lines are not rings. A spot is in a zone when a line from it to the east crosses the lines of that zone an odd number of times. Two zones that touch share the line between them, and where two of one kind touch there is none.
+- A file that is not whole is refused, never mended: a zone that went missing would read as minimal hazard.
+
+## `fire.json.gz`, wildfire risk
+
+One per county (`us/<code>.fire.json.gz`), made by `pipeline/us_fire.py`. Fetched at the same times.
+
+| Key | Value |
+|---|---|
+| `source`, `url`, `licence`, `licence_url` | whom to credit, and the terms |
+| `made`, `land` | `"2024"`, the edition, and `"2022"`, the year at whose end the land looked that way |
+| `cell` | 240, metres along one side of a square |
+| `x`, `y` | the north-west corner, in metres from the county's origin |
+| `rows` | one text for each row, from north to south, and one letter for each square, from west to east. `1` low, `2` medium, `3` high, `4` very high, `0` none or almost none, which is told as low. `-`: the source has no number. `.`: in another county |
+
 ## `<county>.points.pack` and `<county>.points.json.gz`, exact house numbers
 
 Only for counties that publish their address points under a licence that allows sharing (`pipeline/openaddresses.py`). They stand beside `addr.json.gz`, which has the Census ranges of every county and stays as it is. A reader that does not know these two files loses nothing.
@@ -435,6 +463,8 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | nearby | an outline has at least one point | `edge` in nearby.ts | the place goes |
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | school zones | a source, a link, terms, a school year and the note on choice | school-part.ts shows them with the names | refused without them. A zone goes one by one, and a ring that is not there is left out |
+| flood zones | a source, terms, a date, and every line that a zone names | risk-part.ts says what is in the file as FEMA's word | refused as a whole |
+| wildfire | a source, terms and both years, rows of equal length with known letters | `fireAt` in risk-files.ts | refused as a whole |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
 | main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |

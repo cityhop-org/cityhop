@@ -70,5 +70,5 @@ def test_the_file_is_in_metres_of_the_county():
     data = us_flood.of(s, "all", [(("coast", "VE"), [square(1000, 2000)])], HERE)
     assert data["zones"] == [[us_flood.KINDS.index("coast"), "VE", [0]]]
     x, y, *_ = data["lines"][0]
-    assert abs(x - 1000) < 5 and abs(y - 2000) < 5
+    assert abs(x - 1000) < 5 and abs(y - 2000) < 5  # a square keeps its corners
     assert sync.PARTS["flood"] == ("flood.json.gz",) and sync.PARTS["fire"] == ("fire.json.gz",)

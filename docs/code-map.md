@@ -45,6 +45,11 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
     web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
+    web/src/risk-part.ts   flood zone and wildfire of a home, as one line on its card, and what they mean
+    web/src/risk-files.ts  their two files for a county, and what they say about a spot
+    web/src/risk-kinds.ts  the words for each zone and class, and how each looks
+    web/src/risk-layer.ts  both as layers on the ground and on the small map
+    web/src/risk-paint.ts  draws their patterns and the legend
     web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
@@ -242,6 +247,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/us_districts.py  borders of school districts, one file per county
     pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
     sources/zones/         one settings file per publisher of school zones, see school-zones.md
+    pipeline/us_flood.py   flood zones of FEMA, one file per county, see flood-and-fire.md
+    sources/flood/         one settings file per server that hands out FEMA's flood zones
+    pipeline/us_fire.py    wildfire risk from the US Forest Service, one file per county
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

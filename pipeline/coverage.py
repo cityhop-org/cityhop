@@ -229,7 +229,7 @@ SOURCES = [
         "by": "FEMA",
         "url": "https://github.com/cityhop-org/cityhop/blob/main/docs/flood-and-fire.md",
         "unit": "kinds of zone",
-        "about": "FEMA's National Flood Hazard Layer, drawn up to 5 m off. Some counties have no digital map, and then the card says so",
+        "about": "FEMA's National Flood Hazard Layer, drawn up to 10 m off. Some counties have no digital map, and then the card says so",
         "part": "flood",
         "file": "flood.json.gz",
         "count": lambda d: len(d["zones"]),
