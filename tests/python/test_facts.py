@@ -351,6 +351,13 @@ def test_a_file_without_its_source_or_terms_does_not_go_online(tmp_path, monkeyp
 class Store(dict):
     size = lambda self: 0
 
+    def read(self, key):
+        return self.get(key), None
+
+    def replace(self, key, body, cache, tag):
+        self[key] = body
+        return "tag"
+
     def put(self, key, body, cache):
         self[key] = body
 
