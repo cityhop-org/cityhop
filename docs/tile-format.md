@@ -191,6 +191,33 @@ The pack is the streets in squares of 1024 m glued together, each gzipped on its
 - A footway has the bits for bicycles unless they are forbidden: there one is pushed. Where a sign welcomes them it counts as `path`.
 - `limit` leaves out what cannot be. Somebody typed 302 mph.
 
+
+## `roads.json.gz`, the main roads of a county
+
+One per county (`us/<code>.roads.json.gz`), made by `pipeline/roads.py` from `ways.pack` and read together with it. A trip by car begins and ends in the squares around its two ends, and the way between is in here: motorway to tertiary, with their ramps. That of Los Angeles County is about 260 KB. Fetched only for someone who entered a place of their own.
+
+It has `source`, `url`, `licence`, `updated`, `origin`, `kinds`, `roads`, `x`, `y`, `from`, `to`, `more`, `road`, `use` and `edge` as above, but for the whole county and counted from its origin. Besides that:
+
+| Key | Value |
+|---|---|
+| `past` | for each piece, how many crossings with small streets it passes. Those are not in this file, and each costs a moment |
+| `apart` | positions of crossings at the same metre as another one that they have nothing to do with, such as a bend in a bridge over a street. Each is measured from the one before |
+
+- **Joining it with the squares.** Both count in whole metres from the same origin. So a crossing in here is the one in a square at the very same metre, unless it is in `apart`.
+- A piece is at most about 1 km long where nothing else ends it, so the squares around a home always hold some of its crossings.
+- A bend has no point of its own, so these pieces are no line to draw.
+
+## `commute.json.gz`, for trips by car in the whole US
+
+One for the whole site, in `web/`, made by `pipeline/commute.py`.
+
+| Key | Value |
+|---|---|
+| `boxes` | `{code: [west, south, east, north]}` of every county in hundredths of a degree, to know which ones a trip may lead through. Without Aleutians West, which crosses the 180 degree line |
+| `rush.areas` | `[name, usual, bad]`: how many times longer a trip takes in the rush hour, weekdays 6 to 9 and 4 to 7, on a usual day and on one worse than 19 of 20 |
+| `rush.counties` | `{code: position in areas}` for the counties of those metro areas |
+| `rush.when`, `rush.url` | the three months it is from, and the report: Urban Congestion Report, Federal Highway Administration |
+
 ## Optional files, never in git
 
 - `spawn.json`: private start point, `{"x": 0, "y": 0, "a": 0}` in metres and radians.
@@ -370,6 +397,8 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | schools | a level and a district that are on their lists. A source, a link and both school years | schools.ts shows them beside the numbers | the school goes, or without the last three the file is refused |
 | small map | at least one county, the first being this one | minimap.ts | refused without it. Roads and cities go one by one |
 | prices, zip borders, search lists, layers | as their types say | prices.ts, searchbox.ts, names.ts, streets.ts, layers.ts | the record goes |
+| main roads as a network | the same, and a count for each piece | route-graph.ts | refused, and then the card says that it has no road data |
+| trips in the whole US | four numbers a box, and every county's area is on the list | drive.ts | refused |
 | streets as a network | all lists of a kind are equally long, and every piece begins and ends at a crossing that is there. Looked at in `ways-file.ts` | route-graph.ts: a piece without an end would stop the search | the square is refused, and then the card keeps its guess. A limit that cannot be counts as not known, and a bad `edge` goes |
 | US places | towns and zip codes lie in a county on the list | cities.ts | the town goes |
 | sources window | every date is in `dates` | coverage.ts | refused |

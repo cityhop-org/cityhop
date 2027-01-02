@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { graphOf, metresFrom, ways } from '../../web/src/route-graph.ts';
-import { router } from '../../web/src/route.ts';
-import { USE, isWaysSquare, partOf } from '../../web/src/ways-file.ts';
+import { finder, router as routerOf } from '../../web/src/route.ts';
+import { USE, isRoads, isWaysSquare, partOf } from '../../web/src/ways-file.ts';
 
+const router = (source, make, rest) => routerOf(source, finder(make, rest));
 const BOTH = USE.car | USE.carBack | USE.bike | USE.bikeBack | USE.foot,
   ONE_WAY = USE.car | USE.bike | USE.foot,
   PRIVATE = BOTH | USE.carPrivate | USE.footPrivate,
@@ -131,6 +132,16 @@ test('what is only too far is not reached by a jump', () => {
   assert.equal(metres(go(file, 'walk', [0, -30], [0, 70])), 6100);
   assert.equal(go(file, 'walk', [0, -30], [0, 70], 3600), null);
 });
+test('an airport with closed roads: one parks outside and walks the rest', () => {
+  const file = town({ a: [0, 0], b: [3000, 0], c: [3000, 300], d: [3200, 300] }, [
+    ['a', 'b'],
+    ['c', 'd', 'service'],
+  ]);
+  const w = go(file, 'drive', [0, 0], [3100, 310]);
+  assert.ok(w.metres > 3200 && w.metres < 3400, `${w.metres}`);
+  assert.ok(w.seconds > 3000 / (25 / 3.6) + 200, 'the walk takes its time');
+  assert.equal(go(file, 'walk', [0, 0], [3100, 310]), null, 'someone on foot would know of the fence');
+});
 test('the walk from the door to the street counts, and far from any street there is no way', () => {
   const file = town(SQUARE, ROUND);
   assert.equal(metres(go(file, 'walk', [100, -40], [300, -40])), 280);
@@ -202,7 +213,7 @@ test('a way goes on in the next county', () => {
     [w] = ways(g, 'drive', [from[0], 300], [to]),
     straight = Math.hypot(...[0, 1].map((i) => metresFrom(ORIGIN, RIGHT)[i] - metresFrom(ORIGIN, LEFT)[i]));
   assert.ok(Math.abs(w.metres - 3300 - straight) < 10, `${w.metres} for ${3300 + straight}`);
-  assert.equal(ways(graphOf(counties(false)), 'drive', [from[0], 300], [to])[0], null);
+  assert.equal(ways(graphOf(counties(false)), 'walk', [from[0], 300], [to])[0], null);
 });
 
 // A street of three pieces, cut in squares of 1000 m. The middle one begins in the west and ends in the east. numbers: of the crossings at
@@ -225,6 +236,31 @@ test('a way goes on in the next square, and only where both know the crossing', 
   assert.equal(ways(graphOf([parts[0], apart]), 'walk', from, [to])[0], null);
   const other = { ...parts[1], origin: [43.0001, -79] };
   assert.equal(ways(graphOf([parts[0], other]), 'walk', from, [to])[0], null, 'the same number in another county');
+});
+
+// The main roads of a county: one from a to d. Small streets join at b and c, which only the squares know, and c has a crossing of its own.
+const mainRoads = (o = {}) => ({
+  ...{ origin: ORIGIN, kinds: ['primary', 'residential'], roads: [[0, 72]] },
+  ...{ x: [0, 5000], y: [0, 0], from: [0], to: [1], more: [0], road: [0], use: [3], past: [2], apart: [], edge: [] },
+  ...o,
+});
+const smallStreets = (x, from) =>
+  partOf({ origin: ORIGIN, kinds: ['primary', 'residential'], roads: [[1, 0]], size: 1000 }, [0, 0], {
+    ...{ x: [x, 0], y: [from, 100], from: [0], to: [1], more: [0], road: [0], use: [BOTH], seam: [[], []], edge: [] },
+  });
+test('a trip leaves the small streets for the main roads, and comes back to them', () => {
+  assert.ok(isRoads(mainRoads()));
+  const g = graphOf([smallStreets(0, 0), mainRoads(), smallStreets(5000, 0)]),
+    [w] = ways(g, 'drive', [0, 100], [[5000, 100]]);
+  assert.equal(metres(w), 5200);
+  // 5000 m at 80% of 72 km/h, two crossings passed on the way, and two streets of 100 m at 25 km/h.
+  assert.ok(Math.abs(w.seconds - (5000 / 16 + 2 * 0.5 + 200 / (25 / 3.6))) < 1.1, `${w.seconds}`);
+});
+test('a bridge over a street at the same metre is no way down', () => {
+  const g = graphOf([smallStreets(0, 0), mainRoads({ apart: [1] }), smallStreets(5000, 0)]);
+  assert.equal(ways(g, 'walk', [0, 100], [[5000, 100]])[0], null);
+  const own = graphOf([mainRoads()]);
+  assert.equal(ways(own, 'drive', [0, 0], [[5000, 0]])[0], null, 'nobody finds their own street by a main road alone');
 });
 
 // The worker itself, without a thread: what it says goes straight back.
@@ -281,7 +317,7 @@ test('from a question to an answer, and each square is fetched once', async () =
 const echo = (made) => () => {
   const w = {
     terminate: () => made.push('end'),
-    postMessage: (q) => q.name === undefined && w.onmessage({ data: { id: q.id, ways: q.squares } }),
+    postMessage: (q) => q.name === undefined && w.onmessage({ data: { id: q.id, ways: q.parts } }),
   };
   made.push('start');
   return w;
