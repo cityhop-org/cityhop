@@ -22,8 +22,13 @@ export const LEVELS: { id: Level; name: string; about: string }[] = [
     name: 'Ultra',
     about: 'The same, sharper, and you see almost twice as far. For the fastest computers, and it uses more battery.',
   },
+  {
+    id: 'max',
+    name: 'Max',
+    about: 'Everything the game can do. Needs a strong graphics chip, and may be slow even then.',
+  },
 ];
-export const BELOW: Partial<Record<Level, Level>> = { ultra: 'high', high: 'normal' };
+export const BELOW: Partial<Record<Level, Level>> = { max: 'ultra', ultra: 'high', high: 'normal' };
 const nameOf = (id: Level) => LEVELS.find((l) => l.id === id)?.name ?? id;
 // Whether a level has been slow for long enough to say so. typical: ms between two frames now, usual: on Normal, before. Some screens and
 // batteries allow only 30 pictures a second, and then a lower level would not help.
@@ -34,6 +39,19 @@ export function watch(usual: number) {
   return (typical: number) => {
     n = typical > Math.max(SLOW, usual * 1.3) ? n + 1 : 0;
     return n >= LONG;
+  };
+}
+// Before it says so, High draws fewer dots, which nobody sees on a fine screen: a computer without a fan gets slower as it gets warm.
+export const DOTS = [2, 1.75, 1.5];
+const MISSED = 18.5, // ms between two frames: 60 a second was not held
+  SOON = 3; // looks in a row
+export function fewer(usual: number) {
+  let n = 0;
+  return (typical: number) => {
+    n = typical > Math.max(MISSED, usual * 1.1) ? n + 1 : 0;
+    if (n < SOON) return false;
+    n = 0;
+    return true;
   };
 }
 export function graphics(stage: Stage) {
@@ -52,13 +70,22 @@ export function graphics(stage: Stage) {
   // Looks once a second whether it is fast enough.
   function mind(level: Level, usual: number) {
     const slow = watch(usual),
+      many = fewer(usual),
       below = BELOW[level];
     clearInterval(timer);
-    if (!below || told.has(level) || ui.patient) return;
+    const asks = !!below && !told.has(level) && !ui.patient;
     timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       const { typical } = health();
-      if (!slow(typical)) return;
+      if (level === 'high') {
+        const ratio = R.getPixelRatio(),
+          next = DOTS.find((d) => d < ratio);
+        if (next) {
+          if (many(typical)) R.setPixelRatio(next);
+          return;
+        }
+      }
+      if (!asks || !slow(typical)) return;
       clearInterval(timer);
       told.add(level);
       offer(`${nameOf(level)} graphics are slow here: ${Math.round(1000 / typical)} pictures a second.`, [
@@ -89,8 +116,10 @@ export function graphics(stage: Stage) {
       { fine, LOOKS } = await import('./fine/index.ts');
     if (!fresh()) return;
     const look = typeof want === 'string' ? LOOKS[want] : want;
+    const extra = look.extra ? await import('./fine/extra/index.ts') : null;
+    if (!fresh()) return;
     clear();
-    const next = fine(stage, look);
+    const next = fine(stage, look, extra);
     try {
       await next.prepare();
     } catch (e) {

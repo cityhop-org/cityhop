@@ -10,7 +10,7 @@ const isTheme = oneOf('simple', 'terminal'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
   // Low is for phones and comes with #80. Until then it is Normal.
-  isGraphics = oneOf('low', 'normal', 'high', 'ultra'),
+  isGraphics = oneOf('low', 'normal', 'high', 'ultra', 'max'),
   isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;

@@ -9,6 +9,7 @@ export interface Look {
   sky: boolean;
   detail: boolean; // materials close by
   glow: boolean; // around lights at night
+  extra: boolean; // all of extra/: softer shadows, light that bounces, what is really there in glass, depth, haze
   farther: number; // metres of view more than Normal
 }
 export const LOOKS = {
@@ -22,6 +23,7 @@ export const LOOKS = {
     sky: true,
     detail: true,
     glow: true,
+    extra: false,
     farther: 0,
   },
   ultra: {
@@ -34,6 +36,20 @@ export const LOOKS = {
     sky: true,
     detail: true,
     glow: true,
+    extra: false,
+    farther: 900,
+  },
+  max: {
+    pixels: 2,
+    over: 1,
+    shadows: 4096,
+    reach: [22, 80, 300, 1200],
+    corners: 2,
+    mirror: 512,
+    sky: true,
+    detail: true,
+    glow: true,
+    extra: true,
     farther: 900,
   },
 } satisfies Record<string, Look>;

@@ -39,9 +39,10 @@ const NONE = {
   sky: false,
   detail: false,
   glow: false,
+  extra: false,
   farther: 0,
 };
-const { high, ultra } = LOOKS,
+const { high, ultra, max } = LOOKS,
   ALL = {
     normal: 'normal',
     bare: NONE,
@@ -56,6 +57,7 @@ const { high, ultra } = LOOKS,
     farther: { ...NONE, farther: ultra.farther },
     high,
     ultra,
+    max,
   },
   looks = arg('looks', 'normal,high,ultra').split(',');
 mkdirSync(out, { recursive: true });

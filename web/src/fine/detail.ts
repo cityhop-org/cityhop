@@ -1,6 +1,6 @@
 // Materials close by, all worked out in the shader, so nothing is downloaded: rooms behind windows, joints with depth, the grain of plaster and
 // stone, stones in the asphalt, blades in the grass, and what glass and water reflect. Each is gone before it gets smaller than a pixel.
-import { swap } from './light.ts';
+import { reflected, swap } from './light.ts';
 import type { Look } from './looks.ts';
 // u: the spot on the glass in metres from the lower left corner, r: the way the eye looks, with z into the room, size: of the room.
 const ROOM = `vec3 inside(vec2 u,vec3 r,vec3 z,float id,out float lamp){r.z=max(r.z,.02);vec3 t=vec3((r.x>0.?z.x-u.x:-u.x)/(abs(r.x)<1e-4?1e-4:r.x),(r.y>0.?z.y-u.y:-u.y)/(abs(r.y)<1e-4?1e-4:r.y),z.z/r.z);
@@ -21,15 +21,15 @@ export function BUILD(text: string, look: Look) {
     'outgoingLight+=mix(vec3(.045,.06,.035)*(1.-.8*uNight),fogColor,smoothstep(.02,.2,e+.09*ns(r.xy*9.+vS.y)))',
     `vec3 R=inverseTransformDirection(r,viewMatrix);R=normalize(R+(vec3(h2(floor(vU)+vS.y),h2(floor(vU)+vS.y+3.),h2(floor(vU)+vS.y+5.))-.5)*.035+(ns(vFw.xz*.45+vFw.y*.6)-.5)*.007);
  outgoingLight+=uSunC*fSun*pow(max(dot(R,uSun),0.),900.)*6.*gG;
- outgoingLight+=${look.mirror ? 'mirror(R,vFw,60.)*1.15' : 'mix(vec3(.045,.06,.035)*(1.-.8*uNight),fogColor*mix(1.,.6,clamp(R.y,0.,1.)),smoothstep(.02,.2,e+.09*ns(r.xy*9.+vS.y)))'}`,
+ outgoingLight+=${look.mirror ? reflected(look, 'R', 'inverseTransformDirection(nonPerturbedNormal,viewMatrix)', '60.') + '*1.15' : 'mix(vec3(.045,.06,.035)*(1.-.8*uNight),fogColor*mix(1.,.6,clamp(R.y,0.,1.)),smoothstep(.02,.2,e+.09*ns(r.xy*9.+vS.y)))'}`,
   );
   if (!look.detail) return f;
   put('float bar(float x,float c', `${ROOM}\nfloat bar(float x,float c`);
   // How the eye looks at the wall: metres to the right, up and into it, for each metre of the way.
   put(
     'int k=int(vS.x+.5);',
-    `int k=int(vS.x+.5);float fd=length(vViewPosition);vec3 fe=vec3(0.);vec2 fm=vec2(1.);
-{vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);vec2 ux=dFdx(vU),uy=dFdy(vU);float z=ux.x*uy.y-ux.y*uy.x;if(abs(z)>1e-12){vec3 a=-(px*uy.y-py*ux.y)/z,b=-(py*ux.x-px*uy.x)/z,e=-vViewPosition/fd;fm=vec2(length(a),length(b));a/=max(fm.x,1e-5);b/=max(fm.y,1e-5);fe=vec3(dot(e,a),dot(e,b),abs(dot(e,normalize(cross(a,b)))));}}`,
+    `int k=int(vS.x+.5);float fd=length(vViewPosition);vec3 fe=vec3(0.),fa=vec3(1.,0.,0.),fb=vec3(0.,1.,0.);vec2 fm=vec2(1.);float fq=1.;
+{vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);vec2 ux=dFdx(vU),uy=dFdy(vU);float z=ux.x*uy.y-ux.y*uy.x;if(abs(z)>1e-12){vec3 a=-(px*uy.y-py*ux.y)/z,b=-(py*ux.x-px*uy.x)/z,e=-vViewPosition/fd;fm=vec2(length(a),length(b));a/=max(fm.x,1e-5);b/=max(fm.y,1e-5);fa=a;fb=b;float y=dot(e,normalize(cross(a,b)));fq=-sign(y);fe=vec3(dot(e,a),dot(e,b),abs(y));}}`,
   );
   // Joints lie deeper than the bricks: looked at from the side, the edge of a brick hides them.
   put(
@@ -105,7 +105,7 @@ diffuseColor.rgb=mix(slab,c,green);`,
   put(
     '#include <opaque_fragment>',
     `if(fWet>.01){float d=length(vViewPosition);vec3 V=normalize(cameraPosition-vFw),n=swell(vFw.xz,uTime,.26/(1.+d*.012)),R=reflect(-V,n);R.y=abs(R.y);float F=.03+.97*pow(1.-max(dot(V,n),0.),5.);
- outgoingLight=mix(outgoingLight,${look.mirror ? 'mirror(R,vFw,600.)' : 'fogColor*fogColor'},min(F,.85)*fWet);outgoingLight+=uSunC*fSun*fWet*pow(max(dot(R,uSun),0.),260.)*3.;}\n#include <opaque_fragment>`,
+ outgoingLight=mix(outgoingLight,${look.mirror ? reflected(look, 'R', 'vec3(0.,1.,0.)', '600.') : 'fogColor*fogColor'},min(F,.85)*fWet);outgoingLight+=uSunC*fSun*fWet*pow(max(dot(R,uSun),0.),260.)*3.;}\n#include <opaque_fragment>`,
   );
   put('void main() {', `${WATER}\n${look.detail ? TILT : ''}\nvoid main() {`);
   return f;

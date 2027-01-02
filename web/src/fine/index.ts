@@ -10,6 +10,7 @@ import { corners } from './corners.ts';
 import { glow } from './glow.ts';
 import { heaven } from './heaven.ts';
 import { VALUES, change, kindOf } from './light.ts';
+import type * as Extras from './extra/index.ts';
 import type { Look } from './looks.ts';
 import { mirror } from './mirror.ts';
 import { shadows } from './shadows.ts';
@@ -28,20 +29,24 @@ const shown = (c: string) => new T.Color(c).convertLinearToSRGB(), // as on the 
   GOLD = new T.Color(0.62, 0.26, 0.06),
   PALE = new T.Color(0.16, 0.13, 0.08);
 const FAR = 2500; // the far plane of main.ts
-export function fine({ scene, cam, R, light, own }: Stage, look: Look) {
+type Extra = typeof Extras;
+// extra: that file, for a look that needs it.
+export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Extra | null) {
   const v = VALUES,
     maps = [v.uS0, v.uS1, v.uS2, v.uS3],
-    dark = look.shadows ? shadows(look.shadows, look.reach) : null,
-    dim = look.corners ? corners(look.corners) : null,
+    dark = look.shadows ? shadows(look.shadows, look.reach, !extra) : null,
+    dim = look.corners ? corners(look.corners, extra?.bounce()) : null,
     glass = look.mirror ? mirror(look.mirror) : null,
     lights = look.glow ? glow() : null,
     above = look.sky ? heaven(v) : null,
+    earlier = extra?.past() ?? null,
+    beams = extra?.rays(look.reach.length) ?? null,
     size = new T.Vector2(),
     from = new T.Vector3(),
     name = `the light: ${JSON.stringify(look)} `;
   const put = (m: T.Material, as = m) => {
     const kind = kindOf(as);
-    wear(m, 'light', name + kind, change(look, kind));
+    wear(m, 'light', name + kind, change(look, kind, extra));
   };
   let on = false; // whether the materials wear it
   const meet = (m: T.Material) => {
@@ -53,7 +58,11 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look) {
     v.uSM.value = dark.maps.map((m) => m.matrix);
     v.uDot.value = dark.maps.map((m) => (2 * m.r) / look.shadows);
   }
-  if (dim) v.uAo.value = dim.texture;
+  if (dark) v.uDeep.value = dark.deep;
+  if (dim) {
+    v.uAo.value = dim.texture;
+    v.uFar.value = dim.depth;
+  }
   if (above) scene.add(above.mesh);
   more.view = look.farther;
   cam.far = FAR + look.farther;
@@ -91,6 +100,12 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look) {
     if (dim) {
       R.getDrawingBufferSize(size);
       dim.size(size.x, size.y);
+      if (earlier) {
+        v.uLast.value = earlier.texture;
+        v.uLastM.value.copy(earlier.seen);
+        v.uNow.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+        v.uBack.value.multiplyMatrices(earlier.seen, cam.matrixWorld);
+      }
       dim.draw(R, cam, things.all);
     }
     if (n % 2 === 0 || !glass?.ready) reflect();
@@ -106,6 +121,8 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look) {
     before();
     R.setRenderTarget(null);
     R.render(scene, cam);
+    earlier?.take(R, cam);
+    if (v.uShade.value) beams?.draw(R, cam, own.position.y);
     if (mPool.opacity > 0.05) lights?.draw(R, 0.24 * mPool.opacity);
     scene.matrixWorldAutoUpdate = true;
     R.info.autoReset = counted;
@@ -138,8 +155,8 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look) {
       on = false;
       strip('light');
       things.dispose();
-      for (const part of [dark, dim, glass, lights, above]) part?.dispose();
-      for (const picture of [...maps, v.uAo, v.uMir]) picture.value = null;
+      for (const part of [dark, dim, glass, lights, above, earlier, beams]) part?.dispose();
+      for (const picture of [...maps, v.uAo, v.uMir, v.uFar, v.uLast]) picture.value = null;
       if (more.view) more.tidy = true;
       more.view = 0;
       cam.far = FAR;

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import * as T from '../../web/vendor/three.module.min.js';
 import { ShaderLib } from 'three';
 import { FALLBACK, merge } from '../../web/src/config.ts';
-import { change, kindOf, swap } from '../../web/src/fine/light.ts';
+import { VALUES, change, kindOf, swap } from '../../web/src/fine/light.ts';
+import * as extra from '../../web/src/fine/extra/index.ts';
 import { LOOKS } from '../../web/src/fine/looks.ts';
 import { ground, mBuild, mLeaf, mRoad, mTree } from '../../web/src/materials.ts';
 import { LONG, SLOW, watch } from '../../web/src/graphics.ts';
@@ -26,7 +27,7 @@ test('every change finds its line in every material', () => {
     for (const [kind, m] of Object.entries(all)) {
       assert.equal(kindOf(m), kind);
       const s = shaderOf(m);
-      change(look, kind)(s);
+      change(look, kind, extra)(s);
       assert.ok(s.fragmentShader.includes('sunlit(vFw,fN'), kind);
       assert.ok(s.vertexShader.includes('vFw=(modelMatrix'), kind);
     }
@@ -40,20 +41,21 @@ test('the setting is kept, and anything else is Normal', () => {
 test('light and weather come off in any order, and leave the material as it was', () => {
   for (const first of ['light', 'weather']) {
     const m = all.thing,
-      before = m.onBeforeCompile,
       key = m.customProgramCacheKey(),
       seen = [],
       other = first === 'light' ? 'weather' : 'light';
     wear(m, 'weather', 'rain', () => seen.push('weather'));
     wear(m, 'light', 'high', () => seen.push('light'));
     shaderOf(m);
-    assert.deepEqual(seen, ['light', 'weather'], 'always in the same order');
+    assert.deepEqual(seen, ['weather', 'light'], 'always in the same order');
     const both = m.customProgramCacheKey();
     strip(first);
     assert.ok(!wears(m, first) && wears(m, other));
     assert.notEqual(m.customProgramCacheKey(), both);
     strip(other);
-    assert.equal(m.onBeforeCompile, before);
+    seen.length = 0;
+    shaderOf(m);
+    assert.deepEqual(seen, [], 'its own shader again');
     assert.equal(m.customProgramCacheKey(), key);
   }
 });
@@ -70,6 +72,11 @@ test('a shader that is used again finds its values, whatever was on in between',
   assert.equal(last.uWet, rain);
   assert.equal(last.uSun, sun, 'High is used again without being made again');
   strip('weather');
+  assert.equal(shaderOf(m).uniforms.uSun, sun, 'also when its own shader is made only after them');
+});
+test('no value of ours has the name of one that a material has', () => {
+  for (const [kind, m] of Object.entries(all))
+    for (const name of Object.keys(shaderOf(m).uniforms)) assert.ok(!(name in VALUES), `${kind}: ${name}`);
 });
 test('it is called slow only after some seconds in a row, and not when Normal was as slow', () => {
   const slow = watch(16.7);
@@ -88,7 +95,7 @@ test('a stand-in wears what its material wears, once, whoever comes by', () => {
   assert.ok(wears(twin, 'weather'), 'so weather.ts leaves it alone');
   wear(twin, 'light', 'high', () => seen.push('light'));
   shaderOf(twin);
-  assert.deepEqual(seen, ['light', 'weather']);
+  assert.deepEqual(seen, ['weather', 'light']);
   wear(m, 'light', 'high', () => {});
   assert.equal(twin.customProgramCacheKey(), m.customProgramCacheKey(), 'and it made the shader that m needs');
   strip('light');

@@ -10,6 +10,19 @@ import { mBuild, mPool, mRoad } from '../../web/src/materials.ts';
 import { inWords, isDark, question, sunHour } from '../../web/src/there.ts';
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
 globalThis.matchMedia ??= () => ({ matches: false });
+const chunk = (n) => `#include <${n}>`;
+// What a material makes of a shader with the lines that we change.
+function shaderOf(m) {
+  const s = {
+    uniforms: {},
+    vertexShader: ['common', 'color_vertex', 'begin_vertex', 'project_vertex'].map(chunk).join('\n'),
+    fragmentShader: ['common', 'color_fragment', 'normal_fragment_maps', 'emissivemap_fragment', 'opaque_fragment']
+      .map(chunk)
+      .join('\n'),
+  };
+  m.onBeforeCompile(s, null);
+  return s;
+}
 const rider = { x: 0, y: 0, z: 0, a: 0, h: 10 };
 
 test('the hour and the weather are kept, midnight too, and only real ones', () => {
@@ -107,6 +120,7 @@ test('the shaders change only while the weather is not clear, and every place to
   const all = [mBuild, mRoad, plain, dry, mine],
     was = all.map((m) => m.onBeforeCompile),
     keys = all.map((m) => m.customProgramCacheKey()),
+    texts = all.map((m) => shaderOf(m).fragmentShader),
     made = [],
     chip = { compileAsync: (group) => Promise.resolve(made.push(...group.children.map((o) => o.material.type))) },
     falls = weather(scene, cam, chip, light.air, me),
@@ -141,23 +155,16 @@ test('the shaders change only while the weather is not clear, and every place to
     [true, true, true, false, false],
   );
   assert.equal(new Set(all.slice(0, 3).map((m) => m.customProgramCacheKey())).size, 3);
-  const chunk = (n) => `#include <${n}>`,
-    s = {
-      uniforms: {},
-      vertexShader: ['common', 'color_vertex', 'begin_vertex', 'project_vertex'].map(chunk).join('\n'),
-      fragmentShader: ['common', 'color_fragment', 'normal_fragment_maps', 'emissivemap_fragment', 'opaque_fragment']
-        .map(chunk)
-        .join('\n'),
-    };
-  mBuild.onBeforeCompile(s, null);
+  const s = shaderOf(mBuild);
   assert.match(s.vertexShader, /vWx=\(modelMatrix/);
   assert.match(s.fragmentShader, /uSnow>0\./);
   assert.match(s.fragmentShader, /bricks/, 'what it had is still there');
   light.setWeather('clear', true);
   for (let i = 0; i < 400; i++) falls.move(0.05);
   assert.deepEqual(
-    all.map((m) => m.onBeforeCompile),
-    was,
+    all.map((m) => shaderOf(m).fragmentShader),
+    texts,
+    'every shader says again what it did',
   );
   assert.deepEqual(
     all.map((m) => m.customProgramCacheKey()),

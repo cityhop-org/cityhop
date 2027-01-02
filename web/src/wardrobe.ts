@@ -2,44 +2,58 @@
 // always goes on in the same order, so either can be taken off while the other stays. The shader it had is kept, so going back takes no time.
 import * as T from '../vendor/three.module.min.js';
 export type Shader = Parameters<T.Material['onBeforeCompile']>[0];
-const ORDER = ['light', 'weather'] as const;
+const ORDER = ['weather', 'light'] as const; // the light also changes how a wet street shines
 type Layer = (typeof ORDER)[number];
+type Change = (s: Shader) => void;
 interface Worn {
-  before: (s: Shader, r: T.WebGLRenderer) => void;
-  key: string;
-  on: Partial<Record<Layer, { name: string; change: (s: Shader) => void }>>;
+  on: Partial<Record<Layer, { name: string; change: Change }>>;
   gone: () => void;
 }
 const all = new Map<T.Material, Worn>();
-// The library keeps every shader a material has had, but only the values of the last one it made. So going back to an earlier one, the values of
-// that have to be there still: each material keeps those of all its layers. Each has to be the same object every time.
-const values = new WeakMap<T.Material, Shader['uniforms']>();
-function keep(m: T.Material, s: Shader, had: Set<string>) {
-  const own = values.get(m) ?? {};
-  for (const k in s.uniforms) if (!had.has(k)) own[k] = s.uniforms[k];
-  for (const k in own) s.uniforms[k] ??= own[k];
-  values.set(m, own);
-}
 // The same, but without what TypeScript says about calling a method by itself.
 export const shaderOf = (m: { onBeforeCompile: (s: Shader, r: T.WebGLRenderer) => void }) => m.onBeforeCompile;
-function dress(m: T.Material, w: Worn) {
-  const on = ORDER.flatMap((l) => w.on[l] ?? []);
-  m.onBeforeCompile = (s, r) => {
-    w.before(s, r);
+// The library keeps every shader a material has had, but only the values of the last one it made. So going back to an earlier one, the values of
+// that have to be there still: each material keeps those of all its layers, also while it wears none. Each has to be the same object every time.
+interface Own {
+  before: (s: Shader, r: T.WebGLRenderer) => void;
+  key: string;
+  values: Shader['uniforms'];
+}
+const owns = new WeakMap<T.Material, Own>();
+function own(m: T.Material) {
+  let o = owns.get(m);
+  if (!o) {
+    o = { before: shaderOf(m), key: m.customProgramCacheKey(), values: {} };
+    owns.set(m, o);
+  }
+  return o;
+}
+function compile(o: Own, on: Change[]) {
+  return (s: Shader, r: T.WebGLRenderer) => {
+    o.before(s, r);
     const had = new Set(Object.keys(s.uniforms));
-    for (const { change } of on) change(s);
-    keep(m, s, had);
+    for (const f of on) f(s);
+    for (const k in s.uniforms) if (!had.has(k)) o.values[k] = s.uniforms[k];
+    for (const k in o.values) s.uniforms[k] ??= o.values[k];
   };
-  const key = w.key + on.map(({ name }) => ` in ${name}`).join('');
+}
+function dress(m: T.Material, w: Worn) {
+  const on = ORDER.flatMap((l) => w.on[l] ?? []),
+    o = own(m),
+    key = o.key + on.map(({ name }) => ` in ${name}`).join('');
+  m.onBeforeCompile = compile(
+    o,
+    on.map(({ change }) => change),
+  );
   m.customProgramCacheKey = () => key;
   m.needsUpdate = true;
 }
-export function wear(m: T.Material, layer: Layer, name: string, change: (s: Shader) => void) {
+export function wear(m: T.Material, layer: Layer, name: string, change: Change) {
   let w = all.get(m);
   if (w?.on[layer]?.name === name) return;
   if (!w) {
     const gone = () => all.delete(m);
-    w = { before: shaderOf(m), key: m.customProgramCacheKey(), on: {}, gone };
+    w = { on: {}, gone };
     all.set(m, w);
     m.addEventListener('dispose', gone);
   }
@@ -54,7 +68,6 @@ export function strip(layer: Layer) {
     w.on[layer] = undefined;
     dress(m, w);
     if (ORDER.some((l) => w.on[l])) continue;
-    m.onBeforeCompile = w.before;
     m.removeEventListener('dispose', w.gone);
     all.delete(m);
   }
@@ -75,9 +88,9 @@ export function like(o: T.Mesh, m: T.Material | T.Material[]) {
 export function copy(m: T.Material) {
   const twin = m.clone(),
     w = all.get(m),
-    key = w?.key ?? m.customProgramCacheKey();
-  twin.onBeforeCompile = w?.before ?? shaderOf(m);
-  twin.customProgramCacheKey = () => key;
+    o = own(m);
+  twin.onBeforeCompile = o.before;
+  twin.customProgramCacheKey = () => o.key;
   for (const l of ORDER) {
     const on = w?.on[l];
     if (on) wear(twin, l, on.name, on.change);
