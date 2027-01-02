@@ -161,11 +161,13 @@ test('from Denver into Jefferson County and back, without a stop', async () => {
   await until(page, () => window.copied);
   assert.match(await page.evaluate(() => window.copied), /\?town=08059&spot=39\.75/);
   // A place of this county is a ride, not another page.
-  const { x } = await page.evaluate(() => ({ x: ride.me.x }));
+  const from = await page.evaluate(() => ({ x: ride.me.x, y: ride.me.y }));
   await page.fill('#q', 'Wheat Ridge Library');
   await until(page, () => /Library/.test(document.querySelector('#results .opt b')?.textContent ?? ''));
   await page.keyboard.press('Enter');
-  await until(page, (x) => Math.abs(ride.me.x - x) > 1, x);
+  // The library is some 500 m away. The rider is still rolling to a stop, so a metre says nothing: this went on too early, and then the search
+  // put the rider at the library after all, facing away from Denver.
+  await until(page, ({ x, y }) => Math.hypot(ride.me.x - x, ride.me.y - y) > 100, from);
   assert.ok(
     (await page.evaluate(() => Math.hypot(ride.me.x, ride.me.y))) < 20000,
     'it lies here, in the metres of this page',
@@ -193,6 +195,14 @@ test('the card of a home, its label and what is nearby are those of the county i
     made[`/data/us/${code}.near.json.gz`] = {
       updated: '2026-01-01',
       kinds: { grocery: [[x, y + 100, `Store of ${code}`]] },
+    };
+    made[`/data/us/${code}.schools.json.gz`] = {
+      source: 'Made-up Center',
+      url: 'https://example.org/',
+      years: { public: '2025-26', private: '2023-24' },
+      levels: ['', 'elementary'],
+      districts: [[`${code}00`, `District of ${code}`]],
+      schools: [[Math.round(x), Math.round(y) + 100, `School of ${code}`, 1, 'K-5', 300, 15, '', 0, '00001']],
     };
     made[`/data/us/${code}.addr.json.gz`] = [
       [`Street of ${code}`, '', [0, 1].flatMap((side) => [1 + side, 98, side, x - 500, y, x + 500, y])],
@@ -224,9 +234,11 @@ test('the card of a home, its label and what is nearby are those of the county i
   // Standing in Denver: a house here, and one over there.
   let c = await card(1);
   assert.match(c.text, /Store of 08031/);
+  assert.match(c.text, /School of 08031.*Run by District of 08031/);
   assert.match(c.label, /Street of 08031/);
   c = await card(-1);
   assert.match(c.text, /Store of 08059/);
+  assert.match(c.text, /School of 08059.*Run by District of 08059/);
   assert.match(c.label, /Street of 08059/);
   // An address over there is a ride, and no other page.
   await page.keyboard.press('Escape');

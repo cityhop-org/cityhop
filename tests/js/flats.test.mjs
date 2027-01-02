@@ -337,13 +337,13 @@ test('a click on a lit piece opens that flat, and one beside it the building', (
   assert.equal(q.flat, c);
   assert.notEqual(q.id, buildings(t)[0].id);
   const w = words(facts(q));
-  assert.equal(w.price.big, '$900K');
-  assert.match(w.price.what, /unit 12C/);
+  assert.equal(w.prices[0].big, '$900K');
+  assert.match(w.prices[0].label, /Unit 12C$/);
   const said = w.facts.find((f) => f.text === 'Floor 12, side not known');
   assert.match(said.why, /no public record says on which side/);
   const other = click(c, 6);
   assert.equal(other.flat, undefined);
-  assert.match(words(facts(other)).price.what, /unit 12D/, 'the newest one');
+  assert.match(words(facts(other)).prices[0].label, /Unit 12D$/, 'the newest one');
 });
 test('a pin points at the lit piece, and only from the side where it can be seen', () => {
   const { pieces } = town([['12A', 12]], [[block(100, 100, 30)]]),

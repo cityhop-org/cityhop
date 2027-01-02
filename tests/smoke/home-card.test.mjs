@@ -138,7 +138,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
   // First a look at which house it will be, then the same with facts about it.
   const scout = await visit();
   await stand(scout);
-  assert.ok(!asked.some((p) => p.includes('.near.')), 'what is nearby was fetched before a card was open');
+  assert.ok(!asked.some((p) => /\.(near|schools)\./.test(p)), 'what is nearby was fetched before a card was open');
   const q = await scout.evaluate(() => {
     const q = window.house;
     return { at: q.at, square: `${q.t.i}_${q.t.j}`, x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 };
@@ -154,6 +154,38 @@ test('a click on a house shows a label over it and a card', async (t) => {
   made.around = {
     zips: { '00000': [ring] },
     prices: { zips: { '00000': { value: 416000, rent: 2100 } }, month: '2026-11', years: '', areas: [] },
+    map: {
+      town: 'Maple County',
+      main: [],
+      side: [],
+      counties: [['Maple', q.at, [ring]]],
+      cities: [['Maple Town', q.at, [[x - 900, y - 900, 1800, 0, 0, 1800, -1800, 0]]]],
+    },
+  };
+  const school = (far, name, level, grades, pupils, marks, district) => [
+    Math.round(x),
+    Math.round(y) + far,
+    name,
+    level,
+    grades,
+    pupils,
+    15.4,
+    marks,
+    district,
+    '00001',
+  ];
+  made.schools = {
+    source: 'Made-up Center',
+    url: 'https://example.org/',
+    years: { public: '2025-26', private: '2023-24' },
+    levels: ['', 'elementary', 'middle', 'high'],
+    districts: [['0000001', 'Oak Valley Unified']],
+    schools: [
+      school(40, 'Screen School', 1, 'K-5', 90, 'v', 0),
+      school(60, 'Maple Academy', 3, '9-12', 80, 'p', null),
+      school(500, 'Elm Elementary', 1, 'K-5', 423, '', 0),
+      school(700, 'Creek Middle', 2, '6-8', 463, '', 0),
+    ],
   };
   const page = await visit();
   const before = await page.evaluate(() => document.getElementById('hud').offsetHeight);
@@ -169,27 +201,103 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(l.bottom < l.tip[1], 'above the roof');
     assert.ok(l.left >= 0 && l.top >= 0 && l.right <= l.width, 'inside the window');
     assert.equal(await page.textContent('#homet'), '12 Maple St');
-    assert.match(await page.textContent('#home .cost'), /\$412Ksold Sep 2025Typical home in this zip: \$416K/);
-    assert.match(await page.textContent('#home .quick'), /Groceriesabout \d+ min (walk|drive)/);
+    assert.equal(await page.textContent('#home .cost'), 'Sold Sep 2025$412KTypical here$416K');
+    assert.match(await page.textContent('#home .where'), /^Maple Town, CA 00000$/);
+    const bar = await page.evaluate(async () => {
+      const { colourOf } = await import('/src/filter.ts'),
+        e = document.createElement('i');
+      e.style.color = colourOf('2025-09');
+      return [
+        getComputedStyle(document.querySelector('#home .own')).borderLeftColor,
+        document.body.appendChild(e) && getComputedStyle(e).color,
+      ];
+    });
+    assert.equal(bar[0], bar[1], 'the sale has the colour it has in the city');
+    assert.match(await page.textContent('#home .quick'), /Groceries\d+ min/);
+    assert.match(await page.getAttribute('#home .quick .time', 'aria-label'), /^\d+ minute (walk|drive)$/);
   });
   await t.test('the readout shows less', async () => {
     assert.ok((await page.evaluate(() => document.getElementById('hud').offsetHeight)) < before / 2);
     assert.ok(await page.isVisible('#st'));
     assert.ok(!(await page.isVisible('#v')));
   });
+  await t.test('School opens the closest ones, with the year and who decides', async () => {
+    const line = page.locator('#home .quick button[aria-expanded]'),
+      part = page.locator('#home .schools');
+    assert.match(await line.textContent(), /^Schools\d+ min$/);
+    assert.ok(!(await part.isVisible()));
+    await line.click();
+    assert.deepEqual(await part.locator('li .name').allTextContents(), [
+      'Elm Elementary',
+      'Creek Middle',
+      'Maple Academy',
+    ]);
+    const first = part.locator('li').first(),
+      last = part.locator('li').last();
+    assert.match(
+      await first.locator('button').first().textContent(),
+      /^Elementary K\u20135Elm Elementary8 min423 students \u00b7 15 per teacher$/,
+    );
+    assert.match(await last.textContent(), /Private \u00b7 80 students/);
+    assert.ok(await part.getByText('Ask the district which one is yours.').isVisible());
+    // The rest of a school comes with a click on it, and one at a time.
+    const more = first.locator('.more-of');
+    assert.ok(!(await more.isVisible()));
+    await first.locator('button').first().click();
+    assert.match(
+      await more.innerText(),
+      /Run by Oak Valley Unified\s+School year 2025-26\s+Source: Made-up Center\s+Go there/,
+    );
+    await last.locator('button').first().click();
+    assert.ok(!(await more.isVisible()));
+    assert.match(await last.locator('.more-of').innerText(), /Private school\s+School year 2023-24/);
+    assert.doesNotMatch(await page.textContent('#home'), /assigned|score|rating|pupil|Screen School/i);
+    await line.press('Enter');
+    assert.ok(!(await part.isVisible()));
+  });
+  await t.test('with Schools closed the whole card fits, and every mark can be hit with a thumb', async () => {
+    const [inside, all] = await page.evaluate(() => {
+      const b = document.getElementById('home');
+      return [b.clientHeight, b.scrollHeight];
+    });
+    assert.ok(all <= inside, `${all} in ${inside} at 1280 x 720`);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('#home .est')].flatMap((e) => {
+        const { width, height } = getComputedStyle(e, '::after');
+        return parseFloat(width) >= 44 && parseFloat(height) >= 44 ? [] : [`${width} ${height}`];
+      }),
+    );
+    assert.deepEqual(small, []);
+  });
+  await t.test('the small map shows the same schools, and not those of OpenStreetMap too', async () => {
+    await page.click('#mapx'); // the large one has the switches
+    await page.click('#map button:has-text("Schools")');
+    const { names, old, left } = await page.evaluate(async () => {
+      const { mapSchools, inList } = await import('/src/map-schools.ts');
+      for (let n = 0; n < 100 && !mapSchools().length; n++) await new Promise((r) => setTimeout(r, 100));
+      const old = [...ride.tiles.values()].flatMap((t) => t.places ?? []).filter((p) => p.cat === 'school');
+      return { names: mapSchools().map((s) => s.name), old: old.length, left: old.filter((p) => !inList(p)).length };
+    });
+    assert.deepEqual(names, ['Maple Academy', 'Elm Elementary', 'Creek Middle']);
+    assert.ok(old > 0, 'the piece of the county has a school of its own');
+    assert.equal(left, 0);
+    assert.equal(asked.filter((p) => p.includes('.schools.')).length, 1, 'the card and the map share one file');
+    await page.click('#map button:has-text("Schools")');
+    await page.click('#mapx');
+  });
   await t.test('a mark says why, by mouse and by keyboard, and sources open', async () => {
     const mark = page.locator('#home .near .est');
-    assert.match(await mark.getAttribute('aria-label'), /estimate/);
+    assert.equal(await mark.textContent(), 'times are estimates');
     await mark.click();
     assert.match(await page.textContent('#home .near .why'), /Not a route.*OpenStreetMap/);
     assert.ok(await page.isVisible('#home .near .why'));
     await mark.press('Enter');
     assert.ok(!(await page.isVisible('#home .near .why')));
-    await page.click('#home nav button');
+    await page.click('#home nav button:not(.more)');
     assert.ok(await page.isVisible('#home .src a[href*="openstreetmap.org/copyright"]'));
   });
   await t.test('the ride goes on while the card is open, also after a click in it', async () => {
-    for (const spot of ['#home nav button', '#homet', '#home .cost']) {
+    for (const spot of ['#home nav button:not(.more)', '#homet', '#home .cost']) {
       await page.click(spot);
       const d = await page.evaluate(() => ride.me.dist);
       await page.keyboard.down('s');
@@ -250,6 +358,15 @@ test('a click on a house shows a label over it and a card', async (t) => {
     assert.ok(l.sheet >= l.height / 2 - 1, `the card starts at ${l.sheet} of ${l.height}`);
     assert.ok(l.seen && l.bottom < l.sheet && l.left >= 0 && l.right <= l.width);
     assert.ok(l.tip[1] < l.sheet, 'the roof is above the card too');
+    // However long the card gets, its last row stays in view.
+    await phone.tap('#home .fold');
+    const row = await phone.evaluate(() => {
+      const b = document.getElementById('home'),
+        { top, bottom } = b.querySelector('nav').getBoundingClientRect();
+      return { scrolls: b.scrollHeight > b.clientHeight, top, bottom, height: innerHeight };
+    });
+    assert.ok(row.scrolls && row.top > row.height / 2 && row.bottom <= row.height + 1, JSON.stringify(row));
+    await phone.evaluate(() => document.getElementById('home').scrollTo(0, 0));
     await phone.tap('#home .x');
     assert.ok(!(await phone.isVisible('#home')));
     await phone.close();

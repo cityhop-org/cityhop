@@ -19,6 +19,7 @@ import {
   isPlaces,
   isPointsFile,
   isRoofsFile,
+  isSchools,
   isSoldFile,
   isStreetPiece,
   isVersions,
@@ -39,6 +40,7 @@ import type {
   PointsSource,
   RoofsFile,
   Sale,
+  SchoolsFile,
   Shot,
   SoldFile,
   StreetPiece,
@@ -310,6 +312,13 @@ const everyday = each((code) =>
     .then((d) => d && ours(code, d, (m) => m.near)),
 );
 export const nearby = (code = now.county ?? ''): Promise<NearFile | null> => everyday(code).catch(() => null);
+// Public and private schools, see schools.ts. Asked for when a card opens or the small map shows schools. null where there is no such file.
+const taught = each((code) =>
+  find(code, 'schools', 'schools.json.gz', town === 'local' ? null : DATA + 'schools.json.gz')
+    .then((u) => (u ? gz(u, isSchools) : null))
+    .then((d) => d && ours(code, d, (m) => m.schools)),
+);
+export const schools = (code = now.county ?? ''): Promise<SchoolsFile | null> => taught(code).catch(() => null);
 // Zip borders, typical prices and the small map of a county, from national data. {} when there is none.
 export const around = each((code) =>
   find(code, 'around', 'around.json.gz')
