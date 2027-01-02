@@ -67,7 +67,8 @@ const pick = async (page, name) => {
   await page.waitForFunction((on) => ride.picture.ready() === on, name !== 'Normal', { timeout: 30000 });
   await settle(page);
 };
-test('graphics up and down again', async (t) => {
+// New York on a small web server, and a page to look at it.
+async function start(t, deviceScaleFactor = 1) {
   const asked = [],
     server = createServer((req, res) => {
       const path = new URL(req.url, 'http://x').pathname,
@@ -90,12 +91,16 @@ test('graphics up and down again', async (t) => {
           ? ['--use-angle=metal']
           : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     }),
-    page = await browser.newPage({ viewport: { width: 960, height: 600 } }),
-    wrong = [];
+    page = await browser.newPage({ viewport: { width: 960, height: 600 }, deviceScaleFactor });
   t.after(async () => {
     await browser.close();
     server.close();
   });
+  return { page, asked, at: `http://127.0.0.1:${server.address().port}/?town=nyc&spot=40.740929,-73.988288,118` };
+}
+test('graphics up and down again', async (t) => {
+  const { page, asked, at } = await start(t),
+    wrong = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('console', (m) => {
     if (/THREE|WebGL|GL_|graphics/i.test(m.text())) wrong.push(m.text().slice(0, 600));
@@ -110,7 +115,7 @@ test('graphics up and down again', async (t) => {
       localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, traffic: false, pedestrians: false }));
   });
   const open = async () => {
-      await page.goto(`http://127.0.0.1:${server.address().port}/?town=nyc&spot=40.740929,-73.988288,118`);
+      await page.goto(at);
       await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
       await settle(page);
     },
@@ -160,4 +165,40 @@ test('graphics up and down again', async (t) => {
   await page.evaluate(() => ride.picture.hide(false));
   await page.waitForFunction(() => ride.picture.ready(), null, { timeout: 30000 });
   assert.deepEqual(wrong, []);
+});
+test('High that is too slow draws fewer dots, and then offers Normal', async (t) => {
+  const { page, at } = await start(t, 2);
+  await page.addInitScript(() => {
+    localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, traffic: false, pedestrians: false }));
+    // A computer that needs 60 ms more for each picture, once it is told so.
+    const ask = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) =>
+      ask((now) => {
+        if (window.slow && ride.picture.ready()) for (const end = performance.now() + 60; performance.now() < end;);
+        f(now);
+      });
+  });
+  await page.goto(at);
+  await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 60000 });
+  await settle(page);
+  const wide = () => page.evaluate(() => document.querySelector('body > canvas').width);
+  await page.evaluate(() => {
+    window.slow = true;
+    window.seen = [];
+    setInterval(() => {
+      const w = document.querySelector('body > canvas').width;
+      if (window.seen.at(-1) !== w) window.seen.push(w);
+    }, 50);
+  });
+  await pick(page, 'High');
+  await page.waitForSelector('#said.on button:has-text("Use Normal")', { timeout: 90000 });
+  assert.deepEqual(
+    await page.evaluate(() => window.seen),
+    [1680, 1920, 1680, 1440],
+    'from Normal to every dot of the screen, and then one step after the other',
+  );
+  await page.click('#said button:has-text("Use Normal")');
+  await page.waitForFunction(() => !ride.picture.ready());
+  assert.equal(await wide(), 1680, 'as Normal always has');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).graphics), 'normal');
 });

@@ -20,12 +20,12 @@ const ALL: { id: Level; name: string; about: string }[] = [
   {
     id: 'high',
     name: 'High',
-    about: 'Shadows, reflections, a real sky and finer materials. For a computer from the last few years.',
+    about: 'Shadows, reflections, a real sky and finer materials. Needs a strong computer.',
   },
   {
     id: 'ultra',
     name: 'Ultra',
-    about: 'The same, sharper, with real reflections, and you see almost twice as far. Uses more battery.',
+    about: 'The same, sharper, and you see almost twice as far. Needs a very strong computer, and may be slow.',
   },
 ];
 // The ones this device has.
