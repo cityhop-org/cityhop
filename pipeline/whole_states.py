@@ -48,8 +48,8 @@ def pages(layer, folder):
             "columns": oa.needed(conform, [f["name"] for f in found["fields"]]),
             "id": number,
             "page": min(found.get("maxRecordCount") or 1000, 2000),
-            "first": ends["min"],
-            "last": ends["max"],
+            "first": int(ends["min"]),
+            "last": int(ends["max"]),
         }
         with open(kept, "w") as f:
             json.dump(about, f)

@@ -153,7 +153,7 @@ def ask(url, **query):
     for attempt in range(1, 6):
         try:
             reply = SERVERS.request("POST", url, body=body, headers={**AGENT, **FORM})
-            came["bytes"] += int(reply.headers.get("Content-Length") or len(reply.data))
+            came["bytes"] += reply.tell()  # as they came, still packed
             answer = reply.json()
             if "error" not in answer:
                 return answer

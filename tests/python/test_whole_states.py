@@ -188,7 +188,7 @@ def test_a_state_from_a_map_server(land, tmp_path, monkeypatch, capsys):
     def ask(url, **query):
         asked.append(query)
         if "outStatistics" in query:
-            return {"features": [{"attributes": {"MIN": 1, "MAX": 5}}]}
+            return {"features": [{"attributes": {"MIN": 1.0, "MAX": 5.0}}]}
         if not query:
             fields = [{"name": n, "type": "x"} for n in ("Num", "Street", "Zip", "Owner")]
             return {"fields": [{"name": "FID", "type": "esriFieldTypeOID"}, *fields], "maxRecordCount": 2}
