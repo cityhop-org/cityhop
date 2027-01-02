@@ -278,3 +278,37 @@ test('in New York no tower in parts is in front of a lower building in the same 
   }
   assert.ok(looked > 300);
 });
+test('the name of a tower does not hang in the air where the real one is slimmer', async () => {
+  const { unhang } = await import('../../web/src/parts-signs.ts');
+  const block = [1000, 1000, 600, 0, 0, 400, -600, 0],
+    tower = [1000, 4, 0x888888, block, 'tower', 'Made-up Tower', [], 0],
+    o = {
+      base: 100,
+      h: Array(1089).fill(0),
+      b: [tower],
+      names: [''],
+      p: [],
+      t: [],
+      r: [[80, 0, 0, [0, 800, 5000, 0]]],
+    },
+    t = { i: 0, j: 0 };
+  build(t, o, new T.Texture());
+  const p = t.signs.geometry.attributes.position,
+    spread = () =>
+      Math.max(...p.array.filter((_, i) => i % 3 === 0)) - Math.min(...p.array.filter((_, i) => i % 3 === 0)),
+    had = p.array.slice();
+  assert.ok(spread() > 2, 'its name is there');
+  const slim = [1250, 1150, 100, 0, 0, 100, -100, 0],
+    parts = (...list) => {
+      const found = sorted({ squares: { '0_0': [[1000, 1000, 4, [], list]] } }, SAME).get('0_0');
+      t.parts = design(t, found, () => 10);
+    };
+  parts([0, 1000, 1000, 0, 0, -1, -1, 1, block]);
+  unhang(t);
+  assert.deepEqual(p.array, had, 'with a wall behind it, it stays');
+  parts([0, 200, 200, 0, 0, -1, -1, 1, block], [200, 1000, 1000, 0, 0, -1, -1, 1, slim]);
+  unhang(t);
+  for (let i = 0; i < p.count; i += 4) assert.equal(p.getX(i), p.getX(i + 2), 'gone');
+  t.rehang();
+  assert.deepEqual(p.array, had, 'and back with the block');
+});

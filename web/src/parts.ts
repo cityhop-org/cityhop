@@ -19,6 +19,7 @@ import { hide } from './buildings/detail.ts';
 import { counterclockwise, footing } from './buildings/footprint.ts';
 import { finishOf } from './buildings/finish.ts';
 import type { Facts } from './buildings/finish.ts';
+import { unhang } from './parts-signs.ts';
 import { bury, deckOf, decks, paintDeck } from './deck.ts';
 import { Kit, rgb } from './buildings/kit.ts';
 import { shapeIn } from './buildings/region.ts';
@@ -364,6 +365,7 @@ export function buildingParts() {
     t.g.add(d.mesh);
     t.solids = undefined;
     t.picks = null;
+    unhang(t);
     clear(t, d, soft, had);
   };
   // The street on the water goes last, every time, since take() gives it back.
@@ -373,6 +375,7 @@ export function buildingParts() {
   };
   const take = (t: Tile) => {
     t.unbury?.();
+    t.rehang?.();
     if (!t.parts) return;
     t.parts.mesh.removeFromParent();
     t.parts.mesh.traverse((o) => {

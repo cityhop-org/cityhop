@@ -103,6 +103,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/roof-trees.ts  takes trees off roofs that reach over from the next square
+    web/src/parts-signs.ts takes away the names of towers that would hang in the air where their building is drawn in parts
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
     pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
