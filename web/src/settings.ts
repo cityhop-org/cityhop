@@ -130,7 +130,7 @@ export function settings() {
         },
       });
       sync.push(() => (i.checked = ui[k] === id));
-      return el('label', { className: 'pick' }, i, el('span', {}, el('b', { textContent: name }), about));
+      return el('label', { className: 'grade' }, i, el('span', {}, el('b', { textContent: name }), about));
     });
   const group = (t: string, ...k: Node[]) => el('fieldset', {}, el('legend', { textContent: t }), ...k);
   const { show } = dialog(

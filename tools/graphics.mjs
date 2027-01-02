@@ -1,5 +1,5 @@
 // What each graphics setting looks like and costs: pictures at the same spots, how long a frame takes, graphics memory and download.
-// node tools/graphics.mjs [--only=street,strip] [--looks=normal,high,ultra] [--size=1440x932] [--out=look/graphics] [--data=<folder>,<folder>] [--laps=2]
+// node tools/graphics.mjs [--only=street,strip] [--looks=normal,high,ultra] [--size=1440x932] [--out=look/graphics] [--data=<folder>,<folder>] [--laps=2] [--speed=12] [--seconds=5] [--weather=rain]
 // --looks also takes single parts of them: pixels, shadows, corners, mirror, sky, detail, glow, farther. Each is then tried alone on Normal.
 // The screen has two dots for each point, as a MacBook has. Each look rides the same way for some seconds. Frames are not
 // held back to 60 a second, so that one sees how much room is left. With --held they are, as for people, and then the chip slows itself down and
@@ -90,13 +90,16 @@ for (const [name, place] of Object.entries(PLACES).filter(
       );
   });
   await page.addInitScript(countGpu);
-  await page.addInitScript((hour) => {
-    Math.random = ((s) => () => (
-      (s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0),
-      (s >>> 0) / 4294967296
-    ))(7);
-    localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, real: false, hour, weather: 'clear', graph: true }));
-  }, place.hour);
+  await page.addInitScript(
+    ([hour, weather]) => {
+      Math.random = ((s) => () => (
+        (s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0),
+        (s >>> 0) / 4294967296
+      ))(7);
+      localStorage.setItem('city-ride-ui', JSON.stringify({ v: 6, real: false, hour, weather, graph: true }));
+    },
+    [place.hour, arg('weather', 'clear')],
+  );
   await page.goto(`${site.url}?town=${place.at}`);
   await page.waitForFunction(() => window.ride?.stats?.().firstMs > 0, null, { timeout: 90000 });
   await page.evaluate(() => document.body.classList.add('bare'));
@@ -132,22 +135,22 @@ for (const [name, place] of Object.entries(PLACES).filter(
       if (!lap)
         await page.screenshot({ path: join(out, `${name}-${look}.jpg`), type: 'jpeg', quality: 92, scale: 'device' });
       const r = await page.evaluate(
-        async ([start, still]) => {
+        async ([start, still, speed, ms]) => {
           const gaps = [],
             chip = [];
           let last = performance.now();
           const from = last;
-          while (last - from < 5000) {
+          while (last - from < ms) {
             await new Promise(requestAnimationFrame);
             const now = performance.now(),
-              d = still ? 0 : ((now - from) / 1000) * 12;
+              d = still ? 0 : ((now - from) / 1000) * speed;
             gaps.push(now - last);
             last = now;
             chip.push(ride.frames.chip[ride.frames.at]);
             Object.assign(ride.me, {
               x: start.x + Math.sin(start.a) * d,
               y: start.y + Math.cos(start.a) * d,
-              v: still ? 0 : 12,
+              v: still ? 0 : speed,
             });
           }
           const s = ride.stats();
@@ -161,7 +164,7 @@ for (const [name, place] of Object.entries(PLACES).filter(
             dots: document.querySelector('canvas').width * document.querySelector('canvas').height,
           };
         },
-        [start, place.still],
+        [start, place.still, +arg('speed', 12), 1000 * arg('seconds', 5)],
       );
       const row = {
         place: name,

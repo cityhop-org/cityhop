@@ -61,7 +61,7 @@ const picture = async (page) => {
 const pick = async (page, name) => {
   await page.click('#menu');
   await page.click('#cust');
-  await page.check(`#custom .pick:has-text("${name}") input`);
+  await page.check(`#custom .grade:has-text("${name}") input`);
   await page.click('#custom header button');
   await page.click('#menu');
   await page.waitForFunction((on) => ride.picture.ready() === on, name !== 'Normal', { timeout: 30000 });
