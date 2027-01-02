@@ -18,7 +18,7 @@ addEventListener('error',e=>{const t=e.target,code=t===window?/module|import|exp
  if((us||c==='nyc')&&/^(localhost|127\.|\[::1\])/.test(location.hostname))ask(`data/${us?'us/':''}${c}/spawn.json`);
  if(c==='nyc'){for(const f of['index','water'])if(!off.includes(f))ask(`data/nyc/${f}.json.gz`);if(start)for(const k of['-1_-2','-1_-1'])for(const f of['json.gz',...(off.includes('photo')?[]:['webp'])])ask(`data/nyc/${k}.${f}`)}
  if(us){const lists=f=>{for(const[k,end]of[['map','json.gz'],['photo','photo.json.gz'],['water','water.json.gz'],['roofs','roofs.json.gz'],['trees','trees.json.gz'],...(q.has('near')?[['find','find.json.gz']]:[])])if(f?.[k]&&!off.includes(k=='trees'?'scan':k))ask(`us/${k}/${c}/${f[k]}.${end}`)},
-  pieces=(u,all)=>{for(const[at,n]of all||[]){const p=fetch(`${u}?${at}`,{headers:{Range:`bytes=${at}-${at+n-1}`}});p.catch(()=>{});(window.earlyPieces??=[]).push({u,at,n,p})}};
+  pieces=(u,all)=>{for(const[at,n]of all||[]){const p=fetch(`${u}?${at}-${at+n-1}`,{headers:{Range:`bytes=${at}-${at+n-1}`}});p.catch(()=>{});(window.earlyPieces??=[]).push({u,at,n,p})}};
   fetch(`data/first/${st}.json`).then(r=>r.ok?r.json():{}).then(v=>{const f=v[c];lists(f);if(f&&start){pieces(`us/map/${c}/${f.map}.pack`,f.squares);if(f.photo&&!off.includes('photo'))pieces(`us/photo/${c}/${f.photo}.photo.pack`,f.photos)}}).catch(()=>{});
   window.earlyList=ask(`us/versions/${st}.json`).then(r=>r.ok?r.clone().json():{}).then(v=>lists(v[c])).catch(()=>{})}}
 </script><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="stylesheet" href="style.css"></head><body>

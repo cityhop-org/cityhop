@@ -50,13 +50,18 @@ const within = (o: Square) => [
   ...(o.p.length ? ['places'] : []),
 ];
 // A square as the switches want it: [numbers, picture of the ground]. numbers.used says which sources are in it.
-// Of another county when `code` says so, and then in that county's own metres: seam.ts puts those into place.
-export async function square(k: string, where?: Where, code = county ?? ''): Promise<[Square, T.Texture]> {
+// Of another county when `code` says so, and then in that county's own metres: seam.ts puts those into place. near: the first picture waits for it.
+export async function square(
+  k: string,
+  where?: Where,
+  code = county ?? '',
+  near = false,
+): Promise<[Square, T.Texture]> {
   const [[o, x], wet, tops, scan] = await Promise.all([
-      dry(k, code, where),
+      dry(k, code, where, near),
       water(code),
       roofs(code),
-      scanned(k, code),
+      scanned(k, code, near),
     ]),
     used = o.photo || (!code && on('photo')) ? ['photo'] : [];
   if (measured(o, tops[k])) used.push('roofs');
@@ -79,14 +84,14 @@ export async function square(k: string, where?: Where, code = county ?? ''): Pro
   return [o, x];
 }
 // The trees a laser scan found in a square. null where nobody looked, or when they did not come: then the estimated ones stay.
-async function scanned(k: string, code: string): Promise<Scan | null> {
+async function scanned(k: string, code: string, near: boolean): Promise<Scan | null> {
   try {
     const list = await scans(code),
       all = list?.squares;
     if (!all || !Object.hasOwn(all, k)) return null;
     const s = keep(`${code} ${k}`),
       [at, bytes] = all[k];
-    s.trees ??= await part(await fileOf('trees', 'trees.pack', code), at, bytes);
+    s.trees ??= await part(await fileOf('trees', 'trees.pack', code), at, bytes, near);
     return {
       boxes: [[0, 0, 512, 512]],
       trees: listed(await unzip(s.trees, isTreeLists, `Trees of ${k}`)),
@@ -145,10 +150,11 @@ async function withPhoto(
   files: [map: string, photo: string],
   [at, shapes]: Where,
   ph: Shot,
+  near: boolean,
 ): Promise<[Square, T.Texture]> {
   const [a, p] = await Promise.all([
-    s.shapes ?? part(files[0], at, shapes),
-    s.photo ?? part(files[1], ph[0], ph[1] + ph[2]),
+    s.shapes ?? part(files[0], at, shapes, near),
+    s.photo ?? part(files[1], ph[0], ph[1] + ph[2], near),
   ]);
   s.shapes = a;
   s.photo = p;
@@ -157,7 +163,7 @@ async function withPhoto(
   o.photo = true;
   return [o, await webp(p.slice(ph[1]))];
 }
-async function dry(k: string, code: string, where?: Where): Promise<[Square, T.Texture]> {
+async function dry(k: string, code: string, where: Where | undefined, near: boolean): Promise<[Square, T.Texture]> {
   const s = keep(`${code} ${k}`);
   if (!where) return ofTown(s, k);
   const [at, shapes, painted] = where,
@@ -165,16 +171,16 @@ async function dry(k: string, code: string, where?: Where): Promise<[Square, T.T
     ph = on('photo') ? (await photos(code))[k] : undefined;
   if (ph)
     try {
-      return await withPhoto(s, k, [map, await fileOf('photo', 'photo.pack', code)], where, ph);
+      return await withPhoto(s, k, [map, await fileOf('photo', 'photo.pack', code)], where, ph, near);
     } catch (e) {
       console.warn('No photo for', k, e instanceof Error ? e.message : e);
     }
   if (!s.shapes) {
-    const b = await part(map, at, shapes + painted);
+    const b = await part(map, at, shapes + painted, near);
     s.shapes = b.slice(0, shapes);
     s.painted = b.slice(shapes);
   }
-  s.painted ??= await part(map, at + shapes, painted);
+  s.painted ??= await part(map, at + shapes, painted, near);
   return Promise.all([unzip(s.shapes, isSquare, k), webp(s.painted)]);
 }
 function plain(o: Square) {

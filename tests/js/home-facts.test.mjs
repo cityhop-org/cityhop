@@ -138,7 +138,7 @@ test('only the list and one square are asked for, once, and a card asks again af
   asked.length = 0;
   assert.equal((await recordOf(q)).address, '12 Maple St');
   assert.equal((await recordOf(q)).year, 1956);
-  assert.deepEqual(asked, ['01001.facts.json.gz', '01001.facts.pack?5']);
+  assert.deepEqual(asked, ['01001.facts.json.gz', '01001.facts.pack?5-129']);
 });
 test('over the county line the record is found in the file of that county, which counts from another middle', async (t) => {
   const here = [40, -100],

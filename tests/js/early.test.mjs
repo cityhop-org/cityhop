@@ -50,7 +50,7 @@ test('New York asks for the squares around its start', async () => {
 });
 test('a county asks for its lists and first squares at once, each only one time', async () => {
   const { asked } = await opened('?town=32003'),
-    pieces = [`us/map/32003/${MARK}.pack?10 bytes=10-109`, `us/photo/32003/${MARK}.photo.pack?5 bytes=5-54`];
+    pieces = [`us/map/32003/${MARK}.pack?10-109 bytes=10-109`, `us/photo/32003/${MARK}.photo.pack?5-54 bytes=5-54`];
   assert.equal(new Set(asked).size, asked.length, 'nothing twice');
   for (const u of [...pieces, `us/map/32003/${MARK}.json.gz`, `us/water/32003/${MARK}.water.json.gz`])
     assert.ok(asked.includes(u), u);
@@ -93,6 +93,20 @@ test('the game takes such a piece only when it holds all it needs', async (t) =>
     assert.equal((await part(u, 10, 90)).byteLength, 90);
     assert.equal(fetched, 1, 'asked for again');
   }
+});
+test('what the first picture waits for does not come together with other squares', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (_, { headers }) => {
+    const [from, to] = /(\d+)-(\d+)/.exec(headers.Range).slice(1).map(Number);
+    asked.push([from, to]);
+    return new Response(new Uint8Array(to - from + 1), { status: 206 });
+  });
+  const u = `us/map/32005/${MARK}.pack`;
+  await Promise.all([part(u, 0, 10), part(u, 10, 10, true), part(u, 20, 10, true), part(u, 30, 10)]);
+  assert.deepEqual(asked, [
+    [10, 29],
+    [0, 39],
+  ]);
 });
 test('the hints join pieces as the game does', () => {
   const py = readFileSync(join(ROOT, 'pipeline/first.py'), 'utf8'),

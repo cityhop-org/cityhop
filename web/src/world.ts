@@ -358,7 +358,7 @@ function start() {
 function load(k: string, t: Tile, d: number, old?: Tile) {
   busy++;
   if (old) redo++;
-  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k])).then(
+  (now.beyond ? now.beyond.square(k) : square(k, index().squares?.[k], undefined, !!t.near && !world.firstMs)).then(
     async ([o, x]) => {
       await need(o.county, !!o.a);
       const wet = o.water ? mask(o.water) : null,

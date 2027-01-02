@@ -93,6 +93,7 @@ export function joined<P extends Piece>(list: P[], gap = 24e3, most = 2e6) {
 }
 interface Wanted extends Piece {
   u: string;
+  near: boolean;
   ok: (b: ArrayBuffer) => void;
   no: (e: unknown) => void;
 }
@@ -106,12 +107,13 @@ const inPack = (u: string) => {
 };
 const whole = new Map<string, Promise<ArrayBuffer>>();
 let queue: Wanted[] = [];
-// The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces.
+// The place in the pack is also put in the address. A browser handles requests for one address one after another, even for different pieces. And
+// when it has the beginning of a piece from the last visit, it asks for the rest only after reading that, which took two waits.
 const fetchPiece = async (u: string, at: number, n: number, early?: Promise<Response>): Promise<ArrayBuffer> => {
   const all = whole.get(u);
   if (all) return (await all).slice(at, at + n);
   const t0 = performance.now(),
-    r = await (early ?? fetch(`${u}?${at}`, { headers: { Range: `bytes=${at}-${at + n - 1}` } }));
+    r = await (early ?? fetch(`${u}?${at}-${at + n - 1}`, { headers: { Range: `bytes=${at}-${at + n - 1}` } }));
   if (!r.ok) throw Error(`${u} ${r.status}`);
   seen(r);
   if (r.status === 206) {
@@ -138,15 +140,15 @@ const piece = async (u: string, at: number, n: number): Promise<ArrayBuffer> => 
     done?.();
   }
 };
-const line = (u: string, at: number, n: number) =>
+const line = (u: string, at: number, n: number, near: boolean) =>
   new Promise<ArrayBuffer>((ok, no) => {
-    queue.push({ u, at, n, ok, no });
+    queue.push({ u, at, n, near, ok, no });
     if (queue.length === 1)
       setTimeout(() => {
         const q = queue;
         queue = [];
         for (const u of new Set(q.map((r) => r.u)))
-          for (const g of joined(q.filter((r) => r.u === u)))
+          for (const g of [true, false].flatMap((f) => joined(q.filter((r) => r.u === u && r.near === f))))
             piece(u, g.at, g.n).then(
               (b) => {
                 for (const p of g.parts) p.ok(b.slice(p.at - g.at, p.at - g.at + p.n));
@@ -169,6 +171,7 @@ const early = (u: string, at: number, n: number) => {
     return b.slice(at - e.at, at - e.at + n);
   });
 };
-// Some bytes of a pack.
-export const part = (u: string, at: number, n: number) =>
-  early(u, at, n)?.catch(() => line(u, at, n)) ?? line(u, at, n);
+// Some bytes of a pack. near: the first picture waits for them, so they do not come in one answer with others, which would be longer. It also
+// makes them the same pieces on every visit, and the browser has those.
+export const part = (u: string, at: number, n: number, near = false) =>
+  early(u, at, n)?.catch(() => line(u, at, n, near)) ?? line(u, at, n, near);
