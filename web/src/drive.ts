@@ -21,7 +21,6 @@ export interface RoadSource extends Source {
 const RAD = Math.PI / 180,
   DEGREE = 111195, // metres
   FAR = 250e3, // metres in a straight line
-  MOST = 6 * 3600, // seconds
   COUNTIES = 14, // at most
   // First the streets close by, and when no way is found those further around: in the country the next main road can be far.
   ENDS = [
@@ -94,7 +93,8 @@ export function driver(source: RoadSource, ask: Finder) {
         by: 'drive',
         from: from.at,
         to: [to.at],
-        most: MOST,
+        // No limit: with one, a slow track hours away looks like a street not searched yet, and then no way is looked for from a bit further off.
+        most: Infinity,
       });
       if (!found) return null;
       if (found[0]) return { seconds: found[0].seconds, metres: found[0].metres };

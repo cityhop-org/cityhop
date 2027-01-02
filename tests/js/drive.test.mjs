@@ -8,7 +8,7 @@ import { driver, rushOf, straight, through } from '../../web/src/drive.ts';
 import { ABOUT, aboutRush, between, lasting, mapLink, wordsOf } from '../../web/src/drive-words.ts';
 import { isCommute } from '../../web/src/commute-file.ts';
 import { graphOf, metresFrom, ways } from '../../web/src/route-graph.ts';
-import { isRoads, isWaysIndex, isWaysSquare, partOf } from '../../web/src/ways-file.ts';
+import { USE, isRoads, isWaysIndex, isWaysSquare, partOf } from '../../web/src/ways-file.ts';
 import { saved } from '../../web/src/read.ts';
 
 const root = (p) => new URL(`../../${p}`, import.meta.url).pathname,
@@ -47,7 +47,7 @@ test('a trip may lead through the counties on its way, and none far from it', ()
 
 // The real pieces of two places across a county line, see tests/fixtures/ways. asked: what was fetched.
 const FILES = root('tests/fixtures/ways/');
-function real(change = {}) {
+function real(change = {}, answer = null) {
   const asked = [],
     read = (name) => {
       asked.push(name);
@@ -81,7 +81,7 @@ function real(change = {}) {
       q.most,
     );
   };
-  return { asked, drive: driver(source, ask) };
+  return { asked, drive: driver(source, answer ?? ask) };
 }
 const { trips } = JSON.parse(readFileSync(FILES + 'trips.json')),
   byCar = trips.filter((t) => t[0] === 'drive');
@@ -112,6 +112,45 @@ test('a county on the way without a file leaves a hole, and the trip goes around
     { asked, drive } = real({ national: async () => more });
   assert.ok((await drive(HOME, WORK)).seconds > 0);
   assert.ok(asked.includes('99999.roads.json.gz'));
+});
+// In the middle of Irvine all streets close by are private ones that lead nowhere. They are only left for others when the whole network was
+// searched, and a limit of six hours stopped that at eleven slow tracks in the desert: "No way by road".
+test('a place among streets that lead nowhere is reached from a bit further off, however slow some far track is', async () => {
+  const [, from, to, a, b] = byCar[0],
+    origin = [a, b],
+    both = USE.car | USE.carBack,
+    // A street of 3 km, one of its own 300 m beside its end, and a track of 300 km.
+    g = graphOf(
+      [
+        {
+          origin,
+          kinds: ['residential'],
+          roads: [[0, 0]],
+          size: 1024,
+          x: [0, 0, 3000, 0, 200],
+          y: [0, 300000, -300000, 300, 0],
+          from: [0, 0, 3],
+          to: [1, 2, 1],
+          more: [0, 0, 0],
+          road: [0, 0, 0],
+          use: [both, both, both],
+          seam: [[], []],
+          edge: [],
+        },
+      ],
+      origin,
+    ),
+    ask = async (q) =>
+      ways(
+        g,
+        q.by,
+        metresFrom(origin, q.from),
+        q.to.map((t) => metresFrom(origin, t)),
+        q.most,
+      ),
+    place = [a + 310 / 111195, b + 3100 / (111195 * Math.cos((a * Math.PI) / 180))],
+    way = await real({}, ask).drive({ at: origin, county: from }, { at: place, county: to });
+  assert.ok(way?.metres > 3200 && way.metres < 3500, JSON.stringify(way));
 });
 test('without the roads of one of both counties nobody can say', async () => {
   const roads = async (code) => (code === B ? null : new ArrayBuffer(1));
