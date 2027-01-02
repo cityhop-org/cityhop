@@ -16,7 +16,7 @@ import {
   version,
 } from '../../web/src/filter.ts';
 import { merge, FALLBACK, setConfig, tidy } from '../../web/src/config.ts';
-import { legend, tally } from '../../web/src/filterpanel.ts';
+import { howFresh, legend, tally } from '../../web/src/filterpanel.ts';
 import { lightWith, soldFloors, soldNear, recolour, lit } from '../../web/src/sold.ts';
 import { lamps, lightFlats } from '../../web/src/flat-mesh.ts';
 import { soldHomes } from '../../web/src/sold-homes.ts';
@@ -125,6 +125,17 @@ test('the legend names real months, as far back as the records go', () => {
   );
   assert.deepEqual(legend([], ''), []);
   assert.equal(tally(1200, 3154, 'here'), '1,200 of 3,154 sales here');
+});
+test('the panel says when the newest record is old, because "sold within" counts back from it', () => {
+  assert.equal(
+    howFresh('2026-11', '2027-01'),
+    'Newest record: Nov 2026. \u201cSold within\u201d counts back from that month.',
+  );
+  assert.match(howFresh('2026-06', '2027-01'), /^Newest record: Jun 2026, 7 months ago\. This place publishes late\./);
+  assert.match(
+    howFresh('2025-01', '2027-01'),
+    /Jan 2025, 2 years ago\..* counts back from Jan 2025, not from today\.$/,
+  );
 });
 const alpha = (m, part) => {
   const { from, count } = lit.get(m).parts[part],
