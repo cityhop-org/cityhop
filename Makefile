@@ -13,7 +13,7 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	pnpm exec oxfmt --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
@@ -124,6 +124,9 @@ bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1
 	node tools/bench.mjs $(if $(LIVE),--live) $(if $(AGAINST),--against=$(AGAINST))
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
+
+schema: node_modules    ## the TypeScript types of schemas/world/, after changing a schema there
+	node tools/schema-types.mjs
 
 hooks:          ## check every commit and every push for keys and passwords; needs gitleaks
 	git config core.hooksPath .githooks
