@@ -87,12 +87,15 @@ test('nothing about anyone is stored', async (t) => {
     cookie: 'a=b',
     'user-agent': 'Some browser',
   });
-  assert.deepEqual([...store.keys()], ['people']);
-  const text = JSON.stringify(store.get('people'));
+  assert.deepEqual([...store.keys()].sort(), ['days', 'people']);
+  assert.deepEqual(store.get('days'), {});
+  const text = JSON.stringify([...store]);
   assert.doesNotMatch(text, /203\.0|Someone|a=b|browser/);
   assert.deepEqual(Object.keys(store.get('people')).sort(), [
     'checks',
     'day',
+    'from',
+    'hours',
     'month',
     'open',
     'since',
