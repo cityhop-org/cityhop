@@ -11,6 +11,7 @@ import type { Desk } from './desk.ts';
 export const CARS = 4, // are heard by themselves, the others are one hum
   HEARD = 110, // metres
   HUM = 320;
+const FADE = 0.12; // seconds
 const BIRDS = 3,
   CRICKETS = 2,
   VOICES = 4;
@@ -84,7 +85,7 @@ function passing(d: Desk, { me, cars }: World) {
       const at = spot(d),
         tyres = hiss(d, 'pink', 'bandpass', 700, at.in, { q: 0.4 }),
         motor = hiss(d, 'brown', 'lowpass', 190, at.in),
-        car: { now: Car | null; d: number } = { now: null, d: 0 };
+        car: { now: Car | null; d: number; wait: number } = { now: null, d: 0, wait: 0 };
       return { at, tyres, motor, car };
     }),
     near: (Car | null)[] = new Array<Car | null>(CARS).fill(null),
@@ -104,13 +105,17 @@ function passing(d: Desk, { me, cars }: World) {
     loud: () => voices.reduce((n, v) => n + v.at.level.at, 0),
     move(dt: number, calm: number) {
       const all = closest(cars(), me.x, me.y, near, far);
-      hum.set(0.11 * within(all / 90) ** 1.5 * calm * (1 / (1 + me.z / 150)), 200 + 120 * calm);
+      hum.set(0.13 * within(all / 90) ** 1.5 * calm * (1 / (1 + me.z / 150)), 200 + 120 * calm);
       for (const { at, tyres, motor, car } of voices) {
         if (!car.now || !near.includes(car.now)) {
+          // It fades first: cut off, it would be heard as a gap.
           if (at.level.at > 0) {
-            at.level.turn(0, 0.03);
-            continue;
+            at.level.turn(0, FADE);
+            car.wait = FADE * 4;
           }
+          car.wait -= dt;
+          car.now = null;
+          if (car.wait > 0) continue;
           car.now = free();
           car.d = 0;
         }
@@ -121,7 +126,7 @@ function passing(d: Desk, { me, cars }: World) {
           // Higher as it comes, lower as it goes, and not wildly so for someone who flies past.
           bend = car.d ? within((car.d - dist) / dt / 343, -0.1, 0.1) : 0;
         car.d = dist;
-        at.put(ear, 0.9 * calm);
+        at.put(ear, 1.3 * calm);
         tyres.level.turn(1.1 * within(c.v / 15));
         tyres.tone.turn(480 + 28 * c.v);
         tyres.pitch.turn(1 + bend, 0.15);

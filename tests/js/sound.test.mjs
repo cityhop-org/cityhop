@@ -194,13 +194,13 @@ test('at speed the place is gone in the wind', () => {
 test('a car that left is silent before its voice goes to another', () => {
   const cars = [car(45, 40)],
     w = town({ cars }),
-    { s, go, first } = play(w);
+    { go, first } = play(w);
   assert.ok(first.cars > 0.3);
   cars.length = 0;
-  assert.equal(go(0.2).cars, 0);
+  assert.equal(go(0.1).cars, 0);
   cars.push(car(50, 40));
-  assert.ok(go(0.2).cars > 0.3);
-  assert.ok(s.levels().cars < 1);
+  assert.equal(go(0.2).cars, 0, 'it still fades');
+  assert.ok(go(0.5).cars > 0.3);
 });
 test('each hop is heard once, on the ground only, and so is a landing', () => {
   const w = town({ me: { v: 8 } }),
