@@ -48,7 +48,7 @@ Buildings: height in dm, colour is the roof as one number (`0xRRGGBB`), and `kin
 |---|---|---|
 | 0 | office, apartments, school, other commercial | line around the footprint, counter-clockwise, first point not repeated |
 | 1 | house | same |
-| 2 | row of townhouses | `[x, y, length, depth, angle, side]`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right |
+| 2 | row of townhouses | `[x, y, length, depth, angle, side]`, or with a seventh number, `homes`: centre and size in dm, `angle` of the long side in radians counter-clockwise from east, `side` 1 if the garages are to the left when looking along `angle`, -1 if to the right. `homes` is how many there are, only when `overrides.json` says so; otherwise the viewer works it out from the length |
 | 3 | shop: anything with a storefront, such as a store, restaurant or bank, that is not one of the places below | same as 0 |
 | 4 | place: a type people recognise by its shape | same as 0 |
 
@@ -65,7 +65,7 @@ A place is `[height, 4, colour, shape, type, name, signs]`, with a last `1` when
 | `church`, `worship` | `church` when the tags say Christian or `building=church`, otherwise `worship`, drawn without steeple or cross |
 | `parking` | `building=parking`, or `amenity=parking` on a building |
 | `fast_food`, `bank` | that amenity, as the building's own tag or its only business, up to 1000 and 1200 m2 |
-| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs` |
+| `market` | holds a `supermarket` or `department_store`, over 1200 m2, not a mall. Other shops in it are in `signs`. One over 15 m high is drawn as kind 0 with its name as a sign: people live or work above the store |
 | `school`, `fire_station`, `hotel` | those tags |
 | `tower` | `building=office` or `commercial`, at least 20 m high |
 | `flats` | `building=apartments`; or a plain untagged or residential rectangle of 380 to 2500 m2, not on commercial land, that has a twin within 200 m or is a house-like building with walls over 8.5 m |

@@ -59,3 +59,21 @@ test('flowerbeds leave the porches free and the path is asked for once', () => {
   assert.equal(S.beds[0].no.length, S.porches.length);
   assert.equal(make(45, 16, 41, tile({ blocked: () => true })).beds.length, 4);
 });
+test('the pattern on the flat middle of its roof lies as the roof itself does', () => {
+  const S = make(50, 21),
+    k = new Kit();
+  draw(k, S, false);
+  const flat = S.H + 0.1 + S.rise - 0.9, // the height of the flat middle
+    corners = Array.from({ length: k.n }, (_, i) => i).filter((i) => Math.abs(k.pos[i * 3 + 1] - S.z - flat) < 0.01),
+    roof = corners.filter((i) => Math.abs(k.nor[i * 4 + 1]) > 120);
+  assert.equal(roof.length, 6, 'two triangles');
+  // Where a corner is, counted along the front and away from it, is where it is in the pattern.
+  for (const i of roof) {
+    const [x, y] = [k.pos[i * 3] - S.N.cx, -k.pos[i * 3 + 2] - S.N.cy],
+      [u, v] = [x * S.N.ux + y * S.N.uy, y * S.N.ux - x * S.N.uy];
+    assert.ok(
+      Math.hypot(k.uv[i * 2] - u, k.uv[i * 2 + 1] - v) < 0.01,
+      `${k.uv[i * 2]}, ${k.uv[i * 2 + 1]} at ${u}, ${v}`,
+    );
+  }
+});

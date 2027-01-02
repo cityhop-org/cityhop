@@ -11,6 +11,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/sources.py    downloads, kept in raw/
     pipeline/elevation.py  ground heights of the counties, from the 10 m model of USGS
     pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
+    pipeline/terrain.py    finds ground heights that cannot be real, and fills them in from the ground around
     pipeline/buildings.py  decides house, townhouse row or commercial
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
     pipeline/world.py      the long record of a building, with the source of each value, and a check of it. Not used by the builder yet

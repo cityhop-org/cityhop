@@ -46,7 +46,7 @@ const MAPS = {
       return {
         body: JSON.stringify(
           Object.fromEntries(
-            readdirSync(US)
+            (existsSync(US) ? readdirSync(US) : []) // without any county there is still New York
               .filter((f) => f.startsWith(v[1]) && /^\d{5}\.pack$/.test(f))
               .map((f) => [
                 f.slice(0, 5),
