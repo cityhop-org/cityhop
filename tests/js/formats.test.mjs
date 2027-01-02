@@ -8,6 +8,7 @@ import * as T from '../../web/vendor/three.module.min.js';
 import * as F from '../../web/src/formats.ts';
 import { isDistricts } from '../../web/src/districts.ts';
 import { isZones } from '../../web/src/school-zones.ts';
+import { isEthnicity, isPeople } from '../../web/src/people.ts';
 import { isOriginsFile } from '../../web/src/origins-file.ts';
 import { isPartsFile } from '../../web/src/parts-file.ts';
 import { unzip } from '../../web/src/net.ts';
@@ -382,6 +383,8 @@ test('all of New York passes', () => {
       dates: F.isDates,
       districts: isDistricts,
       zones: isZones,
+      people: isPeople,
+      ethnicity: isEthnicity,
       parts: isPartsFile,
     },
     files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json.gz'));
