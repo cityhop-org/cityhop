@@ -31,27 +31,24 @@ const shown = (c: string) => new T.Color(c).convertLinearToSRGB(), // as on the 
 const FAR = 2500; // the far plane of main.ts
 type Parts = typeof Extras;
 // What a look is made of. extra: that folder, for a look that needs it.
-function made(scene: T.Scene, look: Look, extra: Parts | null) {
+function made(look: Look, extra: Parts | null) {
   const has = (name: Extra) => (look.extra.includes(name) ? extra : null);
   return {
-    dark: look.shadows ? shadows(look.shadows, look.reach, !has('soft')) : null,
-    dim: look.corners ? corners(look.corners, has('bounce')?.bounce()) : null,
+    dark: look.shadows ? shadows(look.shadows, look.reach) : null,
+    dim: look.corners ? corners(look.corners) : null,
     glass: look.mirror ? mirror(look.mirror) : null,
     lights: look.glow ? glow() : null,
     above: look.sky ? heaven(VALUES) : null,
-    earlier: (has('bounce') ?? has('seen'))?.past() ?? null,
-    beams: has('haze')?.rays(look.reach.length) ?? null,
-    lawn: has('grass')?.grass(scene) ?? null,
+    earlier: has('seen')?.past() ?? null,
   };
 }
 export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Parts | null) {
   const v = VALUES,
     maps = [v.uS0, v.uS1, v.uS2, v.uS3],
-    all = made(scene, look, extra),
-    { dark, dim, glass, lights, above, earlier, beams, lawn } = all,
+    all = made(look, extra),
+    { dark, dim, glass, lights, above, earlier } = all,
     size = new T.Vector2(),
     from = new T.Vector3(),
-    side = new T.Vector3(),
     name = `the light: ${JSON.stringify(look)} `;
   const put = (m: T.Material, as = m) => {
     const kind = kindOf(as);
@@ -69,7 +66,6 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
     v.uSM.value = dark.maps.map((m) => m.matrix);
     v.uDot.value = dark.maps.map((m) => (2 * m.r) / look.shadows);
   }
-  if (dark) v.uDeep.value = dark.deep;
   if (dim) {
     v.uAo.value = dim.texture;
     v.uFar.value = dim.depth;
@@ -96,25 +92,20 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
   function reflect() {
     if (!glass) return;
     from.copy(own.position).setY(own.position.y + 2.5);
-    lawn?.show(false);
     glass.draw(R, scene, from, own);
-    lawn?.show(true);
     v.uMir.value = glass.texture;
     v.uMirC.value.set(glass.at.x, glass.at.y, glass.at.z, 1);
   }
-  // pose: which drawing of a picture this is, see extra/picture.ts. 0 while one rides.
-  function before(pose: number) {
+  function before() {
     n++;
-    if (!pose) clock = (performance.now() / 1000) % 1000;
+    clock = (performance.now() / 1000) % 1000;
     v.uWind.value = clock;
     v.uCorner.value.z = 0; // the reflection has no corners, which are those of the screen
     things.look();
     sun();
-    if (pose && extra) turn(pose, extra.even);
-    lawn?.draw(R, own.position, things.all);
     const lit = light.sun.intensity > 0.02;
     v.uShade.value = lit ? 1 : 0;
-    if (lit) dark?.draw(R, n, pose > 0, cam, v.uSun.value, things.all);
+    if (lit) dark?.draw(R, n, cam, v.uSun.value, things.all);
     if (dim) {
       R.getDrawingBufferSize(size);
       dim.size(size.x, size.y);
@@ -122,37 +113,23 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
         v.uLast.value = earlier.texture;
         v.uLastM.value.copy(earlier.seen);
         v.uNow.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-        v.uBack.value.multiplyMatrices(earlier.seen, cam.matrixWorld);
       }
       dim.draw(R, cam, things.all);
     }
     if (n % 2 === 0 || !glass?.ready) reflect();
     if (dim) v.uCorner.value.set(1 / size.x, 1 / size.y, 1);
   }
-  // The sun is half a degree wide.
-  function turn(pose: number, even: Parts['even']) {
-    const a = even(pose, 5) * 2 * Math.PI,
-      r = Math.sqrt(even(pose, 7)) * 0.0047;
-    side.set(-v.uSun.value.z, 0, v.uSun.value.x).normalize();
-    from.crossVectors(side, v.uSun.value);
-    v.uSun.value
-      .addScaledVector(side, Math.cos(a) * r)
-      .addScaledVector(from, Math.sin(a) * r)
-      .normalize();
-    v.uTurn.value = even(pose, 11);
-  }
-  function draw(pose = 0) {
+  function draw() {
     const counted = R.info.autoReset;
     R.info.autoReset = false;
     R.info.reset();
     scene.updateMatrixWorld();
     cam.updateMatrixWorld();
     scene.matrixWorldAutoUpdate = false;
-    before(pose);
+    before();
     R.setRenderTarget(null);
     R.render(scene, cam);
     earlier?.take(R, cam);
-    if (v.uShade.value) beams?.draw(R, cam, own.position.y);
     if (mPool.opacity > 0.05) lights?.draw(R, 0.24 * mPool.opacity);
     scene.matrixWorldAutoUpdate = true;
     R.info.autoReset = counted;
@@ -185,7 +162,6 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Pa
       on = false;
       strip('light');
       things.dispose();
-      v.uTurn.value = 0;
       for (const part of Object.values(all)) part?.dispose();
       for (const picture of [...maps, v.uAo, v.uMir, v.uFar, v.uLast]) picture.value = null;
       if (more.view) more.tidy = true;

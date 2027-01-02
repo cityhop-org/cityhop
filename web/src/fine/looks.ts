@@ -1,8 +1,7 @@
 // What the higher graphics settings add, in numbers. Normal has none of it.
-// soft: shadows that get wider with distance. bounce: light that walls and ground throw. seen: what is really there in glass, water and wet
-// streets. depth: frames and joints that stand out. haze: the sun in it between towers, needs soft. grass: blades close by. leaves: more trees
-// with leaves, and wind in them.
-export type Extra = 'soft' | 'bounce' | 'seen' | 'depth' | 'haze' | 'grass' | 'leaves';
+// seen: what is really there in glass, water and wet streets. depth: frames and joints that stand out. leaves: more trees with leaves, and wind
+// in them.
+export type Extra = 'seen' | 'depth' | 'leaves';
 export interface Look {
   pixels: number; // at most so many for each point of the screen. Normal has 1.75
   over: number; // times as many as the screen has
@@ -41,19 +40,6 @@ export const LOOKS = {
     detail: true,
     glow: true,
     extra: ['depth', 'seen', 'leaves'], // the three that cost next to nothing here
-    farther: 900,
-  },
-  max: {
-    pixels: 2,
-    over: 1,
-    shadows: 4096,
-    reach: [22, 80, 300, 1200],
-    corners: 2,
-    mirror: 512,
-    sky: true,
-    detail: true,
-    glow: true,
-    extra: ['soft', 'bounce', 'seen', 'depth', 'haze', 'grass', 'leaves'],
     farther: 900,
   },
 } satisfies Record<string, Look>;

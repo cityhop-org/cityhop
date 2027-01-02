@@ -3,7 +3,6 @@
 import { ui, setConfig, onConfig } from './config.ts';
 import { levelFor, light } from './device.ts';
 import type { Level } from './device.ts';
-import type * as Extras from './fine/extra/index.ts';
 import type { Stage, fine } from './fine/index.ts';
 import type { Look } from './fine/looks.ts';
 import { health } from './frames.ts';
@@ -28,15 +27,10 @@ const ALL: { id: Level; name: string; about: string }[] = [
     name: 'Ultra',
     about: 'The same, sharper, with real reflections, and you see almost twice as far. Uses more battery.',
   },
-  {
-    id: 'max',
-    name: 'Max',
-    about: 'Soft shadows, light that bounces, haze and real grass. Needs a strong graphics chip and may be slow.',
-  },
 ];
 // The ones this device has.
 export const CHOICES = ALL.filter(({ id }) => levelFor(id, light) === id);
-export const BELOW: Partial<Record<Level, Level>> = { max: 'ultra', ultra: 'high', high: 'normal' };
+export const BELOW: Partial<Record<Level, Level>> = { ultra: 'high', high: 'normal' };
 const nameOf = (id: Level) => ALL.find((l) => l.id === id)?.name ?? id;
 // Whether a level has been slow for long enough to say so. typical: ms between two frames now, usual: on Normal, before. Some screens and
 // batteries allow only 30 pictures a second, and then a lower level would not help.
@@ -65,14 +59,10 @@ export function fewer(usual: number) {
 export function graphics(stage: Stage) {
   const { R } = stage,
     told = new Set<Level>();
-  let pose: Look | null = null;
   let now: ReturnType<typeof fine> | null = null,
     asked: Level | Look = 'normal',
     hidden = false,
-    shot: ReturnType<(typeof Extras)['picture']> | null = null,
-    posing = false, // the ride stands still
     timer = 0;
-  const standing = () => posing;
   function clear() {
     clearInterval(timer);
     now?.dispose();
@@ -157,51 +147,17 @@ export function graphics(stage: Stage) {
       say('The higher graphics did not come. Reload the page to try again.');
     });
   const follow = () => {
-    if (!posing) void go(hidden ? 'normal' : levelFor(ui.graphics, light));
+    void go(hidden ? 'normal' : levelFor(ui.graphics, light));
   };
-  function drop() {
-    shot?.dispose();
-    shot = null;
-  }
   onConfig(follow);
   return {
     // false when Normal has to draw it.
     draw() {
       if (!now) return false;
-      if (shot) shot.step();
-      else now.draw();
+      now.draw();
       return true;
     },
     go,
-    posing: standing,
-    // One picture as good as it can be, see extra/picture.ts. It takes the highest look, whatever is picked, and goes back to that in ride().
-    async shoot(rider: boolean) {
-      posing = true;
-      drop();
-      stage.own.visible = rider;
-      const [{ LOOKS }, { picture }] = await Promise.all([import('./fine/index.ts'), import('./fine/extra/index.ts')]);
-      pose ??= { ...LOOKS.max, pixels: 4, over: Math.max(1, 2 / devicePixelRatio) };
-      await bring(pose);
-      const city = now;
-      if (city && standing())
-        shot = picture(stage, (n) => {
-          city.draw(n);
-        });
-    },
-    // How far it is, from 0 to 1.
-    taken: () => shot?.done ?? 0,
-    keep(then: (b: Blob) => void) {
-      shot?.show();
-      R.domElement.toBlob((b) => {
-        if (b) then(b);
-      });
-    },
-    ride() {
-      posing = false;
-      drop();
-      stage.own.visible = true;
-      follow();
-    },
     ready: () => now !== null,
     // The X-ray view has colours with a meaning, so they stay plain.
     hide(yes: boolean) {

@@ -113,13 +113,3 @@ test('High draws fewer dots when it misses 60 a second, but not for a screen tha
   const thirty = fewer(33.3);
   assert.deepEqual([33.4, 33.4, 33.4, 33.4].map(thirty), [false, false, false, false]);
 });
-test('the drawings of one picture are spread evenly over a dot', () => {
-  const at = Array.from({ length: 128 }, (_, i) => [extra.even(i + 1, 2), extra.even(i + 1, 3)]);
-  for (const side of [0, 1]) {
-    const mean = at.reduce((s, p) => s + p[side], 0) / at.length;
-    assert.ok(Math.abs(mean - 0.5) < 0.01, `${mean}`);
-  }
-  for (let x = 0; x < 4; x++)
-    for (let y = 0; y < 4; y++)
-      assert.ok(at.filter(([a, b]) => Math.floor(a * 4) === x && Math.floor(b * 4) === y).length >= 6);
-});

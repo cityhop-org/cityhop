@@ -12,17 +12,15 @@ const TURNS = [
   [8, 3],
   [24, 13],
 ];
-// compare: whether the chip says by itself what lies in the shade. extra/soft.ts looks at the distances instead.
-export function shadows(size: number, reach: readonly number[], compare = true) {
-  const deep = reach.map(() => 1),
-    maps = reach.map((r, i) => {
+export function shadows(size: number, reach: readonly number[]) {
+  const maps = reach.map((r, i) => {
       const cam = new T.OrthographicCamera(-r, r, r, -r, 0, MOST + r * 2);
       return {
         r,
         i,
         turn: TURNS[i],
         cam,
-        target: depthTarget(size, size, compare),
+        target: depthTarget(size, size, true),
         matrix: new T.Matrix4(),
         fresh: true,
       };
@@ -47,7 +45,6 @@ export function shadows(size: number, reach: readonly number[], compare = true) 
     middle.addScaledVector(right, Math.round(x / dot) * dot - x).addScaledVector(up, Math.round(y / dot) * dot - y);
     const back = Math.min(MOST, HIGH / Math.max(0.05, sun.y)) + m.r;
     m.cam.far = back + m.r * 4;
-    deep[m.i] = m.cam.far;
     m.cam.updateProjectionMatrix();
     m.cam.position.copy(middle).addScaledVector(sun, back);
     m.cam.lookAt(middle);
@@ -56,13 +53,11 @@ export function shadows(size: number, reach: readonly number[], compare = true) 
   };
   return {
     maps,
-    deep,
     // n: which frame it is.
-    // all: every map, and not only whose turn it is.
-    draw(R: T.WebGLRenderer, n: number, all: boolean, eye: T.PerspectiveCamera, sun: T.Vector3, things: Casters) {
+    draw(R: T.WebGLRenderer, n: number, eye: T.PerspectiveCamera, sun: T.Vector3, things: Casters) {
       way.set(0, 0, -1).applyQuaternion(eye.quaternion).setY(0).normalize();
       for (const m of maps) {
-        if (!all && !m.fresh && n % m.turn[0] !== m.turn[1]) continue;
+        if (!m.fresh && n % m.turn[0] !== m.turn[1]) continue;
         m.fresh = false;
         place(m, eye.position, sun);
         R.setRenderTarget(m.target);

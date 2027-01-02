@@ -3,13 +3,12 @@
 import * as T from '../../vendor/three.module.min.js';
 import type { Casters } from './casters.ts';
 import { VALUES } from './light.ts';
-import type { Uniforms } from './pass.ts';
 import { depthTarget, empty, pass } from './pass.ts';
 const FAR = 260; // metres: beyond it a corner is a few dots wide, and its squares need not be drawn for this
 const SLICES = [0, 2, 3],
   STEPS = [0, 4, 7];
 // uFarP: half the view at a distance of one, and the near and far planes.
-export const WHERE = `uniform highp sampler2D uFar;uniform vec4 uFarP;
+const WHERE = `uniform highp sampler2D uFar;uniform vec4 uFarP;
 float far(ivec2 i){float d=texelFetch(uFar,i,0).r;return uFarP.z*uFarP.w/(uFarP.w-d*(uFarP.w-uFarP.z));}`;
 const AO = (q: 1 | 2) => `${WHERE}
 vec3 at(ivec2 i,vec2 s){float z=far(i);return vec3(((vec2(i)+.5)/s*2.-1.)*uFarP.xy*z,-z);}
@@ -33,18 +32,11 @@ const SMOOTH = `uniform sampler2D uA;
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),E=textureSize(uA,0)-1;vec2 m=texelFetch(uA,i,0).rg;float s=0.,w=0.;
 for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 a=texelFetch(uA,clamp(i+ivec2(x,y),ivec2(0),E),0).rg;float k=max(0.,1.-abs(a.g-m.g)/(.04*m.g+.05))+1e-4;s+=a.r*k;w+=k;}
 gl_FragColor=vec4(s/w,m.g,0.,1.);}`;
-// Another way to work it out, see extra/bounce.ts.
-export interface Recipe {
-  work: string;
-  smooth: string;
-  far: number; // metres
-  uniforms: Uniforms;
-}
-export function corners(quality: 1 | 2, other?: Recipe) {
+export function corners(quality: 1 | 2) {
   const depth = depthTarget(1, 1, false),
     two = () =>
       new T.WebGLRenderTarget(1, 1, {
-        format: other ? T.RGBAFormat : T.RGFormat,
+        format: T.RGFormat,
         type: T.HalfFloatType,
         minFilter: T.NearestFilter,
         magFilter: T.NearestFilter,
@@ -53,14 +45,12 @@ export function corners(quality: 1 | 2, other?: Recipe) {
     raw = two(),
     done = two(),
     P = VALUES.uFarP.value,
-    end = other?.far ?? FAR,
     eye = new T.PerspectiveCamera(),
-    work = pass(other?.work ?? AO(quality), {
-      ...other?.uniforms,
+    work = pass(AO(quality), {
       uFar: { value: depth.depthTexture },
       uFarP: { value: P },
     }),
-    smooth = pass(other?.smooth ?? SMOOTH, {
+    smooth = pass(SMOOTH, {
       uFar: { value: depth.depthTexture },
       uFarP: { value: P },
       uA: { value: raw.texture },
@@ -76,13 +66,13 @@ export function corners(quality: 1 | 2, other?: Recipe) {
     },
     draw(R: T.WebGLRenderer, cam: T.PerspectiveCamera, things: Casters) {
       const tall = Math.tan((cam.fov * Math.PI) / 360);
-      P.set(tall * cam.aspect, tall, cam.near, end);
+      P.set(tall * cam.aspect, tall, cam.near, FAR);
       eye.position.copy(cam.position);
       eye.quaternion.copy(cam.quaternion);
       eye.fov = cam.fov;
       eye.aspect = cam.aspect;
       eye.near = cam.near;
-      eye.far = end;
+      eye.far = FAR;
       eye.updateProjectionMatrix();
       eye.updateMatrixWorld();
       R.setRenderTarget(depth);

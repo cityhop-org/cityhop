@@ -62,13 +62,13 @@ export function ROAD(text: string, look: Look) {
   };
   put(
     'varying vec2 vG;uniform float uRich;',
-    `varying vec2 vG;uniform float uRich,uAbove;float fH,fTar,fGr;
+    `varying vec2 vG;uniform float uRich;float fH,fTar;
 // How far it is to the closest edge between stones, and what colour the stone has.
 vec2 stones(vec2 p){vec2 i=floor(p),f=p-i;float a=9.,b=9.,c=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),o=fract(sin(vec2(dot(i+g,vec2(127.1,311.7)),dot(i+g,vec2(269.5,183.3))))*43758.5);float d=length(g+o-f);if(d<a){b=a;a=d;c=o.x;}else b=min(b,d);}return vec2(b-a,c);}`,
   );
   put(
     '// Worn asphalt: broad lighter',
-    `float tar=(1.-grass)*step(diffuseColor.r,.25)*step(abs(diffuseColor.r-diffuseColor.b),.05);fTar=tar;fH=0.;fGr=grass;
+    `float tar=(1.-grass)*step(diffuseColor.r,.25)*step(abs(diffuseColor.r-diffuseColor.b),.05);fTar=tar;fH=0.;
 if(d<32.){float a=1.-smoothstep(9.,32.,d);if(tar>.5){vec2 s=stones(vG*70.),l=stones(vG*.3+ns(vG*1.1)*.3+ns(vG*7.)*.05);float top=smoothstep(.02,.4,s.x);
  diffuseColor.rgb*=mix(1.,(.72+.36*top)*(.8+.5*s.y*s.y),a);fH=top*.0035*a;float cr=(1.-smoothstep(.0,.016,l.x))*smoothstep(.6,.66,ns(vG*.13+4.))*a;diffuseColor.rgb*=1.-.6*cr;fH-=cr*.006;}
  else if(grass<.5){float g=ns(vG*90.)*.6+ns(vG*190.)*.4;diffuseColor.rgb*=1.+(g-.5)*.2*a;fH=g*.0012*a;}
@@ -89,7 +89,7 @@ export function GROUND(text: string, look: Look) {
   const put = (line: string, by: string) => {
     f = swap(f, line, by);
   };
-  put('varying vec2 vG;uniform float uT', `uniform float uAbove;float fWet,fH,fGr;varying vec2 vG;uniform float uT`);
+  put('varying vec2 vG;uniform float uT', `float fWet,fH,fGr;varying vec2 vG;uniform float uT`);
   put('vec4 w=texture2D(uW,vMapUv);', 'vec4 w=texture2D(uW,vMapUv);fWet=smoothstep(.4,.6,w.r)*(1.-step(.5,w.g));');
   if (look.detail) {
     // Blades: thin strokes that lean all ways, darker at their foot.

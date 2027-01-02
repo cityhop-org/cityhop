@@ -132,12 +132,12 @@ test('graphics up and down again', async (t) => {
   const before = await picture(page),
     first = await chip();
   await pick(page, 'High');
-  assert.equal(extra(), 0, 'and High nothing of Max');
+  assert.equal(extra(), 0, 'and High nothing of Ultra');
   await pick(page, 'Normal');
   const had = await chip();
   // At most the signs of the garden, which nobody had looked at yet: a picture of 512 by 512.
   assert.ok(had.bytes - first.bytes < 2.5e6, `${first.bytes} bytes on the chip became ${had.bytes}`);
-  for (const name of ['High', 'Ultra', 'Max', 'High']) {
+  for (const name of ['High', 'Ultra', 'High']) {
     await pick(page, name);
     const now = await picture(page);
     assert.ok((await differ(page, before, now)) > 20, `${name} looks different`);
@@ -154,21 +154,6 @@ test('graphics up and down again', async (t) => {
   await open();
   await page.waitForFunction(() => ride.picture.ready(), null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('city-ride-ui')).graphics === 'high'));
-  // A picture: everything stands still, it can be saved, and then High goes on.
-  const still = () => page.evaluate(() => [ride.me.x, ride.me.y, ride.me.a].join());
-  await page.click('#menu');
-  await page.click('#shoot');
-  const from = await still();
-  await page.keyboard.down('ArrowUp');
-  await page.waitForFunction(() => ride.picture.taken() === 1, null, { timeout: 60000 });
-  assert.equal(await still(), from);
-  await page.keyboard.up('ArrowUp');
-  const [saved] = await Promise.all([page.waitForEvent('download'), page.click('#shot button:has-text("Save")')]);
-  assert.equal(saved.suggestedFilename(), 'cityhop-new-york-manhattan.png');
-  assert.ok(statSync(await saved.path()).size > 100e3);
-  await page.click('#shot button:has-text("Back")');
-  await page.waitForFunction(() => ride.picture.ready() && !ride.picture.posing(), null, { timeout: 30000 });
-  assert.ok(!(await page.evaluate(() => document.body.classList.contains('bare'))));
   // The X-ray view shows plain colours with a meaning, without shadows on them.
   await page.evaluate(() => ride.picture.hide(true));
   assert.equal(await page.evaluate(() => ride.picture.ready()), false);

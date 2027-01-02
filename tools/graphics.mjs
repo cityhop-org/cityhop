@@ -42,7 +42,7 @@ const NONE = {
   extra: [],
   farther: 0,
 };
-const { high, ultra, max } = LOOKS,
+const { high, ultra } = LOOKS,
   ALL = {
     normal: 'normal',
     bare: NONE,
@@ -58,8 +58,8 @@ const { high, ultra, max } = LOOKS,
     high,
     picked: 'high', // as someone who picks it gets it: with fewer dots when it is too slow
     ultra,
-    max,
-    ...Object.fromEntries(max.extra.map((e) => [e, { ...ultra, extra: e === 'haze' ? ['soft', e] : [e] }])),
+    // What only Ultra has, each alone on High.
+    ...Object.fromEntries(ultra.extra.map((e) => [e, { ...high, extra: [e] }])),
     far: { ...ultra, farther: 1700 },
     dots: { ...ultra, pixels: 3, over: 1.5 },
   },
