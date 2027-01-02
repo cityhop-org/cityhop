@@ -227,11 +227,12 @@ let worn = false;
 export function legend(flooded: Look[] | null, burned: Look[] | null, short: boolean) {
   if (!worn) document.head.append(el('style', { textContent: CSS }));
   worn = true;
-  const line = (title: string, looks: Look[]) =>
+  const line = (title: string, looks: Look[], empty: string) =>
     el(
       'ul',
       {},
       el('li', {}, el('b', { textContent: title })),
+      !looks.length && el('li', { textContent: empty }),
       ...looks.map((look) => {
         const i = el('i');
         i.style.backgroundImage = `url(${tile(look).toDataURL()})`;
@@ -241,8 +242,8 @@ export function legend(flooded: Look[] | null, burned: Look[] | null, short: boo
   return el(
     'div',
     { className: 'risk-key' },
-    flooded && line('Flood', flooded),
-    burned && line('Wildfire', burned),
+    flooded && line('Flood', flooded, 'minimal hazard'),
+    burned && line('Wildfire', burned, 'low all over'),
     el('p', {
       textContent: short
         ? 'No pattern: low, not \u201cno risk\u201d'
