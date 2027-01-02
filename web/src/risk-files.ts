@@ -168,31 +168,33 @@ function moveOf(code: string): Move {
     [a] = beyond.move.spot(code, [1000, 0]);
   return { s: (a - x) / 1000, x, y };
 }
-const floods = new Map<string, Promise<FloodMap | null>>(),
-  fires = new Map<string, Promise<FireMap | null>>();
+const floods = new Map<string, Promise<Got<FloodMap>>>(),
+  fires = new Map<string, Promise<Got<FireMap>>>();
 const addressOf = async (code: string, kind: 'flood' | 'fire') =>
   code ? (await placeOf(code))(kind, `${kind}.json.gz`) : null;
 // What is known of a county: none when we have no file, lost when it did not come.
 export type Got<T> = { map: T } | 'none' | 'lost';
 async function got<T>(
-  all: Map<string, Promise<T | null>>,
+  all: Map<string, Promise<Got<T>>>,
   code: string,
   kind: 'flood' | 'fire',
   load: (u: string) => Promise<T>,
 ): Promise<Got<T>> {
   const u = await addressOf(code, kind).catch(() => null);
   if (!u) return 'none';
-  let made = all.get(code);
-  if (!made) {
-    made = load(u).catch((e: unknown) => {
+  const known = all.get(code);
+  if (known) return known;
+  const made = load(u).then(
+    (map): Got<T> => ({ map }),
+    (e: unknown): Got<T> => {
+      if (e instanceof Error && / 404$/.test(e.message)) return 'none'; // it is not there, and will not be a minute later
       all.delete(code); // the next question asks again
       console.warn(`The ${kind} map did not come`, e);
-      return null;
-    });
-    all.set(code, made);
-  }
-  const map = await made;
-  return map ? { map } : 'lost';
+      return 'lost';
+    },
+  );
+  all.set(code, made);
+  return made;
 }
 export const flood = (code: string) =>
   got(floods, code, 'flood', async (u) => {
