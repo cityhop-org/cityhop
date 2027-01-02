@@ -17,6 +17,7 @@ You need Node 24 or newer (`.nvmrc` has the version, for fnm and nvm), [pnpm](ht
     make browser  # once: a browser for the tests, so they leave your own Chrome alone
     make smoke    # rides through the game in Chrome
     make look     # pictures of every screen at three sizes, and a list of layout problems
+    make video    # the README's video, from the real game; make pictures for its pictures
     make brand    # after changing web/logo.svg: redraws the share card and icons from it
 
 ## Build the maps

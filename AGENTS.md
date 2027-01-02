@@ -2,6 +2,16 @@
 
 Cityhop is a 3D map of US cities in the browser, built from open data. Where things are: [docs/code-map.md](docs/code-map.md). How to work on it: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## What it is for, and how we choose
+
+> **Get a feel for a place before you go.** Look up any US address, explore the neighborhood, and find out if you'd want to live there.
+>
+> **How we choose:** useful first, then fast, then realistic.
+>
+> **What we don't do:** try to look exactly like real life, slow things down for looks, or pass off a guess as a fact.
+
+So: the first picture within a second. Send facts, not pictures. Mark a guess as one on screen. In doubt, pick what helps someone decide where to live.
+
 ## Keys and private data
 
 This repository is public, and so is its whole history.
