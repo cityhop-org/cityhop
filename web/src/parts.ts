@@ -4,7 +4,7 @@
 import type { Building } from './formats.ts';
 import type { PartRecord, PartsFile, PartsOf } from './parts-file.ts';
 import type { Shift } from './shift.ts';
-import type { Ground, Item, Point, Tile, Wall } from './types.ts';
+import type { ByHand, Ground, InParts, Item, Point, Tile, Wall } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
 import { counties, onJoin } from './county.ts';
 import { originOf, placeOf } from './files.ts';
@@ -36,6 +36,13 @@ interface Group {
   to: (x: number, y: number) => Point;
   code: string; // its county, '' for a town of its own
 }
+// A landmark made by hand, see landmarks.ts. n: the building it stands for, -1 when the map has none. shows: what moves and shines.
+export interface Made {
+  n: number;
+  by: ByHand;
+  draw: (k: Kit) => { walls: Wall[]; shows: T.Mesh[] };
+}
+type Making = (t: Tile, ground: Ground) => Made[];
 const SAME = 0.35, // metres between a corner in this file and in the map, which another county rounds in its own way
   AROUND = 200, // metres a building can reach from its first corner
   CLOSE = 900, // within this the old block sinks away, beyond it is just gone
@@ -235,16 +242,45 @@ function raise(k: Kit, t: Tile, g: Group, n: number, also: Set<number>, ground: 
   });
   return { walls, guess };
 }
-// Everything drawn for one square.
-export function design(t: Tile, groups: Group[], ground: Ground) {
+// Draws the landmarks of a square that are made by hand, and returns what of them moves and shines.
+function byHand(
+  k: Kit,
+  made: Made[],
+  { of, sized, alone, things }: Pick<InParts, 'of' | 'sized' | 'alone' | 'things'>,
+) {
+  const all: T.Mesh[] = [];
+  for (const { n, by, draw } of made) {
+    if (of.has(n)) continue;
+    const from = k.n,
+      { walls, shows } = draw(k);
+    sized.push([from, k.n, by.size.from === 'scan']);
+    all.push(...shows);
+    if (n >= 0) of.set(n, { walls, count: 1, guessed: false, made: by });
+    else {
+      alone.push(...walls);
+      things.push({ walls, made: by });
+    }
+  }
+  return all;
+}
+// What shines comes and goes with the mesh.
+function joined(mesh: T.Mesh | null, shows: T.Mesh[]) {
+  for (const o of shows) mesh?.add(o);
+  return mesh;
+}
+// Everything drawn for one square. made: its landmarks made by hand, which come before what the map has of them.
+export function design(t: Tile, groups: Group[], ground: Ground, made: Made[] = []) {
   const k = new Kit(4096),
-    of = new Map<number, { walls: Wall[]; count: number; guessed: boolean }>(),
+    of: InParts['of'] = new Map(),
+    sized: InParts['sized'] = [],
+    things: InParts['things'] = [],
     also = new Set<number>(),
     guess: Point[] = [],
     alone: Wall[] = [],
     b = t.entries ?? [],
     X = t.i * S,
     Y = t.j * S;
+  const shows = byHand(k, made, { of, sized, alone, things });
   for (const g of groups) {
     const [, , corners, more, records] = g.of,
       n = corners ? find(b, g.x - X, g.y - Y, corners) : -1;
@@ -254,16 +290,16 @@ export function design(t: Tile, groups: Group[], ground: Ground) {
         m = find(b, u - X, v - Y, c);
       if (m >= 0 && m !== n) also.add(m);
     }
-    const made = raise(k, t, g, n, also, ground);
-    guess.push(...made.guess);
+    const drawn = raise(k, t, g, n, also, ground);
+    guess.push(...drawn.guess);
     if (!corners) {
-      alone.push(...made.walls);
+      alone.push(...drawn.walls);
       continue;
     }
-    of.set(n, { walls: made.walls, count: records.length, guessed: made.guess.length > 0 });
+    of.set(n, { walls: drawn.walls, count: records.length, guessed: drawn.guess.length > 0 });
   }
   for (const n of of.keys()) also.delete(n);
-  return { mesh: k.mesh(), of, also, guess, alone };
+  return { mesh: joined(k.mesh(), shows), of, also, guess, sized, alone, things };
 }
 // The old block of a building as a mesh of its own, a hair larger so that it hides the new walls until it is gone.
 function ghost(t: Tile, it: Item) {
@@ -292,12 +328,14 @@ interface Sinking {
   mesh: T.Mesh;
   age: number;
 }
+const isIn = (d: Pick<InParts, 'of' | 'also'> | undefined, n: number) => !!d && (d.of.has(n) || d.also.has(n));
 // Who asks for less motion sees the new building at once. Node has no such question.
 const calm = 'matchMedia' in globalThis ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 export function buildingParts() {
   const asked = new Set<string>(),
     sinking: Sinking[] = [];
-  let groups = new Map<string, Group[]>();
+  let groups = new Map<string, Group[]>(),
+    making: Making = () => [];
   const bridges: Deck[] = [];
   const sink = (t: Tile, it: Item) => {
     const mesh = calm?.matches ? null : ghost(t, it);
@@ -305,26 +343,34 @@ export function buildingParts() {
     t.g?.add(mesh);
     sinking.push({ mesh, age: 0 });
   };
-  const draw = (t: Tile, soft: boolean) => {
-    const list = groups.get(key(t.i, t.j)),
-      { H } = t;
-    if (!list || !H || !t.g || t.parts) return;
-    const d = design(t, list, (x, y) => hgt({ H }, x, y));
+  // Takes away the blocks of what is drawn in parts now.
+  const clear = (t: Tile, d: Pick<InParts, 'of' | 'also'>, soft: boolean, had?: InParts) => {
+    for (const it of t.items ?? [])
+      if (isIn(d, it.n)) {
+        hide(t, it, true);
+        if (soft && !isIn(had, it.n) && Math.hypot(t.i * S + it.x - me.x, t.j * S + it.y - me.y) < CLOSE) sink(t, it);
+      }
+  };
+  // had: the same square before, when it only gets more of them.
+  const draw = (t: Tile, soft: boolean, had?: InParts) => {
+    const { H } = t;
+    if (!H || !t.g || t.parts) return;
+    const ground: Ground = (x, y) => hgt({ H }, x, y),
+      list = (on('parts') && groups.get(key(t.i, t.j))) || [],
+      made = on('landmarks') ? making(t, ground) : [];
+    if (!list.length && !made.length) return;
+    const d = design(t, list, ground, made);
     if (!d.mesh) return;
     t.parts = { ...d, mesh: d.mesh };
     t.g.add(d.mesh);
     t.solids = undefined;
     t.picks = null;
     unhang(t);
-    for (const it of t.items ?? [])
-      if (d.of.has(it.n) || d.also.has(it.n)) {
-        hide(t, it, true);
-        if (soft && Math.hypot(t.i * S + it.x - me.x, t.j * S + it.y - me.y) < CLOSE) sink(t, it);
-      }
+    clear(t, d, soft, had);
   };
   // The street on the water goes last, every time, since take() gives it back.
-  const put_ = (t: Tile, soft: boolean) => {
-    draw(t, soft);
+  const put_ = (t: Tile, soft: boolean, had?: InParts) => {
+    draw(t, soft, had);
     bury(t);
   };
   const take = (t: Tile) => {
@@ -332,11 +378,26 @@ export function buildingParts() {
     t.rehang?.();
     if (!t.parts) return;
     t.parts.mesh.removeFromParent();
-    t.parts.mesh.geometry.dispose();
+    t.parts.mesh.traverse((o) => {
+      if (o instanceof T.Mesh && o.geometry instanceof T.BufferGeometry) o.geometry.dispose();
+    });
     t.parts = undefined;
     t.solids = undefined;
     t.picks = null;
     for (const it of t.items ?? []) if (it.gone) hide(t, it, false);
+  };
+  // Draws a square's again, because there is more to know about it or a switch was turned.
+  const redo = (t: Tile, soft: boolean) => {
+    const had = t.parts;
+    take(t);
+    put_(t, soft, had);
+  };
+  // For a switch of landmarks or their arrival: most squares have none and stay as they are.
+  const again = (t: Tile, soft = false) => {
+    const { H } = t,
+      had = [...(t.parts?.of.values() ?? [])].some((q) => q.made) || !!t.parts?.things.length;
+    if (!had && !(H && on('landmarks') && making(t, (x, y) => hgt({ H }, x, y)).length)) return;
+    redo(t, soft);
   };
   const fetch = async (code: string) => {
     const u = code ? (await placeOf(code))('parts', 'parts.json.gz') : DATA + 'parts.json.gz';
@@ -350,8 +411,8 @@ export function buildingParts() {
     bridges.push(...decksOf(d, by));
     if (on('parts')) decks.splice(0, decks.length, ...bridges);
     for (const t of tiles.values()) {
-      take(t); // one on a county line can have some from next door already
-      put_(t, true);
+      // One on a county line can have some from next door already, and one with a landmark too.
+      redo(t, true);
     }
   };
   const bring = () => {
@@ -366,18 +427,24 @@ export function buildingParts() {
       }
   };
   built.push((t) => {
-    if (on('parts')) put_(t, false);
+    put_(t, false);
   });
   onJoin(bring);
   onSource('parts', (yes) => {
     bring();
     decks.splice(0, decks.length, ...(yes ? bridges : []));
-    for (const t of tiles.values())
-      if (yes) put_(t, false);
-      else take(t);
+    for (const t of tiles.values()) redo(t, false);
+  });
+  onSource('landmarks', () => {
+    for (const t of tiles.values()) again(t);
   });
   bring();
   return {
+    // Who makes landmarks by hand, once that is here.
+    made(f: Making) {
+      making = f;
+      for (const t of tiles.values()) again(t, true);
+    },
     step(dt: number) {
       for (let i = sinking.length - 1; i >= 0; i--) {
         const s = sinking[i],

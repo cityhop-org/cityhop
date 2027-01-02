@@ -1,9 +1,12 @@
 """Sea, lakes, rivers and beaches: python -m pipeline.water [county code ...]   (no codes: every finished county, then New York)
 
 Water comes from the Census AREAWATER files, one per county, public domain. They hold whole coasts and large lakes, which
-OpenStreetMap stores as relations that the map build does not read. Beaches come from OpenStreetMap. Writes us/<code>.water.json.gz:
-{"squares": {"i_j": [[kind, ring, ring, ...], ...]}} with kind 0 water, 1 sand, 2 sea, and rings as whole metres from the square's
-south-west corner. A point inside an odd number of rings is in the shape, so islands are simply more rings."""
+OpenStreetMap stores as relations that the map build does not read. But the Census leaves out most water that people made: ponds in parks,
+the lake before a hotel, large pools. Those come from OpenStreetMap, where the Census has nothing. So do beaches and fountains.
+
+Writes us/<code>.water.json.gz: {"squares": {"i_j": [[kind, ring, ring, ...], ...]}} with kind 0 water, 1 sand, 2 sea, 3 fountains, and
+rings as whole metres from the square's south-west corner. A point inside an odd number of rings is in the shape, so islands are simply more
+rings. The one ring of kind 3 is no outline: each of its points is a jet of water, and they have one decimal."""
 
 import functools
 import gzip
@@ -15,15 +18,29 @@ import sys
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 
+import numpy as np
+import osmium
 import shapefile
 
-from . import records, sources, tiles
-from .geo import TILE, Projection
+from . import around, records, sources, tiles
+from .geo import TILE, Projection, signed_area, tile_of
+from .minimap import simplify
 
 RAW, OUT = "raw/us", "us"
 YEAR = 2024
 BEACHES = f"{RAW}/water/beaches.jsonl"
-WATER, SAND, SEA = 0, 1, 2
+WATER, SAND, SEA, JETS = 0, 1, 2, 3
+LEAST = 300  # square metres. Home pools are smaller: thousands of them, in a file that the first picture waits for
+ROUND = 1.5  # metres that a shore may be off: the game draws water in spots of 2
+SHARE = 0.3  # of a water on the map that the Census has too. Then it is the same one, and the Census knows its islands
+DRY = {"detention", "infiltration", "dry"}  # basins that only fill up after rain
+NO_JET = {
+    "bubbler",
+    "drinking",
+    "bottle_refill",
+    "stone_block",
+    "splash_pad",
+}  # called fountains, without water to look at
 NOT_WATER = {"H2025", "H2081"}  # swamps and glaciers
 TOWNS = (("raw/nyc", "web/data/nyc", ["36061", "36047", "36081", "36005", "34017", "34003"]),)
 TIDAL = {
@@ -148,6 +165,70 @@ def by_square(rings, wanted):
     return out
 
 
+def is_wet(tags):
+    """Whether an outline on the map is water all year round, under the open sky. In a desert most basins are dry."""
+    if tags.get("intermittent") == "yes" or tags.get("seasonal", "no") != "no" or tags.get("basin") in DRY:
+        return False
+    if {tags.get("indoor"), tags.get("covered"), tags.get("tunnel")} & {"yes", "culvert"}:
+        return False
+    return (
+        tags.get("natural") == "water"
+        or tags.get("landuse") == "reservoir"
+        or tags.get("leisure") == "swimming_pool"
+        or (tags.get("amenity") == "fountain" and tags.get("fountain") not in NO_JET)
+    )
+
+
+def mapped(code):
+    """([ring of (lon, lat), ...] of every water on the map of a county, [(lon, lat), ...] of every jet of a fountain)."""
+    path = f"{RAW}/counties/{code}.osm.pbf"
+    rings, jets, basins = [], [], []
+    if not os.path.exists(path):
+        return rings, jets
+    found = osmium.FileProcessor(path).with_locations()
+    for o in found.with_filter(osmium.filter.KeyFilter("natural", "landuse", "leisure", "amenity")):
+        tags = dict(o.tags)
+        fountain = tags.get("amenity") == "fountain" and tags.get("fountain") not in NO_JET
+        if o.is_node():
+            if fountain and tags.get("indoor") != "yes":
+                jets.append((o.location.lon, o.location.lat))
+        elif o.is_way() and o.is_closed() and len(o.nodes) > 3 and is_wet(tags):
+            if all(n.location.valid() for n in o.nodes):
+                rings.append([(n.location.lon, n.location.lat) for n in o.nodes])
+                if fountain:
+                    basins.append(rings[-1])
+    # A fountain that is drawn as a basin only has one jet, in its middle.
+    some = np.array(jets, float).reshape(-1, 2)
+    for ring in basins:
+        if not around.inside(some, [np.array(ring, float)]).any():
+            jets.append(tuple(np.mean(ring[:-1], axis=0)))
+    return rings, jets
+
+
+def missing(rings, known):
+    """Those of the rings that are large enough and mostly lie outside the shapes we know. All in metres."""
+    boxes = [(r := np.concatenate([np.array(p, float) for p in rings_]), r.min(0), r.max(0))[1:] for rings_ in known]
+    low = np.array([b[0] for b in boxes]).reshape(-1, 2)
+    high = np.array([b[1] for b in boxes]).reshape(-1, 2)
+    out = []
+    for ring in rings:
+        if abs(signed_area(ring[:-1])) < LEAST:
+            continue
+        own = np.array(ring, float)
+        a, b = own.min(0), own.max(0)
+        spots = np.stack(np.meshgrid(*(np.linspace(a[k], b[k], 14)[1:-1] for k in (0, 1))), -1).reshape(-1, 2)
+        spots = spots[around.inside(spots, [own])]
+        if not len(spots):
+            spots = own[:-1]
+        wet = np.zeros(len(spots), bool)
+        for n in np.flatnonzero((low < b).all(1) & (high > a).all(1)):
+            wet |= around.inside(spots, [np.array([*p, p[0]], float) for p in known[n]])
+        if wet.mean() <= SHARE:
+            line = simplify(ring, ROUND)
+            out.append(line if len(line) > 3 else ring)
+    return out
+
+
 def build(keys, projection, codes, tidal=()):
     wanted, squares = {}, {}
     for i, j in keys:
@@ -160,9 +241,20 @@ def build(keys, projection, codes, tidal=()):
         (SAND, rings) for b, rings in all_beaches() if b[0] <= east and b[2] >= west and b[1] <= north and b[3] >= south
     ]
     shapes += [(SEA if sea else WATER, rings) for code in codes for sea, rings in areas(code, tidal)]
+    shapes = [(kind, [local(r) for r in rings]) for kind, rings in shapes]
+    found = [mapped(code) for code in codes]
+    known = [rings for kind, rings in shapes if kind != SAND]
+    shapes += [(WATER, [ring]) for ring in missing([local(r) for rings, _ in found for r in rings], known)]
     for kind, rings in shapes:
-        for (i, j), parts in by_square([local(r) for r in rings], wanted).items():
+        for (i, j), parts in by_square(rings, wanted).items():
             squares.setdefault(f"{i}_{j}", []).append([kind, *parts])
+    jets = {}
+    for x, y in sorted({tuple(round(v, 1) for v in p) for _, points in found for p in local(points)}):
+        i, j = tile_of(x, y)
+        if j in wanted.get(i, ()):
+            jets.setdefault(f"{i}_{j}", []).extend((round(x - i * TILE, 1), round(y - j * TILE, 1)))
+    for key, ring in jets.items():
+        squares.setdefault(key, []).append([JETS, ring])
     return {"squares": squares}
 
 

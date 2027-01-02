@@ -421,7 +421,7 @@ All numbers are finite. Lists of points have a y for every x. Besides that:
 | origins (checked in `web/src/origins-file.ts`) | letters from A to X, a count, a number | origins.ts, which also compares number and print with the square | that square is unknown |
 | roofs | as many heights and as many roofs as it says there are buildings, all from 0 | `measured` in square.ts, which also compares number and print with the square | that square keeps its estimates |
 | photos | whole numbers from 0, three bytes of colour a building | `recolour` in square.ts | that square keeps its painted ground |
-| water | kind 0, 1 or 2 | `mask` in water.ts would draw any other kind as water | the shape goes |
+| water | kind 0 to 3 | `mask` in water.ts would draw any other kind as water | the shape goes |
 | sold | months as `2026-07` | `when` in sold.ts | the sale goes |
 | house numbers | seven numbers a piece, the third 0 or 1 | addresses.ts | the street goes |
 | exact house numbers: list | a source with a name, a licence and links for both | the credit, without which they may not be shown | refused, and the ranges answer |
