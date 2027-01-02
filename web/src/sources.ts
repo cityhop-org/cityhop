@@ -120,6 +120,14 @@ export const SOURCES: Source[] = [
     town: 'districts.json.gz',
     line: true,
   },
+  {
+    id: 'zones',
+    name: 'School zone lines',
+    by: 'States, cities and school districts',
+    file: ['zones', 'zones.json.gz'],
+    town: 'zones.json.gz',
+    line: true,
+  },
   { id: 'cities', name: 'City and town lines', by: 'US Census', line: true },
   { id: 'zips', name: 'Zip code lines', by: 'US Census', line: true },
 ];
@@ -164,6 +172,7 @@ const KIND: [id: string, file: RegExp][] = [
   ['objects', /objects\.json/],
   ['layers', /layers\.json/],
   ['districts', /districts\.json/],
+  ['zones', /zones\.json/],
   ['prices', /prices\.json/],
   ['more', /find|addr|ways|points|facts|schools|around|beside|streets\/|places|destinations|minimap|coverage|dates/],
 ];

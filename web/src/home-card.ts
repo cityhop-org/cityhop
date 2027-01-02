@@ -15,6 +15,7 @@ import { prices } from './prices.ts';
 import { lookedUp } from './target.ts';
 import { numberAt } from './addresses.ts';
 import { districtPart } from './district-part.ts';
+import { zonePart } from './zone-part.ts';
 import { hasRecords, recordOf } from './home-facts.ts';
 import { nearbyPart } from './nearby.ts';
 import { away, el, estimate, opener } from './home-parts.ts';
@@ -98,7 +99,7 @@ export function homeCard(
 ) {
   let around: ReturnType<typeof nearbyPart> | null = null,
     place = el('p', { className: 'where' }),
-    school: Node | null = null,
+    school: Node[] = [],
     keep: ReturnType<typeof saveButton> | null = null,
     now: Home | { id: string } | null = null, // only an id: the card is about a spot
     lit: ReturnType<typeof outline> | null = null,
@@ -259,7 +260,7 @@ export function homeCard(
       ...why,
       ...(sales ? [sales] : []),
       ...(keep ? [keep.rest] : []),
-      ...(school ? [school] : []),
+      ...school,
       ...(around ? [around.root] : []),
       el(
         'nav',
@@ -290,7 +291,7 @@ export function homeCard(
     far.watch(q);
     known = null;
     dark();
-    school = districtPart(q.at);
+    school = [districtPart(q.at), zonePart(q.at)];
     around = nearbyPart(q.at, { me, go });
     keep = saveButton(q);
     // Its line is there from the start, so nothing moves when the words come.

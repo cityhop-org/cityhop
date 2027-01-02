@@ -1,0 +1,61 @@
+{
+ "name": "Hawaii State Department of Education, Hawaii Statewide GIS Program",
+ "url": "https://www.arcgis.com/home/item.html?id=98b51f24a518451f9b8b981e22ed2470",
+ "licence": "Public domain",
+ "licence_url": "https://www.arcgis.com/home/item.html?id=98b51f24a518451f9b8b981e22ed2470",
+ "says": "are public domain",
+ "year": "2024-25",
+ "kind": "arcgis",
+ "states": [
+  "15"
+ ],
+ "note": "Hawaii also has charter and immersion schools, and families can ask for another school.",
+ "layers": [
+  {
+   "address": "https://geodata.hawaii.gov/arcgis/rest/services/AdminBnd/MapServer/17",
+   "item": "98b51f24a518451f9b8b981e22ed2470",
+   "zones": [
+    {
+     "level": 0,
+     "name": "elem_desc",
+     "grades": [
+      "grade_from",
+      "grade_to"
+     ],
+     "skip": "^Future "
+    }
+   ]
+  },
+  {
+   "address": "https://geodata.hawaii.gov/arcgis/rest/services/AdminBnd/MapServer/18",
+   "item": "17b2deb9807b49b7909555fbcacbe8fc",
+   "zones": [
+    {
+     "level": 1,
+     "name": "int_desc",
+     "grades": [
+      "grade_from",
+      "grade_to"
+     ],
+     "skip": "^Future "
+    }
+   ]
+  },
+  {
+   "address": "https://geodata.hawaii.gov/arcgis/rest/services/AdminBnd/MapServer/19",
+   "item": "2db5b0f46e114b349f0ff5f868526da6",
+   "zones": [
+    {
+     "level": 2,
+     "name": "high_desc",
+     "grades": [
+      "grade_from",
+      "grade_to"
+     ],
+     "skip": "^Future "
+    }
+   ]
+  }
+ ],
+ "added_by": "zackasaurus"
+}
