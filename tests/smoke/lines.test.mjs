@@ -602,10 +602,10 @@ test('flood and wildfire: one line on the card, what it means behind it, and two
       const [end, top, lines] = await page.evaluate(() => [
         document.getElementById('hud').getBoundingClientRect().bottom,
         document.getElementById('map').getBoundingClientRect().top,
-        [...document.querySelectorAll('#map .risk-key > div')].map((e) => e.offsetHeight),
+        [...document.querySelectorAll('#map .risk-key > ul')].map((e) => e.offsetHeight),
       ]);
       assert.ok(top >= end, `the map begins at ${top}, the readout ends at ${end}, in ${height}`);
-      assert.equal(lines.length, 2);
+      assert.ok(lines.length === 2 && lines.every((l) => l <= 36), `at most two rows for a layer: ${lines}`);
       await page.click('#mapx');
     }
   }

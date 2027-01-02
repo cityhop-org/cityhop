@@ -696,7 +696,7 @@ test('a click on a house shows a label over it and a card', async (t) => {
           for (const to of [0, top - 30, top - 10, top, top + 10]) {
             box.scrollTop = to;
             const a = x.getBoundingClientRect();
-            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line')]) {
+            for (const e of [line, line.querySelector('.turn'), line.querySelector('.line, .says')]) {
               const b = e.getBoundingClientRect();
               if (a.left < b.right - 0.5 && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
                 bad.push(`${e.className || 'button'} under the X at ${Math.round(to)}`);
