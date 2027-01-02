@@ -1,0 +1,42 @@
+{
+  "about": "In the form OpenAddresses uses. terms is the publisher's own page, which names the licence.",
+  "coverage": {
+    "country": "us",
+    "state": "ky"
+  },
+  "layers": {
+    "addresses": [
+      {
+        "name": "state",
+        "protocol": "ESRI",
+        "data": "https://services3.arcgis.com/ghsX9CKghMvyYjBU/arcgis/rest/services/Ky_911_Site_Structure_Address_Points_gdb/FeatureServer/1",
+        "website": "https://opengisdata.ky.gov/datasets/2834b20ab27c4b599759a873e9e2b4d2_1/about",
+        "terms": "https://www.arcgis.com/sharing/rest/content/items/2834b20ab27c4b599759a873e9e2b4d2?f=json",
+        "edited": "2026-12-17",
+        "license": {
+          "text": "CC0 1.0",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "attribution name": "Kentucky Division of Geographic Information"
+        },
+        "conform": {
+          "number": [
+            "AddNum_Pre",
+            "Add_Number",
+            "AddNum_Suf"
+          ],
+          "street": [
+            "St_PreMod",
+            "St_PreDir",
+            "St_PreTyp",
+            "St_PreSep",
+            "St_Name",
+            "St_PosTyp",
+            "St_PosDir",
+            "St_PosMod"
+          ],
+          "postcode": "Post_Code"
+        }
+      }
+    ]
+  }
+}
