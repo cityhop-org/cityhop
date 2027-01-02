@@ -2,13 +2,14 @@
 // region.ts, in the page and in the worker, so that nobody else waits for it.
 import type { Building } from '../formats.ts';
 import type { Point, Site } from '../types.ts';
-import type { Yard } from '../planting.ts';
+import type { Around, Spot } from '../planting.ts';
 import type { Planned } from '../tile-shape.ts';
 import type { Block } from './block.ts';
 import type { Kit } from './kit.ts';
 import type * as T from '../../vendor/three.module.min.js';
 import { K } from '../materials.ts';
-import { dice } from '../planting.ts';
+import { dice, pieces, row } from '../planting.ts';
+import { freeFor, insideAny } from '../real-trees.ts';
 import { area } from './footprint.ts';
 import { rgb, rng, wallQuad } from './kit.ts';
 import { done, limb, start } from './trees.ts';
@@ -49,9 +50,36 @@ export function palm(near: boolean) {
 let made: [near: T.BufferGeometry, mid: T.BufferGeometry, far: T.BufferGeometry] | null = null;
 export const palms = () => (made ??= [palm(true), palm(false), palm(false)]);
 // Walls of concrete blocks around the back yard of a house, as nearly every one in a desert town has. No map has them. Halfway to the next house,
-// or a usual distance out, from a third of the way along its side to behind it. free keeps them off streets, drives and buildings.
-const PIECE = 4;
-export function blockWalls({ out, free }: Yard, solid: Site['solid'], { x, y, u, yard }: Planned) {
+// or a usual distance out, from a third of the way along its side to behind it. None stands on a street, a drive or in a building.
+const PIECE = 4,
+  CELL = 3; // metres: pieces this close, and as long as each other, are one wall that two neighbours share
+export function blockWalls(out: Spot[], c: Around, specs: Planned[]) {
+  const shapes = [...c.outlines, ...specs.map(row)].filter((P) => P !== null),
+    solid = insideAny(shapes),
+    free = freeFor(
+      { ways: [...c.streets, ...c.lanes, ...pieces(c.drives), ...c.paths], shapes, bays: [], wet: null },
+      0.22,
+    ),
+    there = new Map<string, Spot[]>();
+  const stand = (x: number, y: number, turn: number, l: number, tint: number) => {
+    const i = Math.floor(x / CELL),
+      j = Math.floor(y / CELL);
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let b = j - 1; b <= j + 1; b++)
+        for (const w of there.get(`${a}_${b}`) ?? [])
+          if (Math.hypot(w[0] - x, w[1] - y) < PIECE * 0.6 && Math.abs(Math.sin(w[2] - turn)) < 0.4) return;
+    for (const d of [-0.4, 0, 0.4]) if (!free(x + Math.cos(turn) * d * l, y + Math.sin(turn) * d * l)) return;
+    const w: Spot = [x, y, turn, l, tint],
+      k = `${i}_${j}`,
+      here = there.get(k);
+    out.push(w);
+    if (here) here.push(w);
+    else there.set(k, [w]);
+  };
+  for (const s of specs) around(s, solid, stand);
+}
+type Stand = (x: number, y: number, turn: number, length: number, tint: number) => void;
+function around({ x, y, u, yard }: Planned, solid: (x: number, y: number) => boolean, stand: Stand) {
   if (x === undefined || y === undefined || !u || !yard) return;
   const { x0, x1, y0, y1 } = yard,
     world = (a: number, b: number): Point => [x + a * u[0] - b * u[1], y + a * u[1] + b * u[0]],
@@ -66,18 +94,14 @@ export function blockWalls({ out, free }: Yard, solid: Site['solid'], { x, y, u,
     right = x1 + room(x1, mid, 1, 0, 2.2),
     back = y1 + room((x0 + x1) / 2, y1, 0, 1, 7.5),
     front = y0 + (y1 - y0) * 0.35,
+    tint = dice(x, y, 11),
     run = (a: Point, b: Point) => {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        n = Math.max(1, Math.round(l / PIECE));
+        n = Math.max(1, Math.round(l / PIECE)),
+        turn = Math.atan2(u[1], u[0]) + Math.atan2(b[1] - a[1], b[0] - a[0]);
       for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n,
-          [p, q] = world(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t),
-          turn = Math.atan2(u[1], u[0]) + Math.atan2(b[1] - a[1], b[0] - a[0]),
-          // A neighbour has put it here already.
-          there = out.blockwall.some(
-            (w) => Math.hypot(w[0] - p, w[1] - q) < PIECE * 0.6 && Math.abs(Math.sin(w[2] - turn)) < 0.4,
-          );
-        if (!there && free(p, q, 0.3)) out.blockwall.push([p, q, turn, l / n, dice(x, y, 11)]);
+        const t = (i + 0.5) / n;
+        stand(...world(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), turn, l / n, tint);
       }
     };
   run([left, front], [left, back]);
@@ -88,7 +112,7 @@ export function blockWalls({ out, free }: Yard, solid: Site['solid'], { x, y, u,
 }
 const TALL = 300; // decimetres
 // In a casino city the map often names one building of a hotel. What stands close to it and is tall or very wide belongs to it. That is a guess.
-const BESIDE = 130, // metres
+const BESIDE = 110, // metres
   WIDE = 4500; // square metres
 export function resorts(looks: NonNullable<Site['looks']>, all: Building[], outlines: (Point[] | null)[]) {
   const middle = (P: Point[]): Point => [
@@ -100,10 +124,12 @@ export function resorts(looks: NonNullable<Site['looks']>, all: Building[], outl
       return l.hotel && P?.length ? [middle(P)] : [];
     });
   outlines.forEach((P, n) => {
-    if (!P?.length || looks.has(n) || all[n][1] === 1 || all[n][1] === 3) return;
-    const [x, y] = middle(P);
-    if (all[n][0] < TALL && Math.abs(area(P)) < WIDE) return;
-    if (hotels.some((h) => Math.hypot(h[0] - x, h[1] - y) < BESIDE)) looks.set(n, { glass: false, hotel: true });
+    const [high, kind] = all[n];
+    if (!P?.length || looks.has(n) || kind === 1 || kind === 3) return;
+    if (high < TALL && Math.abs(area(P)) < WIDE) return;
+    // To its closest corner: the halls of a casino reach far from the tower above them.
+    if (hotels.some((h) => P.some((q) => Math.hypot(h[0] - q[0], h[1] - q[1]) < BESIDE)))
+      looks.set(n, { glass: false, hotel: true });
   });
 }
 // A line of light along the top of the walls, a wider one on a tower, and up its corners.

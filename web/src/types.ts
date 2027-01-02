@@ -4,7 +4,7 @@ import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
 import type { Piece } from './lit-flats.ts';
-import type { Building, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
+import type { Building, Looks, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
 export type Vec3 = [number, number, number];
@@ -198,6 +198,7 @@ export interface Tile {
   outlines?: (Point[] | null)[];
   moved?: Map<number, Point[]>; // the walls of those that are not drawn on their outline
   entries?: Building[];
+  looks?: Looks[]; // what the map says about the looks of some of them
   doors?: Point[];
   taxed?: TaxRecord[];
   years?: number[];

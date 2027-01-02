@@ -93,8 +93,15 @@ function walling(S: Pick<Block, 'shop' | 'tower'>, r: () => number, k: number): 
   return [paved.value ? CITY[k % 8] : WALL[k % 4], K.OFFICE];
 }
 // The same with what the map says about this very building.
-function dressed(S: Pick<Block, 'shop' | 'tower'>, r: () => number, key: number, height: number, known?: Look) {
-  const [color, skin] = walling(S, r, key);
+function dressed(
+  S: Pick<Block, 'shop' | 'tower'>,
+  r: () => number,
+  k: number,
+  key: number,
+  height: number,
+  known?: Look,
+) {
+  const [color, skin] = walling(S, r, k);
   const more = S.shop || !known ? null : extra.desert?.finishOf({ seed: (key * 0.618) % 1, height, ...known });
   if (!more) return { color, skin, style: S.tower ? 1 : 0, glow: null, screen: null };
   const { wall, kind, style, glow, screen } = more;
@@ -238,8 +245,15 @@ export function plan(
     reach = Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))),
     band = BAND[(r() * 3) | 0],
     tower = !shop && H > 24,
-    key = (roofRgb + n * 7) % 997,
-    { color, skin, style, glow, screen } = dressed({ shop, tower }, r, key, H, tile.looks?.get(n)),
+    key = Math.abs(Math.round(cx * 7.3) * 31 + Math.round(cy * 5.1) * 17) % 997, // not by the roof, whose colour a photo changes
+    { color, skin, style, glow, screen } = dressed(
+      { shop, tower },
+      r,
+      (roofRgb + n * 7) % 997,
+      key,
+      H,
+      tile.looks?.get(n),
+    ),
     awn = AWNING[(r() * 4) | 0],
     awning = r() < 0.55 ? awn : null,
     a = reach * 0.22;

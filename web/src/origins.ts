@@ -1,6 +1,6 @@
 // Where each thing in the city comes from, as far as the map files say. Only rules and words, no drawing: xray.ts colours by it and
 // debug-panel.ts shows it. What a file does not record is unknown here too. It is never worked out from how a value looks.
-import type { Building, Measured, Shot } from './formats.ts';
+import type { Building, Looks, Measured, Shot } from './formats.ts';
 import { printOf } from './square.ts';
 // The places of these in KINDS are the numbers that the drawing works with.
 export const MEASURED = 0,
@@ -135,20 +135,29 @@ const ROOFS: Record<Known['roofs'], Omit<Fact, 'what'>> = {
 };
 const WALLS = ['', 'Siding', 'Brick', 'Brick and siding', 'Block', 'Stucco', 'Vinyl', 'Stone'],
   TYPES: Record<number, string | undefined> = { [HOUSE]: 'House', [ROW]: 'Row of townhouses', [SHOP]: 'Shop' };
+function wallFact(wall: number, looks?: Looks): Fact {
+  if (wall) return { what: 'Walls', value: WALLS[wall] ?? 'On record', kind: SEEN, by: 'Tax records' };
+  if (looks && (looks[1] >= 0 || looks[2]))
+    return { what: 'Walls', value: looks[2] ? 'Glass' : 'In this color', kind: SEEN, by: MAP, row: 'map' };
+  return { what: 'Walls, windows, doors', value: 'Made up', kind: GUESS, by: RULE };
+}
 export const typeName = (b: Building) =>
   b[1] === PLACE
     ? b[4].charAt(0).toUpperCase() + b[4].slice(1).replaceAll('_', ' ')
     : (TYPES[b[1]] ?? 'Apartments, offices or other');
 // Everything we draw of one building, and where we have it from. wall: its digit in the square's w.
-export function buildingFacts(b: Building, n: number, k: Known, { year = 0, wall = 0, feet = true } = {}): Fact[] {
+export function buildingFacts(
+  b: Building,
+  n: number,
+  k: Known,
+  { year = 0, wall = 0, feet = true, looks }: { year?: number; wall?: number; feet?: boolean; looks?: Looks } = {},
+): Fact[] {
   const out: Fact[] = [
     { what: 'Outline', value: 'Drawn by hand or traced', kind: SEEN, by: MAP, row: 'map' },
     heightFact(b, n, k, feet),
     roofShape(n, k),
     { what: 'Roof color', ...ROOFS[k.roofs] },
-    wall
-      ? { what: 'Walls', value: WALLS[wall] ?? 'On record', kind: SEEN, by: 'Tax records' }
-      : { what: 'Walls, windows, doors', value: 'Made up', kind: GUESS, by: RULE },
+    wallFact(wall, looks),
     {
       what: 'Type',
       value: typeName(b),
@@ -256,6 +265,8 @@ const WORDS: Record<string, string | undefined> = {
   suv: 'Parked car',
   bloom: 'Flowering tree',
   pine: 'Pine',
+  palm: 'Palm',
+  blockwall: 'Wall around a yard',
   streetlight: 'Street light',
   stopsign: 'Stop sign',
   car: 'Car',
@@ -281,7 +292,7 @@ export function named(name: string): { kind: Kind; type: string } | null {
 // of many parts, so xray.ts counts those itself.
 export function groupOf(type: string): 'trees' | 'things' | null {
   if (['car', 'people', 'gate', 'bollard'].includes(type)) return null;
-  return /^(bloom|pine|hedge|shrub|bed|island)/.test(type) ? 'trees' : 'things';
+  return /^(bloom|pine|palm|hedge|shrub|bed|island)/.test(type) ? 'trees' : 'things';
 }
 export type Tally = [number, number, number, number];
 export const none = (): Tally => [0, 0, 0, 0];

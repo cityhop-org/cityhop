@@ -98,7 +98,10 @@ function gatesOf(o: Square, height: Ground) {
       return made;
     });
 }
-const dryIn = (o: Square) => isDry(o.county ?? county);
+const dryIn = (o: Square) => {
+  if (!isDry(o.county ?? county)) return 0;
+  return o.photo ? 2 : 1;
+};
 // d: the square's shape when a worker has made it. tex: the picture of the ground.
 export function build(
   t: Tile,
@@ -136,6 +139,7 @@ export function build(
   t.roads = o.r.filter((r) => r[2] !== 1 && o.names[r[1]]).map(([, n, , d]): [string, Point[]] => [o.names[n], un(d)]);
   t.moved = d.moved;
   t.entries = o.b;
+  t.looks = o.c;
   if (o.s) soldFloors(t, o, outlines, height);
   t.doors = d.doors;
   t.taxed = o.v || [];

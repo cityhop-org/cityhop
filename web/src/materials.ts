@@ -174,15 +174,16 @@ export const paved = { value: 0 };
 // How much of each ground is painted over.
 const trusts = new WeakMap<T.Material, { value: number }>();
 export const trustOf = (m: T.Material) => trusts.get(m);
-// dry: in a desert gravel lies where elsewhere grass grows. What the picture shows as really green stays green.
-export function ground(map: T.Texture, wet: T.Texture = none, dry = false) {
+// dry: in a desert gravel lies where elsewhere grass grows. What the picture shows as really green stays green. 1 over painted ground, 2 over an
+// aerial photo, which is mostly left as it is.
+export function ground(map: T.Texture, wet: T.Texture = none, dry: 0 | 1 | 2 = 0) {
   const m = new T.MeshLambertMaterial({ map }),
     trust = { value: 1 };
   trusts.set(m, trust); // how much grass to paint over the photo: less once the sharp photo is in
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = trust;
     s.uniforms.uC = paved;
-    s.uniforms.uD = { value: dry ? 1 : 0 };
+    s.uniforms.uD = { value: dry };
     s.uniforms.uW = { value: wet };
     s.uniforms.uTime = time;
     s.vertexShader = s.vertexShader
@@ -198,7 +199,7 @@ export function ground(map: T.Texture, wet: T.Texture = none, dry = false) {
         `#include <map_fragment>
 {vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.6,.1)),g=smoothstep(-.01,.035,c.g-c.r),dist=length(vViewPosition),near=1.-smoothstep(25.,140.,dist),close=1.-smoothstep(8.,38.,dist);
 vec3 grass=mix(vec3(.05,.085,.02),vec3(.17,.25,.075),smoothstep(.0,.35,l));
-if(uD>0.){float lush=smoothstep(.084,.112,c.g-.5*(c.r+c.b));vec3 sand=mix(vec3(.27,.2,.135),vec3(.56,.46,.34),smoothstep(.02,.34,l))*(.9+.22*ns(vG*.21));grass=mix(sand*(1.+(ns(vG*3.1)-.5)*.1+(step(.72,ns(vG*17.))-.25)*.3*close),grass*1.15,lush);g=1.;}
+if(uD>0.){float lush=smoothstep(.084,.112,c.g-.5*(c.r+c.b));vec3 sand=mix(vec3(.27,.2,.135),vec3(.56,.46,.34),smoothstep(.02,.34,l))*(.9+.22*ns(vG*.21));grass=mix(sand*(1.+(ns(vG*3.1)-.5)*.1+(step(.72,ns(vG*17.))-.25)*.3*close),grass*1.15,lush);g=uD>1.5?-.3:1.;c*=uD>1.5?vec3(1.34,1.26,1.12):vec3(1.);}
 float green=mix(1.,smoothstep(.012,.04,c.g-max(c.r,c.b)),uC);vec2 q=abs(fract(vG/1.5)-.5);float joint=smoothstep(.485,.495,max(q.x,q.y))*close;
 vec3 slab=vec3(.40,.39,.37)*(.75+.5*smoothstep(0.,.4,l))*(1.-.25*joint)*(1.+(ns(vG*.6)-.5)*.16+(ns(vG*vec2(38.,31.))-.5)*.14*close);
 c=mix(c,grass,(.45+.5*g)*uT);

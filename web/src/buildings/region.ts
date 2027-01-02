@@ -3,6 +3,7 @@
 // range of the slope. shutters: share with them. tile: clay tile roofs, used where no aerial photo gives the colour. dry: a desert, with gravel for
 // lawns, palms, and walls of blocks between the yards. casino: its hotels light their edges at night.
 import type { Color } from '../../vendor/three.module.min.js';
+import type * as desert from './desert.ts';
 import { county } from '../town.ts';
 export interface Area {
   states: string[];
@@ -107,7 +108,7 @@ export const isTile = (c: Color) => c.r > c.b * 1.7 && c.r > c.g * 1.25;
 
 // What only deserts and casino cities need, loaded when a square of one is near. Both the page and the worker wait for it before they shape such
 // a square, see need().
-export const extra: { desert: typeof import('./desert.ts') | null } = { desert: null };
+export const extra: { desert: typeof desert | null } = { desert: null };
 export async function need(code: string | null = county) {
   if (!extra.desert && (isDry(code) || isCasino(code))) extra.desert = await import('./desert.ts');
 }

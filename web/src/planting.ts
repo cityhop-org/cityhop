@@ -31,7 +31,7 @@ export type Plant = (typeof PLANTS)[number];
 // Six numbers for each thing: x, y, ground, turn, size and tint.
 export type Planted = Partial<Record<Plant, Float32Array>>;
 // One thing in tile metres.
-type Spot = [x: number, y: number, turn: number, size: number, tint: number];
+export type Spot = [x: number, y: number, turn: number, size: number, tint: number];
 type Plan = Record<Plant, Spot[]>;
 // A wall where plants may stand, and the stretches that stay free, such as a door.
 export interface Bed {
@@ -55,7 +55,7 @@ export interface Grounds {
 }
 // A way as its points and its width in metres.
 type Line = [path: Point[], width: number];
-type Around = Pick<Site, 'solid' | 'streets' | 'lanes' | 'aisles' | 'drives' | 'stalls'> & {
+export type Around = Pick<Site, 'solid' | 'outlines' | 'streets' | 'lanes' | 'aisles' | 'drives' | 'stalls'> & {
   paths: Segment[];
   roads?: Line[];
 };
@@ -97,7 +97,7 @@ export const row = ({ homes, F, x: sx, y: sy, u, reach }: Planned) =>
       })
     : null;
 // What the steps of plan() share: where things may stand, and what stands already.
-export interface Yard {
+interface Yard {
   out: Plan;
   free: Free;
   tree: (kind: Plant, x: number, y: number, r: number) => void;
@@ -206,8 +206,7 @@ function laneLamps({ out, free }: Yard, lanes: Segment[], s: Planned, cx: number
     }
   }
 }
-function plantAround(yard: Yard, c: Pick<Around, 'lanes' | 'solid'>, s: Planned, south: boolean) {
-  const { lanes } = c;
+function plantAround(yard: Yard, lanes: Segment[], s: Planned, south: boolean) {
   const cx = s.cx ?? s.x,
     cy = s.cy ?? s.y;
   if (cx === undefined || cy === undefined) return;
@@ -216,7 +215,6 @@ function plantAround(yard: Yard, c: Pick<Around, 'lanes' | 'solid'>, s: Planned,
     if (b.front && s.beds) treesBefore(yard, b);
   }
   treesAround(yard, s, cx, cy, south);
-  if (here?.dry) extra.desert?.blockWalls(yard, c.solid, s);
   if (s.beds) laneLamps(yard, lanes, s, cx, cy);
 }
 // Car parks: a planted island at the end of a row, cars in about four stalls of ten.
@@ -281,7 +279,8 @@ export function plan(
     },
     stalls = (c.stalls || []).filter(([x, y, ox, oy]) => [-1.7, 0, 1.7].every((d) => off(x + ox * d, y + oy * d, 0.7)));
   if (!city) {
-    for (const s of specs) plantAround(yard, c, s, south);
+    for (const s of specs) plantAround(yard, c.lanes, s, south);
+    if (here?.dry) extra.desert?.blockWalls(out.blockwall, c, specs);
     streets(c.roads || [], free, out);
   }
   fillStalls(out, stalls, city, scan);

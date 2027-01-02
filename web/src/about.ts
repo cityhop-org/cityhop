@@ -30,7 +30,7 @@ const facts: [title: string, list: string[]][] = [
       'Windows, doors and walls. They follow what is usual in each part of the country',
       'Building types, from shape and roof',
       'Tree positions, from green spots in the aerials',
-      'Hedges, flowering trees, tall pines, car park islands, parked cars, lamp posts, worn brick and asphalt, and street lights and stop signs where street photos show none. Where a laser scan found the real trees, none is made up. Rules place them close to you, always in the same spot. P switches them off',
+      'Hedges, flowering trees, tall pines, car park islands, parked cars, lamp posts, worn brick and asphalt, and street lights and stop signs where street photos show none. Where a laser scan found the real trees, none is made up. In deserts palms and the walls around yards are made up in the same way, and hotels light their edges. Rules place them close to you, always in the same spot. P switches them off',
       'Pedestrians on mapped paths. Simulated counts with busy hours based on the 2017 National Household Travel Survey for walking and cycling.',
     ],
   ],

@@ -34,6 +34,8 @@ const LATER = [
     'garden.ts',
     'street-objects.ts',
     'gates.ts',
+    'desert.ts',
+    'finish.ts',
     'about.ts',
   ],
   ...['coverage.ts', 'filterpanel.ts', 'sourcepanel.ts', 'debug-panel.ts', 'xray.ts', 'origins.ts', 'testride.ts'],

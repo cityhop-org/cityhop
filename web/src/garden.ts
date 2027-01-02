@@ -349,6 +349,12 @@ export function garden(
   };
   // Puts everything around px, py in its place again.
   const replant = () => {
+    // Palms come with the first desert, which may be after this file, over a county line.
+    for (const kind of ['palm', 'palmFar'] as const) {
+      const o = sets.get(kind),
+        g = TREES[kind]?.()[0];
+      if (o && g && extra.desert && o.geometry !== g) o.geometry = g;
+    }
     const there = photos && on('objects') ? found(photos, px, py) : {},
       n: Partial<Record<Kind, number>> = {};
     // i: where the thing starts in the list q.
