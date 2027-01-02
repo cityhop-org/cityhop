@@ -176,6 +176,38 @@ test('the debug panel', async (t) => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+  await t.test('X-ray looks the same in every weather, and the weather comes back after it', async () => {
+    const { page, errors } = await visit([1280, 720], false),
+      weather = (w) => page.evaluate((w) => import('/src/config.ts').then((m) => m.setConfig({ weather: w })), w);
+    await settle(page);
+    await page.click('#dbg');
+    await page.click('#debug .on');
+    await page.waitForSelector('#debug .near li');
+    await page.evaluate(() => import('/src/rider.ts').then((m) => void (m.bike.visible = false))); // its ears move
+    await page.mouse.move(5, 715);
+    await page.waitForTimeout(2500);
+    const clear = await picture(page);
+    for (const w of ['snow', 'fog']) {
+      await weather(w);
+      await page.waitForTimeout(3500);
+      const much = await differ(page, clear, await picture(page));
+      assert.ok(much < 0.1, `${w} changes ${much.toFixed(2)}% of the X-ray view`);
+    }
+    await weather('snow');
+    await page.click('#debug .on');
+    await page.waitForFunction(
+      () => import('/src/materials.ts').then((m) => m.mBuild.customProgramCacheKey().includes('in the weather')),
+      null,
+      { timeout: 20000 },
+    );
+    await page.waitForTimeout(3500);
+    const snowy = await picture(page);
+    await weather('clear');
+    await page.waitForTimeout(6000);
+    assert.ok((await differ(page, snowy, await picture(page))) > 20, 'there was snow');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
   await t.test('it fits, and the keys still ride', async () => {
     for (const [name, size] of Object.entries(SIZES)) {
       const { page, errors } = await visit(size, false),

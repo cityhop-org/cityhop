@@ -122,7 +122,11 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
     web/src/minimap.ts     the small map: near, city, county
-    web/src/sky.ts         time of day
+    web/src/sky.ts         time of day and weather: sun, light, haze and the colour of the sky
+    web/src/skybutton.ts   the button for both: a sign for what is on, and the time
+    web/src/weatherpanel.ts  its panel, with the slider and the kinds of weather
+    web/src/weather.ts     clouds, wet streets, snow, drops and flakes. Comes when someone picks a weather
+    web/src/zones.ts       what time it is in a county
     web/src/traffic.ts     simulated cars; the driving rules are in traffic-model.ts
     web/src/cars.ts        the shapes of cars, and your own
     web/src/main.ts        the start: wires together what the first picture needs, and runs the frames

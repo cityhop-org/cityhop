@@ -12,6 +12,8 @@ import type { savedPanel } from './saved-panel.ts';
 import type { horizon } from './horizon.ts';
 import type { second } from './second.ts';
 import type { layerPanel } from './sourcepanel.ts';
+import type { weather } from './weather.ts';
+import type { weatherPanel } from './weatherpanel.ts';
 import type { photosAt, streetObjects, wordFor } from './street-objects.ts';
 import type { Spot, Vec3 } from './types.ts';
 import { fields, isNumber, maybe } from './read.ts';
@@ -38,6 +40,7 @@ import { active } from './filter.ts';
 import { sea } from './water.ts';
 import { loadPrices } from './prices.ts';
 import { sky } from './sky.ts';
+import { showSky } from './skybutton.ts';
 import { recheck, forget as forgetSides } from './sold-homes.ts';
 import { aim, settle, vouch } from './target.ts';
 import { sedan, suv, PAINT } from './cars.ts';
@@ -45,8 +48,7 @@ import { $, must } from './page.ts';
 // Lights, poles and signs on the street, once they are there. See street-objects.ts.
 let furnish: ReturnType<typeof streetObjects> | null = null,
   told: { wordFor: typeof wordFor; photosAt: typeof photosAt } | null = null;
-const time = must($('time'), HTMLInputElement, 'time'),
-  credits = must($('by'), HTMLDetailsElement, 'by'),
+const credits = must($('by'), HTMLDetailsElement, 'by'),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.3, 2500);
@@ -133,16 +135,42 @@ addEventListener('resize', size);
 size();
 // What comes right after the first picture, see second.ts.
 let rest: ReturnType<typeof second> | null = null;
-const light = sky(scene),
-  clock = () => {
-    const h = +time.value;
-    light.setTime(h);
-    rest?.clock(h);
-    $('tl').textContent =
-      `${((Math.floor(h) + 11) % 12) + 1}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} ${h % 24 < 12 ? 'am' : 'pm'}`;
-  };
-time.oninput = clock;
-clock();
+const light = sky(scene);
+let hour = 13;
+function setHour(h: number) {
+  hour = h;
+  light.setTime(h);
+  rest?.clock(h);
+  showSky($('sky'), h, ui.weather);
+}
+setHour(hour);
+// Wet streets, snow and what falls, see weather.ts. Fetched and made ready when the
+// panel opens, so that the first choice does not stop the ride, or after the first picture for someone who left in the rain.
+let falls: ReturnType<typeof weather> | null = null,
+  clouding = false;
+function bringWeather() {
+  if (falls || clouding) return;
+  clouding = true;
+  void started
+    .then(() => import('./weather.ts'))
+    .then((m) => (falls = m.weather(scene, cam, R, light.air, bike)))
+    .then((w) => w.prepare())
+    .catch((e: unknown) => {
+      clouding = false;
+      console.warn('The weather did not come', e);
+    });
+}
+let seeThrough = false;
+function setWeather(u: Config) {
+  const w = seeThrough ? 'clear' : u.weather;
+  light.setWeather(w, !world.firstMs);
+  if (w !== 'clear') bringWeather();
+}
+// The X-ray view shows its colours without haze, clouds and rain in front of them.
+const plain = (on: boolean) => {
+  seeThrough = on;
+  setWeather(ui);
+};
 // Ride picker: four buttons that act as one radio group.
 const rides = RIDES.map((r, i) => {
   const b = document.createElement('button'),
@@ -278,20 +306,22 @@ $('live').onclick = () => {
   $('live').blur();
   void import('./numbers.ts').then((m) => m.numbers()).catch(late);
 };
-// Only one panel is open at a time.
-function shut(...panels: (Promise<{ toggle: (open?: boolean) => void }> | null)[]) {
-  for (const p of panels)
-    void p?.then((o) => {
-      o.toggle(false);
-    });
-}
 // The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
 let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
   layered: ReturnType<typeof layerPanel> | null = null;
+let skies: Promise<ReturnType<typeof weatherPanel>> | null = null;
+// Only one panel is open at a time.
+function closeOthers(but: Promise<unknown> | null) {
+  for (const other of [layered, filters, skies, inside])
+    if (other !== but)
+      void other?.then((o) => {
+        o.toggle(false);
+      });
+}
 $('filt').onclick = () => {
   void (filters ??= import('./filterpanel.ts').then((m) => m.filterPanel($('filt'))))
     .then((p) => {
-      shut(layered, inside);
+      closeOthers(filters);
       putAway();
       p.toggle();
     })
@@ -304,7 +334,7 @@ $('filt').onclick = () => {
 $('lay').onclick = () => {
   void (layered ??= import('./sourcepanel.ts').then((m) => m.layerPanel($('lay'))))
     .then((p) => {
-      shut(filters, inside);
+      closeOthers(layered);
       putAway();
       p.toggle();
     })
@@ -316,7 +346,7 @@ $('lay').onclick = () => {
 $('saves').onclick = () => {
   void (saves ??= import('./saved-panel.ts').then((m) => m.savedPanel($('saves'), { go: arrive, card: homes3d })))
     .then((p) => {
-      shut(layered, filters, inside);
+      closeOthers(saves);
       opened?.close();
       p.toggle();
     })
@@ -326,14 +356,32 @@ $('saves').onclick = () => {
     });
 };
 $('dbg').onclick = () => {
-  void (inside ??= import('./debug-panel.ts').then((m) => (looker = m.debugPanel($('dbg'), { scene, me, stats }))))
+  void (inside ??= import('./debug-panel.ts').then(
+    (m) => (looker = m.debugPanel($('dbg'), { scene, me, stats, plain })),
+  ))
     .then((p) => {
-      shut(layered, filters);
+      closeOthers(inside);
       putAway();
       p.toggle();
     })
     .catch((e: unknown) => {
       inside = null;
+      late(e);
+    });
+};
+// Time and weather, see weatherpanel.ts.
+$('sky').onclick = () => {
+  void (skies ??= import('./weatherpanel.ts').then((m) =>
+    m.weatherPanel($('sky'), { hour: () => hour, set: setHour, traffic: () => rest?.traffic() ?? '' }),
+  ))
+    .then((p) => {
+      closeOthers(skies);
+      putAway();
+      p.toggle();
+      bringWeather();
+    })
+    .catch((e: unknown) => {
+      skies = null;
       late(e);
     });
 };
@@ -377,6 +425,9 @@ const KEYS: Record<string, (e: KeyboardEvent) => void> = {
   },
   l() {
     $('lay').click();
+  },
+  t() {
+    $('sky').click();
   },
   p() {
     say(quick() ? 'Street details on' : 'Street details off');
@@ -434,6 +485,9 @@ expand(
   },
 );
 onConfig((u) => {
+  if (u.hour !== hour) setHour(u.hour);
+  setWeather(u);
+  showSky($('sky'), hour, u.weather);
   $('map').classList.toggle('big', u.bigMap);
   document.documentElement.dataset.theme = u.theme;
   document.documentElement.dataset.hud = u.hud;
@@ -450,7 +504,6 @@ onConfig((u) => {
   $('sp').hidden = !u.speed;
   $('data').hidden = !u.data;
   $('links').hidden = !u.links;
-  $('tr').hidden = !u.traffic;
   document.documentElement.style.setProperty('--k', String(u.scale));
 });
 const testing = new URLSearchParams(location.search).has('test');
@@ -703,7 +756,7 @@ $('cust').onclick = () => {
 const follow = (tries = 3): Promise<void> =>
   import('./second.ts')
     .then((m) => {
-      rest = m.second({ scene, cam, gl: R.getContext(), hour: () => +time.value, card: homes3d, arrive, exactFrom });
+      rest = m.second({ scene, cam, gl: R.getContext(), hour: () => hour, card: homes3d, arrive, exactFrom });
     })
     .catch(async (e: unknown) => {
       if (tries < 2) {
@@ -768,7 +821,8 @@ function frame(now: number) {
   beyond?.(me);
   rest?.over(tick);
   opened?.move();
-  light.follow(me);
+  light.follow(me, dt);
+  falls?.move(dt);
   openGates(me);
   timed('detail on nearby houses', () => {
     refine(tiles, me);
@@ -796,6 +850,7 @@ window.ride = {
     return !!plant;
   },
   homes: homes3d,
+  readied: () => !!falls?.ready(),
   pointed: () => pointed?.on()?.id || null,
   sight,
   me,

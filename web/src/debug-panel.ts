@@ -103,8 +103,9 @@ interface Hands {
   scene: T.Scene;
   me: Rider;
   stats: () => Numbers;
+  plain: (on: boolean) => void; // takes the weather away while the view is on
 }
-export function debugPanel(button: HTMLElement, { scene, me, stats }: Hands) {
+export function debugPanel(button: HTMLElement, { scene, me, stats, plain }: Hands) {
   document.head.append(el('style', { textContent: CSS }));
   const view = xray(scene, me),
     title = el('h2', { id: 'debugt', textContent: 'Look inside', tabIndex: -1 }),
@@ -196,6 +197,7 @@ export function debugPanel(button: HTMLElement, { scene, me, stats }: Hands) {
     const really = yes && sw.checked && !box.hidden;
     view.show(really);
     document.body.classList.toggle('xrayed', really);
+    plain(really);
     answer = null;
     missed = false;
     tell();
