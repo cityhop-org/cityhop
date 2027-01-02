@@ -6,7 +6,6 @@ here: roof colours are made up, and the ground is painted from the map (woods, w
 Heights come from the 10 m model of USGS, see elevation.py."""
 
 import gc
-import gzip
 import io
 import json
 import math
@@ -26,7 +25,7 @@ from . import tiles as tile_files
 from .borders import middle
 from .buildings import HOUSE, big_city, classify
 from .destinations import destinations
-from .geo import TILE, Projection, distance_to_segment, inside, tile_of
+from .geo import TILE, Projection, distance_to_segment, tile_of
 
 RAW, OUT = "raw/us", "us"
 AT_ONCE = 60e6  # bytes of map file read in one go; a larger county is built in strips

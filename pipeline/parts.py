@@ -23,7 +23,7 @@ import subprocess
 import numpy as np
 import osmium
 
-from . import around, borders, decks, match, sources, tiles
+from . import around, borders, decks, match, tiles
 from .buildings import FIXED, HOUSE, OFFICE, PLACE, TOWNHOUSES, number
 from .county import Terrain as CountyTerrain
 from .gates import CREDIT, date_of
