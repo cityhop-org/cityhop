@@ -1,5 +1,6 @@
 {
  "Denver and Jefferson County": [["08031", "08059"], 39.7583, -105.0532],
  "Manhattan and Brooklyn": [["36047"], 40.7126, -73.9690],
+ "Philadelphia, Burlington and Camden County": [["42101", "34005", "34007"], 39.9971, -75.0490],
  "The sea at Solana Beach": [["06073"], 32.9935, -117.2760]
 }
