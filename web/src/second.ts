@@ -249,6 +249,14 @@ export function second(hands: Hands) {
   // The real time and weather there. Without them it stays one in the afternoon.
   let real: ReturnType<typeof there> | null = null;
   void import('./there.ts').then((m) => (real = m.there(hands))).catch(() => {});
+  // Counts this page as one more person here, without knowing who. Nothing waits for it, and the squares around the rider go first.
+  setTimeout(() => {
+    import('./here.ts')
+      .then((m) => {
+        m.countMe();
+      })
+      .catch(() => {});
+  }, 8000);
   let drawMap = () => {},
     homes = 0,
     priced = false;
