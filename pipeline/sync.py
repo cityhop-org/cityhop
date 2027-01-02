@@ -340,6 +340,15 @@ def look_again(store, state, files, raw, tag):
         )
 
 
+def zones_near(jobs):
+    """School zones far from their school: two schools with one name had become one, and that was live. Looks at every file, not at some."""
+    for _, path in (j for j in jobs if j[0].startswith("zones/")):
+        from . import us_zones  # which needs this file itself
+
+        with gzip.open(path) as f:
+            us_zones.believable(json.load(f), path)
+
+
 def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished, touched=None):
     """Upload what changed. Returns (files sent, bytes sent). touched: a set that learns which counties changed."""
     known = {} if known is None else known
@@ -387,6 +396,7 @@ def sync(store, folder=US, known=None, now=None, parts=PARTS, ready=finished, to
             )
         held += more
         getattr(store, "check", lambda _: None)([p for _, p in jobs])
+        zones_near(jobs)
         few = site.some(jobs) if hasattr(store, "seen") else []
         getattr(store, "opens", lambda _: None)(few)
 

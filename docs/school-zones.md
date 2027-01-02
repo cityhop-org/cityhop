@@ -18,10 +18,10 @@ Where that is not so the home card says nothing about zones.
 
 | Place | Students, about | School year | Terms, in the publisher's words | Zones | With a school on our list |
 |---|---|---|---|---|---|
-| [Minnesota](https://gisdata.mn.gov/dataset/bdry-school-attendance-areas), the whole state | 870,000 | 2025-26 | "have the right to use them for any purpose" | 1,202 | 1,150 of 1,261 schools |
+| [Minnesota](https://gisdata.mn.gov/dataset/bdry-school-attendance-areas), the whole state | 870,000 | 2025-26 | "have the right to use them for any purpose" | 1,270 | 1,233 of 1,331 schools |
 | [New York City](https://data.cityofnewyork.us/d/cmjf-yawu) | 880,000 | 2024-25 | [the city's law on open data](https://nycadmincode.readthedocs.io/t23/c05/index.html): "without any registration requirement, license requirement or restrictions on their use" | 871 | 767 of 958 |
 | [Chicago](https://data.cityofchicago.org/d/mrgk-aswi) | 316,000 | 2026-27 | [its own](https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html): applications are allowed with its disclaimer, and it can ask to stop | 418 | 412 of 418 |
-| [Hawaii](https://www.arcgis.com/home/item.html?id=98b51f24a518451f9b8b981e22ed2470), the whole state | 165,000 | 2024-25 | "public domain" | 279 | 266 of 279 |
+| [Hawaii](https://www.arcgis.com/home/item.html?id=98b51f24a518451f9b8b981e22ed2470), the whole state | 165,000 | 2024-25 | "public domain" | 279 | 265 of 279 |
 | [Washington, DC](https://www.arcgis.com/home/item.html?id=dddddabc2ae24acc82f756c76b81d2ec) | 51,000 | 2024-25 | "Creative Commons Attribution 4.0" | 105 | 98 of 105 |
 | [Roanoke County, VA](https://www.arcgis.com/home/item.html?id=6fdf4aded7244ac6b4e9fa0936b69979) | 13,500 | 2026-27 | "CC BY" | 26 | 25 of 26 |
 
@@ -67,6 +67,12 @@ A settings file in `sources/zones/` names the layers, the school year, the terms
 4. writes one file for each county that a zone touches.
 
 **A school must be certain.** Its name must fit, its grades must fit, and it must stand in its zone or within 2.5 km of it. When two fit equally well, none is taken. Then the card shows the name the publisher gave, without grades.
+
+**Words such as primary and intermediate count.** "Cambridge Primary" is not Cambridge Intermediate School. Publishers often leave such words out, so "Cambridge" alone fits a school of any kind that teaches the grades of the zone. When two do, such as a school with grade 6 and another with 7 to 12, nobody knows which one is meant, and the card shows only the name. An "elementary" zone never gets a school that is called a middle school and shares one grade with it.
+
+**Two schools with one name are two.** Minnesota has several called Garfield or Lincoln, so its zones are told apart by their district too, and a school of the next district is not taken. Where a source names no district, a part more than 25 km from the school is looked at by itself: it gets the school of that name beside it, or only the name. Parts of one district stay together however far apart they are, up to 75 km in northern Minnesota.
+
+**Too far is a mistake.** The importer lists the schools whose zone has a part over 25 km away, and stops over 100 km. Every upload looks at the same in each file. Until January 2027 the files of Minnesota were from rows kept from before we asked for the district, so zones of several schools were one, up to 542 km from the school. Kept rows that lack a column are now fetched again.
 
 ## What the card says
 
