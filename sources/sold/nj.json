@@ -48,7 +48,11 @@
   "point": "",
   "address": "PROP_LOC",
   "price": "SALE_PRICE",
-  "date": "DEED_DATE"
+  "date": "DEED_DATE",
+  "deed": [
+   "DEED_BOOK",
+   "DEED_PAGE"
+  ]
  },
  "types": [
   [

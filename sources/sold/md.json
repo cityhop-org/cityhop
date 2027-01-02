@@ -47,7 +47,11 @@
    "mdp_street_address_units_mdp_field_strtunt"
   ],
   "price": "sales_segment_1_consideration_mdp_field_considr1_sdat_field_90",
-  "date": "sales_segment_1_transfer_date_yyyy_mm_dd_mdp_field_tradate_sdat_field_89"
+  "date": "sales_segment_1_transfer_date_yyyy_mm_dd_mdp_field_tradate_sdat_field_89",
+  "deed": [
+   "deed_reference_1_liber_mdp_field_dr1liber_sdat_field_30",
+   "deed_reference_1_folio_mdp_field_dr1folio_sdat_field_31"
+  ]
  },
  "types": [
   [

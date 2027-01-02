@@ -20,7 +20,8 @@
    "situs_unit_ident"
   ],
   "price": "sale_price",
-  "date": "sale_date"
+  "date": "sale_date",
+  "deed": "reception_num"
  },
  "types": [
   [

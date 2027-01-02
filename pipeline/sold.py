@@ -15,7 +15,7 @@ import re
 import statistics
 import sys
 
-from . import records, sync, tables, tiles
+from . import deals, records, sync, tables, tiles
 from .fetch import PEOPLE
 from .geo import TILE, Projection, tile_of
 from .sources import download
@@ -26,7 +26,7 @@ TABLE = {"source", "url", "license", "share", "kind", "address", "columns"}
 NEED = TABLE | {"name", "months", "counties", "types", "added_by"}
 MORE = {"where", "since", "date_format", "late", "step", "look_up", "slow", "terms", "credit"}
 LOOK_UP = TABLE | {"by", "where", "terms", "types", "near", "pages_at_once"}
-TEXTS = ("address", "street", "zip", "parcel")
+TEXTS = ("address", "street", "zip", "parcel", "deed")
 KINDS = ("house", "condo", "multi")
 LOWEST, HIGHEST = 20_000, 100_000_000  # outside this it is a family transfer, a parking space or a typing error
 MOST = 60_000  # sales in one county's file, the newest ones, so that a large county still loads fast
@@ -37,6 +37,12 @@ PRIVATE = re.compile(f"{PEOPLE.pattern}|(?<![a-z])own_|buyer|seller|grant[eo]|ma
 # "12 Main St Unit 3", and "12 Main St 3B", where a number after the kind of street is a flat.
 ENDS = r"st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|pl|place|ct|court|ln|lane|ter|terrace|pkwy|parkway|cir|circle|way"
 FLAT = re.compile(rf"(\b(?:{ENDS})\b\.?(?:\s+[nsew]{{1,2}}\b)?)\s+#?\w*\d\w*$", re.I)
+NUMBER = re.compile(r"0*[1-9]")  # an address starts with a house number. "No situs", "R/W" or "0 Main St" is not one
+# "4760 S Wadsworth Blvd Spc 12" is where somebody parks, not a home.
+ROOM = re.compile(
+    r"\b(spc|prk\w*|misc|gar|garage|parking|pkg|storage|locker|slip|dock|cabana|apprx)\b(?!\.? (st|street|rd|road|ave|avenue|dr|drive|ln|lane|ct|way|pl)\b)",
+    re.I,
+)
 UNIT = re.compile(r"\s*(?:,|#|\b(?:unit|apt|apartment|ste|suite|lot|bldg|fl|floor|rm|ph)\b).*$", re.I)
 
 
@@ -84,6 +90,7 @@ def check(s, path="source"):
         "date",
         "type",
         "parcel",
+        "deed",
         "street",
         "zip",
     }:
@@ -139,14 +146,30 @@ def sales(s, found):
         out.append({**dict.fromkeys(TEXTS, ""), **text, "price": price, "day": day, "kind": kind, "at": at})
     for t in s.get("look_up", []):
         look_up(s, t, out)
-    good = [r for r in out if r["kind"] and r["address"] and r["at"]]
-    return newest(s, good), collections.Counter(why(r) for r in out)
+    return honest(s, out)
+
+
+def honest(s, out):
+    """(the sales that say where a home is and what it cost, {why: how many are left out})."""
+    left = collections.Counter(filter(None, map(why, out)))
+    good = [r for r in out if not why(r)]
+    for reason, find in (
+        ("one price for several homes", deals.whole_prices),
+        ("far from every price around", deals.odd_prices),
+    ):
+        bad = find(good)
+        left[reason] = len(bad)
+        good = [r for r in good if id(r) not in bad]
+    return newest(s, good), left
 
 
 def why(r):
-    return next(
-        (f"no {k}" for k, name in (("kind", "kind"), ("address", "address"), ("place", "at")) if not r[name]), "kept"
-    )
+    """What a sale lacks, or None."""
+    for lack, name in (("no kind", "kind"), ("no place", "at")):
+        if not r[name]:
+            return lack
+    street = r["address"].partition(" ")[2]
+    return "no address" if not NUMBER.match(r["address"]) else "not a home" if ROOM.search(street) else None
 
 
 def newest(s, found):
@@ -261,7 +284,10 @@ def place(found, index):
 
 def tidy(address):
     """'633 DANBURY RD UNIT 27' to '633 Danbury Rd Unit 27'."""
-    return " ".join(w if re.search(r"\d", w) else w.capitalize() for w in address.split())
+    words = address.split()
+    if len(words) > 2 and words[-1] == words[-2].lstrip("#"):  # "Unit 7 7": some tables give the flat twice
+        words.pop()
+    return " ".join(w if re.search(r"\d", w) else w.capitalize() for w in words)
 
 
 def county(code, folder="us"):

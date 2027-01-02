@@ -398,3 +398,15 @@ def test_a_silent_server_does_not_stop_the_other_sources(tmp_path, monkeypatch, 
     monkeypatch.setattr(sold, "chosen", lambda only: ["silent"])
     with pytest.raises(TimeoutError):
         sold.main([])
+
+
+def test_places_without_a_house_number_and_parking_spaces_are_left_out():
+    odd = ["R/W", "N/A COOPER STREET", "NO SITUS", "0 MAIN ST", "MAIN ST", "12 ELM ST SPC 4", "12 ELM ST GAR 2"]
+    good = ["12 GARAGE RD", "12A ELM ST", "0012 OAK ST", "12-34 OAK ST"]
+    assert sorted(r[3] for r in kept(GOOD, *(row(address=a) for a in odd + good))) == sorted(good)
+    assert sold.tidy("5 ELM ST UNIT 7 7") == "5 Elm St Unit 7" and sold.tidy("5 ELM ST #7 7") == "5 Elm St #7"
+
+
+def test_what_was_left_out_is_counted_by_reason():
+    found, left = sold.sales(GOOD, [row(), row(address="R/W"), row(residentialtype="Boat"), row(spot=None)])
+    assert len(found) == 1 and +left == {"no address": 1, "no place": 1}

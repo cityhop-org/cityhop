@@ -120,7 +120,8 @@
   "street": "line_1_street",
   "zip": "line_1_zip_code",
   "price": "line_13_net_consideration",
-  "date": "line_4_instrument_date"
+  "date": "line_4_instrument_date",
+  "deed": "document_number"
  },
  "types": [
   [

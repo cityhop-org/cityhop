@@ -17,7 +17,7 @@
  "kind": "arcgis",
  "address": "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0",
  "slow": true,
- "where": "QUAL_CD1 IN ('01','02') AND DOR_UC IN ('001','004','008')",
+ "where": "QUAL_CD1 IN ('01','02') AND DOR_UC IN ('001','004','008') AND VI_CD1 = 'I' AND (M_PAR_SAL1 IS NULL OR M_PAR_SAL1 = ' ')",
  "since": "SALE_YR1 >= {first:%Y}",
  "months": 24,
  "late": 12,
@@ -98,7 +98,12 @@
    "SALE_YR1",
    "SALE_MO1"
   ],
-  "type": "DOR_UC"
+  "type": "DOR_UC",
+  "deed": [
+   "OR_BOOK1",
+   "OR_PAGE1",
+   "CLERK_NO1"
+  ]
  },
  "types": {
   "001": "house",

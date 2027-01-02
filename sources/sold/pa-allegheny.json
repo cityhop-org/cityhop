@@ -23,7 +23,11 @@
   "address": "FULL_ADDRESS",
   "parcel": "PARID",
   "price": "PRICE",
-  "date": "SALEDATE"
+  "date": "SALEDATE",
+  "deed": [
+   "DEEDBOOK",
+   "DEEDPAGE"
+  ]
  },
  "types": [],
  "look_up": [

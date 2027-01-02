@@ -10,7 +10,7 @@ import { now, onEnter } from './county.ts';
 import { tiles } from './world.ts';
 import { onSource } from './sources.ts';
 import { TYPES } from './place-types.ts';
-import { AGES, active, choose, colourOf, newestSale, offered, onFilter, passes, records } from './filter.ts';
+import { AGES, active, choose, colourOf, months, newestSale, offered, onFilter, passes, records } from './filter.ts';
 import { when } from './sold.ts';
 const el = <K extends keyof HTMLElementTagNameMap>(
   t: K,
@@ -44,6 +44,14 @@ function inWords(list: SaleRecord[]) {
   if (!ui.listings) return 'Homes sold are hidden.';
   const where = now.county ? `in ${now.name || TOWNS[town].name}` : 'in the streets around you';
   return tally(list.filter((r) => passes(r)).length, list.length, where);
+}
+// How new the records are. Some places publish a year or two late, and "within 3 months" must not sound like the last three.
+export function howFresh(newest: string, today = new Date().toISOString().slice(0, 7)) {
+  const late = months(newest, today),
+    ago = late < 24 ? `${late} months ago` : `${Math.floor(late / 12)} years ago`;
+  return late < 4
+    ? `Newest record: ${when(newest)}. \u201cSold within\u201d counts back from that month.`
+    : `Newest record: ${when(newest)}, ${ago}. This place publishes late. \u201cSold within\u201d counts back from ${when(newest)}, not from today.`;
 }
 // The first month of each step of the scale that this place has sales in: [[colour, "Sep 2026 on"], ...].
 export function legend(list: SaleRecord[], newest: string) {
@@ -224,9 +232,7 @@ export function filterPanel(button: HTMLElement) {
     scale.hidden = form.hidden;
     reset.disabled = !active().length;
     count.textContent = waiting ? 'Looking for sales' : inWords(list);
-    note.textContent = none
-      ? ''
-      : `Newest record: ${when(newest)}. \u201cSold within\u201d counts back from that month.`;
+    note.textContent = none ? '' : howFresh(newest);
     note.hidden = none || !ui.listings;
     const key = legend(list, newest),
       made = JSON.stringify(key);

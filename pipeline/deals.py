@@ -1,0 +1,103 @@
+"""Prices that are not the price of one home.
+
+When somebody buys forty homes with one deed, the records often give the whole price for each of them. This finds such groups and
+leaves them out. The number of the deed says it best. Where a source has none, homes with the same day and price are one deal when
+chance cannot explain it, and when they lie apart or cost much more than the homes around them. New homes in one street that really
+sell for the same price stay. What is left and is still far from every price around it is a slip of the pen or half a house."""
+
+import collections
+import math
+import statistics
+
+NEAR = 300  # metres: homes this close together may be one new building or street
+CELL = 0.01  # degrees, about 1 km: the prices of a neighbourhood are those of its own cell and the eight around it
+FEW = 8  # with fewer sales around it, a home is compared with its whole county or city
+CHANCE = 0.05  # a group is no coincidence when fewer than this many like it are expected in the whole source
+ABOVE = 1.6  # times the usual price around: more than a new home costs beside old ones
+OTHER_DEEDS = 2.5  # the same when each home has a deed of its own: then the price must be far off to doubt it
+APART = 5  # the same for only two homes far from each other
+FAR_ABOVE, FAR_BELOW = 25, 1 / 10  # times the usual price around: outside this it is not the price of one whole home
+
+
+def metres(a, b):
+    return math.hypot((a[0] - b[0]) * 111_000, (a[1] - b[1]) * 111_000 * math.cos(math.radians(a[0])))
+
+
+def home(r):
+    return r["address"].upper(), round(r["at"][0], 4), round(r["at"][1], 4)
+
+
+class Around:
+    """The usual price around a home, among homes of its kind. Groups with one day and price count once, so a deal cannot vouch for itself."""
+
+    def __init__(self, found):
+        once = {(r["day"], r["price"], r["kind"], self.cell(r)): r for r in found}.values()
+        self.cells, self.all, self.known = collections.defaultdict(list), collections.defaultdict(list), {}
+        for r in once:
+            self.cells[r["kind"], *self.cell(r)].append(r["price"])
+            self.all[r["kind"]].append(r["price"])
+        self.all = {kind: statistics.median(prices) for kind, prices in self.all.items()}
+
+    @staticmethod
+    def cell(r):
+        return math.floor(r["at"][0] / CELL), math.floor(r["at"][1] / CELL)
+
+    def times(self, r):
+        """How many times the usual price this is."""
+        key = r["kind"], *self.cell(r)
+        if key not in self.known:
+            kind, i, j = key
+            prices = [p for a in (-1, 0, 1) for b in (-1, 0, 1) for p in self.cells.get((kind, i + a, j + b), ())]
+            self.known[key] = statistics.median(prices) if len(prices) >= FEW else None
+        return r["price"] / (self.known[key] or self.all[r["kind"]])
+
+
+def groups(found, key):
+    """The sales that share something and are of two homes or more."""
+    out = collections.defaultdict(list)
+    for r in found:
+        if k := key(r):
+            out[k].append(r)
+    return [g for g in out.values() if len({home(r) for r in g}) > 1]
+
+
+def one_home(group):
+    """Two or three records of one deed at one address: a flat and its parking space, or a house on two lots."""
+    return len(group) < 4 and len({r["address"].upper() for r in group}) == 1
+
+
+def expected(homes, that_day, with_price, found, kinds_of_group):
+    """How many groups as large as this would come about by chance, when the price is as common as on other days."""
+    rate = that_day * with_price / found
+    return kinds_of_group * rate**homes / math.factorial(min(homes, 100))
+
+
+def whole_prices(found):
+    """The sales whose price was paid for several homes together, as a set of id()s."""
+    out = {id(r) for g in groups(found, lambda r: r["deed"] and (r["deed"], r["price"])) if not one_home(g) for r in g}
+    rest = [r for r in found if id(r) not in out]
+    around, days = Around(rest), collections.Counter(r["day"] for r in rest)
+    prices = collections.Counter(r["price"] for r in rest)
+    for g in groups(rest, lambda r: (r["day"], r["price"])):
+        homes, day, price = len({home(r) for r in g}), g[0]["day"], g[0]["price"]
+        own_deeds = all(r["deed"] for r in g)
+        close = sum(any(home(o) != home(r) and metres(r["at"], o["at"]) < NEAR for o in g) for r in g)
+        together = close * 2 > len(g)
+        times = statistics.median(around.times(r) for r in g)
+        if homes == 2 and together:
+            one = times > (OTHER_DEEDS if own_deeds else ABOVE)
+        elif homes == 2:
+            one = not own_deeds and min(around.times(r) for r in g) > APART
+        else:
+            elsewhere = max(1, prices[price] - len(g))
+            chance = expected(homes, days[day], elsewhere, len(rest), len(days) * len(prices)) > CHANCE
+            one = not chance and (times > (OTHER_DEEDS if own_deeds else ABOVE) or not (together or own_deeds))
+        if one:
+            out |= {id(r) for r in g}
+    return out
+
+
+def odd_prices(found):
+    """The sales that are far from every price around them."""
+    around = Around(found)
+    return {id(r) for r in found if not FAR_BELOW <= around.times(r) <= FAR_ABOVE}

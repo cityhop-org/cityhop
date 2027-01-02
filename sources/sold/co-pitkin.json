@@ -26,7 +26,8 @@
    "situs_address_unitnumber"
   ],
   "price": "sale_price",
-  "date": "sale_date"
+  "date": "sale_date",
+  "deed": "recept_no"
  },
  "types": [
   [
