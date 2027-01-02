@@ -23,7 +23,7 @@ function answer(q: Question): Answer {
   if (graph?.of !== of) graph = { of, g: graphOf(have, q.origin) };
   const { g } = graph,
     at = (spot: Question['from']) => metresFrom(g.origin, spot);
-  return { id: q.id, ways: ways(g, q.by, at(q.from), q.to.map(at), q.most) };
+  return { id: q.id, ways: ways(g, q.by, at(q.from), q.to.map(at), q.most, q.back) };
 }
 const take = async (data: Streets | Question) => {
   if (data.name !== undefined) {

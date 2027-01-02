@@ -9,7 +9,22 @@ const isTheme = oneOf('simple', 'terminal'),
   isMarkers = oneOf('near', 'icons', 'names', 'off'),
   isUnits = oneOf('mph', 'km/h'),
   isWeather = oneOf('clear', 'cloudy', 'rain', 'snow', 'fog'),
-  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic');
+  isOver = oneOf('prices', 'sold', 'food', 'coffee', 'shop', 'civic'),
+  isShow = oneOf(
+    'sold',
+    'year',
+    'size',
+    'typical',
+    'firsts',
+    'middles',
+    'uppers',
+    'districts',
+    'work',
+    'second',
+    'none',
+  );
+// What colors and labels the homes, one at a time. lenses.ts knows what each one means.
+export type Show = Of<typeof isShow>;
 // What can be laid over the small map.
 export type Over = Of<typeof isOver>;
 export type Weather = Of<typeof isWeather>;
@@ -49,6 +64,7 @@ export interface Config {
   layers: string[]; // '+id' or '-id': switched on or off by hand
   off: string[]; // sources that are switched off, see sources.ts
   over: Over[];
+  show: Show;
   filter: Chosen;
   hour: number; // of the day, 13.5 is half past one
   weather: Weather;
@@ -96,6 +112,7 @@ export const FALLBACK: Config = {
   scale: 1,
   layers: [],
   over: ['sold'],
+  show: 'sold',
   filter: {},
   off: ['districts', 'zones', 'cities', 'zips'], // too many lines hide the city
   hour: 13,
@@ -165,6 +182,7 @@ export function merge(base: Config, extra: unknown): Config {
       .filter((c) => /^[+-][\w-]{1,40}$/.test(c))
       .slice(0, 60),
     over: only(isOver, x.over, base.over, base.over),
+    show: own(isShow, x.show, base.show),
     filter: tidy(isObject(x.filter) ? x.filter : base.filter),
     hour: within('hour', base.hour, 0, 23.99, 0),
     weather: own(isWeather, x.weather, base.weather),

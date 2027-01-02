@@ -49,6 +49,8 @@ export function hide(t: Tile, it: Item, gone: boolean) {
   it.gone = gone;
   show(t, it, !gone);
 }
+// Called with each detailed version that is made, once something colors the homes: see paint.ts.
+export const raised: { tell: ((t: Tile, it: Item) => void) | null } = { tell: null };
 // Builds the detailed version of a building. False when there is nothing to build.
 function raise(t: Tile, it: Item) {
   const k = new Kit(4096),
@@ -60,6 +62,7 @@ function raise(t: Tile, it: Item) {
   t.g?.add(it.mesh);
   t.close = (t.close ?? 0) + 1;
   show(t, it, false);
+  raised.tell?.(t, it);
   return true;
 }
 
