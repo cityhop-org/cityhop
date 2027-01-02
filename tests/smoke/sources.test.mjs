@@ -72,7 +72,7 @@ test('a source that is off is never asked for', async (t) => {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript((o) => {
         if (!localStorage.getItem('city-ride-ui'))
-          localStorage.setItem('city-ride-ui', JSON.stringify({ off: o, v: 6 }));
+          localStorage.setItem('city-ride-ui', JSON.stringify({ off: o, v: 7 }));
       }, off);
       await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
       await page.waitForFunction(

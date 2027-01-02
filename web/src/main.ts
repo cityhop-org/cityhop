@@ -807,6 +807,7 @@ try {
 }
 window.ride = {
   borders: () => rest?.borders(),
+  risks: () => rest?.risks(),
   get planted() {
     return !!plant;
   },

@@ -15,6 +15,8 @@ near/06073/f6a7....near.json.gz  grocery stores, parks, schools and more for "Wh
 schools/06073/b8c9....schools.json.gz  public and private schools, once a year, see pipeline/us_schools.py
 districts/06073/c9d0....districts.json.gz  school district borders, once a year, see pipeline/us_districts.py
 zones/17031/d0e1....zones.json.gz     school zones, only where a publisher allows it, see school-zones.md
+flood/25025/f1a2....flood.json.gz     flood zones, see flood-and-fire.md
+fire/25025/a3b4....fire.json.gz       wildfire risk in squares of 240 m, same
 people/06073/e1f2....people.json.gz  own or rent, ages, households and more by census tract, once a year, see around-here.md
 ethnicity/06073/f3a4....ethnicity.json.gz  race and ethnicity of the same tracts, only asked for by who turned it on
 objects/06073/e5f6....objects.json.gz  street lights, signs and bins from Mapillary, for very few counties
