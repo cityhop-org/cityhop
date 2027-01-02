@@ -9,6 +9,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/towns/        one small config per town: name, origin, OpenStreetMap area
     pipeline/build.py      entry point, runs the steps in order
     pipeline/sources.py    downloads, kept in raw/
+    pipeline/elevation.py  ground heights of the counties, from the 10 m model of USGS
     pipeline/geo.py        coordinates, cutting roads at tile borders, rectangles
     pipeline/buildings.py  decides house, townhouse row or commercial
     pipeline/places.py     finds petrol stations, churches, parking decks and other places with a known shape
@@ -38,11 +39,12 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/areas.ts       where those lines are, each once, and which area a spot is in
     web/src/home-facts.ts  what the tax office wrote down about a home: size, rooms, year built (pipeline/facts.py)
     web/src/districts.ts   school districts: the file of a county, and which serve a home
-    web/src/district-part.ts  what the home card says about them
     web/src/border-looks.ts  solid, dashed or dotted, and the colours
     web/src/border-paint.ts  the same on the ground, and the curtain
     web/src/border-signs.ts  the names of both sides
     web/src/border-tap.ts  whether a click is on a line
+    web/src/school-zones.ts  school zones: the file of a county, and which schools a home belongs to
+    web/src/school-part.ts  the two lines about schools on the home card, and what a click on them opens
     web/src/both-sides.ts  what is known about the two sides of a line: prices, homes sold, districts, schools
     web/src/sides-panel.ts the panel that shows it, fetched with the first click on a line or its sign
     web/src/border-map.ts  the same lines on the small map
@@ -101,6 +103,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/laser.py      wall heights and roof shapes from USGS laser scans, for a test area
     pipeline/trees.py      single trees from the same scans, for a test area
     web/src/roof-trees.ts  takes trees off roofs that reach over from the next square
+    web/src/parts-signs.ts takes away the names of towers that would hang in the air where their building is drawn in parts
     web/src/real-trees.ts  where their trunks stand, in the worker, in place of the estimated trees
     pipeline/origins.py    where each height, type and tree is from: the map, a city's list, a laser scan, or our rules
     pipeline/parts.py      buildings in parts: domes, towers, steps and spires, from OpenStreetMap
@@ -148,6 +151,7 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
     web/src/switches.ts    gravity and walls: two buttons, F and R, and what they say
+    web/src/tips.ts        the tooltip of every button that has a title
     web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map
     web/src/minimap.ts     the small map: near, city, county
@@ -197,6 +201,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     pipeline/towers.py     New York's measured heights, building years and stepped towers
     pipeline/relations.py  buildings with courtyards or several parts, which the county files leave out
     pipeline/sold.py       homes sold in other places, one file per county
+    pipeline/deals.py      finds one price that was paid for many homes, and prices far from all others
+    pipeline/tables.py     reads public tables from Socrata, ArcGIS and CKAN, and checks their licence
     pipeline/facts.py      size, rooms, year built and walls of homes from tax records, one file per county (docs/home-facts.md)
     pipeline/sales.py      matches New York sales to buildings and floors
     pipeline/publish.py    copies the map files anyone may see into public-data/
@@ -221,6 +227,8 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/schools.ts     the closest elementary, middle and high school in the home card. Loaded with the card
     web/src/map-schools.ts the same schools as dots on the small map, instead of those of OpenStreetMap
     pipeline/us_districts.py  borders of school districts, one file per county
+    pipeline/us_zones.py   school zones, where a publisher lets anyone reuse them, one file per county
+    sources/zones/         one settings file per publisher of school zones, see school-zones.md
     web/src/nearby.ts      the closest of each, in the home card or for the spot you are at (B)
     tools/needs-mac.mjs    which checks on a Mac a pull request needs, by the files it changes
     tools/pr-issue.mjs     asks every pull request for its issue and a proper branch name, on GitHub

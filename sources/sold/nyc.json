@@ -1,0 +1,104 @@
+{
+ "name": "Homes sold in New York City",
+ "source": "New York City Department of Finance, rolling sales",
+ "credit": "New York City Department of Finance, with lots by the Department of City Planning",
+ "url": "https://data.cityofnewyork.us/d/usep-8jbt",
+ "license": "No restrictions on use, NYC Administrative Code 23-502",
+ "share": true,
+ "terms": [
+  {
+   "url": "https://nycadmincode.readthedocs.io/t23/c05/index.html",
+   "says": "without any registration requirement, license requirement or restrictions on their use"
+  }
+ ],
+ "kind": "socrata",
+ "address": "https://data.cityofnewyork.us/resource/usep-8jbt.json",
+ "where": "borough in('2','3','4','5') AND sale_price >= 100000",
+ "months": 12,
+ "late": 3,
+ "counties": [
+  "36005",
+  "36047",
+  "36081",
+  "36085"
+ ],
+ "columns": {
+  "address": [
+   "address",
+   "apartment_number"
+  ],
+  "street": "address",
+  "parcel": "{borough}/{block}/{lot}",
+  "price": "sale_price",
+  "date": "sale_date",
+  "type": "building_class_category",
+  "zip": "zip_code"
+ },
+ "types": [
+  [
+   "building_class_category",
+   "01 .*",
+   "house"
+  ],
+  [
+   "building_class_category",
+   "0[23] .*",
+   "multi"
+  ],
+  [
+   "building_class_category",
+   "(04|09|10|12|13|15|17) .*",
+   "condo"
+  ]
+ ],
+ "look_up": [
+  {
+   "source": "New York City Department of City Planning, PLUTO",
+   "url": "https://data.cityofnewyork.us/d/64uk-42ks",
+   "license": "No restrictions on use, NYC Administrative Code 23-502",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://nycadmincode.readthedocs.io/t23/c05/index.html",
+     "says": "without any registration requirement, license requirement or restrictions on their use"
+    }
+   ],
+   "kind": "socrata",
+   "address": "https://data.cityofnewyork.us/resource/64uk-42ks.json",
+   "where": "borocode in('2','3','4','5')",
+   "by": "parcel",
+   "columns": {
+    "point": [
+     "latitude",
+     "longitude"
+    ],
+    "parcel": "{borocode}/{block}/{lot}"
+   }
+  },
+  {
+   "source": "New York City Department of City Planning, PLUTO",
+   "url": "https://data.cityofnewyork.us/d/64uk-42ks",
+   "license": "No restrictions on use, NYC Administrative Code 23-502",
+   "share": true,
+   "terms": [
+    {
+     "url": "https://nycadmincode.readthedocs.io/t23/c05/index.html",
+     "says": "without any registration requirement, license requirement or restrictions on their use"
+    }
+   ],
+   "kind": "socrata",
+   "address": "https://data.cityofnewyork.us/resource/64uk-42ks.json",
+   "where": "borocode in('2','3','4','5')",
+   "by": "street",
+   "columns": {
+    "point": [
+     "latitude",
+     "longitude"
+    ],
+    "street": "address",
+    "zip": "zipcode"
+   }
+  }
+ ],
+ "added_by": "claude"
+}

@@ -30,11 +30,13 @@ ${shared}
 uniform vec2 haze;
 float part(float across) {
   if (vKind == ${KINDS.indexOf('counties')}) return across - 1.;
+  bool zone = vKind >= ${KINDS.indexOf('uppers')} && vKind <= ${KINDS.indexOf('firsts')};
   float grow = exp2(ceil(log2(vUnit / ${HALF}) - .01)) * ${HALF},
-    period = (vKind == ${KINDS.indexOf('cities')} ? 15. : vKind == ${KINDS.indexOf('zips')} ? 6. : 22.) * grow,
+    period = (vKind == ${KINDS.indexOf('cities')} ? 15. : vKind == ${KINDS.indexOf('zips')} ? 6. : zone ? 7. : 22.) * grow,
     full = period / vUnit,
     q = abs(fract(vAlong / period) - .5) * full;
   if (vKind == ${KINDS.indexOf('zips')}) return length(vec2(q, across)) - 1.25;
+  if (zone) return max(q - full * .22, across - .8);
   if (vKind == ${KINDS.indexOf('cities')}) return max(q - full * .3, across - 1.);
   return max(min(q - full * .27, full * .43 - q), across - 1.); // a dash, a short one, a dash
 }
