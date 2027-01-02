@@ -58,10 +58,11 @@ export function shadows(size: number, reach: readonly number[], compare = true) 
     maps,
     deep,
     // n: which frame it is.
-    draw(R: T.WebGLRenderer, n: number, eye: T.PerspectiveCamera, sun: T.Vector3, things: Casters) {
+    // all: every map, and not only whose turn it is.
+    draw(R: T.WebGLRenderer, n: number, all: boolean, eye: T.PerspectiveCamera, sun: T.Vector3, things: Casters) {
       way.set(0, 0, -1).applyQuaternion(eye.quaternion).setY(0).normalize();
       for (const m of maps) {
-        if (!m.fresh && n % m.turn[0] !== m.turn[1]) continue;
+        if (!all && !m.fresh && n % m.turn[0] !== m.turn[1]) continue;
         m.fresh = false;
         place(m, eye.position, sun);
         R.setRenderTarget(m.target);

@@ -2,7 +2,8 @@
 // what falls are in weather.ts, which comes when someone picks it.
 import * as T from '../vendor/three.module.min.js';
 import { setNight } from './materials.ts';
-import { VIEW, more, reach } from './world.ts';
+import { VIEW, reach } from './world.ts';
+import { more } from './more.ts';
 import type { Weather } from './config.ts';
 import type { Rider } from './types.ts';
 const C = (c: string) => new T.Color(c),

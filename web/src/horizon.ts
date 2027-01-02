@@ -4,7 +4,8 @@
 // rider.ts. It is made piece by piece, one for each square, a few each frame. Loaded after the first picture.
 import type { Point, Rider, Tile } from './types.ts';
 import * as T from '../vendor/three.module.min.js';
-import { VIEW, coming, groundOf, more, plain, reach } from './world.ts';
+import { more } from './more.ts';
+import { VIEW, coming, groundOf, plain, reach } from './world.ts';
 import { S, hgt } from './tile-mesh.ts';
 import { ground, paved, trustOf } from './materials.ts';
 import { isDry } from './buildings/region.ts';

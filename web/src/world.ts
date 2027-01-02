@@ -11,15 +11,13 @@ import { shapes } from './shapes.ts';
 import { mask } from './water.ts';
 import { need } from './buildings/region.ts';
 import { shared, paved, trustOf } from './materials.ts';
+import { more } from './more.ts';
 import { timed } from './frames.ts';
 import * as T from '../vendor/three.module.min.js';
 import type { Index, Square } from './formats.ts';
 import type { Heights, Shape } from './tile-shape.ts';
 import type { Rider, Tile } from './types.ts';
 export const VIEW = 1150,
-  // How much farther than that the higher graphics settings see, see fine/.
-  // tidy: to let go at once of what was only there for that.
-  more = { view: 0, tidy: false },
   tiles = new Map<string, Tile>(),
   world: { idx: Index | null; firstMs: number; firstBytes: number; got: number; need: number } = {
     idx: null,

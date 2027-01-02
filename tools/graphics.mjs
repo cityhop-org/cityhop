@@ -39,7 +39,7 @@ const NONE = {
   sky: false,
   detail: false,
   glow: false,
-  extra: false,
+  extra: [],
   farther: 0,
 };
 const { high, ultra, max } = LOOKS,
@@ -58,6 +58,9 @@ const { high, ultra, max } = LOOKS,
     high,
     ultra,
     max,
+    ...Object.fromEntries(max.extra.map((e) => [e, { ...ultra, extra: e === 'haze' ? ['soft', e] : [e] }])),
+    far: { ...ultra, farther: 1700 },
+    dots: { ...ultra, pixels: 3, over: 1.5 },
   },
   looks = arg('looks', 'normal,high,ultra').split(',');
 mkdirSync(out, { recursive: true });

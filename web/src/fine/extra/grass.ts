@@ -59,7 +59,10 @@ vBlade=lawn.rgb*lawn.rgb*(.5+.75*up)*(.85+.3*own.z);vBlade=mix(vBlade,vBlade*vec
       .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
       .replace('#include <color_fragment>', 'diffuseColor.rgb=vBlade;')
       // A blade is lit as the lawn is, whichever side one sees.
-      .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;');
+      .replace(
+        '#include <normal_fragment_begin>',
+        'float faceDirection=1.;vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;',
+      );
   };
   const key = `grass ${many}`;
   m.customProgramCacheKey = () => key;
@@ -74,7 +77,13 @@ export function grass(scene: T.Scene) {
     }),
     half = SIDE / 2,
     cam = new T.OrthographicCamera(-half, half, half, -half, 0, 2 * UP),
-    nothing = new T.MeshBasicMaterial({ side: T.DoubleSide, color: '#000', opacity: 0, transparent: true, blending: T.NoBlending }),
+    nothing = new T.MeshBasicMaterial({
+      side: T.DoubleSide,
+      color: '#000',
+      opacity: 0,
+      transparent: true,
+      blending: T.NoBlending,
+    }),
     soil = new T.Scene(),
     solid = new T.Scene(),
     eye = { value: new T.Vector4() },
@@ -115,6 +124,9 @@ export function grass(scene: T.Scene) {
       R.autoClear = false;
       R.render(solid, cam);
       R.autoClear = true;
+    },
+    show(yes: boolean) {
+      for (const r of rings) r.visible = yes;
     },
     dispose() {
       empty(target);

@@ -63,6 +63,7 @@ const LATER = [
     'mirror.ts',
     'glow.ts',
     'heaven.ts',
+    'picture.ts',
   ],
   ...['weather.ts', 'wardrobe.ts', 'weatherpanel.ts', 'zones.ts', 'there.ts'],
   ...['here.ts', 'numbers.ts', 'states.ts'],

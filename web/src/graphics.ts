@@ -2,6 +2,7 @@
 // Low is what device.ts does for phones. When a higher one is too slow here, it offers once to go one step down.
 import { ui, setConfig, onConfig } from './config.ts';
 import type { Config } from './config.ts';
+import type * as Extras from './fine/extra/index.ts';
 import type { Stage, fine } from './fine/index.ts';
 import type { Look } from './fine/looks.ts';
 import { health } from './frames.ts';
@@ -57,10 +58,14 @@ export function fewer(usual: number) {
 export function graphics(stage: Stage) {
   const { R } = stage,
     told = new Set<Level>();
+  let pose: Look | null = null;
   let now: ReturnType<typeof fine> | null = null,
     asked: Level | Look = 'normal',
     hidden = false,
+    shot: ReturnType<(typeof Extras)['picture']> | null = null,
+    posing = false, // the ride stands still
     timer = 0;
+  const standing = () => posing;
   function clear() {
     clearInterval(timer);
     now?.dispose();
@@ -116,7 +121,7 @@ export function graphics(stage: Stage) {
       { fine, LOOKS } = await import('./fine/index.ts');
     if (!fresh()) return;
     const look = typeof want === 'string' ? LOOKS[want] : want;
-    const extra = look.extra ? await import('./fine/extra/index.ts') : null;
+    const extra = look.extra.length ? await import('./fine/extra/index.ts') : null;
     if (!fresh()) return;
     clear();
     const next = fine(stage, look, extra);
@@ -145,17 +150,51 @@ export function graphics(stage: Stage) {
       say('The higher graphics did not come. Reload the page to try again.');
     });
   const follow = () => {
-    void go(hidden ? 'normal' : ui.graphics);
+    if (!posing) void go(hidden ? 'normal' : ui.graphics);
   };
+  function drop() {
+    shot?.dispose();
+    shot = null;
+  }
   onConfig(follow);
   return {
     // false when Normal has to draw it.
     draw() {
       if (!now) return false;
-      now.draw();
+      if (shot) shot.step();
+      else now.draw();
       return true;
     },
     go,
+    posing: standing,
+    // One picture as good as it can be, see extra/picture.ts. It takes the highest look, whatever is picked, and goes back to that in ride().
+    async shoot(rider: boolean) {
+      posing = true;
+      drop();
+      stage.own.visible = rider;
+      const [{ LOOKS }, { picture }] = await Promise.all([import('./fine/index.ts'), import('./fine/extra/index.ts')]);
+      pose ??= { ...LOOKS.max, pixels: 4, over: Math.max(1, 2 / devicePixelRatio) };
+      await bring(pose);
+      const city = now;
+      if (city && standing())
+        shot = picture(stage, (n) => {
+          city.draw(n);
+        });
+    },
+    // How far it is, from 0 to 1.
+    taken: () => shot?.done ?? 0,
+    keep(then: (b: Blob) => void) {
+      shot?.show();
+      R.domElement.toBlob((b) => {
+        if (b) then(b);
+      });
+    },
+    ride() {
+      posing = false;
+      drop();
+      stage.own.visible = true;
+      follow();
+    },
     ready: () => now !== null,
     // The X-ray view has colours with a meaning, so they stay plain.
     hide(yes: boolean) {

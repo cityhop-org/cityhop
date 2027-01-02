@@ -7,6 +7,7 @@ export interface Casters {
   solid: T.Scene;
   leafy: T.Scene;
   ground: T.Scene;
+  roads: T.Object3D[];
 }
 function bag(material: T.Material) {
   const s = new T.Scene();
@@ -19,7 +20,7 @@ function bag(material: T.Material) {
 export function casters(scene: T.Scene, meet: (m: T.Material) => void) {
   const plain = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }),
     leaves = new T.MeshBasicMaterial({ map: mLeaf.map, alphaTest: 0.4, side: T.DoubleSide, colorWrite: false }),
-    all: Casters = { solid: bag(plain), leafy: bag(leaves), ground: bag(plain) };
+    all: Casters = { solid: bag(plain), leafy: bag(leaves), ground: bag(plain), roads: [] };
   const sort = (o: T.Object3D, m: T.Material | T.Material[]) => {
     if (Array.isArray(m)) {
       for (const one of m) meet(one);
@@ -27,6 +28,8 @@ export function casters(scene: T.Scene, meet: (m: T.Material) => void) {
       return true;
     }
     meet(m);
+    if (o.name === 'grass') return true; // extra/grass.ts: too fine to throw a shadow
+    if (m === mRoad) all.roads.push(o);
     if (!(m instanceof T.MeshLambertMaterial) || m.transparent || m === mRoad) return false;
     if (trustOf(m)) all.ground.children.push(o);
     else if (m.alphaTest && m.map) all.leafy.children.push(o);
@@ -43,6 +46,7 @@ export function casters(scene: T.Scene, meet: (m: T.Material) => void) {
     all,
     look() {
       for (const s of [all.solid, all.leafy, all.ground]) s.children.length = 0;
+      all.roads.length = 0;
       gather(scene);
     },
     dispose() {

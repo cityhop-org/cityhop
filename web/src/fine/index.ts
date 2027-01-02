@@ -4,14 +4,14 @@ import * as T from '../../vendor/three.module.min.js';
 import type { sky } from '../sky.ts';
 import { mPool } from '../materials.ts';
 import { copy, isMesh, like, rehearse, sameShader, strip, wear, wears } from '../wardrobe.ts';
-import { more } from '../world.ts';
+import { more } from '../more.ts';
 import { casters } from './casters.ts';
 import { corners } from './corners.ts';
 import { glow } from './glow.ts';
 import { heaven } from './heaven.ts';
 import { VALUES, change, kindOf } from './light.ts';
 import type * as Extras from './extra/index.ts';
-import type { Look } from './looks.ts';
+import type { Extra, Look } from './looks.ts';
 import { mirror } from './mirror.ts';
 import { shadows } from './shadows.ts';
 export { LOOKS } from './looks.ts';
@@ -29,26 +29,37 @@ const shown = (c: string) => new T.Color(c).convertLinearToSRGB(), // as on the 
   GOLD = new T.Color(0.62, 0.26, 0.06),
   PALE = new T.Color(0.16, 0.13, 0.08);
 const FAR = 2500; // the far plane of main.ts
-type Extra = typeof Extras;
-// extra: that file, for a look that needs it.
-export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Extra | null) {
+type Parts = typeof Extras;
+// What a look is made of. extra: that folder, for a look that needs it.
+function made(scene: T.Scene, look: Look, extra: Parts | null) {
+  const has = (name: Extra) => (look.extra.includes(name) ? extra : null);
+  return {
+    dark: look.shadows ? shadows(look.shadows, look.reach, !has('soft')) : null,
+    dim: look.corners ? corners(look.corners, has('bounce')?.bounce()) : null,
+    glass: look.mirror ? mirror(look.mirror) : null,
+    lights: look.glow ? glow() : null,
+    above: look.sky ? heaven(VALUES) : null,
+    earlier: (has('bounce') ?? has('seen'))?.past() ?? null,
+    beams: has('haze')?.rays(look.reach.length) ?? null,
+    lawn: has('grass')?.grass(scene) ?? null,
+  };
+}
+export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Parts | null) {
   const v = VALUES,
     maps = [v.uS0, v.uS1, v.uS2, v.uS3],
-    dark = look.shadows ? shadows(look.shadows, look.reach, !extra) : null,
-    dim = look.corners ? corners(look.corners, extra?.bounce()) : null,
-    glass = look.mirror ? mirror(look.mirror) : null,
-    lights = look.glow ? glow() : null,
-    above = look.sky ? heaven(v) : null,
-    earlier = extra?.past() ?? null,
-    beams = extra?.rays(look.reach.length) ?? null,
+    all = made(scene, look, extra),
+    { dark, dim, glass, lights, above, earlier, beams, lawn } = all,
     size = new T.Vector2(),
     from = new T.Vector3(),
+    side = new T.Vector3(),
     name = `the light: ${JSON.stringify(look)} `;
   const put = (m: T.Material, as = m) => {
     const kind = kindOf(as);
     wear(m, 'light', name + kind, change(look, kind, extra));
   };
-  let on = false; // whether the materials wear it
+  let on = false, // whether the materials wear it
+    n = 0, // frames
+    clock = 0; // seconds
   const meet = (m: T.Material) => {
       if (on && m instanceof T.MeshLambertMaterial && !wears(m, 'light')) put(m);
     },
@@ -65,6 +76,7 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Ex
   }
   if (above) scene.add(above.mesh);
   more.view = look.farther;
+  more.leaves = look.extra.includes('leaves') ? 190 : 90;
   cam.far = FAR + look.farther;
   cam.updateProjectionMatrix();
   // The colours of the sky and where the sun is, from sky.ts.
@@ -79,24 +91,30 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Ex
     if (scene.fog) above.foot.value.copy(scene.fog.color).convertLinearToSRGB();
     above.grey.value = light.air.grey;
     above.dark.value = mPool.opacity;
-    above.time.value = (performance.now() / 1000) % 10000;
+    above.time.value = clock;
   }
   function reflect() {
     if (!glass) return;
     from.copy(own.position).setY(own.position.y + 2.5);
+    lawn?.show(false);
     glass.draw(R, scene, from, own);
+    lawn?.show(true);
     v.uMir.value = glass.texture;
     v.uMirC.value.set(glass.at.x, glass.at.y, glass.at.z, 1);
   }
-  let n = 0; // frames
-  function before() {
+  // pose: which drawing of a picture this is, see extra/picture.ts. 0 while one rides.
+  function before(pose: number) {
     n++;
+    if (!pose) clock = (performance.now() / 1000) % 1000;
+    v.uWind.value = clock;
     v.uCorner.value.z = 0; // the reflection has no corners, which are those of the screen
     things.look();
     sun();
+    if (pose && extra) turn(pose, extra.even);
+    lawn?.draw(R, own.position, things.all);
     const lit = light.sun.intensity > 0.02;
     v.uShade.value = lit ? 1 : 0;
-    if (lit) dark?.draw(R, n, cam, v.uSun.value, things.all);
+    if (lit) dark?.draw(R, n, pose > 0, cam, v.uSun.value, things.all);
     if (dim) {
       R.getDrawingBufferSize(size);
       dim.size(size.x, size.y);
@@ -111,14 +129,26 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Ex
     if (n % 2 === 0 || !glass?.ready) reflect();
     if (dim) v.uCorner.value.set(1 / size.x, 1 / size.y, 1);
   }
-  function draw() {
+  // The sun is half a degree wide.
+  function turn(pose: number, even: Parts['even']) {
+    const a = even(pose, 5) * 2 * Math.PI,
+      r = Math.sqrt(even(pose, 7)) * 0.0047;
+    side.set(-v.uSun.value.z, 0, v.uSun.value.x).normalize();
+    from.crossVectors(side, v.uSun.value);
+    v.uSun.value
+      .addScaledVector(side, Math.cos(a) * r)
+      .addScaledVector(from, Math.sin(a) * r)
+      .normalize();
+    v.uTurn.value = even(pose, 11);
+  }
+  function draw(pose = 0) {
     const counted = R.info.autoReset;
     R.info.autoReset = false;
     R.info.reset();
     scene.updateMatrixWorld();
     cam.updateMatrixWorld();
     scene.matrixWorldAutoUpdate = false;
-    before();
+    before(pose);
     R.setRenderTarget(null);
     R.render(scene, cam);
     earlier?.take(R, cam);
@@ -155,10 +185,12 @@ export function fine({ scene, cam, R, light, own }: Stage, look: Look, extra: Ex
       on = false;
       strip('light');
       things.dispose();
-      for (const part of [dark, dim, glass, lights, above, earlier, beams]) part?.dispose();
+      v.uTurn.value = 0;
+      for (const part of Object.values(all)) part?.dispose();
       for (const picture of [...maps, v.uAo, v.uMir, v.uFar, v.uLast]) picture.value = null;
       if (more.view) more.tidy = true;
       more.view = 0;
+      more.leaves = 90;
       cam.far = FAR;
       cam.updateProjectionMatrix();
       R.setRenderTarget(null);

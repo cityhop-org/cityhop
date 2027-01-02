@@ -5,7 +5,7 @@ import type { Shader } from '../wardrobe.ts';
 import { mBuild, mLeaf, mRoad, mTree, trustOf } from '../materials.ts';
 import { BUILD, GROUND, ROAD } from './detail.ts';
 import type * as Extras from './extra/index.ts';
-import type { Look } from './looks.ts';
+import type { Extra, Look } from './looks.ts';
 const light = T.ShaderChunk.lights_fragment_begin,
   SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
 // Puts something in the place of a line that has to be there.
@@ -34,6 +34,8 @@ export const VALUES = {
   uFarP: { value: new T.Vector4() }, // and what it takes to read that, see corners.ts
   uLast: none(), // the picture before this one
   uLastM: { value: new T.Matrix4() }, // from a place in the city to its place on that
+  uAbove: { value: 0 }, // 1 while the ground is drawn from above, see extra/grass.ts
+  uWind: { value: 0 }, // seconds
   uNow: { value: new T.Matrix4() }, // and on this one
   uBack: { value: new T.Matrix4() }, // from a place before the eye to its place on the last
   uTurn: { value: 0 }, // another pattern for each picture that is laid over the others, see picture.ts
@@ -68,8 +70,8 @@ const ROLL = 'vec3 roll(vec3 c){vec3 o=max(c-.62,0.);return min(c,.62)+.38*(1.-e
 const WET = 'totalEmissiveRadiance+=uHaze*f;';
 // The reflection in a surface: d the way it goes, n how the surface lies, near as in MIRROR.
 export const reflected = (look: Look, d: string, n: string, near: string) =>
-  look.extra ? `seen(vFw,${d},${n},${near})` : `mirror(${d},vFw,${near})`;
-type Extra = typeof Extras;
+  look.extra.includes('seen') ? `seen(vFw,${d},${n},${near})` : `mirror(${d},vFw,${near})`;
+type Parts = typeof Extras;
 const kinds = ['build', 'road', 'ground', 'leaf', 'tree', 'thing'] as const;
 export type Kind = (typeof kinds)[number];
 export const kindOf = (m: T.Material): Kind => {
@@ -83,24 +85,27 @@ export const kindOf = (m: T.Material): Kind => {
 const THROUGH: Partial<Record<Kind, string>> = {
   leaf: 'if(vColor.g>vColor.r)reflectedLight.directDiffuse+=uSunC*fSun*diffuseColor.rgb*vec3(1.1,1.15,.5)*.22*max(0.,.25-dot(fN,uSun));',
 };
+// The parts, when a look has this one.
+const of = (look: Look, parts: Parts | null, name: Extra) => (look.extra.includes(name) ? parts : null);
 // Everything the fragment shader needs to know, before its own code.
-const head = (look: Look, more: Extra | null) =>
+const head = (look: Look, more: Parts | null) =>
   [
     'varying vec3 vFw;uniform vec3 uSun,uSunC,uWarm;float fSun=1.,fAo=1.;vec3 fN;',
-    look.shadows ? (more?.soft ?? shade)(look.reach.length) : '',
-    look.corners ? (more?.BOUNCE ?? CORNER) : '',
+    look.shadows ? (of(look, more, 'soft')?.soft ?? shade)(look.reach.length) : '',
+    (of(look, more, 'bounce') ?? of(look, more, 'seen')) ? (more?.DEEP ?? '') : '',
+    look.corners ? (of(look, more, 'bounce')?.BOUNCE ?? CORNER) : '',
     look.mirror ? MIRROR : '',
-    more?.SEEN ?? '',
+    of(look, more, 'seen')?.SEEN ?? '',
     look.sky ? HAZE : '',
     ROLL,
   ].join('\n');
 // The light that falls on a surface: of the sun where it is not in the shade, and of the sky where no corner keeps it out.
-const falls = (look: Look, kind: Kind, more: Extra | null) => {
+const falls = (look: Look, kind: Kind, more: Parts | null) => {
   const shadow = look.shadows > 0;
   return `fN=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
 ${shadow ? `fSun=sunlit(vFw,fN,${kind === 'leaf' ? '.25' : '.01'});` : ''}${look.corners ? 'fAo=corner(vViewPosition.z);' : ''}
 ${swap(light, SUN, `${SUN} directLight.color*=fSun${shadow ? '*1.25' : ''};`)}
-irradiance*=fAo${shadow ? '*vec3(.93,.96,1.)' : ''};${more ? 'irradiance+=fGi;' : ''}${THROUGH[kind] ?? ''}`;
+irradiance*=fAo${shadow ? '*vec3(.93,.96,1.)' : ''};${of(look, more, 'bounce') ? 'irradiance+=fGi;' : ''}${THROUGH[kind] ?? ''}`;
 };
 const TURN: Partial<Record<Kind, (text: string, look: Look) => string>> = { build: BUILD, road: ROAD, ground: GROUND };
 const PLACE = `#include <project_vertex>
@@ -111,10 +116,10 @@ p=instanceMatrix*p;
 vFw=(modelMatrix*p).xyz;}`;
 const FOG =
   '#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,haze(normalize(vFw-cameraPosition),fogColor),smoothstep(fogNear,fogFar,vFogDepth));\n#endif';
-function text(was: string, look: Look, kind: Kind, more: Extra | null) {
+function text(was: string, look: Look, kind: Kind, more: Parts | null) {
   let f = swap(was, '#include <common>', `#include <common>\n${head(look, more)}`);
   f = TURN[kind]?.(f, look) ?? f;
-  if (kind === 'build' && more) f = more.relief(f);
+  if (kind === 'build') f = of(look, more, 'depth')?.relief(f) ?? f;
   f = swap(f, '#include <lights_fragment_begin>', falls(look, kind, more));
   // Wet streets, see weather.ts: the city in them instead of plain haze, clearer in the puddles.
   if (look.mirror && f.includes(WET))
@@ -124,15 +129,21 @@ function text(was: string, look: Look, kind: Kind, more: Extra | null) {
       `vec3 wN=normalize(vec3(wn(vWx.xz*2.3)-.5,24.,wn(vWx.zx*2.3+5.)-.5)),wR=reflect(normalize(vFw-cameraPosition),wN);totalEmissiveRadiance+=mix(uHaze,${reflected(look, 'wR', 'wN', '60.')},.3+.6*pool)*f;`,
     );
   f = swap(f, '#include <opaque_fragment>', 'outgoingLight=roll(outgoingLight);\n#include <opaque_fragment>');
-  return look.sky ? swap(f, '#include <fog_fragment>', FOG) : f;
+  if (look.sky) f = swap(f, '#include <fog_fragment>', FOG);
+  if (kind !== 'ground' && kind !== 'road') return f;
+  const end = '#include <premultiplied_alpha_fragment>';
+  return look.extra.includes('grass')
+    ? swap(f, end, `if(uAbove>0.)gl_FragColor=vec4(sqrt(diffuseColor.rgb),fGr);\n${end}`)
+    : f;
 }
 // extra: that folder, for a look that needs it.
-export function change(look: Look, kind: Kind, extra: Extra | null) {
-  if (look.extra && !extra) throw Error('This look needs what is in extra/');
+export function change(look: Look, kind: Kind, extra: Parts | null) {
+  if (look.extra.length && !extra) throw Error('This look needs what is in extra/');
   return (s: Shader) => {
     Object.assign(s.uniforms, VALUES);
     s.vertexShader = swap(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vFw;');
     s.vertexShader = swap(s.vertexShader, '#include <project_vertex>', PLACE);
-    s.fragmentShader = text(s.fragmentShader, look, kind, look.extra ? extra : null);
+    if (kind === 'leaf') s.vertexShader = of(look, extra, 'leaves')?.wind(s.vertexShader) ?? s.vertexShader;
+    s.fragmentShader = text(s.fragmentShader, look, kind, extra);
   };
 }
