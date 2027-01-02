@@ -68,6 +68,9 @@ districts:      ## school district borders of every finished county and New York
 zones:          ## which school an address belongs to, where a publisher lets anyone reuse that. ONLY=chicago for one. See docs/school-zones.md
 	uv run python -m pipeline.us_zones $(ONLY)
 
+people:         ## who lives around a home, by census tract: own or rent, ages, households. Every finished county and New York, once a year. See docs/around-here.md
+	uv run python -m pipeline.us_people
+
 water:          ## sea, lakes, rivers and beaches for every finished county and New York
 	uv run python -m pipeline.water
 
