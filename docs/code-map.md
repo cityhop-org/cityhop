@@ -161,6 +161,10 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/physics.ts     gravity, jumps, thrust, hills
     web/src/flight.ts      quick rocket settings in the panel
     web/src/switches.ts    gravity and walls: two buttons, F and R, and what they say
+    web/src/sound-switch.ts  sound on or off: the button and the key V. Waits for the first click, and loads nothing before
+    web/src/sound/         every sound, made by the browser itself: live.ts (volume, background, clicks), sound.ts (all together),
+                           riding.ts (wind, steps, engines), places.ts (cars, birds, water, people, rain), around.ts (what is near),
+                           ears.ts (distance and side), desk.ts (the parts of Web Audio), noise.ts
     web/src/tips.ts        the tooltip of every button that has a title
     web/src/way-out.ts     puts someone who is inside a building on the street beside it
     web/src/map-labels.ts  prices and names on the small map

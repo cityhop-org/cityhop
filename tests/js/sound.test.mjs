@@ -37,7 +37,17 @@ function square({ trees = 0, water = false, sea = false, shops = 0 } = {}) {
     places: Array.from({ length: shops }, (_, i) => ({ x: 120, y: 30 + i, z: 0, name: 'Shop', cat: 'cafe' })),
   };
 }
-function town({ me, kind = 'bunny', sun = 12, weather = 'clear', dark = 0, cars = [], people = 1, city = false, ...of } = {}) {
+function town({
+  me,
+  kind = 'bunny',
+  sun = 12,
+  weather = 'clear',
+  dark = 0,
+  cars = [],
+  people = 1,
+  city = false,
+  ...of
+} = {}) {
   const now = { sun, hour: sun, weather };
   return {
     me: rider({ x: 40, y: 40, ...me }),

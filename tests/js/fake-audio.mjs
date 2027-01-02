@@ -8,7 +8,15 @@ export class FakeAudio {
     this.state = 'suspended';
     this.calls = [];
     this.destination = this.node('destination');
-    for (const k of ['Gain', 'BiquadFilter', 'StereoPanner', 'Convolver', 'DynamicsCompressor', 'Oscillator', 'BufferSource'])
+    for (const k of [
+      'Gain',
+      'BiquadFilter',
+      'StereoPanner',
+      'Convolver',
+      'DynamicsCompressor',
+      'Oscillator',
+      'BufferSource',
+    ])
       this[`create${k}`] = () => this.node(k);
   }
   param(value = 0) {
@@ -30,7 +38,18 @@ export class FakeAudio {
   node(kind) {
     this.made[kind] = (this.made[kind] ?? 0) + 1;
     const n = { kind, to: [], connect: (o) => (n.to.push(o), o), start() {} };
-    for (const p of ['gain', 'frequency', 'Q', 'pan', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release'])
+    for (const p of [
+      'gain',
+      'frequency',
+      'Q',
+      'pan',
+      'playbackRate',
+      'threshold',
+      'knee',
+      'ratio',
+      'attack',
+      'release',
+    ])
       n[p] = this.param(p === 'gain' || p === 'playbackRate' ? 1 : 0);
     return n;
   }

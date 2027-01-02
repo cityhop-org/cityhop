@@ -145,6 +145,9 @@ share: node_modules     ## let other devices on this Wi-Fi play the code as it i
 look: node_modules      ## screenshots of every screen at several sizes, and a list of layout problems, in look/
 	node tools/look.mjs $(LOOK)
 
+sounds: node_modules    ## examples of the game's sounds to listen to, in local/sounds/, with how loud they are. Plays nothing
+	node tools/sounds.mjs $(SOUNDS)
+
 brand: node_modules     ## the share card, phone icon and profile picture, all drawn from web/logo.svg. Run after changing it
 	node tools/brand.mjs
 

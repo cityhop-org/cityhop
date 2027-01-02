@@ -192,12 +192,17 @@ async function make({ scene, rate, seconds }) {
     took += ms;
     worst = Math.max(worst, ms);
     if (steps++ % 300 === 299)
-      seen.push({ t: Math.round(t), v: Math.round(me.v), z: Math.round(me.z), ...s.levels(), near: structuredClone(s.near) });
+      seen.push({
+        t: Math.round(t),
+        v: Math.round(me.v),
+        z: Math.round(me.z),
+        ...s.levels(),
+        near: structuredClone(s.near),
+      });
   };
   const face = [1, 2, 3, 3.3, 3.6, 6, 11, 12, 13, 14, 20, 21].map((t) => [t, 'tick']);
   face.push([8, 'saved'], [16, 'saved'], [24, 'saved']);
-  if (scene.face)
-    for (const [t, what] of face) void ctx.suspend(t).then(() => (s[what](), ctx.resume()));
+  if (scene.face) for (const [t, what] of face) void ctx.suspend(t).then(() => (s[what](), ctx.resume()));
   else
     for (let n = 1; n * dt < seconds; n++)
       void ctx.suspend(n * dt).then(() => {
@@ -304,7 +309,11 @@ for (const [name, scene] of Object.entries(SCENES)) {
   console.log(
     `  made in ${r.made.toFixed(0)} ms, ${r.mean.toFixed(3)} ms a frame (at most ${r.worst.toFixed(1)}), audio thread ${(r.load * 100).toFixed(1)} % of a core`,
   );
-  if (process.argv.includes('--seen')) for (const s of r.seen) console.log('  ' + JSON.stringify(s, (k, v) => (k === 'perches' ? undefined : typeof v === 'number' ? +v.toFixed(3) : v)));
+  if (process.argv.includes('--seen'))
+    for (const s of r.seen)
+      console.log(
+        '  ' + JSON.stringify(s, (k, v) => (k === 'perches' ? undefined : typeof v === 'number' ? +v.toFixed(3) : v)),
+      );
   if (peak > 0.7 || Math.max(...seconds) > -14) {
     bad++;
     console.log('  TOO LOUD');

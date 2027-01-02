@@ -21,6 +21,7 @@ const LATER = [
   ...['second.ts', 'searchbox.ts', 'anywhere.ts', 'streets.ts', 'names.ts', 'minimap.ts', 'map-labels.ts'],
   ...['traffic.ts', 'traffic-model.ts', 'pedestrians.ts', 'markers.ts', 'listings.ts', 'layers.ts', 'links.ts'],
   ...['switches.ts', 'way-out.ts', 'home-far.ts'],
+  ...['sound-switch.ts', 'live.ts', 'sound.ts', 'desk.ts', 'noise.ts', 'riding.ts', 'around.ts', 'ears.ts'],
   ...['settings.ts', 'flight.ts', 'compass.ts', 'framestrip.ts', 'project.ts', 'quality.ts'],
   ...[
     'home-card.ts',
@@ -81,6 +82,11 @@ test('the start needs nothing that can come later', () => {
     [],
     'load it with import(), or from second.ts',
   );
+});
+test('sound is only loaded once someone wants it', () => {
+  const later = ways(join(SRC, 'second.ts'));
+  assert.ok(later.has('sound-switch.ts'));
+  for (const f of ['live.ts', 'sound.ts', 'desk.ts', 'riding.ts']) assert.ok(!later.has(f), later.get(f));
 });
 test('the worker gets only what makes squares', () => {
   const worker = ways(join(SRC, 'worker.ts'));
