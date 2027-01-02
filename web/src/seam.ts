@@ -170,6 +170,8 @@ class Seam {
   declare Y: number;
   declare o: Square;
   declare walls: string;
+  declare walks: string[];
+  declare asked: boolean; // whether any of them has been asked about its sidewalks
   declare tops: unknown[];
   declare years: number[];
   declare seen: Seen[];
@@ -182,6 +184,8 @@ class Seam {
     this.whose = keeper(sides, this.X, this.Y);
     this.o = { ...land(around, this.X, this.Y), b: [], r: [], names: [], p: [], t: [] };
     this.walls = '';
+    this.walks = [];
+    this.asked = false;
     this.tops = [];
     this.years = [];
     this.seen = [];
@@ -266,13 +270,15 @@ class Seam {
   }
   // Cut at the edge of this square, as the pipeline does, so that each piece follows the ground it lies on.
   streets(o: Square, at: (x: number, y: number) => Point, fresh: [string, Point[]][]) {
-    for (const [w, name, path, line] of o.r) {
+    this.asked ||= o.sw !== undefined;
+    for (const [n, [w, name, path, line]] of o.r.entries()) {
       const key = `${w} ${path} ${o.names[name]}`,
         P = un(line).map(([x, y]) => at(x, y));
       for (const Q of runs(P)) {
         if (this.known(key, Q)) continue;
         fresh.push([key, Q]);
         this.o.r.push([w, this.name(o.names[name]), path, toLine(Q)]);
+        this.walks.push(o.sw?.[n] ?? '0');
       }
     }
   }
@@ -331,6 +337,7 @@ class Seam {
     const { o, walls, tops } = this;
     if (o.scan) o.t = o.t.filter((_, n) => !looked(o.scan, o.t[n & ~1] * 2 + 1, o.t[n | 1] * 2 + 1));
     if (/[^0]/.test(walls)) o.w = walls;
+    if (this.asked) o.sw = this.walks.join('');
     if (this.years.length) o.y = o.b.map((_, n) => this.years[n] ?? 0);
     if (tops.some((t) => t !== 0)) o.roofs = tops;
     o.used = [...this.used].sort().join();

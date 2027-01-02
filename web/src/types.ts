@@ -4,6 +4,7 @@ import type { Trees } from './buildings/trees.ts';
 import type { Built } from './tile-shape.ts';
 import type { Planted } from './planting.ts';
 import type { Piece } from './lit-flats.ts';
+import type { Walkways } from './sidewalks.ts';
 import type { Building, Looks, FlatRecord, Sale, SaleRecord, TaxRecord } from './formats.ts';
 
 export type Point = [x: number, y: number];
@@ -218,6 +219,7 @@ export interface Tile {
   lines?: [path: Point[], wide: boolean][];
   plan?: Path2D[]; // those lines on the small map, wide ones first
   roads?: [name: string, path: Point[]][];
+  walkways?: Walkways; // which of its streets have a sidewalk, as far as the map says
   trees?: Trees;
   flown?: string; // the year of the laser scan that its measured trees are from
   planted?: Planted; // what garden.ts draws close by

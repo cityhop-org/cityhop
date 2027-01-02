@@ -21,6 +21,23 @@ const ROOT = join(import.meta.dirname, '../..'),
 test('a click on a house shows a label over it and a card', async (t) => {
   const made = {},
     asked = [];
+  // The same county with sidewalks: `sw` of every square. Without one it is the file as it was before anyone asked about them.
+  const walked = (sw) => {
+    const file = (name) => readFileSync(join(ROOT, 'tests/fixtures/counties', name)),
+      index = JSON.parse(gunzipSync(file('06073.json.gz'))),
+      pack = file('06073.pack'),
+      out = [];
+    let to = 0;
+    for (const [k, [at, shapes, painted]] of Object.entries(index.squares)) {
+      const o = JSON.parse(gunzipSync(pack.subarray(at, at + shapes))),
+        a = gzipSync(JSON.stringify({ ...o, sw: sw.repeat(o.r.length) }));
+      out.push(a, pack.subarray(at + shapes, at + shapes + painted));
+      index.squares[k] = [to, a.length, painted];
+      to += a.length + painted;
+    }
+    return { '/data/us/06073.json.gz': gzipSync(JSON.stringify(index)), '/data/us/06073.pack': Buffer.concat(out) };
+  };
+  let map = {};
   // What answers only once this is over: a slow network.
   let hold = { path: '-', until: null };
   const server = createServer(async (req, res) => {
@@ -37,8 +54,8 @@ test('a click on a house shows a label over it and a card', async (t) => {
         : path.startsWith('/data/us/')
           ? join(ROOT, 'tests/fixtures/counties', path.slice(9))
           : join(ROOT, 'web', path);
-    if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
-    const all = read(file),
+    if (!map[path] && (!existsSync(file) || !statSync(file).isFile())) return res.writeHead(404).end();
+    const all = map[path] ?? read(file),
       part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
     res
       .writeHead(part ? 206 : 200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
@@ -411,6 +428,54 @@ test('a click on a house shows a label over it and a card', async (t) => {
       ['/data/us/06073.facts.json.gz', '/data/us/06073.facts.pack'],
     );
     await home.close();
+    delete made.facts;
+    delete made.piece;
+    hold = { path: '-', until: null };
+  });
+  await t.test('the card says whether the street has a sidewalk, and nothing moves when the records come', async () => {
+    made.piece = gzipSync(
+      JSON.stringify({
+        ...{ x: [Math.round(q.x * 10)], y: [Math.round(q.y * 10)], year: [1956], area: [1556] },
+        ...{ beds: [3], baths: [1.5], storeys: [2], address: ['12 Maple Street'] },
+      }),
+    );
+    made.facts = {
+      source: {
+        name: 'Maple County',
+        url: 'https://example.org/',
+        licence: 'CC0',
+        licence_url: 'https://example.org/cc0',
+        date: '2026-11-12',
+      },
+      match: 'land',
+      squares: { [q.square]: [0, made.piece.length, 1] },
+    };
+    for (const [sw, says, credit] of [
+      ['a', 'yes', true],
+      ['5', 'no', true],
+      ['', 'not known', false],
+    ]) {
+      map = walked(sw);
+      let arrive;
+      hold = { path: '.facts.pack', until: new Promise((ok) => (arrive = ok)) };
+      const home = await visit(),
+        height = () => home.evaluate(() => document.querySelector('#home .in').getBoundingClientRect().height);
+      await home.mouse.click(...(await stand(home)));
+      await home.waitForSelector('#home .quick li');
+      await home.waitForFunction(() => document.querySelector('#homet').textContent === '12 Maple St');
+      await home.waitForTimeout(300);
+      assert.equal(await home.textContent('#home .facts'), `HouseSidewalk: ${says}`);
+      const before = await height();
+      arrive();
+      await home.waitForFunction(() => /1956/.test(document.querySelector('#home .facts').textContent), null, {
+        timeout: 10000,
+      });
+      assert.equal(await home.locator('#home .facts li').last().textContent(), `Sidewalk: ${says}`);
+      assert.equal(await height(), before, 'nothing moves');
+      assert.equal(/sidewalk/i.test(await home.textContent('#home .src')), credit, 'who says so');
+      await home.close();
+    }
+    map = {};
     delete made.facts;
     delete made.piece;
     hold = { path: '-', until: null };

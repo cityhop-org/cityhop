@@ -180,6 +180,9 @@ A plan for how long it takes to get to work, school and groceries: [commute.md](
     web/src/sold-homes.ts  homes sold elsewhere: finds the house, its glow and its pin
     web/src/homes.ts       which building was clicked, and what we know about it
     web/src/home-card.ts   the card about a home; openAt(x, y) opens it from anywhere
+    pipeline/sidewalks.py  which streets have a sidewalk, from OpenStreetMap, and how many streets nobody has said that of: make sidewalks
+    web/src/sidewalks.ts   what the letters for that mean, and where to draw one
+    web/src/home-sidewalk.ts  the sidewalk of the street a home stands on, for the card
     web/src/home-place.ts  the town, state and zip code a home stands in
     web/src/home-look.ts   how the card looks, loaded with it
     web/src/home-icons.ts  the small grey pictures in the card

@@ -96,6 +96,7 @@ function sourcesOf(f: Facts): Source[] {
       terms: r.terms,
       credit: r.credit,
     })),
+    ...(f.sidewalk && f.sidewalk !== 'not known' ? [{ what: 'sidewalk', from: MAP }] : []),
     ...(f.typical ? [{ what: 'typical prices', from: f.typical.source }] : []),
   ];
   const by = new Map<string, Omit<Source, 'what' | 'from'> & { what: string[] }>();
@@ -137,6 +138,7 @@ export function words(f: Facts): Words {
     facts = factsOf(f);
   if (f.title) facts.unshift(kind);
   if (f.place) facts.unshift({ text: f.place.text, why: why(f.place.why) });
+  if (f.sidewalk) facts.push({ text: `Sidewalk: ${f.sidewalk}` }); // of its street, and "not known" is said too
   if (f.note && !unsure) facts.push({ text: f.note });
   return {
     title,

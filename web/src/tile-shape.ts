@@ -24,6 +24,7 @@ import { hasSea } from './water.ts';
 import { level } from './level.ts';
 import { pieces, planted, row } from './planting.ts';
 import { freeFor, stood } from './real-trees.ts';
+import { WIDE, beside, sidewalksOf } from './sidewalks.ts';
 // What is needed of a square to shape it: its signs on the map (p) never go to the worker, see shapes.ts.
 export type Sent = Omit<Square, 'p'>;
 // The heights of a square: 33 x 33, 16 m apart.
@@ -363,19 +364,28 @@ class Paint {
     return this.road.geometry();
   }
 }
-// A line beside P, where the edge of a road w decimetres wide is. s: -1 or 1, the side.
-const edgeLine = (P: Point[], w: number, s: number) =>
-  P.map((q, i): Point => {
-    const r = P[i + 1] || q,
-      z = P[i + 1] ? q : P[i - 1] || q,
-      l = Math.hypot(r[0] - z[0], r[1] - z[1]) || 1;
-    return [q[0] - (((r[1] - z[1]) / l) * s * w) / 40, q[1] + (((r[0] - z[0]) / l) * s * w) / 40];
-  });
 function paintRoad(paint: Paint, P: Point[], w: number) {
   if (w >= 80) paint.strip(P, w / 10 + 0.5, CONCRETE, 0.12);
   paint.strip(P, w / 10, ASPHALT, 0.16);
   if (w >= 80 && w < 150) paint.strip(P, 0.16, YELLOW, 0.2);
-  if (w >= 130) for (const s of [-1, 1]) paint.strip(edgeLine(P, w, s), 0.12, WHITE, 0.2);
+  if (w >= 130) for (const s of [-1, 1]) paint.strip(beside(P, (s * w) / 40), 0.12, WHITE, 0.2);
+}
+// Every street and path. The paths come back, for nothing may stand on them, and with them the sidewalks that the map says a street has.
+// Where it says nothing, none is drawn.
+function paintStreets(paint: Paint, { r, sw }: Sent) {
+  const paths: [Point[], number][] = [],
+    sidewalks: [Point[], number][] = [];
+  r.forEach(([w, , path, d], n) => {
+    const P = un(d);
+    if (path === 1) paths.push([P, w / 10]);
+    else {
+      paintRoad(paint, P, w);
+      if (sw) for (const Q of sidewalksOf(P, w / 10, sw[n])) sidewalks.push([Q, WIDE]);
+    }
+  });
+  paths.push(...sidewalks);
+  for (const [P, w] of paths) paint.strip(P, w, CONCRETE, 0.1); // below every street, so that none is crossed
+  return paths;
 }
 // Keeps trees off a drive w metres wide from a to b.
 function keepClear([ax, ay]: Point, [bx, by]: Point, w: number, busy: (x: number, y: number) => void) {
@@ -435,11 +445,8 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
     specs = list.map((q) => q.spec),
     signs = specs.flatMap((q) => q.signs ?? []),
     paint = new Paint(t),
-    roofs = coversOf(o, ctx);
-  for (const [w, , path, d] of o.r) {
-    if (path === 1) paint.strip(un(d), w / 10, CONCRETE, 0.1);
-    else paintRoad(paint, un(d), w);
-  }
+    roofs = coversOf(o, ctx),
+    paths = paintStreets(paint, o);
   for (const [P, w] of roofs.floors) paint.strip(P, w, PAVING, 0.09);
   for (const [a, b, w] of lawns) paint.strip([a, b], w, here?.dry ? GRAVEL : GRASS, 0.07);
   for (const [P, w] of drives) paint.strip(P, w, CONCRETE, 0.11);
@@ -456,7 +463,6 @@ export function shape(o: Sent, wet: Uint8Array | null = null): Shape {
       busy,
     );
   for (const [P, w] of drives) for (let i = 0; i + 1 < P.length; i++) keepClear(P[i], P[i + 1], w, busy);
-  const paths = o.r.filter((r) => r[2] === 1).map((r): [Point[], number] => [un(r[3]), r[0] / 10]);
   const plants = planted(
       ctx,
       specs,
