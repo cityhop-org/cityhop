@@ -22,7 +22,8 @@ Each has an AGENTS.md of its own with its rules. Read it before changing somethi
 |---|---|---|
 | [web/](web/AGENTS.md) | the game in the browser, TypeScript | `web/vendor/` and the map files. No packages |
 | [worker/](worker/AGENTS.md) | hands out county files on Cloudflare | nothing |
-| [pipeline/](pipeline/AGENTS.md) | builds the map files and the website, Python | `web/` only to copy it, and for how the search box spells names |
+| [pipeline/](pipeline/AGENTS.md) | builds the map files and the website, Python | `schemas/`. `web/` only to copy it, and for how the search box spells names |
+| [schemas/](schemas/AGENTS.md) | what the long records of buildings hold, for every language | nothing |
 | [tools/](tools/AGENTS.md) | dev server, packing, measuring | npm packages for development |
 | [tests/](tests/AGENTS.md) | Python, JavaScript and browser tests | everything |
 

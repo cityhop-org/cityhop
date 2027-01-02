@@ -4,6 +4,7 @@
 // Each home gets a soft glow in the 3D scene and a price pin: HTML over the view, on a thin stem down to its roof.
 import type { Config } from './config.ts';
 import type { Home, Point, Rider } from './types.ts';
+import type { Piece } from './lit-flats.ts';
 import { fields, isNumber, isString, maybe } from './read.ts';
 import type { Of } from './read.ts';
 import { ask } from './net.ts';
@@ -105,6 +106,7 @@ interface Shown {
   colour?: string;
   ink?: string;
   outline?: Point[];
+  flat?: Piece;
 }
 // The home whose card is open, and where its label is on the screen, see home-label.ts. The label takes the place of that home's own pin,
 // and the others keep clear of it.
@@ -112,7 +114,7 @@ export const chosen: { home: Home | null; box: Box } = { home: null, box: [0, 0,
 const isChosen = (o: Shown) => {
   const q = chosen.home;
   if (!q) return false;
-  if (o.d.kind !== 'here') return o.outline === q.P;
+  if (o.d.kind !== 'here') return o.outline === q.P && (!q.flat || !o.flat || o.flat === q.flat);
   const l = lookedUp();
   return l?.t === q.t && l.n === q.n;
 };
@@ -138,7 +140,11 @@ interface Near {
   y: number;
   w: number;
 }
-export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] | undefined, spot: Point) => unknown) {
+export function pins(
+  root: HTMLElement,
+  cam: T.Camera,
+  open?: (outline: Point[] | undefined, spot: Point, flat?: Piece) => unknown,
+) {
   const v = new T.Vector3(),
     live = new Map<Shown, HTMLElement>(),
     ruler = document.createElement('canvas').getContext('2d');
@@ -170,7 +176,7 @@ export function pins(root: HTMLElement, cam: T.Camera, open?: (outline: Point[] 
     e.title = [WORD[kind], d.text, d.address].filter(Boolean).join(' · ');
     if (d.address)
       Object.assign(e, { href: lookUp(d.address, zipAt(x, y)), target: '_blank', rel: 'noopener noreferrer' });
-    if (o.outline || kind === 'here') e.onclick = () => open?.(o.outline, [d.x ?? 0, d.y ?? 0]);
+    if (o.outline || kind === 'here') e.onclick = () => open?.(o.outline, [d.x ?? 0, d.y ?? 0], o.flat);
     root.append(e);
     return e;
   };

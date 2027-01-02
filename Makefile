@@ -1,7 +1,8 @@
 PORT ?= 8932
 TOWN ?= local/town.json
 
-.PHONY: points ways node lanes live format format-check nearby schools names find-check coverage brand sold water addresses photos upload around sync sources dates us look golden golden-accept perf bench perf-limits layers hooks public public-data nyc share prices sharp build serve test test-py test-js lint smoke
+# Every command here, found by its name, so that two new ones don't clash in one long line. Files such as node_modules are not.
+.PHONY: $(shell sed -n 's/^\([a-z][a-z-]*\):.*/\1/p' $(firstword $(MAKEFILE_LIST)))
 
 build:          ## downloads what is missing into raw/, then writes web/data/
 	uv run python -m pipeline.build $(TOWN)
@@ -12,7 +13,7 @@ sharp:          ## slow: 0.5 m aerials for the whole town, then run make build
 prices:         ## free typical home values and rents, updated monthly
 	uv run python -m pipeline.prices $(TOWN)
 
-CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
+CODE = "web/src/**/*.ts" "worker/**/*.ts" "tools/**/*.ts" "tools/**/*.mjs" "tests/**/*.mjs"
 format:         ## lays out all our code the same way. Run before a commit; CI checks it
 	pnpm exec oxfmt --write $(CODE)
 	uv run ruff format -q pipeline tests .claude/hooks
@@ -121,6 +122,9 @@ bench: node_modules     ## how fast places open and how smooth flying is. LIVE=1
 perf-limits: node_modules ## accept what it weighs now as the new limits
 	node tools/perf.mjs --update
 
+schema: node_modules    ## the TypeScript types of schemas/world/, after changing a schema there
+	node tools/schema-types.mjs
+
 hooks:          ## check every commit and every push for keys and passwords; needs gitleaks
 	git config core.hooksPath .githooks
 
@@ -137,7 +141,10 @@ test-py: node_modules
 test-js: node_modules
 	node --test --test-reporter=dot tests/js/*.test.mjs
 
-smoke: node_modules     ## needs Google Chrome
+browser: node_modules   ## a browser of their own for the tests, so they leave your Chrome alone. Once
+	pnpm exec playwright-core install chromium
+
+smoke: node_modules     ## needs Google Chrome, or better: make browser
 	node --test --test-reporter=spec tests/smoke/*.test.mjs
 
 node_modules: package.json pnpm-lock.yaml | node

@@ -1,5 +1,5 @@
 // What nobody needs for the first picture, as one file that comes right after it: cars and people on the street, names and prices over
-// places, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
+// places, the flats that sold, the search box, the small map, the compass and the Customize window. main.ts runs without it until then.
 // tests/js/start.test.mjs fails when something of this gets back into the start.
 import type * as T from '../vendor/three.module.min.js';
 import type { homeCard } from './home-card.ts';
@@ -16,6 +16,8 @@ import { toLocal, zipAt } from './geo.ts';
 import { areaAt, dollars, loadPrices, prices } from './prices.ts';
 import { aim, settle } from './target.ts';
 import { compass } from './compass.ts';
+import { lamps } from './flat-mesh.ts';
+import { lightWith } from './sold.ts';
 import { flight, BUNNY } from './flight.ts';
 import { frameStrip, chipClock } from './framestrip.ts';
 import { layerSwitches, loadLayers } from './layers.ts';
@@ -146,7 +148,9 @@ export function second(hands: Hands) {
     parts = scene.children.slice(before),
     walkers = pedestrians(scene, tiles),
     places = markers($('marks'), tiles, cam),
-    prices3d = pins($('marks'), cam, (P, spot) => card().then((c) => (P ? c.openOutline(P) : c.openAt(...spot)))),
+    prices3d = pins($('marks'), cam, (P, spot, flat) =>
+      card().then((c) => (P ? c.openOutline(P, flat) : c.openAt(...spot))),
+    ),
     turnCompass = compass(must($('compass').firstElementChild, HTMLCanvasElement, 'compass')),
     chip = chipClock(gl),
     drawPace = frameStrip($('pace'), !!chip),
@@ -165,6 +169,7 @@ export function second(hands: Hands) {
   projectLinks($('links2'));
   cornerLinks($('corner'));
   clock(hour());
+  lightWith(lamps);
   const forSale = () => {
     $('homes').hidden = !ui.links && (!homes || !ui.listings);
     $('key').hidden = !homes || !ui.listings;

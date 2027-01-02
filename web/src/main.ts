@@ -139,20 +139,25 @@ function setHour(h: number) {
   showSky($('sky'), h, ui.weather);
 }
 setHour(hour);
-// Wet streets, snow and what falls, see weather.ts. Fetched with the first weather that is not clear, and after the first picture.
+// Wet streets, snow and what falls, see weather.ts. Fetched and made ready when the
+// panel opens, so that the first choice does not stop the ride, or after the first picture for someone who left in the rain.
 let falls: ReturnType<typeof weather> | null = null,
   clouding = false;
-function setWeather(u: Config) {
-  light.setWeather(u.weather, !world.firstMs);
-  if (u.weather === 'clear' || falls || clouding) return;
+function bringWeather() {
+  if (falls || clouding) return;
   clouding = true;
   void started
     .then(() => import('./weather.ts'))
     .then((m) => (falls = m.weather(scene, cam, R, light.air, bike)))
+    .then((w) => w.prepare())
     .catch((e: unknown) => {
       clouding = false;
       console.warn('The weather did not come', e);
     });
+}
+function setWeather(u: Config) {
+  light.setWeather(u.weather, !world.firstMs);
+  if (u.weather !== 'clear') bringWeather();
 }
 // Ride picker: four buttons that act as one radio group.
 const rides = RIDES.map((r, i) => {
@@ -284,6 +289,10 @@ $('cover').onclick = $('cover2').onclick = (e) => {
   if (e.target instanceof HTMLElement) e.target.blur();
   void showCovers();
 };
+$('live').onclick = () => {
+  $('live').blur();
+  void import('./numbers.ts').then((m) => m.numbers()).catch(late);
+};
 // The filter panel, see filter.ts and filterpanel.ts. Its button says how many filters are on.
 let filters: Promise<ReturnType<typeof filterPanel>> | null = null,
   layered: ReturnType<typeof layerPanel> | null = null;
@@ -342,6 +351,7 @@ $('sky').onclick = () => {
       closeOthers(skies);
       putAway();
       p.toggle();
+      bringWeather();
     })
     .catch((e: unknown) => {
       skies = null;
@@ -785,7 +795,7 @@ function frame(now: number) {
   rest?.over(tick);
   opened?.move();
   light.follow(me, dt);
-  falls?.(dt);
+  falls?.move(dt);
   openGates(me);
   timed('detail on nearby houses', () => {
     refine(tiles, me);
@@ -812,6 +822,7 @@ window.ride = {
     return !!plant;
   },
   homes: homes3d,
+  readied: () => !!falls?.ready(),
   pointed: () => pointed?.on()?.id || null,
   sight,
   me,

@@ -20,17 +20,17 @@ const KINDS = {
   road: `up=1.;{float grass=step(1.12*diffuseColor.r,diffuseColor.g),tar=(1.-grass)*max(step(diffuseColor.r,.25),max(step(.56,diffuseColor.r),step(.2,diffuseColor.r-diffuseColor.b)));hard=1.-.9*grass;soak=mix(.25,.42,tar);
    lie=mix(.92,.16+.5*smoothstep(.34,.66,wn(vWx.xz*.17)*.42+wn(vWx.zx*.8)*.28+wn(vWx.xz*3.7)*.18+wn(vWx.xz*13.)*.12),tar);}`,
   ground: `up=1.;{float sea=smoothstep(.4,.6,texture2D(uWater,vMapUv).r),grass=smoothstep(-.01,.03,diffuseColor.g-diffuseColor.r);hard=(1.-.92*grass)*(1.-sea);soak=.28*(1.-sea);lie=.95*(1.-sea);}`,
-  tree: 'lie=.82;hard=0.;soak=.15;bare=1.;',
+  tree: 'lie=.66;hard=0.;soak=.15;bare=1.;',
 };
 type Kind = keyof typeof KINDS;
 // Walls, most of what there is to see, only get a little darker in the rain: the rest is skipped for them.
 const takes = (kind: Kind) => `#include <emissivemap_fragment>
 if(uWet+uSnow>0.){vec3 wUp=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float up=dot(nonPerturbedNormal,wUp),lie=0.,hard=0.,soak=.12,bare=0.;${KINDS[kind]}
  if(bare*uSnow>0.){float g=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,g*vec3(1.1,.95,.8),.6*uSnow);}
- if(up<.06)diffuseColor.rgb*=1.-uWet*soak;
+ if(up<.06&&bare<.5)diffuseColor.rgb*=1.-uWet*soak;
  else{float far=length(vViewPosition),cover=0.;
  if(uSnow>0.&&lie>0.){float n=wn(vWx.xz*.31)*.6+wn(vWx.xz*1.7)*.4,grain=far<60.?.09*(wn(vWx.xz*7.)-.5)*(1.-smoothstep(10.,60.,far)):0.;
-  cover=lie*smoothstep(.22,.62,up+(n-.5)*.3)*smoothstep(n*.55,n*.55+.45,uSnow);
+  cover=lie*(bare>0.?smoothstep(-.12,.85,up)*(.45+.55*smoothstep(.25,.75,wn(vWx.xz*5.+vWx.y*3.)*.6+wn(vWx.zx*13.-vWx.y*7.)*.4)):smoothstep(.22,.62,up+(n-.5)*.3))*smoothstep(n*.55,n*.55+.45,uSnow);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.94,.95)*(.88+.12*n+grain),cover);}
  float w=uWet*(1.-cover);
  if(w*hard>.02){float pool=smoothstep(.5,.68,wn(vWx.xz*.14+7.)*.62+wn(vWx.xz*.8)*.38),f=pow(1.-clamp(dot(normalize(vViewPosition),wUp),0.,1.),4.);
@@ -72,6 +72,7 @@ function wardrobe() {
   }
   return {
     wear,
+    on: (m: T.Material) => worn.has(m),
     strip() {
       for (const off of worn.values()) off();
       worn.clear();
@@ -80,12 +81,25 @@ function wardrobe() {
 }
 const isMesh = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh;
 // A mesh like this one with another material, only there so that its shader can be made.
-function like(o: T.Mesh, m: T.Material) {
-  if (!(o instanceof T.InstancedMesh)) return new T.Mesh(o.geometry, m);
-  const twin = new T.InstancedMesh(o.geometry, m, 1);
-  if (o.instanceColor) twin.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3);
+function like(o: T.Mesh, m: T.Material | T.Material[]) {
+  const many = o instanceof T.InstancedMesh,
+    twin = many ? new T.InstancedMesh(o.geometry, m, 1) : new T.Mesh(o.geometry, m);
+  twin.scale.setScalar(0);
+  twin.frustumCulled = false;
+  if (many && o.instanceColor && twin instanceof T.InstancedMesh)
+    twin.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3);
   return twin;
 }
+// Materials that say the same here have the same shader, so one stand-in is enough for them.
+const sameShader = (m: T.Material, o: T.Mesh) =>
+  [
+    m.customProgramCacheKey(),
+    ...[m.type, m.side, m.vertexColors, m.transparent, m.alphaTest > 0, m.blending, m.depthWrite],
+    m instanceof T.MeshLambertMaterial && [!!m.map, !!m.emissiveMap, m.flatShading],
+    o instanceof T.InstancedMesh && (o.instanceColor ? 'tinted' : 'many'),
+    Object.keys(o.geometry.attributes).sort(),
+  ].join();
+const nextFrame = () => new Promise(requestAnimationFrame);
 const kindOf = (m: T.Material): Kind => {
   if (m === mBuild) return 'build';
   if (m === mRoad) return 'road';
@@ -224,6 +238,7 @@ export function weather(
     seen = false,
     have = 0, // 0: nothing, 1: clouds, 2: also what lies on the ground
     sewing = false,
+    making = Promise.resolve(),
     here = false; // the clouds and the drops, whose shaders are made first
   const tried = new Set<string>(); // what has a shader by now
   own.traverse((o) => dry.add(o));
@@ -247,34 +262,42 @@ export function weather(
   const dress = () => {
     for (const m of wearers(have === 2).keys()) put(m);
   };
-  // New shaders take the graphics chip up to a second, and the ride would stand still for it. So they are made for stand-ins first, beside the
-  // ride. The real ones get them when they are ready, a few each frame.
-  async function sew(want: number) {
-    sewing = true;
-    const group = new T.Group(),
-      list = wearers(want === 2);
-    if (!here) for (const m of [over.mesh, ...drops.map((d) => d.mesh)]) group.add(new T.Mesh(m.geometry, m.material));
-    for (const [m, o] of list) {
-      const same = `${m.customProgramCacheKey()} ${m.type} ${o instanceof T.InstancedMesh} ${trustOf(m) ? '' : m.id}`;
-      if (tried.has(same)) continue;
+  // New shaders take the graphics chip up to a second in all, and the ride would stand still for it. So each is made for a stand-in first,
+  // beside the ride, and drawn once where nobody sees it: some of the work is only done then. The open panel asks for it, see main.ts.
+  async function make() {
+    const jobs: T.Mesh[] = here ? [] : [over.mesh, ...drops.map((d) => d.mesh)].map((m) => like(m, m.material));
+    for (const [m, o] of wearers(true)) {
+      const same = sameShader(m, o);
+      if (tried.has(same) || clothes.on(m)) continue;
       tried.add(same);
-      const twin = m.clone();
-      twin.onBeforeCompile = (s, r) => {
-        m.onBeforeCompile(s, r);
-      };
-      const key = m.customProgramCacheKey();
+      const twin = m.clone(),
+        key = m.customProgramCacheKey(),
+        shaped: { onBeforeCompile: (s: Shader, r: T.WebGLRenderer) => void } = m;
+      twin.onBeforeCompile = shaped.onBeforeCompile;
       twin.customProgramCacheKey = () => key;
       put(twin, m);
-      group.add(like(o, twin));
+      jobs.push(like(o, twin));
     }
-    await R.compileAsync(group, cam, scene).catch((e: unknown) => {
-      console.warn('The weather comes with a pause', e);
-    });
+    for (const job of jobs) {
+      await R.compileAsync(new T.Group().add(job), cam, scene);
+      scene.add(job);
+      await nextFrame();
+      await nextFrame();
+      scene.remove(job);
+    }
     if (!here) scene.add(over.mesh, ...drops.map((d) => d.mesh));
     here = true;
+  }
+  const prepare = () =>
+    (making = making.then(make).catch((e: unknown) => {
+      console.warn('The weather comes with a pause', e);
+    }));
+  async function sew(want: number) {
+    sewing = true;
+    await prepare();
     let n = 0;
-    for (const m of list.keys()) {
-      if (n++ % 6 === 0) await new Promise(requestAnimationFrame);
+    for (const m of wearers(want === 2).keys()) {
+      if (n++ % 6 === 0) await nextFrame();
       put(m);
     }
     have = want;
@@ -299,7 +322,7 @@ export function weather(
     city.value = 0.3 + 0.7 * paved.value;
     if (scene.fog) haze.value.copy(scene.fog.color);
   }
-  return (dt: number) => {
+  const move = (dt: number) => {
     soak(dt);
     over.grey.value += (here ? air.grey - over.grey.value : 0) * Math.min(1, dt * 3);
     over.mesh.visible = over.grey.value > 0.004;
@@ -313,4 +336,5 @@ export function weather(
       d.step(i ? air.flakes : air.rain, eye, speed, dt);
     });
   };
+  return { move, prepare, ready: () => here };
 }

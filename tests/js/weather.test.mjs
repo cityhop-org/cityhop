@@ -107,11 +107,11 @@ test('the shaders change only while the weather is not clear, and every place to
     was = all.map((m) => m.onBeforeCompile),
     keys = all.map((m) => m.customProgramCacheKey()),
     made = [],
-    chip = { compileAsync: (group) => Promise.resolve(made.push(group.children.length)) },
+    chip = { compileAsync: (group) => Promise.resolve(made.push(group.children[0].material.type)) },
     falls = weather(scene, cam, chip, light.air, me),
     settle = async () => {
-      for (let i = 0; i < 5; i++) {
-        falls(0.02);
+      for (let i = 0; i < 30; i++) {
+        falls.move(0.02);
         await new Promise((ok) => setTimeout(ok, 5));
       }
     };
@@ -132,8 +132,8 @@ test('the shaders change only while the weather is not clear, and every place to
   await settle();
   assert.deepEqual(
     made,
-    [3, 3],
-    'clouds, rain and flakes, then a stand-in for each material, before the real ones change',
+    [...Array(3).fill('ShaderMaterial'), ...Array(3).fill('MeshLambertMaterial')],
+    'clouds, rain, flakes, and a stand-in for each shader: once, before the real ones change',
   );
   assert.deepEqual(
     all.map((m, i) => m.onBeforeCompile !== was[i]),
@@ -153,7 +153,7 @@ test('the shaders change only while the weather is not clear, and every place to
   assert.match(s.fragmentShader, /uSnow>0\./);
   assert.match(s.fragmentShader, /bricks/, 'what it had is still there');
   light.setWeather('clear', true);
-  for (let i = 0; i < 400; i++) falls(0.05);
+  for (let i = 0; i < 400; i++) falls.move(0.05);
   assert.deepEqual(
     all.map((m) => m.onBeforeCompile),
     was,

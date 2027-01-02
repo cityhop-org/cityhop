@@ -96,6 +96,9 @@ export function traffic(scene: T.Scene, tiles: Map<string, Tile>) {
       night = darkness(h);
       shines.visible = night > 0.15;
       shine.color.setScalar(night);
+      // Street lights and windows fall on cars too. Without that, one close by is a black hole.
+      body.color.setScalar(1 + 1.1 * night);
+      body.emissive.setRGB(0.011 * night, 0.013 * night, 0.018 * night);
       head.material.color.setScalar(0.7 + 0.3 * night);
       return `Traffic: ${level(h)} (simulated)`;
     },

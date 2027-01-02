@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import shapefile
 
-from . import sources, tiles
+from . import records, sources, tiles
 from .geo import TILE, Projection
 
 RAW, OUT = "raw/us", "us"
@@ -32,7 +32,10 @@ TIDAL = {
     "Harlem Riv",
     "Upper New York Bay",
     "New York Bay",
+    "Wallabout Bay",
+    "Morris Canal Basin",
 }  # around Manhattan, drawn as sea: it goes on past the last square
+CREEK = "H3010"  # streams and canals. Around Manhattan all of them rise and fall with the sea, and some have no name
 
 
 def areas(code, tidal=()):
@@ -57,7 +60,7 @@ def areas(code, tidal=()):
             starts = [*item.shape.parts, len(item.shape.points)]
             out.append(
                 (
-                    kind == "H2053" or bool(tidal) and item.record["FULLNAME"] in tidal,
+                    kind == "H2053" or bool(tidal) and (kind == CREEK or item.record["FULLNAME"] in tidal),
                     [item.shape.points[a:b] for a, b in zip(starts, starts[1:])],
                 )
             )
@@ -207,7 +210,9 @@ def main(codes):
     if everything:
         for args in TOWNS:
             print(args[1], town(*args), "bytes")
+    return failed
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    with records.job("water", newest=lambda _: str(YEAR)) as done:
+        done.missed(main(sys.argv[1:]))

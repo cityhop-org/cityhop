@@ -367,6 +367,7 @@ test('all of New York passes', () => {
       index: F.isIndex,
       water: F.isWaterFile,
       near: F.isNear,
+      schools: F.isSchools,
       objects: F.isObjects,
       prices: F.isPrices,
       minimap: F.isMap,
@@ -387,6 +388,7 @@ test('the pieces of real counties pass', () => {
     checks = {
       find: F.isFind,
       near: F.isNear,
+      schools: F.isSchools,
       objects: F.isObjects,
       roofs: F.isRoofsFile,
       water: F.isWaterFile,
