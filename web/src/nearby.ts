@@ -185,11 +185,9 @@ interface Trip {
   go: Go;
   whole?: boolean;
 }
-const GUESS =
-    'A time with ~ is a guess: the straight distance plus 30%, because streets bend, at 3 mph on foot, and by car at 20 mph in town and 50 mph beyond. ',
-  MISSING =
-    'What is missing here is not on the map, which does not mean there is none. The closest school may not be the one for this address.',
-  WALKS = 'Walks follow the streets and paths of the map, at 3 mph. Hills are not counted. ';
+const WALKS = 'Walks follow the streets and paths, at 3 mph, without hills. ',
+  GUESS = 'A time with ~ is a guess from the straight distance, by car at 20 mph in town and 50 mph beyond. ',
+  MISSING = 'Places the map does not know are missing. The closest school may not be the one for this address.';
 export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
   const quick = el('ul', { className: 'quick' }),
     list = el('ul', { className: 'all', id: `near${++lists}` }),
@@ -199,6 +197,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
     more = el('button', { type: 'button', className: 'more', hidden: true }),
     how = el('span'),
     [mark, note] = estimate('A time with ~', GUESS + MISSING, '~ is a guess'),
+    first = el('span'),
     root = el(
       'section',
       { className: 'near' },
@@ -209,6 +208,7 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
       back,
     );
   let from: Pick<Rider, 'x' | 'y' | 'a' | 'z'> | null = null;
+  note?.prepend(first);
   note?.append(how);
   let walks: Look['walks'] = null;
   const again: (() => void)[] = []; // what to draw a second time then
@@ -343,10 +343,10 @@ export function nearbyPart([x, y]: Point, { me, go, whole = false }: Trip) {
   };
   // The guess stands there until the streets are here, and stays where there are none.
   const settle = async (seen: Look) => {
-    const source = seen.places ? ` Source: OpenStreetMap, ${seen.places.updated}.` : '',
-      tell = () => {
-        how.textContent = walks ? ` ${WALKS}${source}` : source;
-      };
+    how.textContent = seen.places ? ` Source: OpenStreetMap, ${seen.places.updated}.` : '';
+    const tell = () => {
+      first.textContent = walks ? WALKS : '';
+    };
     tell();
     if (walks) return;
     await seen.walked;
