@@ -450,10 +450,10 @@ test('a click on a house shows a label over it and a card', async (t) => {
       match: 'land',
       squares: { [q.square]: [0, made.piece.length, 1] },
     };
-    for (const [sw, says, credit] of [
-      ['a', 'yes', true],
-      ['5', 'no', true],
-      ['', 'not known', false],
+    for (const [sw, says] of [
+      ['a', 'Sidewalk: yes'],
+      ['5', 'Sidewalk: no'],
+      ['', ''], // the map does not say, and the card says nothing of it
     ]) {
       map = walked(sw);
       let arrive;
@@ -462,28 +462,28 @@ test('a click on a house shows a label over it and a card', async (t) => {
         places = () =>
           home.evaluate(() =>
             ['.in', '.cost', '.walk', '#homeschool', '.quick'].map((s) => {
-              const { top, height } = document.querySelector(`#home ${s}`).getBoundingClientRect();
-              return [s, Math.round(top), Math.round(height)];
+              const at = document.querySelector(`#home ${s}`)?.getBoundingClientRect();
+              return [s, at && Math.round(at.top), at && Math.round(at.height)];
             }),
           );
       await home.mouse.click(...(await stand(home)));
       await home.waitForSelector('#home .quick li');
       await home.waitForFunction(() => document.querySelector('#homet').textContent === '12 Maple St');
       await home.waitForTimeout(300);
-      assert.equal(await home.textContent('#home .facts'), `HouseSidewalk: ${says}`);
+      assert.equal(await home.textContent('#home .facts'), `House${says}`);
       const before = await places();
       arrive();
       await home.waitForFunction(() => /1956/.test(document.querySelector('#home .facts').textContent), null, {
         timeout: 10000,
       });
-      assert.equal(await home.locator('#home .facts li').last().textContent(), `Sidewalk: ${says}`);
+      assert.equal(await home.evaluate(() => document.querySelector('#home .walk')?.textContent ?? ''), says);
       assert.deepEqual(await places(), before, 'nothing moves');
       const [inside, all] = await home.evaluate(() => {
         const b = document.getElementById('home');
         return [b.clientHeight, b.scrollHeight];
       });
       assert.ok(all <= inside, `the card fits: ${all} in ${inside}`);
-      assert.equal(/sidewalk/i.test(await home.textContent('#home .src')), credit, 'who says so');
+      assert.equal(/sidewalk/i.test(await home.textContent('#home .src')), says !== '', 'who says so');
       await home.close();
     }
     map = {};
